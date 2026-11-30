@@ -1685,6 +1685,9 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
                         ("v2_step", "V2 step"), ("t_knm", "T (kN·m)"), ("t_step", "T step"),
                         ("ratio", "Stirrup ratio"), ("status", "ULS outcome")), ties), "</details>"])
     c29 = building.get("c29_joint_detail") or {}
+    if c29.get("status") and c29["status"] != "NOT_APPLICABLE_OUTSIDE_C29_STACK":
+        parts.append(_table((("status", "C29 detailing outcome"), ("reason", "Applicability"),
+                             ("inspected_beam_ends", "Inspected ends"), ("verified_beam_ends", "Verified ends")), [c29]))
     if c29.get("joints"):
         j_rows = [{
             **j,
@@ -1699,6 +1702,9 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
                 ("max_hoop_pitch_mm", "Max pitch (mm)"),
                 ("naive_2d_min_clearance_mm", "2D overlay min clear (mm)"),
                 ("registered_3d_min_clearance_mm", "3D registered min clear (mm)"),
+                ("registered_3d_governing_pair", "Governing pair and clearance (mm)"),
+                ("checked_pairs", "Pairs checked"), ("expected_pairs", "All pairs"),
+                ("registered_3d_clash_count", "Clashing pairs"),
                 ("selection_role", "Role"), ("approval", "Project approval"),
             ), j_rows),
         ])

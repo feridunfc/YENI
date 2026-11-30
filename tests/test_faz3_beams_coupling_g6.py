@@ -380,11 +380,27 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
             is_roof=False,
             include_hoops=True,
         )
-        self.assertTrue(clear_res["collision_free"])
-        self.assertEqual(clear_res["clash_pair_count"], 0)
-        self.assertGreaterEqual(clear_res["min_nonbearing_clearance_mm"], 2.0 - 1e-6)
+        self.assertFalse(clear_res["collision_free"])
+        self.assertLess(clear_res["min_nonbearing_clearance_mm"], 0)
+        self.assertEqual(clear_res["expected_pairs"], clear_res["checked_pairs"] + len(clear_res["exempt_pairs"]))
         pitches = [b - a for a, b in zip(HOOP_Z_OFFSETS_MM, HOOP_Z_OFFSETS_MM[1:])]
         self.assertLessEqual(max(pitches), 90.0)
+
+    def test_bar_pair_identity_tangency_continuation_and_orthogonal_geometry(self):
+        for gap, expected in ((5,-15),(20,0),(30,10)):
+            result = check_joint_3d_congestion((), [("A",False,(0,100),[(0,0,20),(0,gap,20)])],
+                                               is_roof=False,include_hoops=False)
+            self.assertEqual(result["checked_pairs"],1)
+            self.assertAlmostEqual(result["min_nonbearing_clearance_mm"],expected)
+            self.assertEqual(result["collision_free"],expected >= 0)
+        pair = [("A",False,(-100,0),[(0,0,20)]),("B",False,(0,100),[(0,0,20)])]
+        through = {"BEAM_A_0":"JOINT6/THROUGH1","BEAM_B_0":"JOINT6/THROUGH1"}
+        for ids, count in ((None,1),(through,0)):
+            out=check_joint_3d_congestion((),pair,is_roof=False,include_hoops=False,continuations=ids)
+            self.assertEqual(out["clash_pair_count"],count)
+        pair[1]=("B",True,(0,100),[(0,0,20)])
+        out=check_joint_3d_congestion((),pair,is_roof=False,include_hoops=False,continuations=through)
+        self.assertEqual(out["min_nonbearing_clearance_mm"],-20)
 
     def test_stirrup_station_selects_physical_zone_and_preserves_signed_witness(self):
         for station, zone in ((1.39999,"I"),(1.4,"I"),(1.40001,"SPAN"),(1.5,"SPAN"),

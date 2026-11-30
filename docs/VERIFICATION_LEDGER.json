@@ -17092,6 +17092,38 @@
       "limits": "The span probe applies shear at an actual fixture cut. The historical probe moved object stations without moving the corresponding element cuts. A full new building run is pending.",
       "next": "G6-A3",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-G6-A3-WORKER-20261130",
+      "observed_at": "2026-11-30T17:09:35.175258+00:00",
+      "tested_base": "c8707ace7860cb876cc1d235b618bf299604c6dc",
+      "tested_working_files_sha256": {
+        "src/tbdy_next/engineering/c29_joint_detail.py": "11a8e37c8108b51c0e36bae94f481b82389c96dc9c11f772ecee86d54fdea8dd",
+        "src/tbdy_next/engineering/g6_contract.py": "11fd16672c3281594374b0087c16973e9da4ebbc2b1fec7f429c71b5dff2dff2",
+        "src/tbdy_next/reporting.py": "c25dab63a00e8d687f797aba227d73dabe3e2e05caad03cecc58d044b0645ec1",
+        "tests/test_faz3_beams_coupling_g6.py": "7b96826e43ff6430ae918e18cb030dce5b4381525c0456836f25ad1ff16940c0"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_OFFLINE",
+      "scope": "The parallel 20 mm bars at 5 mm spacing give -15 mm. The registered candidate has 64, 65 and 64 interfering pairs at joints 40, 6 and 25. Independent axis interval distances reproduce critical clearances of -24.5, -23.0 and -22.0 mm. Each counted exemption identifies a selected through-bar, hoop bend or tangent hoop bearing. The 12 near ends remain open and the 12 far ends retain their separate anchorage checks.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/a3-probe.json": "bd3cd9d45e6b51dee257fdfcf1bde6856c7e4ba91d6199783a3c2620eb7e013f",
+        ".receipts/g6-worker-20261130/a3-tests.log": "d58e7fd165dff5818e2a8f69f524977ffc00eaf800dc09df6763c8ad98e28fe3",
+        ".receipts/g6-worker-20261130/a3-owners.json": "f2cf08715e982081a16650eade62241c4e02490e0e5aca39664cf403017b6129",
+        ".receipts/g6-worker-20261130/a3-owners.html": "ad861eddc97a47d374a00fdb6851c8232e4b93509bdad6bd9c783dd076d0337a",
+        ".receipts/g6-worker-20261130/a3-independent.json": "7eae549778127bfa341158157e8aa41830fe6d38ca3dc5c2505e2b988ef48f37",
+        ".receipts/g6-worker-20261130/inspect_owners.py": "f174e9feb8812778fea4478bb8296f7112aca4ac0327de7a5f88dbfd4a3fb511"
+      },
+      "commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p test_faz3_beams_coupling_g6.py",
+        "python -X utf8 -B docs/supervisor/audit_20261130/reproduce_faz3.py .",
+        "python -X utf8 -B .receipts/g6-worker-20261130/inspect_owners.py a3",
+        "_critical_joint_clearances on the stored a3-owners.json"
+      ],
+      "tests": 7,
+      "limits": "Interferences apply to the modeled straight segments and selected candidate. Additional bars have no documented splice identity. Project approval is pending.",
+      "next": "G6-A4",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17116,7 +17148,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T17:06:51.398703+00:00",
+  "updated_at_utc": "2026-11-30T17:09:35.175258+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

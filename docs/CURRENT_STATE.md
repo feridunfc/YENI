@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · G6-A3
+
+The parallel 20 mm bars at 5 mm spacing give -15 mm. The registered candidate has 64, 65 and 64 interfering pairs at joints 40, 6 and 25. Independent axis interval distances reproduce critical clearances of -24.5, -23.0 and -22.0 mm. Each counted exemption identifies a selected through-bar, hoop bend or tangent hoop bearing. The 12 near ends remain open and the 12 far ends retain their separate anchorage checks. See [EV-G6-A3-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A4. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · G6-A2
 
 At beam 767, a signed 490 kN shear at 1.50 m gives a stirrup ratio of 0.5044714343 at 90 mm pitch and 1.1210476317 at 200 mm. The same end ties remain selected. Both end transitions and unequal steel areas passed the station controls. Signed failures and spectral component-bound reviews have distinct outcomes. The original archive still has 180 beams within the tested ULS limits. See [EV-G6-A2-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A3. Supervisor disposition is pending. Engineering release remains NOT_READY.

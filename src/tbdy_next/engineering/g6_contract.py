@@ -65,39 +65,29 @@ def _independent_beam_mr_knm(
     return moment / 1e6, abs(force - target_n)
 
 
-def _independent_seg_dist(
-    a1: tuple[float, float, float],
-    a2: tuple[float, float, float],
-    b1: tuple[float, float, float],
-    b2: tuple[float, float, float],
-) -> float:
-    ux, uy, uz = a2[0] - a1[0], a2[1] - a1[1], a2[2] - a1[2]
-    vx, vy, vz = b2[0] - b1[0], b2[1] - b1[1], b2[2] - b1[2]
-    wx, wy, wz = a1[0] - b1[0], a1[1] - b1[1], a1[2] - b1[2]
-    aa = ux * ux + uy * uy + uz * uz
-    bb = ux * vx + uy * vy + uz * vz
-    cc = vx * vx + vy * vy + vz * vz
-    dd = ux * wx + uy * wy + uz * wz
-    ee = vx * wx + vy * wy + vz * wz
-    det = aa * cc - bb * bb
-    sd, td = det, det
-    if det < 1e-12:
-        sn, sd, tn, td = 0.0, 1.0, ee, cc
-    else:
-        sn, tn = bb * ee - cc * dd, aa * ee - bb * dd
-        if sn < 0.0:
-            sn, tn, td = 0.0, ee, cc
-        elif sn > sd:
-            sn, tn, td = sd, ee + bb, cc
-    if tn < 0.0:
-        tn = 0.0
-        sn, sd = (0.0, 1.0) if -dd < 0.0 else ((sd, sd) if -dd > aa else (-dd, aa))
-    elif tn > td:
-        tn = td
-        sn, sd = (0.0, 1.0) if (-dd + bb) < 0.0 else ((sd, sd) if (-dd + bb) > aa else (-dd + bb, aa))
-    sc = 0.0 if abs(sn) < 1e-12 else sn / sd
-    tc = 0.0 if abs(tn) < 1e-12 else tn / td
-    return sqrt((wx + sc * ux - tc * vx) ** 2 + (wy + sc * uy - tc * vy) ** 2 + (wz + sc * uz - tc * vz) ** 2)
+
+
+def _critical_joint_clearances(c29):
+    """Independent interval distance for the axis-aligned as-drawn solids in the C29 candidate."""
+    checks = {}
+    for joint in c29.get("joints", ()):
+        a, b = joint["critical_segments"]
+        for bar in (a,b):
+            require(sum(x != y for x,y in zip(bar["start_mm"],bar["end_mm"])) == 1, "G6_NON_AXIAL_SEGMENT")
+        gaps = []
+        for i in range(3):
+            x0,x1 = sorted((a["start_mm"][i],a["end_mm"][i]))
+            y0,y1 = sorted((b["start_mm"][i],b["end_mm"][i]))
+            gaps.append(max(0.0, x0-y1, y0-x1))
+        clear = sqrt(sum(g*g for g in gaps)) - a["radius_mm"] - b["radius_mm"]
+        n = joint["registered_3d_segment_count"]
+        require(joint["expected_pairs"] == n*(n-1)//2 == joint["checked_pairs"] + len(joint["exempt_pairs"])
+                and joint["registered_3d_governing_pair"][:2] == [a["id"], b["id"]]
+                and isclose(clear, joint["registered_3d_min_clearance_mm"], abs_tol=1e-7),
+                "G6_C29_PAIR_OR_DISTANCE_MISMATCH:" + joint["joint_id"])
+        checks[joint["joint_id"]] = {"pair": [a["id"],b["id"]], "clearance_mm": clear,
+                                     "clash_pairs": joint["registered_3d_clash_count"]}
+    return checks
 
 
 def _audit_gap_011(
@@ -224,9 +214,6 @@ def _audit_gap_011(
         and "ALGORITHM_SELECTED_CANDIDATE" in report_html,
         "G6_C29_DETAIL_OR_REPORT_ROLE_MISSING",
     )
-    # Independent 3D clearance spot-check on orthogonal X/Y registered beam layers + hoop window
-    d_xy = _independent_seg_dist((-500.0, -213.75, -60.0), (0.0, -213.75, -60.0), (-213.75, -500.0, -89.0), (-213.75, 0.0, -89.0))
-    require(d_xy - (12.5 + 12.5) >= 4.0 - 1e-6, "G6_INDEPENDENT_ORTHOGONAL_LAYER_CLEARANCE")
 
     return {
         "conditional_columns_verified": len(conditional_ids),
@@ -413,6 +400,10 @@ def g6_contract(
                 "G6_ACCEPTED_G5_PARENT_REQUIRED",
             )
             if gap == "GAP-011":
+                checks = _critical_joint_clearances(building["c29_joint_detail"])
+                packet["evidence"]["c29_critical_pairs"] = checks
+                require(set(checks) == {"40", "6", "25"}, "G6_C29_JOINT_CRITICAL_PAIRS_MISSING")
+                require(all(q["clash_pairs"] == 0 for q in checks.values()), "G6_C29_PHYSICAL_BAR_CLASH")
                 packet["evidence"]["reinforcement_detailing"] = _audit_gap_011(source, stages, building, report_html)
             else:
                 packet["evidence"]["beam_capacity_and_topology"] = _audit_gap_012(source, stages, building)

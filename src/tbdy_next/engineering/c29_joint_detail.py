@@ -1,7 +1,7 @@
 """Complete 3D constructible reinforcement & joint takeoff for the 3-storey C29 stack (GAP-011 / GAP-012)."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import math
 from typing import Any, Mapping
 
@@ -115,13 +115,14 @@ def check_joint_3d_congestion(
     *,
     is_roof: bool,
     include_hoops: bool = True,
+    continuations: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compute exact 3D minimum surface-to-surface clearance over all column, beam, hoop, and crosstie segments."""
     z_c = -350.0
     z_col_top = -40.0 if is_roof else 100.0
     segs: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] = []
     for idx, cb in enumerate(col_bars):
-        segs.append((f"COL_{idx}", (cb.x2, cb.x3, -750.0), (cb.x2, cb.x3, z_col_top), 8.0))
+        segs.append((f"COL_{idx}", (cb.x2, cb.x3, -750.0), (cb.x2, cb.x3, z_col_top), math.sqrt(cb.area/math.pi)))
     for bid, is_y, span_range, placed in beam_entries:
         for b_idx, (zr, lat, d_mm) in enumerate(placed):
             z_abs = z_c + zr
@@ -142,35 +143,51 @@ def check_joint_3d_congestion(
                 segs.append((f"CT_X_{hz}_{ct_pos}", (-355.0, ct_pos, z_abs), (355.0, ct_pos, z_abs), 5.0))
                 segs.append((f"CT_Y_{hz}_{ct_pos}", (ct_pos, -355.0, ct_y_z), (ct_pos, 355.0, ct_y_z), 5.0))
 
-    min_clear = 1e9
+    min_clear = math.inf
     governing = None
+    witness = None
+    exemptions = []
+    physical_ids = continuations or {}
     clash_count = 0
     for i in range(len(segs)):
         r1, p1, p2, rad1 = segs[i]
         for j in range(i + 1, len(segs)):
             r2, q1, q2, rad2 = segs[j]
-            if r1.startswith("HOOP_") and r2.startswith("HOOP_") and r1.split("_")[-1] == r2.split("_")[-1]:
-                continue
-            if (r1.startswith("HOOP_") and r2.startswith("CT_")) or (r2.startswith("HOOP_") and r1.startswith("CT_")):
-                continue
-            if (r1.startswith("COL_") and r2.startswith("HOOP_")) or (r2.startswith("COL_") and r1.startswith("HOOP_")):
-                if segment_distance_3d(p1, p2, q1, q2) - (rad1 + rad2) >= -1e-6:
-                    continue
-            if r1.startswith("BEAM_") and r2.startswith("BEAM_"):
-                if p1[1:] == q1[1:] or (p1[0] == q1[0] and p1[2] == q1[2]):
-                    continue
             clear = segment_distance_3d(p1, p2, q1, q2) - (rad1 + rad2)
+            shared = {p1, p2}.intersection((q1, q2))
+            reason = None
+            if (r1.startswith("HOOP_") and r2.startswith("HOOP_") and shared
+                    and r1.rsplit("_",1)[1] == r2.rsplit("_",1)[1]):
+                reason = "ADJACENT_LEGS_OF_SAME_CLOSED_HOOP"
+            elif r1.startswith("COL_") and r2.startswith("HOOP_") and abs(clear) <= 1e-6:
+                reason = "TANGENT_COLUMN_BAR_TO_ENCLOSING_HOOP"
+            elif (physical_ids.get(r1) and physical_ids.get(r1) == physical_ids.get(r2)
+                  and len(shared) == 1 and rad1 == rad2):
+                node = next(iter(shared))
+                left = p1 if p2 == node else p2
+                right = q1 if q2 == node else q2
+                if math.isclose(math.dist(left, right), math.dist(left, node)+math.dist(node, right),
+                                rel_tol=0, abs_tol=1e-9):
+                    reason = "SAME_SELECTED_THROUGH_BAR:" + physical_ids[r1]
+            if reason:
+                exemptions.append([r1, r2, reason])
+                continue
             if clear < -1e-6:
                 clash_count += 1
             if clear < min_clear:
                 min_clear = clear
                 governing = [r1, r2, round(clear, 4)]
+                witness = [{"id": name, "start_mm": start, "end_mm": end, "radius_mm": radius}
+                           for name,start,end,radius in (segs[i], segs[j])]
+    total_pairs = len(segs)*(len(segs)-1)//2
     return {
         "segment_count": len(segs),
+        "expected_pairs": total_pairs, "checked_pairs": total_pairs-len(exemptions),
+        "exempt_pairs": exemptions, "critical_segments": witness,
         "clash_pair_count": clash_count,
-        "min_nonbearing_clearance_mm": min_clear,
+        "min_nonbearing_clearance_mm": min_clear if governing else None,
         "governing_pair": governing,
-        "collision_free": clash_count == 0 and min_clear > 0.0,
+        "collision_free": bool(total_pairs) and clash_count == 0,
     }
 
 
@@ -216,6 +233,10 @@ def evaluate_c29_joint_detail(
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
 
     col_bars, _, col_clear_mm = perimeter(800.0, 800.0, 40.0, 10.0, 16.0, n2=9, n3=9)
+    def open_detail(reason):
+        return {"schema": SCHEMA, "status": "C29_GEOMETRY_OR_CAGE_UNBOUND", "reason": reason,
+                "columns": [], "joints": [], "connected_beams": [], "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
+                "original_project_approval": "NOT_GRANTED"}
     face_coords = sorted({round(b.x2, 3) for b in col_bars})
     engaged_indices = [0, 2, 4, 6, 8]
     restrained_spacing_mm = max(
@@ -235,6 +256,13 @@ def evaluate_c29_joint_detail(
         sel = r10_cols[cid]["engineer_column_selection"]["selected"]
         tr = sel["selected_transverse"]
         conf = conf_cols[cid]
+        expected_joints = {"225": ["934","40"], "142": ["40","6"], "64": ["6","25"]}
+        if (r10_cols[cid]["engineer_column_selection"]["section_sides_mm"] != [800,800]
+                or (sel["diameter_mm"], sel["bar_count"], sel["num_bars_2_dir"], sel["num_bars_3_dir"]) != (16,32,9,9)
+                or (tr["tie_diameter_mm"], tr["legs_v2"], tr["legs_v3"]) != (10,5,5)
+                or not math.isclose(sel["minimum_clear_spacing_mm"], col_clear_mm)
+                or conf.get("face_joints") != expected_joints[cid]):
+            return open_detail("COLUMN_CAGE_OR_STACK_IDENTITY:" + cid)
         c29_members.append({
             "member_id": cid,
             "story": story,
@@ -285,12 +313,35 @@ def evaluate_c29_joint_detail(
     for jid, story, z_m, col_id, x_w, x_e, y_s, y_n, is_roof in joint_specs:
         naive_entries = []
         reg_entries = []
+        through_bars = {}
+        incident = {r["UniqueName"] for r in (geom_tables["BEAM_CONNECTIVITY"].get("rows") or [])
+                    if jid in (r["UniquePtI"],r["UniquePtJ"])}
+        if incident != {p[0] for p in (x_w,x_e,y_s,y_n)} or jid not in points or abs(points[jid][2]-z_m) > 1e-6:
+            return open_detail("JOINT_INCIDENCE_OR_ELEVATION:" + jid)
         for (w_id, w_side), (e_id, e_side), is_y in ((x_w, x_e, False), (y_s, y_n, True)):
             for bid, bside, span_r in ((w_id, w_side, (-500.0, 0.0)), (e_id, e_side, (0.0, 500.0))):
                 b = beam_map[bid]
+                far = points[b["point_" + ("j" if bside == "I" else "i")]]
+                delta = [v-u for u,v in zip(points[jid],far)]
+                if (b["point_"+bside.lower()] != jid or not b.get("horizontal_local2_up")
+                        or b["height_mm"] != 700 or b["width_mm"] not in (400,600)
+                        or abs(delta[2])+abs(delta[0 if is_y else 1]) > 1e-6
+                        or delta[1 if is_y else 0] * (-1 if bid == w_id else 1) < 0.5):
+                    return open_detail("BEAM_AXIS_OR_SECTION:" + bid)
                 sel = b["ends"][bside]["engineer_selection"]
+                if any(sel[f"{face}_continuous"]["count"] != 2 for face in ("top","bottom")):
+                    return open_detail("UNSUPPORTED_CONTINUOUS_BAR_LAYOUT:" + bid)
                 naive_bars = [(float(bar["x2_mm"]), float(bar["x3_mm"]), int(bar["diameter_mm"])) for bar in sel["bars"]]
                 reg_bars = assign_registered_joint_bars(sel, float(b["width_mm"]), is_y_beam=is_y, y_outer_layer=True)
+                if Counter((z>0,d) for z,_,d in reg_bars) != Counter((z>0,d) for z,_,d in naive_bars):
+                    return open_detail("REGISTERED_BAR_COUNT_OR_DIAMETER:" + bid)
+                # The two selected continuous bars per face are the outermost registered lanes.
+                # Additional bars have independent identities until a splice or termination is detailed.
+                for top in (True, False):
+                    indices = [i for i,(z,_,_) in enumerate(reg_bars) if (z>0)==top][:2]
+                    for i in indices:
+                        z, lane, dia = reg_bars[i]
+                        through_bars[f"BEAM_{bid}_{i}"] = f"{jid}/{'Y' if is_y else 'X'}/{z}/{lane}/{dia}"
                 naive_entries.append((bid, is_y, span_r, naive_bars))
                 reg_entries.append((bid, is_y, span_r, reg_bars))
 
@@ -364,7 +415,11 @@ def evaluate_c29_joint_detail(
                 })
 
         naive_check = check_joint_3d_congestion(col_bars, naive_entries, is_roof=is_roof, include_hoops=False)
-        reg_check = check_joint_3d_congestion(col_bars, reg_entries, is_roof=is_roof, include_hoops=True)
+        reg_check = check_joint_3d_congestion(col_bars, reg_entries, is_roof=is_roof, include_hoops=True,
+                                              continuations=through_bars)
+        for takeoff in beam_takeoffs:
+            if takeoff["c29_joint_id"] == jid:
+                takeoff["c29_pass_through_or_hook_ok"] = reg_check["collision_free"]
 
         # Match R13 joint panel utilization on the column's J end
         j_end = next(e for e in r10_cols[col_id]["member_joint_ends"] if e["end"] == "J")
@@ -389,6 +444,9 @@ def evaluate_c29_joint_detail(
             "registered_3d_clash_count": reg_check["clash_pair_count"],
             "registered_3d_min_clearance_mm": reg_check["min_nonbearing_clearance_mm"],
             "registered_3d_governing_pair": reg_check["governing_pair"],
+            "critical_segments": reg_check["critical_segments"],
+            "expected_pairs": reg_check["expected_pairs"], "checked_pairs": reg_check["checked_pairs"],
+            "exempt_pairs": reg_check["exempt_pairs"],
             "registered_3d_collision_free": reg_check["collision_free"],
             "panel_shear_utilizations": panel_utils,
         })
@@ -424,6 +482,8 @@ def evaluate_c29_joint_detail(
         "joints": joint_records,
         "connected_beams": beam_takeoffs,
         "distinct_connected_beam_count": len(beam_takeoffs),
-        "verified_beam_ends": 2 * len(beam_takeoffs),
+        "inspected_beam_ends": 2 * len(beam_takeoffs),
+        "verified_beam_ends": sum(int(b["c29_pass_through_or_hook_ok"]) + int(b["far_end_anchorage_ok"])
+                                  for b in beam_takeoffs),
         "status": "C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE" if all_passed else "C29_3D_DETAIL_OPEN",
     }

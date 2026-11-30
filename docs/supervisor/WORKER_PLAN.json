@@ -4,9 +4,9 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "G6-A3",
+  "active_task": "G6-A4",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-G6-A2-WORKER-20261130",
+  "evidence_id": "EV-G6-A3-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
@@ -48,7 +48,7 @@
     },
     {
       "id": "G6-A3",
-      "status": "NEXT",
+      "status": "VERIFIED_OFFLINE",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-011",
@@ -61,11 +61,12 @@
       "assignment": "Evaluate distinct physical bars even when endpoint coordinates coincide in one or two axes. Exempt a continuation or intended contact only with its physical identity and reason. Audit the pair population and actual geometry/cage applicability.",
       "acceptance": [
         "Two parallel Ø20 bars separated by 5 mm return −15 mm clearance and a clash. Add tangent, separated, true continuation and orthogonal cases. Recalculate the critical pair at joints 40, 6 and 25 with an independent distance check."
-      ]
+      ],
+      "worker_evidence": "EV-G6-A3-WORKER-20261130"
     },
     {
       "id": "G6-A4",
-      "status": "QUEUED",
+      "status": "NEXT",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-012"
