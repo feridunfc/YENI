@@ -100,7 +100,8 @@
         "180 beams, 360 ends, three C29 joints, four coupling-role beams. Include actual consumed rows vs archived 93,841, changed ratios, governing case/cut, direction, new failure/hold and reason. Preserve four known column failures and report all 10 special anchorages.",
         "Run the full offline suite and isolated-wheel replay. Verify HTML/JSON and CLI/HTTP projections. Attach new private evidence hashes and request the scoped supervisor disposition."
       ],
-      "worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
+      "worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
+      "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
     },
     {
       "id": "OPENING",

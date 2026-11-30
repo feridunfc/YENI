@@ -36,3 +36,25 @@ The 12 incident C29 beam ends are held for the proposed detail. Their 12 remote 
 The offline suite passed 1,833 Python tests with one platform skip and 12 JavaScript suites. The isolated wheel suite passed 539 tests. In the wheel run without the optional numerical libraries, basement modal period coverage fell from two directions to zero. The identical wheel with NumPy 2.2.6 and SciPy 1.15.3 reproduced the full result SHA-256 in `RUN-dae9a7ff0d904397b824c2a504ea1cdb`. Removing the verified per-run receipt identities and timestamps gave byte-identical printable reports. The CLI projections matched after binding the outer snapshot identities to the same result. The archived HTTP JSON and printable HTML passed G5 replay without recalculation. Both G5 and G6 seals reopened with byte-identical verification records.
 
 The G5 verification retained the accepted GAP-014 and GAP-017 scopes. The repaired G6 contract requests a supervisor decision on the four software repairs and their limited beam ULS evidence. For GAP-011, the proposed C29 cage fails physical clearance. For GAP-012, the C29 incident-end check withholds qualification. The worker recommends retaining **PARTIAL / CHANGES_REQUIRED** for both gaps until revised detailing is independently verified. Engineering release remains **NOT_READY**.
+
+## Reopen the same gates from a later Windows checkout
+
+The archived HTTP replay compares the bytes of 213 Python files and nine configuration files with the sealed method fingerprint. The C104 work branch changes two calculation and reporting files. Its archived G5 HTTP request returns 422 with `REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS`. The G6 producer also had both LF and CRLF files, including two with mixed endings. A clean Git export can have the same Git tree while producing a different byte fingerprint.
+
+The recovery script reads the published G6 calculation commit `e17c33a400a944063af144e1e1e4604cebd9b5e6`, reconstructs its recorded file endings in a new directory and checks the result with the existing method owner. Run these commands from the repository root with the project's Windows CPython 3.12.10 environment and the private receipt directory available.
+
+```powershell
+$producer = Join-Path $PWD '.receipts/g6-recovered-producer'
+$run = '.receipts/RUN-874ab1d306634dde81a11c3ae1434341'
+.\.venv\Scripts\python.exe -B docs/supervisor/audit_20261130/recover_g6_runtime.py $producer
+$previousPythonPath = $env:PYTHONPATH
+try {
+    $env:PYTHONPATH = Join-Path $producer 'src'
+    .\.venv\Scripts\python.exe -B tools/verify_g5_contract.py $run
+    .\.venv\Scripts\python.exe -B tools/verify_g6_contract.py $run
+} finally {
+    $env:PYTHONPATH = $previousPythonPath
+}
+```
+
+The expected G5 exit code is 0. G6 returns 1 and prints the two C29 holds. Both printed records can be compared directly with the preserved seal.

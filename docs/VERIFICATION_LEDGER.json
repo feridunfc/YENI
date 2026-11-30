@@ -35,17 +35,18 @@
     "scope": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
     "verification": [
       "EV-G6-REPLAY-WORKER-20261130",
-      "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
+      "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+      "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "652c9f4ada4e9be287bbf4474d79349eb8f6a093",
-    "git_tree_sha": "8050ad296e4c8342f7bacadbb1ab200a54695dd1",
+    "commit_sha": "2cf342d93a772d40c43e137349588cdf47108a2c",
+    "git_tree_sha": "47b0e92587e81b2f018ba6e50d07c71bf672339a",
     "observed_on": "2026-11-30",
-    "scope": "Verified integration ref immediately before this evidence-only and audit-tool update. The building calculation producer is recorded separately."
+    "scope": "Observed immediately before sharing the G6 recovery script. The sealed building calculation producer is recorded separately."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -17410,6 +17411,61 @@
       "limits": "The native solver log establishes horizontal execution only. The C104 refinement implementation stays on its local work branch pending the real paired data and the independent sealed replay. The production building panel figures belong to the original mesh. No new structural acceptance or release.",
       "next": "OPENING",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+      "observed_at": "2026-11-30T19:13:31.288063+00:00",
+      "tested_base": "13cf1c1739fbb1276559b2ccae10b8dc8691baeb",
+      "tested_working_files_sha256": {
+        "docs/supervisor/audit_20261130/recover_g6_runtime.py": "abe64a62609f4f2376e54de6a59eec36602e3517d2167e477063371b953676c6"
+      },
+      "environment": "Windows, CPython 3.12.10, restored producer imported directly from a fresh public Git archive",
+      "scope": "Both read-only gates on the original source and repaired whole-building run reproduced their prior verification records. The C104 candidate returned the expected HTTP 422 for the changed calculation method.",
+      "source_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "producer": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+      "runtime": {
+        "configuration_file_count": 9,
+        "configuration_sha256": "244536913d755dc77f372bd72f7a3f1f8ceb6d2f77837e3d73a98ab6d2c946a1",
+        "file_count": 213,
+        "package_sha256": "e41905cad630569afe198c0efee33d172e9ec590c716ecb74c885fab79ee27b7",
+        "python_implementation": "CPython",
+        "python_version": "3.12.10"
+      },
+      "outcomes": {
+        "g5": {
+          "exit": 0,
+          "verification_sha256": "5f8d7a766fcaf38cae4aaa075b1752e3dab23efe7f7a36ca618ae42a94ce504e",
+          "same_printed_bytes": true
+        },
+        "g6": {
+          "exit": 1,
+          "verification_sha256": "0e707cec7f78fb93b980feaebb102651235b6d4311bd3aedd1ba31183c220c2f",
+          "same_printed_bytes": true
+        }
+      },
+      "restoration_controls": {
+        "producer": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+        "identical_extracted_files": 244,
+        "existing_output_preserved": true,
+        "wrong_fingerprint_rejected": true,
+        "expected_byte_manifest_sha256": "c887fd847b5750b45c0acaa87d61b0fe88eb79d98acc8563c38dad137d1e8815",
+        "files_matching_independent_worktree_reconstruction": 244
+      },
+      "commands": [
+        "python -B docs/supervisor/audit_20261130/recover_g6_runtime.py <new-private-directory>",
+        "Set PYTHONPATH to <new-private-directory>/src. Run python -B tools/verify_g5_contract.py <run> followed by python -B tools/verify_g6_contract.py <run>."
+      ],
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/public-runtime-recovery-controls.json": "a34daed80a004794b2bb698b12d3865de7a591166c29f2357b7be707ac4f8707",
+        ".receipts/g6-worker-20261130/producer-reopen-method.json": "fdf8b08ec6e5759332ec9f2206d22f5aa0b820871890e0b2386c45cf4401852d",
+        ".receipts/g6-worker-20261130/g5-public-producer.json": "92acaf0bf6c10ad15363454b5a13b9cd6e9ad8a6d2e5f7c4357ece979ab064e2",
+        ".receipts/g6-worker-20261130/g5-final-reopen.log": "fda6fff9dfbe9d4ac9c94c9e98925b149e0987536b36793f435472e8feec74c4",
+        ".receipts/g6-worker-20261130/g6-public-producer.json": "17802bfdb0153baf7dee2104435fbf02bdb06c2dc1b4182c05a3e5f536f994cb",
+        ".receipts/g6-worker-20261130/g6-final-reopen.log": "a17ed34c9966e9e8172d2f58d222c8a9ec0248f858bccb7922e4c805ad5a3ff8"
+      },
+      "limits": "Same-source engineering decisions and supervisor scope are preserved. OPENING remains the active worker task.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17434,7 +17490,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T19:04:50.607082+00:00",
+  "updated_at_utc": "2026-11-30T19:13:31.288063+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
@@ -18538,7 +18594,7 @@
     "base_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
     "work_branch": "work/c104-opening-audit",
     "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
-    "published_baseline_before_this_checkpoint": "652c9f4ada4e9be287bbf4474d79349eb8f6a093",
+    "published_baseline_before_this_checkpoint": "2cf342d93a772d40c43e137349588cdf47108a2c",
     "next_action": "Resume the marked horizontal readback in the interactive ETABS session, run the vertical private refinement once and replay both against D. Follow the active worker queue."
   },
   "supervisor_audit_checkpoint": {
