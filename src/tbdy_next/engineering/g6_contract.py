@@ -266,6 +266,17 @@ def _audit_gap_012(
     require(len(beams) == indep["beam_count"] == coup["expected_beam_population"] == 180, "G6_BEAM_CENSUS_MISMATCH")
     _require_beam_coverage(indep, len(beams))
     require(indep["e2k_modifiers_and_releases"]["verified"] is True, "G6_E2K_BEAM_RELEASES_OR_MODIFIERS")
+    selections = {b["member_id"]: b for b in beams}
+    for row in indep["beams"]:
+        witness = row["governing_stirrup"]
+        beam = selections[row["member_id"]]
+        ties = beam["engineer_stirrups"]
+        distance = 1000*witness["object_station_m"] - beam["end_offsets_mm"]["I"]
+        confined = min(distance, beam["clear_span_mm"]-distance) <= ties["confinement"]["zone_length_mm"] + 1e-8
+        expected_tie = ties["confinement" if confined else "span"]
+        require((witness["zone"] != "SPAN") == confined and witness["asw_mm2"] == expected_tie["asw_mm2"]
+                and witness["pitch_mm"] == expected_tie["spacing_mm"]
+                and witness["ratio"] == row["concurrent_stirrup_shear_torsion_ratio"], "G6_BEAM_STIRRUP_ZONE_MISMATCH")
 
     # 1. Independently integrate all 540 stations (180 x {I, J, SPAN} = 1,080 signed N=0 capacities)
     fcd = 35.0 / 1.5

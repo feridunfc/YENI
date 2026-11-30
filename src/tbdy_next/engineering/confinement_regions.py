@@ -44,6 +44,15 @@ def _hook(diameter):
             "minimum_ribbed_tail_mm": max(6 * diameter, 80)}
 
 
+def beam_tie_zone(station_from_i_face_mm, clear_length_mm, end_length_mm):
+    """The transition tie belongs to the confined zone on either face."""
+    if station_from_i_face_mm <= end_length_mm + 1e-8:
+        return "I"
+    if clear_length_mm - station_from_i_face_mm <= end_length_mm + 1e-8:
+        return "J"
+    return "SPAN"
+
+
 def column_confinement(uid, member, clear):
     length = proven_clear_length_m(clear, uid)
     if not length:

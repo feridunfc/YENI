@@ -17060,6 +17060,38 @@
       "limits": "Read-only original input and archived R10 stages for the owner check. The fixture now carries complete native identity and independent station/mesh tables. The old observations remain bound to their original revision.",
       "next": "G6-A2",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-G6-A2-WORKER-20261130",
+      "observed_at": "2026-11-30T17:06:51.398703+00:00",
+      "tested_base": "81fc5427d8b31982661cf49903944d14f9d4dc16",
+      "tested_working_files_sha256": {
+        "docs/supervisor/audit_20261130/reproduce_faz3.py": "cf9311ee379d666dab35f946f6b30245e685af4db4b15bac21c11b0df7fbc910",
+        "src/tbdy_next/engineering/beam_independent_design.py": "1815287e2a504fd87067ead5d4aed8e7c5a46299785edfb611b32a5eb5e6cfdc",
+        "src/tbdy_next/engineering/confinement_regions.py": "44bcbf3eeb0fead0622fd807114e44b285ab1b754b127003fd7e31834a1f2d56",
+        "src/tbdy_next/engineering/g6_contract.py": "5e3e2bdb14f91e41cebfedd7abe5fec2eb3f090a5ac2c4933927ad9a88e77140",
+        "src/tbdy_next/reporting.py": "2b670f9253ed513e44f491bc01f79c12506d7dcc1c8df86a3aaa0a715bd7925c",
+        "tests/test_faz3_beams_coupling_g6.py": "8f219a4b89d9137704860cb983e39ff71e49170ea739ffb941fb05bcce9c66a2"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_OFFLINE",
+      "scope": "At beam 767, a signed 490 kN shear at 1.50 m gives a stirrup ratio of 0.5044714343 at 90 mm pitch and 1.1210476317 at 200 mm. The same end ties remain selected. Both end transitions and unequal steel areas passed the station controls. Signed failures and spectral component-bound reviews have distinct outcomes. The original archive still has 180 beams within the tested ULS limits.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/a2-probe.json": "20c9ba50c18f30bf7665825fc26092f2649dbd1df8800802bdc619b15358da3e",
+        ".receipts/g6-worker-20261130/a2-tests.log": "4ce78ffc499c3bda2e312ef0cb0311f4fb8b1015589445184fd6f24ab19aeb2c",
+        ".receipts/g6-worker-20261130/a2-owners.json": "94c59dbfecda8985729595febc5479d2256b9775b0a39a7746089f67a54f9dca",
+        ".receipts/g6-worker-20261130/a2-owners.html": "f7be68378e576763f910312906c55d0aa7c49837cc65279479cd2b15e2584650",
+        ".receipts/g6-worker-20261130/inspect_owners.py": "f174e9feb8812778fea4478bb8296f7112aca4ac0327de7a5f88dbfd4a3fb511"
+      },
+      "commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p test_faz3_beams_coupling_g6.py",
+        "python -X utf8 -B docs/supervisor/audit_20261130/reproduce_faz3.py .",
+        "python -X utf8 -B .receipts/g6-worker-20261130/inspect_owners.py a2"
+      ],
+      "tests": 6,
+      "limits": "The span probe applies shear at an actual fixture cut. The historical probe moved object stations without moving the corresponding element cuts. A full new building run is pending.",
+      "next": "G6-A3",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17084,7 +17116,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T17:04:27.215986+00:00",
+  "updated_at_utc": "2026-11-30T17:06:51.398703+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

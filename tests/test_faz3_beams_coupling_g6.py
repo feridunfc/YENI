@@ -386,6 +386,37 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         pitches = [b - a for a, b in zip(HOOP_Z_OFFSETS_MM, HOOP_Z_OFFSETS_MM[1:])]
         self.assertLessEqual(max(pitches), 90.0)
 
+    def test_stirrup_station_selects_physical_zone_and_preserves_signed_witness(self):
+        for station, zone in ((1.39999,"I"),(1.4,"I"),(1.40001,"SPAN"),(1.5,"SPAN"),
+                              (1.99999,"SPAN"),(2.0,"J"),(2.00001,"J")):
+            for asw, pitch in ((314.159265,90),(314.159265,200),(400,200)):
+                with self.subTest(station=station, pitch=pitch, area=asw):
+                    src, stg = _synthetic_wall_beam_fixture(v2_kn=20.0, t_knm=0.0)
+                    r10 = src["column_axial"]["r10_source"]
+                    row = r10["beam_force_source"]["rowsets"]["767"]
+                    for i, sta in enumerate(row["ObjSta"]):
+                        if sta == 1.5:
+                            row["ObjSta"][i] = row["ElmSta"][i] = station
+                            if row["LoadCase"][i] == "Grav_Ult":
+                                row["V2"][i] = -490.0
+                    for entry in r10["table_reads"][BEAM_DESIGN_SUMMARY]["rows"]:
+                        if entry["UniqueName"] == "767" and entry["Station"] == "1.5":
+                            entry["Station"] = str(station)
+                    stg["beam_r10"]["beams"][0]["engineer_stirrups"]["span"].update(asw_mm2=asw, spacing_mm=pitch)
+                    result = evaluate_beam_independent_design(src, stg)
+                    beam = next(b for b in result["beams"] if b["member_id"] == "767")
+                    w = beam["governing_stirrup"]
+                    area, s = (asw,pitch) if zone == "SPAN" else (314.159265,90)
+                    expected = 490000/(500/1.15*640)/(area/s)
+                    self.assertAlmostEqual(w["ratio"], expected)
+                    self.assertEqual((w["zone"], w["element_station_m"],w["v2_kn"],w["load_case"]),
+                                     (zone,station,-490.0,"Grav_Ult"))
+                    if expected > 1:
+                        self.assertEqual(beam["uls_status"],"EXCEEDANCE_DETECTED")
+                        self.assertIn("EXCEEDANCE_DETECTED", _faz3_beam_and_c29_tables({"beam_independent_design": result}))
+                        with self.assertRaisesRegex(ValueError, "G6_BEAM_ULS_OUTCOME_UNQUALIFIED"):
+                            _require_beam_coverage(result,3)
+
     def test_independent_g6_beam_bisection_matches_section_kernel(self):
         a20 = math.pi * 20.0 * 20.0 / 4.0
         a16 = math.pi * 16.0 * 16.0 / 4.0

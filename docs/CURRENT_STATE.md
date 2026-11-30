@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · G6-A2
+
+At beam 767, a signed 490 kN shear at 1.50 m gives a stirrup ratio of 0.5044714343 at 90 mm pitch and 1.1210476317 at 200 mm. The same end ties remain selected. Both end transitions and unequal steel areas passed the station controls. Signed failures and spectral component-bound reviews have distinct outcomes. The original archive still has 180 beams within the tested ULS limits. See [EV-G6-A2-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A3. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · G6-A1
 
 The three-member control qualifies three beams and consumes 27 assigned vectors. A mixed 28-row import still consumes 27. Unassigned-only, empty/truncated arrays, missing cases, missing cuts and missing selected members withhold qualification through the G6 gate and print projection. On the original archive the independently frozen 4,939 element-side cuts require 93,841 rows across 180 beams and 11 combinations. The direct owner consumed all 93,841. See [EV-G6-A1-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A2. Supervisor disposition is pending. Engineering release remains NOT_READY.

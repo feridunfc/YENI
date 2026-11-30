@@ -1674,6 +1674,16 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
                 for b in indep.get("beams", ()) if b.get("uls_status") not in (None, "ULS_QUALIFIED")]
         if held:
             parts.append(_table((("member_id", "Beam ID"), ("status", "ULS outcome"), ("issues", "Coverage issues")), held))
+        ties = [{**b["governing_stirrup"], "status": b["uls_status"]} for b in indep.get("beams", ())
+                if b.get("governing_stirrup")]
+        if ties:
+            parts.extend(["<details><summary>Governing beam stirrup demands by physical station</summary>",
+                _table((("member_id", "Beam ID"), ("load_case", "Combination"), ("basis", "Demand basis"),
+                        ("element", "Element"), ("object_station_m", "Object station (m)"),
+                        ("element_station_m", "Element station (m)"), ("zone", "Tie zone"),
+                        ("asw_mm2", "Asw (mm²)"), ("pitch_mm", "Pitch (mm)"), ("v2_kn", "V2 (kN)"),
+                        ("v2_step", "V2 step"), ("t_knm", "T (kN·m)"), ("t_step", "T step"),
+                        ("ratio", "Stirrup ratio"), ("status", "ULS outcome")), ties), "</details>"])
     c29 = building.get("c29_joint_detail") or {}
     if c29.get("joints"):
         j_rows = [{

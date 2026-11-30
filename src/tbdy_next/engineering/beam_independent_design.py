@@ -11,6 +11,7 @@ from typing import Any, Mapping
 from ..column_engine.source_bank import native_frame_force_rows
 from .beam_r10_live import BEAM_DESIGN_SUMMARY
 from .column_pmm import _oriented_element_chain, _source_rows, bind_pmm_mesh_source
+from .confinement_regions import beam_tie_zone
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
 from .design_scenario import _digest
 
@@ -266,7 +267,13 @@ def evaluate_beam_independent_design(
         b = stage_members.get(uid, {})
         rows, coverage = _assigned_beam_rows(uid, force, grids.get(uid, {}), steps)
         coverage_by_id[uid] = coverage
-        if (stage_counts[uid] != 1 or not b.get("engineer_stirrups") or not (b.get("engineer_midspan") or {}).get("bars")
+        ties = b.get("engineer_stirrups") or {}
+        def positive(value):
+            return type(value) in (int, float) and math.isfinite(value) and value > 0
+        if (stage_counts[uid] != 1 or not positive((ties.get("confinement") or {}).get("zone_length_mm"))
+                or not all(positive((ties.get(zone) or {}).get(k)) for zone in ("confinement", "span")
+                           for k in ("diameter_mm", "asw_mm2", "spacing_mm"))
+                or not (b.get("engineer_midspan") or {}).get("bars")
                 or not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars")
                            and b.get("point_" + side.lower()) == member.get("UniquePt" + side)
                            and member.get("UniquePt" + side) in points for side in ("I", "J"))):
@@ -362,14 +369,8 @@ def evaluate_beam_independent_design(
         st_mm3 = (min(bw, h) ** 2) * max(bw, h) / 3.0
         tcr_ignore_knm = 0.65 * fctd * st_mm3 / 1e6
         tcr_compat_knm = 1.35 * fctd * st_mm3 / 1e6
-        tie_d = float(b["engineer_stirrups"]["confinement"]["diameter_mm"])
-        b1 = bw - 2.0 * 30.0 - tie_d
-        h1 = h - 2.0 * 30.0 - tie_d
-        ae_mm2 = b1 * h1
-        ue_mm = 2.0 * (b1 + h1)
-        prov_asw_s = float(b["engineer_stirrups"]["confinement"]["asw_mm2"]) / float(
-            b["engineer_stirrups"]["confinement"]["spacing_mm"]
-        )
+        ties = b["engineer_stirrups"]
+        end_length = ties["confinement"]["zone_length_mm"]
 
         layers_by_zone = {
             "I": _group_bar_layers(b["ends"]["I"]["engineer_selection"]["bars"]),
@@ -388,42 +389,51 @@ def evaluate_beam_independent_design(
         beam_web_crush_max = 0.0
         beam_stirrup_comb_max = 0.0
         beam_long_comb_max = 0.0
-        beam_asl_max = 0.0
-
-        for _, sta, elm, local, lc, step, number, p_kn, v2_kn, _, t_knm, _, m3_knm in selected_by_id[uid]:
-            pa, va, ta = abs(float(p_kn)), abs(float(v2_kn)), abs(float(t_knm))
-            beam_p_max = max(beam_p_max, pa)
-            beam_t_max = max(beam_t_max, ta)
-            # TS 500 Eq. 8.23 combined shear + torsion web crushing
-            comb_tau = ((va * 1000.0) / (bw * d_eff) + (ta * 1e6) / st_mm3) / (0.22 * fcd)
-            beam_web_crush_max = max(beam_web_crush_max, comb_tau)
-
-            if off_i_m - 1e-4 <= float(sta) <= off_j_m + 1e-4:
-                grouped_cuts[(lc, elm, sta, local)].append(
-                    (float(p_kn), float(v2_kn), float(t_knm), float(m3_knm))
-                )
-                zname = "I" if abs(float(sta) - off_i_m) <= 1e-4 else ("J" if abs(float(sta) - off_j_m) <= 1e-4 else "SPAN")
-                sel = sel_by_zone[zname]
-                aot_s = (ta * 1e6) / (2.0 * ae_mm2 * fywd) if ta > tcr_ignore_knm else 0.0
-                asl = aot_s * ue_mm
-                beam_asl_max = max(beam_asl_max, asl)
-                stir_ratio = ((va * 1000.0) / (fywd * d_eff) + 2.0 * aot_s) / prov_asw_s
-                beam_stirrup_comb_max = max(beam_stirrup_comb_max, stir_ratio)
-                d_top = h - float(sel["effective_top_centroid_mm"])
-                d_bot = h - float(sel["effective_bottom_centroid_mm"])
-                m3_f = float(m3_knm)
-                req_top = (_req_flexural_steel_mm2(abs(m3_f), bw, d_top, fcd, fyd) if m3_f < 0 else 0.0) + (b1 / ue_mm) * asl
-                req_bot = (_req_flexural_steel_mm2(m3_f, bw, d_bot, fcd, fyd) if m3_f > 0 else 0.0) + (b1 / ue_mm) * asl
-                long_ratio = max(req_top / float(sel["area_top_mm2"]), req_bot / float(sel["area_bottom_mm2"]))
-                beam_long_comb_max = max(beam_long_comb_max, long_ratio)
-
+        req_web_mm2 = 0.0
+        governing = None
+        signed_failure = False
+        for row in selected_by_id[uid]:
+            _, sta, elm, local, lc = row[:5]
+            if off_i_m - 1e-4 <= sta <= off_j_m + 1e-4:
+                grouped_cuts[lc, elm, sta, local].append(row)
         beam_u_n0 = 0.0
         beam_u_box = 0.0
-        for (_, _, sta_r, _), vecs in grouped_cuts.items():
+        for (lc, elm, sta_r, local), vecs in grouped_cuts.items():
             zname = "I" if abs(sta_r - off_i_m) <= 1e-4 else ("J" if abs(sta_r - off_j_m) <= 1e-4 else "SPAN")
             layers = layers_by_zone[zname]
-            nds = [-v[0] for v in vecs]
-            m3s = [v[3] for v in vecs]
+            sel = sel_by_zone[zname]
+            nds = [-v[7] for v in vecs]
+            m3s = [v[12] for v in vecs]
+            # A signed row is concurrent. For a spectral combination take component bounds
+            # only within this exact element side and retain the native step of each extreme.
+            v_row = max(vecs, key=lambda v: abs(v[8]))
+            t_row = max(vecs, key=lambda v: abs(v[10]))
+            va, ta = abs(v_row[8]), abs(t_row[10])
+            beam_p_max = max(beam_p_max, max(map(abs, nds)))
+            beam_t_max = max(beam_t_max, ta)
+            comb_tau = (va*1000/(bw*d_eff) + ta*1e6/st_mm3) / (0.22*fcd)
+            beam_web_crush_max = max(beam_web_crush_max, comb_tau)
+            zone = beam_tie_zone((sta_r-off_i_m)*1000, b["clear_span_mm"], end_length)
+            tie = ties["span" if zone == "SPAN" else "confinement"]
+            b1, h1 = (dim - 60.0 - tie["diameter_mm"] for dim in (bw, h))
+            ae, ue = b1*h1, 2*(b1+h1)
+            aot_s = ta*1e6/(2*ae*fywd) if ta > tcr_ignore_knm else 0.0
+            asl = aot_s*ue
+            req_web_mm2 = max(req_web_mm2, h1*aot_s)
+            stir_ratio = (va*1000/(fywd*d_eff) + 2*aot_s) / (tie["asw_mm2"]/tie["spacing_mm"])
+            if governing is None or stir_ratio > beam_stirrup_comb_max:
+                governing = {"member_id": uid, "load_case": lc, "object_station_m": sta_r, "element": elm,
+                             "element_station_m": local, "basis": semantics.get(lc), "zone": zone,
+                             "asw_mm2": tie["asw_mm2"], "pitch_mm": tie["spacing_mm"], "ratio": stir_ratio,
+                             "v2_kn": v_row[8], "v2_step": list(v_row[5:7]), "t_knm": t_row[10],
+                             "t_step": list(t_row[5:7])}
+            beam_stirrup_comb_max = max(beam_stirrup_comb_max, stir_ratio)
+            req_top = _req_flexural_steel_mm2(max(0, -min(m3s)), bw, h-sel["effective_top_centroid_mm"], fcd, fyd)
+            req_bot = _req_flexural_steel_mm2(max(0, max(m3s)), bw, h-sel["effective_bottom_centroid_mm"], fcd, fyd)
+            long_ratio = max((req_top + b1/ue*asl)/sel["area_top_mm2"], (req_bot + b1/ue*asl)/sel["area_bottom_mm2"])
+            beam_long_comb_max = max(beam_long_comb_max, long_ratio)
+            signed = semantics.get(lc) == "STATIC_SIGNED_VECTOR"
+            signed_failure |= signed and max(comb_tau, stir_ratio, long_ratio) > 1.0 + 1e-6
             nd_bounds = (min(nds), max(nds)) if len(nds) > 1 else (nds[0],)
             for m_val in (min(m3s), max(m3s)):
                 if abs(m_val) <= 1e-9:
@@ -432,7 +442,9 @@ def evaluate_beam_independent_design(
                 mr0 = _beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, 0.0, pos_flag)
                 mr_box = min(_beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, nd_b, pos_flag) for nd_b in nd_bounds)
                 beam_u_n0 = max(beam_u_n0, abs(m_val) / mr0 if mr0 > 0 else 999.0)
-                beam_u_box = max(beam_u_box, abs(m_val) / mr_box if mr_box > 0 else 999.0)
+                box_ratio = abs(m_val) / mr_box if mr_box > 0 else 999.0
+                beam_u_box = max(beam_u_box, box_ratio)
+                signed_failure |= signed and box_ratio > 1.0 + 1e-6
 
         axial_lim_kn = 0.10 * bw * h * fck / 1000.0
         p_ratio = beam_p_max / axial_lim_kn
@@ -457,14 +469,12 @@ def evaluate_beam_independent_design(
             side_web_bars = None
         elif has_secondary:
             torsion_class = "EQUILIBRIUM_OR_GIRDER_TORSION"
-            req_web_mm2 = (h1 / ue_mm) * beam_asl_max
-            n_layers = max(1, math.ceil(h1 / 300.0) - 1)
+            n_layers = max(1, math.ceil((h-60-min(ties[z]["diameter_mm"] for z in ("span","confinement"))) / 300.0) - 1)
             bar_d_web = next((d for d in (12, 14, 16, 20) if 2 * n_layers * (math.pi * d * d / 4.0) >= req_web_mm2), 20)
             side_web_bars = f"2x{n_layers}Φ{bar_d_web}"
         else:
             torsion_class = "COMPATIBILITY_TORSION_MONOLITHIC_FRAME"
-            req_web_mm2 = (h1 / ue_mm) * beam_asl_max
-            n_layers = max(1, math.ceil(h1 / 300.0) - 1)
+            n_layers = max(1, math.ceil((h-60-min(ties[z]["diameter_mm"] for z in ("span","confinement"))) / 300.0) - 1)
             bar_d_web = next((d for d in (12, 14, 16, 20) if 2 * n_layers * (math.pi * d * d / 4.0) >= req_web_mm2), 20)
             side_web_bars = f"2x{n_layers}Φ{bar_d_web}"
         if selected_by_id[uid]:
@@ -588,7 +598,8 @@ def evaluate_beam_independent_design(
             "story": b["story"],
             "section_name": b["section_name"],
             "demand_coverage": coverage,
-            "uls_status": ("EXCEEDANCE_DETECTED" if failed else "DEMAND_SCOPE_INCOMPLETE" if not coverage["complete"]
+            "uls_status": ("EXCEEDANCE_DETECTED" if signed_failure or p_ratio > 1.0+1e-9
+                           else "SPECTRAL_BOUND_REVIEW_REQUIRED" if failed else "DEMAND_SCOPE_INCOMPLETE" if not coverage["complete"]
                            else "ULS_QUALIFIED" if e2k_audit["verified"] else "MODEL_ASSUMPTIONS_UNVERIFIED"),
             "max_axial_kn": beam_p_max,
             "axial_over_0_10_ac_fck": p_ratio,
@@ -600,6 +611,7 @@ def evaluate_beam_independent_design(
             "torsion_classification": torsion_class,
             "web_crushing_shear_torsion_ratio": beam_web_crush_max,
             "concurrent_stirrup_shear_torsion_ratio": beam_stirrup_comb_max,
+            "governing_stirrup": governing,
             "concurrent_longitudinal_flexure_torsion_ratio": beam_long_comb_max,
             "proposed_torsion_side_web_bars": side_web_bars,
             "ends": end_topologies,
@@ -619,6 +631,7 @@ def evaluate_beam_independent_design(
     roster_match = set(stage_counts) == physical.keys() == force.get("rowsets", {}).keys()
     complete = roster_match and all(c["complete"] for c in coverage_by_id.values())
     verdict = ("EXCEEDANCE_DETECTED" if any(b["uls_status"] == "EXCEEDANCE_DETECTED" for b in beam_rows)
+               else "SPECTRAL_BOUND_REVIEW_REQUIRED" if any(b["uls_status"] == "SPECTRAL_BOUND_REVIEW_REQUIRED" for b in beam_rows)
                else "DEMAND_SCOPE_INCOMPLETE" if not complete else "MODEL_ASSUMPTIONS_UNVERIFIED"
                if not e2k_audit["verified"] else f"ALL_{qualified}_BEAMS_ULS_QUALIFIED")
     return {

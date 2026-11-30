@@ -29,7 +29,8 @@ def beam_probe(mode):
     if span_test:
         pitch = 90 if mode == "span_90" else 200
         for row in rows.values():
-            row["ObjSta"] = [1.5] * len(row["LoadCase"])
+            row["V2"] = [490.0 if sta == 1.5 and case == "Grav_Ult" else 50.0
+                         for sta, case in zip(row["ObjSta"], row["LoadCase"])]
         for beam in stages["beam_r10"]["beams"]:
             beam["engineer_stirrups"]["span"]["spacing_mm"] = pitch
     result = evaluate_beam_independent_design(source, stages)

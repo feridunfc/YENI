@@ -4,9 +4,9 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "G6-A2",
+  "active_task": "G6-A3",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-G6-A1-WORKER-20261130",
+  "evidence_id": "EV-G6-A2-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
@@ -30,7 +30,7 @@
     },
     {
       "id": "G6-A2",
-      "status": "NEXT",
+      "status": "VERIFIED_OFFLINE",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-012"
@@ -43,11 +43,12 @@
       "assignment": "Resolve stirrup zone at each physical station from the existing selected schedule. Use its Asw and pitch for coincident shear/torsion. Preserve native units and the governing station.",
       "acceptance": [
         "In the existing 767 fixture at 1.50 m and 490 kN, T=0, pitch 90 to 200 mm changes the span ratio from 0.50447 to 1.12105 with unchanged end ties. Verify both sides of the zone boundary, unequal end/span selections and an actual exceedance in report output."
-      ]
+      ],
+      "worker_evidence": "EV-G6-A2-WORKER-20261130"
     },
     {
       "id": "G6-A3",
-      "status": "QUEUED",
+      "status": "NEXT",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-011",
