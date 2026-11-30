@@ -12,6 +12,23 @@ In the separately sourced C104 study, the four A/B/C/D mesh projections reproduc
 | W22 / 437 | Opening seam 1106 lacks a through-column. W22 and W23 share only one native edge node on meshes A and D. | Opposite-side force transfer and continuous or adequately developed seam reinforcement |
 | W23 / 438 | Opening seam 920 and proposed exterior vertical bars Ø16 at 100 mm | Closure of the opposite seam action and development along the proposed path |
 
+The sealed original building result also records six individual pressure-panel ends. The balance check below re-evaluates all six stored residual components against their component limits for seven signed load combinations on every interior edge node. Development lengths belong to the proposed horizontal bars in that building result.
+
+| Panel and end | Physical support | Interior node/case balances | Bar | Required position-I development | Specified embedment and disposition |
+| --- | --- | ---: | ---: | ---: | --- |
+| W21 I | Column 210 | 35/35 | Ø12 | 634.97 mm | 635 mm. The governing proposed bar pair overlaps by 15 mm. |
+| W21 J | Column 211 (C104) | 21/35 | Ø12 | 634.97 mm | 635 mm. The two incident dowels overlap by 14 mm. |
+| W22 I | Column 211 (C104) | 0/7 | Ø14 | 740.80 mm | 745 mm. The same dowel clash affects this end. |
+| W22 J | Opening seam 1106 | 0/7 | Ø14 | 740.80 mm | 0 mm. The receiving reinforcement path is unresolved. |
+| W23 I | Opening seam 920 | 21/35 | Ø12 | 634.97 mm | 0 mm. The receiving reinforcement path is unresolved. |
+| W23 J | Column 212 | 35/35 | Ø12 | 634.97 mm | 800 mm through the column. The continuous end detail retains its conditional result. |
+
+On the separate A/D study, the largest whole-wall residual was 1.93 × 10⁻⁹ kN in force and 0.000943 kN·m in moment across 36 signed free bodies. The original mesh still has the unresolved node and bar checks above.
+
+The new horizontal refinement of D completed in ETABS 23.2.0 on 30 November at 21:30:41 Istanbul time. W21 went from 206 × 14 to 206 × 28 divisions and W22 from 60 × 8 to 60 × 16 (vertical × horizontal). The archived D and refined exports agree on the W23 assignment and the other physical inputs. The native solver log lists the 15 requested cases, three internal cases and 100 Ritz modes (SHA-256 `493739615d8e4898a8d72fc8df25c851befda26aa5e84b1ab33a26201792b07f`). The interactive client stopped before recording the frame and shell results. The vertical refinement has no analysis request at this checkpoint. The paired convergence calculation is pending.
+
+Recovery uses the established ETABS gateway in the Windows session that owns the private model. The local C104 launcher recognizes the private seed or the marked solved copy, reads the horizontal result and can then submit the vertical copy once. The original EDB and archived D still match their source hashes. Local branch `work/c104-opening-audit` retains the refinement code and the immutable request marker is under `.receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal`.
+
 W24–W26 retain their scheduled scopes. Three of the six xP2 panels and 27/30 building wall panels remain scheduled. The repaired building run evaluates both matrix period directions. The Y+ perimeter path from −5.15 to −1.50 m is open. All six project overturning rows remain held, including both base directions at seven of eight pier groups. The period check, enclosure classification, wall-force allocation and local reinforcement each retain their own disposition.
 
 ## Coupled wall–frame columns
@@ -64,3 +81,9 @@ The independent G4 inventory has three storey diaphragms, 84 slab objects, two m
 | Beam 566 and the 179 other beams | Applicable service combinations, time-dependent stiffness/loading, displacement and crack-width inputs | 0/180 including serviceability |
 
 The G6 ULS outcome for beam 566 controls combined web compression at 0.550807. That row supplies a verified strength result. The separate building serviceability family remains held. Native diaphragm forces, pier forces and area-spring definitions are present in the original input. It does not contain the required slab/mat shell design actions or the soil contact results.
+
+## External B Block reference identity
+
+The Drive inventory includes B Block second-order, overturning and irregularity workbooks. The second-order and irregularity sheets include a +14.5 storey and SPECX_UST / SPECY_UST cases. The overturning data also use SPECX_UST / SPECY_UST. The original building replay uses three diaphragm storeys at +0.00, +4.50 and +9.00 m and the RSX / RSY definitions. The archived spreadsheets provide reference calculation layouts. Transferring their values to the 14 coupled columns or the six overturning checks would require a matching model, force cases and section-cut definition.
+
+Two further B Block calculation and manual-audit workbooks contain the names C104, RSX and RSY. Their beam dimensions also include a +14.5 storey. These workbooks can support layout and method review. A same-generation model identity is still required for numerical transfer.

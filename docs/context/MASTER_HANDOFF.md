@@ -2,6 +2,8 @@
 
 **Assignment.** One Codex worker, GPT-6.2 Astra with max reasoning. Start on the current local integration base `baseline/local_import`. The first engineering delivery is the repair and independent verification of the Faz 3 / G6 beam and C29 checks. The registered status is 12 CLOSED, 6 PARTIAL. The current audit disposition for GAP-011 and GAP-012 is **CHANGES_REQUIRED**. Supervisor approval is pending. Engineering release is **NOT_READY**.
 
+The four repairs and the same-source building replay are complete. The repaired G6 packet holds three C29 joints and 12 incident beam ends. W21–W23 detailing and the two private C104 mesh refinements are the active opening task. Resume at [the current queue](../supervisor/WORKER_PLAN.json), [the G6 comparison](../supervisor/audit_20261130/G6_REPLAY.md) and [the opening evidence](../supervisor/audit_20261130/REMAINING_SCOPES.md).
+
 ## Establish the working source
 
 Read [AGENTS](../../AGENTS.md), [current state](../CURRENT_STATE.md), the [active queue](../supervisor/WORKER_PLAN.json) and the [roadmap](../supervisor/ROADMAP.md). Check the local branch, HEAD, staged/unstaged and untracked changes before selecting a worktree. Inspect anything newer on the actual Windows machine. Preserve private evidence and unfinished work. Start a scoped work branch from the reconciled base.
