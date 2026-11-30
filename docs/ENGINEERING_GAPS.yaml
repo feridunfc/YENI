@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-11-30T18:40:29.424122+00:00",
+  "updated_at_utc": "2026-11-30T18:43:25.860621+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575",
   "local_reconciled": true,
@@ -379,7 +379,9 @@
         "EV-SUPERVISOR-C104-MILESTONE-REVIEW-20261122",
         "EV-LC-EQX-DESIGN-ROLE-CORRECTION-20261122",
         "EV-C104-W22-W23-FOUR-MESH-20261122",
-        "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128"
+        "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128",
+        "EV-OPENING-ABCD-REPLAY-20261130",
+        "EV-COUPLED-WORKER-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -439,6 +441,9 @@
         "evidence_ref": "EV-C104-W22-W23-FOUR-MESH-20261122",
         "document": "docs/engineering/C104_ASSIGNED_DEMAND_AND_W23_20261122.md",
         "status_changed": false
+      },
+      "current_review": {
+        "latest_worker_evidence": "EV-COUPLED-WORKER-20261130"
       }
     },
     {
@@ -625,7 +630,8 @@
         "EV-ORIGINAL-FRAME-STORY-26-R14-20261122",
         "EV-ORIGINAL-WHOLE-BUILDING-ENGINE-20261122",
         "EV-MAT-RETURN-G1-CLOSURE-20261125",
-        "EV-GAP009-AUDIT-DEFECT-PROBE-20261128"
+        "EV-GAP009-AUDIT-DEFECT-PROBE-20261128",
+        "EV-COUPLED-WORKER-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -801,6 +807,9 @@
         },
         "note": "The two contract defects recorded by the 2026-11-21 Supervisor audit (conditional frame basis consuming a proven free-body imbalance; rejection of negative global elevations with loss of expected story-direction scope) no longer reproduce on the current implementation. A +100 kN independent load perturbation now propagates STORY_FRAME_BASIS_BLOCKED_BY_EQUILIBRIUM and withholds conditional story inputs; a -10 m datum translation leaves theta unchanged and preserves the expected story-direction denominator. This removes a code-defect blocker only; the coupled wall-frame method and 14 wall-coupled columns remain open.",
         "status_changed": false
+      },
+      "current_review": {
+        "latest_worker_evidence": "EV-COUPLED-WORKER-20261130"
       }
     },
     {
@@ -1266,7 +1275,8 @@
         "EV-MAT-RETURN-G1-CLOSURE-20261125",
         "EV-G5-PIPELINE-FRAME-SPLICE-20261127",
         "EV-G5-ACCEPTANCE-931-SCHEDULE-24-20261127",
-        "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128"
+        "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128",
+        "EV-OPENING-ABCD-REPLAY-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1504,6 +1514,9 @@
         "scheduled_physical_wall_panels": 17,
         "expected_physical_wall_panels": 30,
         "project_approved_wall_panels": 0
+      },
+      "current_review": {
+        "latest_worker_evidence": "EV-OPENING-ABCD-REPLAY-20261130"
       }
     },
     {
@@ -1766,7 +1779,8 @@
         "EV-C29-PHYSICAL-CLEAR-LENGTH-20261120",
         "EV-LC-EQX-DESIGN-ROLE-CORRECTION-20261122",
         "EV-C104-W22-W23-FOUR-MESH-20261122",
-        "EV-ORIGINAL-WHOLE-BUILDING-ENGINE-20261122"
+        "EV-ORIGINAL-WHOLE-BUILDING-ENGINE-20261122",
+        "EV-SPECTRUM-WORKER-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1960,7 +1974,10 @@
         "document": "docs/engineering/C104_ASSIGNED_DEMAND_AND_W23_20261122.md",
         "status_changed": false
       },
-      "whole_building_engine_update": "The 42 conditionally closed columns carry 1,008 assigned seismic case-cut envelope bounds. The 16 upper-storey additions contribute 384. Simultaneity and the existing source/method limits remain open."
+      "whole_building_engine_update": "The 42 conditionally closed columns carry 1,008 assigned seismic case-cut envelope bounds. The 16 upper-storey additions contribute 384. Simultaneity and the existing source/method limits remain open.",
+      "current_review": {
+        "latest_worker_evidence": "EV-SPECTRUM-WORKER-20261130"
+      }
     }
   ],
   "remote_audit_correction_base_commit": "1697a968dc30e342b83685bec898bda3109643ca",

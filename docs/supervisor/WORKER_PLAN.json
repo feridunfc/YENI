@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+  "evidence_id": "EV-BUILDING-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
@@ -104,7 +104,7 @@
     },
     {
       "id": "OPENING",
-      "status": "NEXT",
+      "status": "VERIFIED_A_D_CONTROLS_REFINEMENT_IN_PROGRESS",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -118,11 +118,12 @@
       "assignment": "Use same-case, same-face controls on W21/C104, W22 seam 1106 and W23 seam 920. Resolve member assignments, mesh convergence and local transfer/anchorage before counting a panel.",
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
-      ]
+      ],
+      "worker_evidence": "EV-OPENING-ABCD-REPLAY-20261130"
     },
     {
       "id": "COUPLED",
-      "status": "QUEUED",
+      "status": "VERIFIED_14_MEMBER_SCOPE_COUPLED_METHOD_OPEN",
       "phase": "Faz 4",
       "gaps": [
         "GAP-009",
@@ -135,11 +136,12 @@
       "assignment": "Compare a justified coupled wall-frame method with an independent reference in both axes. Carry participating walls, columns, restraint, EI, creep and varying axial force to the consumer.",
       "acceptance": [
         "Account individually for all 14 coupled columns and keep C21–C24 600/800 mm failures visible until revised detail is accepted. Show change through local/global second-order demand, PMM and the sealed report."
-      ]
+      ],
+      "worker_evidence": "EV-COUPLED-WORKER-20261130"
     },
     {
       "id": "SPECTRUM",
-      "status": "QUEUED",
+      "status": "VERIFIED_RESIDUALS_PROJECT_POLICY_PENDING",
       "phase": "Faz 5",
       "gaps": [
         "GAP-018"
@@ -151,11 +153,12 @@
       "assignment": "Reconcile scalar residuals separately from the engineering policy for multi-component design; trace the selected policy to SCWB, alpha and PMM.",
       "acceptance": [
         "Account for 138/4,824 outstanding controls with source and tolerance. Preserve LC_EQX role. Record the proof/limits for bound, signed reference or qualified alternative, plus a scoped decision."
-      ]
+      ],
+      "worker_evidence": "EV-SPECTRUM-WORKER-20261130"
     },
     {
       "id": "BUILDING",
-      "status": "QUEUED",
+      "status": "VERIFIED_POPULATIONS_DESIGN_SOURCES_REQUIRED",
       "phase": "Faz 6",
       "gaps": [],
       "owner_paths": [
@@ -167,7 +170,8 @@
       "acceptance": [
         "Freeze missing inputs before acquisition: slab/mat shell forces, supports/reactions, soil pressures and service combinations as applicable. Start with a named real member and one governing result for each family.",
         "Extend each slice to the independently counted population, verify failure/hold propagation, independently replay and record supervisor scope. Keep release NOT_READY pending that review."
-      ]
+      ],
+      "worker_evidence": "EV-BUILDING-WORKER-20261130"
     }
   ]
 }

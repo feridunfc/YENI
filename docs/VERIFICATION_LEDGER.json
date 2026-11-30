@@ -17234,6 +17234,99 @@
       "limits": "G6_C29_PHYSICAL_BAR_CLASH and G6_C29_INCIDENT_BEAMS. The no-extras wheel held the basement modal check. The matched wheel used the locally verified installed optional distributions.",
       "next": "OPENING",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-ABCD-REPLAY-20261130",
+      "observed_at": "2026-11-30T18:42:58.242037+00:00",
+      "tested_base": "f1cd149bca5e511bf4f86ae82f6c502d3035d095",
+      "tested_working_files_sha256": {
+        "tools/verify_c104_refinement.py": "fba8ff9381f4b118e56fcfd6675a7f57ae384bd92d242f1b24deb26f2a2ef2b7",
+        "src/tbdy_next/engineering/transition_design_trace.py": "44049851680a32de57b276afff092e52f00355bd48f427b8f7ef51796a4248df"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_A_D_CONTROLS_REFINEMENT_IN_PROGRESS",
+      "scope": "The archived A/B/C/D design trace was reproduced unchanged. Independent native D arithmetic agrees at 456 assigned frame ordinates and 144 signed section ordinates. The A/D common-face budget passes for 61/456. W21, W22 and W23 remain on hold. The two authorized private D refinements are tracked separately; this evidence does not qualify either refinement.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/mesh-legacy-trace.log": "1dea938bf536f1f0126102baf5448d706f3d52860e6b4adb4be039fdd838df2e",
+        ".receipts/g6-worker-20261130/mesh-d-independent.log": "09d3b44124f09eade675331ad0faedfe792aa6e027046548a993591825698f1e",
+        ".receipts/verification/design-scale-20261122/final/extended-verification.json": "387c669e0ec6bcc385e677969bad630d9a7cea094b7ca660a7cf8372fcb27172",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/analysis-requested.json": "58aecfe6400f222ce6485061012bfd3a3b38425d7963a8ddd10a07150da6ce34",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/C104_D_horizontal.LOG": "493739615d8e4898a8d72fc8df25c851befda26aa5e84b1ab33a26201792b07f"
+      },
+      "commands": [
+        "Reopen the sealed 15-engine-results.json of RUN-f21f119300d845d78f27e8345a8bdf54 and call project_design_trace on its archived parent and scenario.",
+        "tools.verify_c104_refinement.vectors(<native D directory>, archived combinations), compare all native keys with crossed_meshes D ordinates."
+      ],
+      "limits": "The D_horizontal native solver log reached ANALYSIS COMPLETE. New component qualification requires verified both-level captures and a new scenario replay. Bar development, lower enclosure and overturning require separate decisions.",
+      "next": "COUPLED",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-COUPLED-WORKER-20261130",
+      "observed_at": "2026-11-30T18:43:22.536753+00:00",
+      "tested_base": "f1cd149bca5e511bf4f86ae82f6c502d3035d095",
+      "tested_working_files_sha256": {
+        "tools/audit_building_scope.py": "08b369585e1c725c0a9c7800d87fdb5e8099b0c7465c73e213c91afadca98d8b"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_14_MEMBER_SCOPE_COUPLED_METHOD_OPEN",
+      "scope": "All 14 held column identities and both axes were reconciled with R08. Native shell and frame connectivity share 83 of 86 segments. C104 shares five of eight in the original building mesh. The nine storey/combination compression records remain available and C21–C24 retain their four 600/800 mm failures.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/remaining-scopes.json": "0c6849696ce92a6c755d58ea2b2ec61dac3fc275b905208792c0aa7540437141"
+      },
+      "commands": [
+        "python -B tools/audit_building_scope.py .receipts/RUN-874ab1d306634dde81a11c3ae1434341 .receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z <private audit output>"
+      ],
+      "reference": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+      "limits": "No independently qualified two-axis coupled critical load incorporating varying axial force, wall participation, restraint, effective stiffness and creep is bound to R08/R10. No engineering uplift applied.",
+      "next": "SPECTRUM",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-SPECTRUM-WORKER-20261130",
+      "observed_at": "2026-11-30T18:43:24.267760+00:00",
+      "tested_base": "f1cd149bca5e511bf4f86ae82f6c502d3035d095",
+      "tested_working_files_sha256": {
+        "tools/audit_building_scope.py": "08b369585e1c725c0a9c7800d87fdb5e8099b0c7465c73e213c91afadca98d8b"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_RESIDUALS_PROJECT_POLICY_PENDING",
+      "scope": "The archived native scalar control audit was rerun. All 4,824 same-generation eccentricity controls agree. Original-to-private transfer retains 138 exceptions on 34 members and 103 case/cut identities. The six case/component bins and every residual were checked against the frozen tolerance. PMM covers 1,206/1,206 first-order stations. The SCWB and alpha consumers retain their conditional decisions.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/remaining-scopes.json": "0c6849696ce92a6c755d58ea2b2ec61dac3fc275b905208792c0aa7540437141",
+        ".receipts/g6-worker-20261130/spectrum-replay.log": "8dd65bb83930a479e2326d86a7aeb5ddf55fb0fe9b82674b7520c4e3c40528ee",
+        ".receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z/original-control-exceptions.json": "7a53648baff9e13c29bfb114d7e0bf94eb51401c1c3e53468c86e619b2916b9c",
+        ".receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z/manual-native-audit.json": "decd0efe31dfd5ef37e5fd0150a9cf1dbce31af2a6a7541f856740a97c7b37e9"
+      },
+      "commands": [
+        "python -B tools/audit_building_scope.py .receipts/RUN-874ab1d306634dde81a11c3ae1434341 .receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z <private audit output>",
+        "python -B .receipts/verification/gap018-pair-20261119T140500Z/audit_manual_results.py"
+      ],
+      "reference": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+      "limits": "Supervisor decision requested on the bounds for SCWB, alpha and PMM; occurrence as a simultaneous spectral vector is unproved. LC_EQX remains the signed equivalent-static reference.",
+      "next": "BUILDING",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-BUILDING-WORKER-20261130",
+      "observed_at": "2026-11-30T18:43:25.860621+00:00",
+      "tested_base": "f1cd149bca5e511bf4f86ae82f6c502d3035d095",
+      "tested_working_files_sha256": {
+        "tools/audit_building_scope.py": "08b369585e1c725c0a9c7800d87fdb5e8099b0c7465c73e213c91afadca98d8b"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_POPULATIONS_DESIGN_SOURCES_REQUIRED",
+      "scope": "The independent G4 scope freezes three diaphragms, 84 slabs, two mats and 180 beams. The original 170 diaphragm joint force rows include 148 with a direct matching named joint assignment. D1 joint 741 records FYDia −367.0145 kN for RSY Max. Object 160 (slab F15) and object 2 (mat F185) bind to physical geometry. The four design families remain held.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/remaining-scopes.json": "0c6849696ce92a6c755d58ea2b2ec61dac3fc275b905208792c0aa7540437141"
+      },
+      "commands": [
+        "python -B tools/audit_building_scope.py .receipts/RUN-874ab1d306634dde81a11c3ae1434341 .receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z <private audit output>"
+      ],
+      "reference": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+      "limits": "Qualified collector/chord force paths, slab/mat design actions and reactions, soil contact demand and basis, beam service load cases, stiffness and detailing are outstanding. The B2 threshold exceedance remains visible.",
+      "next": "OPENING",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17258,7 +17351,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T18:40:29.424122+00:00",
+  "updated_at_utc": "2026-11-30T18:43:25.860621+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

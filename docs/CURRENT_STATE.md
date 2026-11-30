@@ -1,5 +1,21 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · BUILDING
+
+The independent G4 scope freezes three diaphragms, 84 slabs, two mats and 180 beams. The original 170 diaphragm joint force rows include 148 with a direct matching named joint assignment. D1 joint 741 records FYDia −367.0145 kN for RSY Max. Object 160 (slab F15) and object 2 (mat F185) bind to physical geometry. The four design families remain held. See [EV-BUILDING-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
+## 30 November 2026 · SPECTRUM
+
+The archived native scalar control audit was rerun. All 4,824 same-generation eccentricity controls agree. Original-to-private transfer retains 138 exceptions on 34 members and 103 case/cut identities. The six case/component bins and every residual were checked against the frozen tolerance. PMM covers 1,206/1,206 first-order stations. The SCWB and alpha consumers retain their conditional decisions. See [EV-SPECTRUM-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: BUILDING. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
+## 30 November 2026 · COUPLED
+
+All 14 held column identities and both axes were reconciled with R08. Native shell and frame connectivity share 83 of 86 segments. C104 shares five of eight in the original building mesh. The nine storey/combination compression records remain available and C21–C24 retain their four 600/800 mm failures. See [EV-COUPLED-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: SPECTRUM. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
+## 30 November 2026 · OPENING
+
+The archived A/B/C/D design trace was reproduced unchanged. Independent native D arithmetic agrees at 456 assigned frame ordinates and 144 signed section ordinates. The A/D common-face budget passes for 61/456. W21, W22 and W23 remain on hold. The two authorized private D refinements are tracked separately; this evidence does not qualify either refinement. See [EV-OPENING-ABCD-REPLAY-20261130](VERIFICATION_LEDGER.json). Next queue item: COUPLED. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · G6-REPLAY
 
 The repaired ordinary building replay and isolated wheel with modal-matrices extras produced identical results on all 93,841 assigned vectors and 180 beams. The proposed C29 cage clashes at joints 40, 6 and 25. The 12 incident ends remain held. G5 passed. The sealed G6 packet keeps GAP-011 and GAP-012 PARTIAL pending scoped supervisor disposition. See [EV-G6-REPLAY-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.
