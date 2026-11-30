@@ -1,6 +1,6 @@
 # YENI architecture — current implementation and evolution
 
-**Implementation reviewed:** `c71a4dda4ab9453f428a38b3ed79931f8e6eeea3`, 21 November 2026. This document describes the current product and distinguishes planned changes. The repository-root [AGENTS.md](../AGENTS.md) governs work. Read the [system audit](supervisor/SYSTEM_AUDIT_20261121.md), [roadmap](supervisor/ROADMAP_20261121.md) and [audit evidence](supervisor/audit_20261121/README.md) for findings, acceptance experiments and current sprint assignments.
+**Implementation checkpoint:** 8ccd937, 30 November 2026. The production calculation revision is b02f3b8. Use the [current roadmap](supervisor/ROADMAP.md) for assignments and the [21 November audit](supervisor/SYSTEM_AUDIT_20261121.md) for historical design questions.
 
 ## 1. Product boundary and constitution
 
@@ -43,7 +43,7 @@ The filesystem is organized by adapters, numerical owners, integration and prese
 | Independent verification | `verification/golden_gate.py`, `report_oracles.py`, `verification/references`, `tests` |
 | Candidate research graph | `compiled_dag.py`, `config/dag/tbdy_r1c_94_candidate.json` |
 
-Shared frame topology currently comes from `column_r10_live._build_frame_catalog`. Its use by eight other modules is a known ownership problem: S09 should extract that existing behavior into a neutral geometry owner, preserve a compatibility delegate and demonstrate identical archived outputs. Do not create another frame model with different identity rules.
+Shared frame topology is owned by `engineering/frame_geometry.py::build_frame_catalog`. CLI and HTTP enter the same EnginePipelineRunner. In whole-building mode the registered building-design stage calls the beam audit, coupling-beam and C29 owners and records their results for export.
 
 ## 3. Four identity models
 
@@ -66,11 +66,11 @@ One physical column can contain several analysis elements. Two faces at an inter
 | --- | --- | --- |
 | Physical/model tree | Navigate building, stories, members, joints and analysis children | Geometry catalogs, connectivity and physical scope exist; wall/pier grouping remains incomplete |
 | Normative applicability graph | Decide which rules apply to which physical subjects and project conditions | The 94-node research catalog and source prerequisites exist; general approval/applicability execution remains incomplete |
-| Execution dependency graph | Schedule owners and bind consumed artifacts to producers | Common runner and partial contracts exist; sequence is still hand-written |
-| Result tree | Present the same recorded values by check, member, case, cut and candidate | Sealed JSON/HTML and UI projections exist; complete catalog-wide instance accounting remains open |
+| Execution dependency graph | Schedule owners and bind consumed artifacts to producers | Common runner with explicit control flow; the accepted original population additionally activates the 16-stage BuildingStageGraph |
+| Result tree | Present the same recorded values by check, member, case, cut and candidate | Sealed JSON/HTML and UI projections exist; G4 accounts for 57 families and 7,439 expected instances in the original scope |
 | Run-state graph | Describe acquisition, execution, failure, finalization and replay transitions | Receipt sequence and terminal snapshot link enforce important transitions; this is not the normative DAG |
 
-Do not collapse these graphs into one count. The current registry has **22 entries**, including evidence/finalization and compatibility modes. The research graph has **94 nodes and 140 edges**, with **30 nodes bound** to related registered stages and **64 unbound**. All candidate-node execution authority remains `DENIED`; bounded numerical owners can still run under their explicit contracts.
+Do not collapse these graphs into one count. The current registry has **24 entries**, including evidence/finalization and compatibility modes. The research graph has **94 nodes and 140 edges**, with **30 nodes bound** to related registered stages and **64 unbound**. All candidate-node execution authority remains `DENIED`; bounded numerical owners can still run under their explicit contracts.
 
 The 73 recipe labels, declared 242-rule legacy namespace, 44 golden comparisons and 37 workspace navigation rows are other populations. For example, B1/B2 calculations exist inside report evidence while their candidate nodes remain unbound. Neither `30/94` nor the number of visible panels is an engineering completion percentage.
 
@@ -118,7 +118,7 @@ The loop expresses dependencies, not an unconstrained retry. The existing alpha 
 
 `STAGES` documents owners, conditions, receipts and some typed artifacts; only seven entries currently declare input contracts. It does not dispatch the complete calculation as a topological scheduler. R14 has no dedicated `StageSpec`, and B1/B2/wall geometry execute within `derive_report_evidence`. Declared and actual ordering are not identical everywhere.
 
-S09 should make the **existing supported chain** observable and registry-driven: explicit callable, applicability, inputs, outputs and execution trace. It must not turn research catalog bindings into automatic normative approval or attempt a wholesale 94-node rewrite.
+G5 qualifies the typed 16-stage trace for the accepted original population. Extending applicability to another population requires its own trace, input and output checks. The 94 candidate nodes retain separate execution authority.
 
 ## 6. Units, force meanings and transformation ownership
 

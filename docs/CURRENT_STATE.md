@@ -1,5 +1,12 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · Single-worker handoff and G6 repair
+
+The uploaded Windows checkout and the GitHub baseline matched at 8ccd937 across all 687 tracked paths after CRLF normalization. The build/lib copy is older. The active calculation producer remains b02f3b8. On the uploaded source, four offline counterexamples reproduced in the Faz 3 owners: unconsumed demands received a qualified verdict, span stirrup changes left the reported ratio unchanged, a penetrating bar pair was missed and a changed JMOD passed the aggregate verification. Original-building impact awaits a new same-source run. The G6 candidates from 28 November remain historical evidence. The current review requires changes before GAP-011/012 can be recommended for closure. Twelve GAPs remain closed, six partial. Release remains NOT_READY.
+
+Start at [master handoff](context/MASTER_HANDOFF.md), [single-worker queue](supervisor/WORKER_PLAN.json) and [phase roadmap](supervisor/ROADMAP.md). G6-A1 is next. Evidence ID: EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130.
+
+
 ## 28 November 2026 · GAP-009 audit defect re-check and archive scope for slabs/mats
 
 The 2026-11-21 Supervisor audit probe was re-executed on `080f21aef3ca2341a3661a457df7f108830f6405` with existing contract fixtures and the actual production owners. Neither recorded contract defect reproduces: a +100 kN independent load perturbation now returns `STORY_FRAME_BASIS_BLOCKED_BY_EQUILIBRIUM` and withholds conditional story inputs, and a −10 m datum translation leaves θ unchanged without losing the expected story-direction denominator (probe output `33c1de14b5d48c6dffffaf6cef67fc6b50db36702411fc928348a13ed3d02a0a`). The owner tests pass (8 + 10 + 11). GAP-009 stays `PARTIAL` for the coupled wall-frame method and the 14 wall-coupled columns.

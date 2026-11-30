@@ -1,5 +1,7 @@
 # TBDY Next Engine
 
+For the active integration baseline, start at the [master handoff](docs/context/MASTER_HANDOFF.md), [worker tasks](docs/supervisor/WORKER_PLAN.json) and [phase roadmap](docs/supervisor/ROADMAP.md).
+
 [Read AGENTS.md first](AGENTS.md) for every assignment. It links the current
 worker handoff, the project charter and the startup order for this repository.
 

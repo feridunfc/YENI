@@ -1,0 +1,107 @@
+{
+  "baseline": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.4987807002576884,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": true,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.12354402471625339
+  },
+  "unassigned": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.0,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": true,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.0
+  },
+  "no_m3": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.0,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": true,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.0
+  },
+  "jmod": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.4987807002576884,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": false,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.12354402471625339
+  },
+  "span_90": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.573989993813272,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": true,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.5044714342580346,
+    "same_equation_using_span_ratio": 0.5044714342580346
+  },
+  "span_200": {
+    "beam_count": 3,
+    "native_force_vectors_checked": 9,
+    "max_axial_interval_box_utilization": 0.573989993813272,
+    "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED",
+    "e2k_modifiers_and_releases": {
+      "verified": true,
+      "all_beams_i2_i3_mod_0_35": true,
+      "all_beams_jmod_1_0_uncracked": true,
+      "frame_release_assignments_in_e2k": 0,
+      "checked_beam_section_count": 1
+    },
+    "beam_767_stirrup_ratio": 0.5044714342580346,
+    "same_equation_using_span_ratio": 1.1210476316845213
+  },
+  "parallel_bars": {
+    "segment_count": 3,
+    "clash_pair_count": 0,
+    "min_nonbearing_clearance_mm": 94.12712210513327,
+    "governing_pair": [
+      "BEAM_A_1",
+      "BEAM_A_2",
+      94.1271
+    ],
+    "collision_free": true,
+    "analytic_pair_clearance_mm": -15.0
+  },
+  "architecture": {
+    "stage_registry_count": 24,
+    "catalog_node_count": 94,
+    "bound_node_count": 30,
+    "unbound_node_count": 64,
+    "dag_execution_authority": "DENIED"
+  }
+}

@@ -1,5 +1,7 @@
 # YENI project guidance
 
+For the active assignment read the [master handoff](docs/context/MASTER_HANDOFF.md) and [single-worker queue](docs/supervisor/WORKER_PLAN.json).
+
 ## Read this file first
 
 Start every YENI assignment, including a review, revision, audit or delegated

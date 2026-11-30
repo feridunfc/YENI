@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-11-28",
+  "updated_on": "2026-11-30",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -17005,6 +17005,24 @@
       },
       "gap_status_changed": false,
       "engineering_release_granted": false
+    },
+    {
+      "id": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+      "observed_at": "2026-11-30T15:56:06+00:00",
+      "implementation_commit": "8ccd937060d86b79a34c3759884ff9a39e98c42d",
+      "scope": "Normalized tracked source comparison of the supplied Windows ZIP and offline Faz 3 counterexamples.",
+      "source_zip_sha256": "5626a5502aec57ed3ec3c51bc4600a4443e0270f1406a1d2338356a2f3be8cda",
+      "tracked_files": 687,
+      "byte_identical": 105,
+      "crlf_only": 582,
+      "substantive_differences": 0,
+      "original_building_replay": "NOT_RUN",
+      "command": "python -B docs/supervisor/audit_20261130/reproduce_faz3.py .",
+      "observations": "docs/supervisor/audit_20261130/observations.json",
+      "result": "FOUR_DEFECTS_REPRODUCED",
+      "disposition": "G6_CHANGES_REQUIRED",
+      "formal_gap_status_changes": [],
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17029,7 +17047,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-28T18:10:00+00:00",
+  "updated_at_utc": "2026-11-30T15:56:06+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

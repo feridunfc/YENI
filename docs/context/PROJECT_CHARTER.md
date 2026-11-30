@@ -13,7 +13,7 @@ Its branch list and publication hold describe that dated snapshot. The
 
 The [21 November system audit](../supervisor/SYSTEM_AUDIT_20261121.md),
 [current implementation architecture](../ARCHITECTURE.md) and
-[canonical S00–S15 roadmap](../supervisor/ROADMAP_20261121.md) reconcile the
+[active phase and S00–S15 roadmap](../supervisor/ROADMAP.md) reconcile the
 present product with the historical reference documents. Older TBDY,
 Column and Column-Engine constitutions retain their original repository,
 date and evidence scope; they do not transfer branch rules or ownership

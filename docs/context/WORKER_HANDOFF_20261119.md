@@ -1,5 +1,7 @@
 # Local development and GitHub worker handoff
 
+**Active handoff, 30 November 2026.** Use the [master handoff](MASTER_HANDOFF.md), [worker tasks](../supervisor/WORKER_PLAN.json) and [roadmap](../supervisor/ROADMAP.md). G6-A1 is next. Entries below preserve earlier runs and assignments.
+
 ## 25 November 2026 · Paired-strip calculation and Supervisor acceptance
 
 Use `RUN-80997c5fa229452c82948c781b44ae22` and ledger record `EV-MAT-RETURN-G1-CLOSURE-20261125` for the original archive. The implementation is `ca1a0af8a090fb8fc809e30e53000e01047b21e1`. The previous Supervisor comparison is `RUN-e4f718bffb7d4814a6632c3c6c39e462`, and the retained separate-strip trial is `RUN-4e83662fa0214d00b2b35a19a4c97979`. The base storey has 14 conditional, 14 wall-coupled and four failed columns. W55 and W31 require a new joint cage with full development, two-interface force transfer and clearance to W6. The closed G1 certificate covers five gaps. GAP-015, GAP-018 and project release retain their outstanding scopes. [Calculation and scope](../CURRENT_STATE.md) · [Commands, digests and verification](../VERIFICATION_LEDGER.json)

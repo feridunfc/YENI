@@ -1,0 +1,168 @@
+{
+  "as_of": "2026-11-30",
+  "inspected_base": "8ccd937060d86b79a34c3759884ff9a39e98c42d",
+  "worker_count": 1,
+  "model": "GPT-6.2 Astra",
+  "reasoning_effort": "max",
+  "active_task": "G6-A1",
+  "formal_release": "NOT_READY",
+  "evidence_id": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+  "tasks": [
+    {
+      "id": "G6-A1",
+      "status": "NEXT",
+      "phase": "Faz 3 repair",
+      "gaps": [
+        "GAP-012"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineering/g6_contract.py",
+        "src/tbdy_next/reporting.py"
+      ],
+      "assignment": "Freeze the expected member/case/cut population from existing source and stage contracts. Validate matching array lengths and retain cut sides and assigned case/step identity. Count imported, selected, consumed and missing rows. Build the verdict and displayed count from that evidence.",
+      "acceptance": [
+        "Three-member control must report three. Unassigned-only data, an empty M3 array, one truncated array and one absent required case must withhold the qualified result. Add a mixed assigned/unassigned control and prove the selected rows still calculate.",
+        "Propagate incomplete/failed outcomes to G6 and the sealed report."
+      ]
+    },
+    {
+      "id": "G6-A2",
+      "status": "QUEUED",
+      "phase": "Faz 3 repair",
+      "gaps": [
+        "GAP-012"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/confinement_regions.py",
+        "src/tbdy_next/engineering/g6_contract.py"
+      ],
+      "assignment": "Resolve stirrup zone at each physical station from the existing selected schedule. Use its Asw and pitch for coincident shear/torsion. Preserve native units and the governing station.",
+      "acceptance": [
+        "In the existing 767 fixture at 1.50 m and 490 kN, T=0, pitch 90 to 200 mm changes the span ratio from 0.50447 to 1.12105 with unchanged end ties. Verify both sides of the zone boundary, unequal end/span selections and an actual exceedance in report output."
+      ]
+    },
+    {
+      "id": "G6-A3",
+      "status": "QUEUED",
+      "phase": "Faz 3 repair",
+      "gaps": [
+        "GAP-011",
+        "GAP-012"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/c29_joint_detail.py",
+        "src/tbdy_next/engineering/g6_contract.py"
+      ],
+      "assignment": "Evaluate distinct physical bars even when endpoint coordinates coincide in one or two axes. Exempt a continuation or intended contact only with its physical identity and reason. Audit the pair population and actual geometry/cage applicability.",
+      "acceptance": [
+        "Two parallel Ø20 bars separated by 5 mm return −15 mm clearance and a clash. Add tangent, separated, true continuation and orthogonal cases. Recalculate the critical pair at joints 40, 6 and 25 with an independent distance check."
+      ]
+    },
+    {
+      "id": "G6-A4",
+      "status": "QUEUED",
+      "phase": "Faz 3 repair",
+      "gaps": [
+        "GAP-012"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/g6_contract.py"
+      ],
+      "assignment": "Bind the claimed torsional stiffness assumption to verification and the G6 consumer. Check applicable beam sections and input identity.",
+      "acceptance": [
+        "JMOD=0.25 must prevent qualification under an assumption of 1.0. Exercise missing/mixed section data and the supported 1.0 control, including documented e2k defaults."
+      ]
+    },
+    {
+      "id": "G6-REPLAY",
+      "status": "NEEDS_PRIVATE_INPUT_AND_FIXES",
+      "phase": "Faz 3 acceptance",
+      "gaps": [
+        "GAP-011",
+        "GAP-012"
+      ],
+      "owner_paths": [
+        "tools/verify_g6_contract.py",
+        "tools/test_offline.py",
+        "tools/test_installed_wheel.py",
+        "src/tbdy_next/engineering/building_design.py"
+      ],
+      "assignment": "Replay the original source and selection policy in a new run. Compare old/new scoped outputs member by member and end by end. Distinguish a stable number from an unchanged classification.",
+      "acceptance": [
+        "180 beams, 360 ends, three C29 joints, four coupling-role beams. Include actual consumed rows vs archived 93,841, changed ratios, governing case/cut, direction, new failure/hold and reason. Preserve four known column failures and report all 10 special anchorages.",
+        "Run the full offline suite and isolated-wheel replay. Verify HTML/JSON and CLI/HTTP projections. Attach new private evidence hashes and request the scoped supervisor disposition."
+      ]
+    },
+    {
+      "id": "OPENING",
+      "status": "QUEUED",
+      "phase": "Faz 4",
+      "gaps": [
+        "GAP-006",
+        "GAP-015"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/wall_transition.py",
+        "src/tbdy_next/engineering/wall_transition_shell.py",
+        "src/tbdy_next/engineering/basement_wall_connection.py"
+      ],
+      "assignment": "Use same-case, same-face controls on W21/C104, W22 seam 1106 and W23 seam 920. Resolve member assignments, mesh convergence and local transfer/anchorage before counting a panel.",
+      "acceptance": [
+        "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
+      ]
+    },
+    {
+      "id": "COUPLED",
+      "status": "QUEUED",
+      "phase": "Faz 4",
+      "gaps": [
+        "GAP-009",
+        "GAP-006"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/frame_storey_design.py",
+        "src/tbdy_next/engineering/story_pdelta.py"
+      ],
+      "assignment": "Compare a justified coupled wall-frame method with an independent reference in both axes. Carry participating walls, columns, restraint, EI, creep and varying axial force to the consumer.",
+      "acceptance": [
+        "Account individually for all 14 coupled columns and keep C21–C24 600/800 mm failures visible until revised detail is accepted. Show change through local/global second-order demand, PMM and the sealed report."
+      ]
+    },
+    {
+      "id": "SPECTRUM",
+      "status": "QUEUED",
+      "phase": "Faz 5",
+      "gaps": [
+        "GAP-018"
+      ],
+      "owner_paths": [
+        "src/tbdy_next/engineering/mixed_demands.py",
+        "src/tbdy_next/column_engine/spectral_envelope.py"
+      ],
+      "assignment": "Reconcile scalar residuals separately from the engineering policy for multi-component design; trace the selected policy to SCWB, alpha and PMM.",
+      "acceptance": [
+        "Account for 138/4,824 outstanding controls with source and tolerance. Preserve LC_EQX role. Record the proof/limits for bound, signed reference or qualified alternative, plus a scoped decision."
+      ]
+    },
+    {
+      "id": "BUILDING",
+      "status": "QUEUED",
+      "phase": "Faz 6",
+      "gaps": [],
+      "owner_paths": [
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineering/g4_accounting.py",
+        "src/tbdy_next/engineering/g4_population.py"
+      ],
+      "assignment": "Use separate sequential slices for diaphragm/irregularities, slab and beam serviceability, mat contact and reinforced concrete, then independent release review.",
+      "acceptance": [
+        "Freeze missing inputs before acquisition: slab/mat shell forces, supports/reactions, soil pressures and service combinations as applicable. Start with a named real member and one governing result for each family.",
+        "Extend each slice to the independently counted population, verify failure/hold propagation, independently replay and record supervisor scope. Keep release NOT_READY pending that review."
+      ]
+    }
+  ]
+}
