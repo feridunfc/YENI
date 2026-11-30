@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · G6-REPLAY
+
+The repaired ordinary building replay and isolated wheel with modal-matrices extras produced identical results on all 93,841 assigned vectors and 180 beams. The proposed C29 cage clashes at joints 40, 6 and 25. The 12 incident ends remain held. G5 passed. The sealed G6 packet keeps GAP-011 and GAP-012 PARTIAL pending scoped supervisor disposition. See [EV-G6-REPLAY-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · G6-A4
 
 Beam section and object assignments are bound by physical ID, label, story and the reconciled e2k digest. The unmodified export qualifies 180 members. The 0.25 torsion modifier, changed export identity, mixed sections and missing section definitions all withhold qualification. The 1.0 explicit and omitted-on-defined-section controls pass. See [EV-G6-A4-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-REPLAY. Supervisor disposition is pending. Engineering release remains NOT_READY.

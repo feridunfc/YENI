@@ -4,9 +4,9 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "G6-REPLAY",
+  "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-G6-A4-WORKER-20261130",
+  "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
@@ -83,7 +83,7 @@
     },
     {
       "id": "G6-REPLAY",
-      "status": "NEEDS_PRIVATE_INPUT_AND_FIXES",
+      "status": "REPLAY_VERIFIED_SUPERVISOR_DISPOSITION_PENDING",
       "phase": "Faz 3 acceptance",
       "gaps": [
         "GAP-011",
@@ -99,11 +99,12 @@
       "acceptance": [
         "180 beams, 360 ends, three C29 joints, four coupling-role beams. Include actual consumed rows vs archived 93,841, changed ratios, governing case/cut, direction, new failure/hold and reason. Preserve four known column failures and report all 10 special anchorages.",
         "Run the full offline suite and isolated-wheel replay. Verify HTML/JSON and CLI/HTTP projections. Attach new private evidence hashes and request the scoped supervisor disposition."
-      ]
+      ],
+      "worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
     },
     {
       "id": "OPENING",
-      "status": "QUEUED",
+      "status": "NEXT",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",

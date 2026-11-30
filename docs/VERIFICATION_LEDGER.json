@@ -17157,6 +17157,83 @@
       "limits": "The ordinary building replay and independent G6 supervisor decision are pending.",
       "next": "G6-REPLAY",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-G6-REPLAY-WORKER-20261130",
+      "observed_at": "2026-11-30T18:40:29.424122+00:00",
+      "tested_base": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+      "tested_working_files_sha256": {
+        "tools/compare_g6_runs.py": "016a5e75593647fa3d22b49519644ffd67d5b7023e96317bfdf37846fc2a70d4",
+        "tools/test_installed_wheel.py": "b44ec15051e28c53422107adb8eb437862ec58534d1403c85b91e167cd7eab9b"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "REPLAY_VERIFIED_SUPERVISOR_DISPOSITION_PENDING",
+      "scope": "The repaired ordinary building replay and isolated wheel with modal-matrices extras produced identical results on all 93,841 assigned vectors and 180 beams. The proposed C29 cage clashes at joints 40, 6 and 25. The 12 incident ends remain held. G5 passed. The sealed G6 packet keeps GAP-011 and GAP-012 PARTIAL pending scoped supervisor disposition.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/full-offline.log": "d0bc35f6f34fba998da14af181655f0c3d7687723e2b0d7144267ef960cfc362",
+        ".receipts/g6-worker-20261130/wheel-build.log": "e9932005a8735702f7eef0d7e337f39578f908102df0b08c87ebbb0d6c2be1f1",
+        ".receipts/g6-worker-20261130/wheel-tests.log": "1d8588f6f55d08eb82f6b864be9c08ca306088a62ee2fca85afea353083d5672",
+        ".receipts/g6-worker-20261130/wheel/tbdy_next_engine-0.1.0-py3-none-any.whl": "f820f0e0173635a4380c618ab3cfd2ad383090c9ca447247076a406d0e5502ac",
+        ".receipts/g6-worker-20261130/impact.final.json": "96faef2fd828da1e8f571ed23f98bea803f1a3312ace8ed02984bd885643c087",
+        ".receipts/g6-worker-20261130/replay.json": "88a12648ad0f46d0a3944a755cbe4808be44a389cb7b397948e37ad3d5a46c77",
+        ".receipts/g6-worker-20261130/wheel-replay.json": "cdb19ea4304e50c7d23281d4f38b8c8091af66a64bcddb76f10fb2b11d4d938a",
+        ".receipts/g6-worker-20261130/wheel-modal-deps.json": "241c9375b093107ed7a8d2bd39aa12de273a08793073fd9d09bfc97ec91ff175",
+        ".receipts/g6-worker-20261130/wheel-modal-replay.json": "06c1e9457515cde2427cb2919f1f3e6176d8dc91f67a79d0cc7c74e0101bbf68",
+        ".receipts/g6-worker-20261130/wheel-result-differences.json": "5473467cc552ab13d089659b9260c8f68df69c6c0df64132de0141607b07efb4",
+        ".receipts/g6-worker-20261130/g5-seal.json": "92acaf0bf6c10ad15363454b5a13b9cd6e9ad8a6d2e5f7c4357ece979ab064e2",
+        ".receipts/g6-worker-20261130/g5-reopen.json": "92acaf0bf6c10ad15363454b5a13b9cd6e9ad8a6d2e5f7c4357ece979ab064e2",
+        ".receipts/g6-worker-20261130/g6-seal.json": "17802bfdb0153baf7dee2104435fbf02bdb06c2dc1b4182c05a3e5f536f994cb",
+        ".receipts/g6-worker-20261130/g6-reopen.json": "17802bfdb0153baf7dee2104435fbf02bdb06c2dc1b4182c05a3e5f536f994cb",
+        ".receipts/RUN-874ab1d306634dde81a11c3ae1434341/g5-contract.json": "eedf1e79192a9607792c0561f0c4d9784ad282b4a9bb6305a9cadbf6d888dbc9",
+        ".receipts/RUN-874ab1d306634dde81a11c3ae1434341/g6-contract.json": "da8336246ad7d8c598e2a814def3607ae5dae756cd8629e6be4384f9f4f61b52",
+        ".receipts/RUN-874ab1d306634dde81a11c3ae1434341/report.html": "92c2ccf1189a98e145a69b750042743909f6a3efa2a753afc4a8ec2f8e046685"
+      },
+      "producer_local": "f00d0e72e3eacffdd845b15062f5ccc5fc93c64d",
+      "producer_published": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+      "producer_tree": "618ca9dbdb77d6efaea2ae9bf104b06b18f23679",
+      "commands": [
+        "python -X utf8 -B tools/test_offline.py",
+        "git archive <producer> into empty wheel build directory; python -m pip wheel --no-index --no-build-isolation --no-deps .",
+        "python -B tools/test_installed_wheel.py <clean-wheel-directory>",
+        "python -B -m tbdy_next.cli run-pipeline --whole-building --case Modal --source .receipts/RUN-6f66a8cfdf804c10903c4605414f07d3/input.source --out .receipts",
+        "python -B tools/verify_g5_contract.py <new-build-run> --seal; python -B tools/verify_g6_contract.py <new-build-run> --seal; repeat both without --seal",
+        "isolated wheel python -I -B -m tbdy_next.cli run-pipeline --whole-building --case Modal --source <same archived source> --out .receipts",
+        "python -B tools/compare_g6_runs.py <old-run> <new-run> <impact.final.json> --wheel-run <wheel-modal-run>"
+      ],
+      "outcomes": {
+        "python_tests": 1833,
+        "skipped": 1,
+        "javascript_suites": 12,
+        "isolated_wheel_tests": 539,
+        "raw_rows": 93841,
+        "expected_cuts": 4939,
+        "changed_web": 49,
+        "changed_longitudinal": 18,
+        "changed_stirrup": 8,
+        "changed_end_classifications": 0,
+        "special_ends": 10,
+        "coupling": 4,
+        "g5_exits": [
+          0,
+          0
+        ],
+        "g6_exits": [
+          1,
+          1
+        ]
+      },
+      "private_run_ids": [
+        "RUN-6f66a8cfdf804c10903c4605414f07d3",
+        "RUN-874ab1d306634dde81a11c3ae1434341",
+        "RUN-5e2a6cf951454f4b96516825ee523bab",
+        "RUN-dae9a7ff0d904397b824c2a504ea1cdb"
+      ],
+      "result_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "supervisor_request": "docs/supervisor/audit_20261130/G6_REPLAY.md",
+      "limits": "G6_C29_PHYSICAL_BAR_CLASH and G6_C29_INCIDENT_BEAMS. The no-extras wheel held the basement modal check. The matched wheel used the locally verified installed optional distributions.",
+      "next": "OPENING",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17181,7 +17258,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T17:11:46.612443+00:00",
+  "updated_at_utc": "2026-11-30T18:40:29.424122+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
