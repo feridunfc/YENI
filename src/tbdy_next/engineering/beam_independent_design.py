@@ -1,14 +1,15 @@
 """Independent native Results.FrameForce beam axial-flexure, TS 500 §8.2 torsion, and 360-end topology."""
 from __future__ import annotations
 
-import base64
 from collections import Counter, defaultdict
 from functools import lru_cache
+from hashlib import sha256
 import math
 import re
 from typing import Any, Mapping
 
 from ..column_engine.source_bank import native_frame_force_rows
+from .analysis_archive import _archive_bytes
 from .beam_r10_live import BEAM_DESIGN_SUMMARY
 from .column_pmm import _oriented_element_chain, _source_rows, bind_pmm_mesh_source
 from .confinement_regions import beam_tie_zone
@@ -184,46 +185,84 @@ def _req_flexural_steel_mm2(m_knm: float, bw_mm: float, d_mm: float, fcd_mpa: fl
     return (0.85 * fcd_mpa * bw_mm * a) / fyd_mpa
 
 
-def _verify_e2k_beam_modifiers_and_releases(source: Mapping[str, Any], beam_sections: set[str]) -> dict[str, Any]:
+def _e2k_factors(lines):
+    # CSI GetModifiers: unspecified factors on a defined property or object default to unity.
+    factors = {}
+    for match in re.finditer(r'\b(I2MOD|I3MOD|JMOD)\b(?:\s+([^\s]+))?', " ".join(lines)):
+        key, token = match.groups()
+        try:
+            value = float(token)
+        except (TypeError, ValueError):
+            return None
+        if key in factors or not math.isfinite(value):
+            return None
+        factors[key] = value
+    return factors
+
+
+def _verify_e2k_beam_modifiers_and_releases(source, stages, physical, beam_map):
     archive = source.get("analysis_archive") or {}
-    b64 = archive.get("model_export_base64")
-    if not isinstance(b64, str) or not b64:
-        return {"verified": False, "reason": "MODEL_EXPORT_BASE64_MISSING"}
-    text = base64.b64decode(b64).decode("utf-8", errors="replace")
-    in_frame_sec = False
-    in_line_ass = False
-    mods: dict[str, tuple[float, float, float]] = {}
-    release_count = 0
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
+    matched = (stages.get("analysis_setup_reconciliation") or {}).get("archived_analysis_order") or {}
+    try:
+        raw = _archive_bytes(archive.get("model_export_base64"), 2_000_000)
+    except ValueError as exc:
+        return {"verified": False, "source_bound": False, "reason": str(exc)}
+    export_hash = sha256(raw).hexdigest()
+    source_hash = (source.get("analysis_basis") or {}).get("source_data_sha256")
+    bound = (matched.get("status") == "ARCHIVED_SOLVER_FIRST_ORDER_MATCHED"
+             and export_hash == matched.get("model_export_sha256")
+             and isinstance(source_hash, str) and re.fullmatch("[0-9a-f]{64}", source_hash) is not None
+             and source_hash == matched.get("source_data_sha256") == archive.get("source_data_sha256"))
+    section_lines, line_assignments = defaultdict(list), defaultdict(list)
+    block = ""
+    for line in raw.decode("latin-1").splitlines():
+        line = line.strip()
         if line.startswith("$"):
-            in_frame_sec = line == "$ FRAME SECTIONS"
-            in_line_ass = line == "$ LINE ASSIGNS"
+            block = line
+        elif block == "$ FRAME SECTIONS":
+            if m := re.fullmatch(r'FRAMESECTION\s+"([^"]+)"\s+(.*)', line):
+                section_lines[m[1]].append(m[2])
+        elif block == "$ LINE ASSIGNS":
+            if m := re.fullmatch(r'LINEASSIGN\s+"([^"]+)"\s+"([^"]+)"\s+(.*)', line):
+                line_assignments[m[1], m[2]].append(m[3])
+
+    native = defaultdict(list)
+    for r in source["geometry_capture"]["tables"].get("FRAME_ASSIGNMENTS", {}).get("rows", ()):
+        native[r.get("UniqueName")].append(r.get("AnalysisSect"))
+    sections, issues = {}, {}
+    all_i = all_j = True
+    releases = 0
+    for uid, member in physical.items():
+        name = (beam_map.get(uid) or {}).get("section_name")
+        definition = section_lines.get(name, ())
+        assignment = line_assignments.get((member["BeamBay"], member["Story"]), ())
+        assigned = re.findall(r'\bSECTION\s+"([^"]+)"', " ".join(assignment))
+        if (not name or native[uid] != [name] or assigned != [name]
+                or sum(bool(re.search(r'\bSHAPE\s+"', line)) for line in definition) != 1):
+            issues[uid] = "MISSING_OR_CONFLICTING_BEAM_SECTION"
+            all_i = all_j = False
             continue
-        if in_frame_sec and line.startswith("FRAMESECTION"):
-            m_name = re.match(r'^FRAMESECTION\s+"([^"]+)"(.*)$', line)
-            if m_name:
-                sname, rest = m_name.group(1), m_name.group(2)
-                if "I2MOD" in rest or "I3MOD" in rest or "JMOD" in rest:
-                    i2 = float(m.group(1)) if (m := re.search(r"\bI2MOD\s+([0-9.+-eE]+)", rest)) else 1.0
-                    i3 = float(m.group(1)) if (m := re.search(r"\bI3MOD\s+([0-9.+-eE]+)", rest)) else 1.0
-                    jm = float(m.group(1)) if (m := re.search(r"\bJMOD\s+([0-9.+-eE]+)", rest)) else 1.0
-                    mods[sname] = (i2, i3, jm)
-        elif in_line_ass and line.startswith("LINEASSIGN"):
-            if "RELEASE" in line:
-                release_count += 1
-    all_035 = beam_sections <= set(mods) and all(
-        math.isclose(mods[s][0], 0.35, abs_tol=1e-6) and math.isclose(mods[s][1], 0.35, abs_tol=1e-6)
-        for s in beam_sections
-    )
-    all_j1 = beam_sections <= set(mods) and all(math.isclose(mods[s][2], 1.0, abs_tol=1e-6) for s in beam_sections)
-    return {
-        "verified": bool(all_035 and release_count == 0),
-        "all_beams_i2_i3_mod_0_35": all_035,
-        "all_beams_jmod_1_0_uncracked": all_j1,
-        "frame_release_assignments_in_e2k": release_count,
-        "checked_beam_section_count": len(beam_sections),
-    }
+        prop = _e2k_factors(definition)
+        obj = _e2k_factors(assignment)
+        if prop is None or obj is None:
+            issues[uid] = "INVALID_OR_DUPLICATE_MODIFIER"
+            all_i = all_j = False
+            continue
+        sections[name] = {k: prop.get(k, 1.0) for k in ("I2MOD","I3MOD","JMOD")}
+        sections[name]["jmod_origin"] = "EXPLICIT" if "JMOD" in prop else "CSI_SECTION_DEFAULT"
+        i_ok = all(math.isclose(prop.get(k,1.0)*obj.get(k,1.0),0.35,abs_tol=1e-6) for k in ("I2MOD","I3MOD"))
+        j_ok = math.isclose(prop.get("JMOD",1.0),1.0,abs_tol=1e-6) and math.isclose(obj.get("JMOD",1.0),1.0,abs_tol=1e-6)
+        released = any(re.search(r'\bRELEASE\w*\b', line) for line in assignment)
+        all_i &= i_ok
+        all_j &= j_ok
+        releases += int(released)
+        if not (i_ok and j_ok) or released:
+            issues[uid] = "BEAM_SECTION_OR_OBJECT_MODIFIER_OR_RELEASE"
+    return {"verified": bool(physical) and bound and not issues, "source_bound": bound,
+            "model_export_sha256": export_hash, "source_data_sha256": source_hash,
+            "all_beams_i2_i3_mod_0_35": bool(physical) and all_i, "all_beams_jmod_1_0_uncracked": bool(physical) and all_j,
+            "frame_release_assignments_in_e2k": releases, "checked_beam_section_count": len(sections),
+            "sections": sections, "member_issues": issues}
 
 
 def evaluate_beam_independent_design(
@@ -284,9 +323,7 @@ def evaluate_beam_independent_design(
         beam_map[uid] = b
         selected_by_id[uid] = rows
 
-    e2k_audit = _verify_e2k_beam_modifiers_and_releases(
-        source, {b["section_name"] for b in beam_r10 if b.get("section_name")}
-    )
+    e2k_audit = _verify_e2k_beam_modifiers_and_releases(source, stages, physical, beam_map)
 
     rect_sects = {
         r["Name"]: (float(r["t3"]) * 1000.0, float(r["t2"]) * 1000.0)
@@ -600,7 +637,8 @@ def evaluate_beam_independent_design(
             "demand_coverage": coverage,
             "uls_status": ("EXCEEDANCE_DETECTED" if signed_failure or p_ratio > 1.0+1e-9
                            else "SPECTRAL_BOUND_REVIEW_REQUIRED" if failed else "DEMAND_SCOPE_INCOMPLETE" if not coverage["complete"]
-                           else "ULS_QUALIFIED" if e2k_audit["verified"] else "MODEL_ASSUMPTIONS_UNVERIFIED"),
+                           else "ULS_QUALIFIED" if e2k_audit["source_bound"] and uid not in e2k_audit["member_issues"]
+                           else "MODEL_ASSUMPTIONS_UNVERIFIED"),
             "max_axial_kn": beam_p_max,
             "axial_over_0_10_ac_fck": p_ratio,
             "max_n0_utilization": beam_u_n0,

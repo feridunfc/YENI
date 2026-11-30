@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · G6-A4
+
+Beam section and object assignments are bound by physical ID, label, story and the reconciled e2k digest. The unmodified export qualifies 180 members. The 0.25 torsion modifier, changed export identity, mixed sections and missing section definitions all withhold qualification. The 1.0 explicit and omitted-on-defined-section controls pass. See [EV-G6-A4-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-REPLAY. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · G6-A3
 
 The parallel 20 mm bars at 5 mm spacing give -15 mm. The registered candidate has 64, 65 and 64 interfering pairs at joints 40, 6 and 25. Independent axis interval distances reproduce critical clearances of -24.5, -23.0 and -22.0 mm. Each counted exemption identifies a selected through-bar, hoop bend or tangent hoop bearing. The 12 near ends remain open and the 12 far ends retain their separate anchorage checks. See [EV-G6-A3-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A4. Supervisor disposition is pending. Engineering release remains NOT_READY.

@@ -252,7 +252,7 @@ def _audit_gap_012(
     c29 = building["c29_joint_detail"]
     require(len(beams) == indep["beam_count"] == coup["expected_beam_population"] == 180, "G6_BEAM_CENSUS_MISMATCH")
     _require_beam_coverage(indep, len(beams))
-    require(indep["e2k_modifiers_and_releases"]["verified"] is True, "G6_E2K_BEAM_RELEASES_OR_MODIFIERS")
+    _require_beam_modifiers(indep, stages)
     selections = {b["member_id"]: b for b in beams}
     for row in indep["beams"]:
         witness = row["governing_stirrup"]
@@ -348,6 +348,17 @@ def _audit_gap_012(
         ],
         "c29_connected_beams_verified": [bt["member_id"] for bt in c29["connected_beams"]],
     }
+
+
+def _require_beam_modifiers(indep, stages):
+    audit = indep["e2k_modifiers_and_releases"]
+    archive = stages["analysis_setup_reconciliation"]["archived_analysis_order"]
+    require(audit.get("verified") is True and audit.get("source_bound") is True
+            and audit.get("all_beams_jmod_1_0_uncracked") is True and audit.get("all_beams_i2_i3_mod_0_35") is True
+            and audit["model_export_sha256"] == archive["model_export_sha256"]
+            and audit["source_data_sha256"] == archive["source_data_sha256"]
+            and audit["frame_release_assignments_in_e2k"] == 0 and not audit["member_issues"],
+            "G6_E2K_BEAM_RELEASES_OR_MODIFIERS")
 
 
 def g6_contract(

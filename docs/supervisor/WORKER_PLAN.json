@@ -4,9 +4,9 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "G6-A4",
+  "active_task": "G6-REPLAY",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-G6-A3-WORKER-20261130",
+  "evidence_id": "EV-G6-A4-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
@@ -66,7 +66,7 @@
     },
     {
       "id": "G6-A4",
-      "status": "NEXT",
+      "status": "VERIFIED_OFFLINE",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-012"
@@ -78,7 +78,8 @@
       "assignment": "Bind the claimed torsional stiffness assumption to verification and the G6 consumer. Check applicable beam sections and input identity.",
       "acceptance": [
         "JMOD=0.25 must prevent qualification under an assumption of 1.0. Exercise missing/mixed section data and the supported 1.0 control, including documented e2k defaults."
-      ]
+      ],
+      "worker_evidence": "EV-G6-A4-WORKER-20261130"
     },
     {
       "id": "G6-REPLAY",

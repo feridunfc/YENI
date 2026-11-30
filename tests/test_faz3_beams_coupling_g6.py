@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from hashlib import sha256
 from copy import deepcopy
 import math
 import unittest
@@ -14,7 +15,7 @@ from tbdy_next.engineering.c29_joint_detail import (
     check_joint_3d_congestion,
 )
 from tbdy_next.engineering.coupling_beam_design import evaluate_coupling_beams
-from tbdy_next.engineering.g6_contract import _independent_beam_mr_knm, _require_beam_coverage
+from tbdy_next.engineering.g6_contract import _independent_beam_mr_knm, _require_beam_coverage, _require_beam_modifiers
 from tbdy_next.engineering.beam_r10_live import BEAM_DESIGN_SUMMARY
 from tbdy_next.reporting import _faz3_beam_and_c29_tables
 
@@ -25,12 +26,14 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
         '  FRAMESECTION "B60x70" MATERIAL "C35/45" SHAPE "Concrete Rectangular" D 0.7 B 0.6\n'
         '  FRAMESECTION "B60x70" I2MOD 0.35 I3MOD 0.35\n'
         '$ LINE ASSIGNS\n'
+        '  LINEASSIGN "B78" "+4.50" SECTION "B60x70"\n'
+        '  LINEASSIGN "B32" "+4.50" SECTION "B60x70"\n'
         + ('  LINEASSIGN "B165" "+4.50" SECTION "B60x70" RELEASE "TI"\n' if add_release else '  LINEASSIGN "B165" "+4.50" SECTION "B60x70"\n')
     )
     b64 = base64.b64encode(e2k.encode("utf-8")).decode("ascii")
     source = {
-        "analysis_archive": {"model_export_base64": b64},
-        "analysis_basis": {"design_groups": {"gravity": ["Grav_Ult"], "ductile": ["Duct_SeisX"]}},
+        "analysis_archive": {"model_export_base64": b64, "source_data_sha256": "a"*64},
+        "analysis_basis": {"source_data_sha256": "a"*64, "design_groups": {"gravity": ["Grav_Ult"], "ductile": ["Duct_SeisX"]}},
         "geometry_capture": {
             "tables": {
                 "BEAM_CONNECTIVITY": {
@@ -158,7 +161,7 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
         ln = L_mm - off_j
         return {
             "member_id": uid,
-            "label": "B165" if uid == "767" else "B78",
+            "label": {"767":"B165","555":"B32","556":"B78"}[uid],
             "story": "+4.50",
             "section_name": "B60x70",
             "point_i": pi,
@@ -237,6 +240,8 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
         dict.fromkeys(("GlobalX", "GlobalY", "GlobalZ"), "m"))
 
     stages = {
+        "analysis_setup_reconciliation": {"archived_analysis_order": {"status":"ARCHIVED_SOLVER_FIRST_ORDER_MATCHED",
+            "source_data_sha256":"a"*64,"model_export_sha256":sha256(e2k.encode()).hexdigest()}},
         "column_axial": {"combination_plan": {"combinations": [
             {"name": "Grav_Ult", "force_semantics": "STATIC_SIGNED_VECTOR"},
             {"name": "Duct_SeisX", "force_semantics": "SCALAR_COMPONENT_ENVELOPE"}]}},
@@ -401,6 +406,43 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         pair[1]=("B",True,(0,100),[(0,0,20)])
         out=check_joint_3d_congestion((),pair,is_roof=False,include_hoops=False,continuations=through)
         self.assertEqual(out["min_nonbearing_clearance_mm"],-20)
+
+    def test_stiffness_defaults_mixed_missing_and_archive_identity(self):
+        for mode in ("default","explicit","quarter","missing","mixed","object","stale_export","wrong_source"):
+            with self.subTest(mode=mode):
+                src, stages = _synthetic_wall_beam_fixture()
+                arc = src["analysis_archive"]
+                deck = base64.b64decode(arc["model_export_base64"]).decode()
+                if mode in ("explicit","quarter","stale_export"):
+                    deck = deck.replace("I3MOD 0.35", "I3MOD 0.35 JMOD " + ("0.25" if mode=="quarter" else "1.0"))
+                elif mode == "missing":
+                    deck = deck.replace('FRAMESECTION "B60x70" MATERIAL','FRAMESECTION "Removed" MATERIAL')
+                elif mode == "mixed":
+                    deck = deck.replace("$ LINE ASSIGNS", 'FRAMESECTION "S2" SHAPE "Concrete Rectangular"\n'
+                        'FRAMESECTION "S2" I2MOD 0.35 I3MOD 0.35 JMOD 0.25\n$ LINE ASSIGNS')
+                    deck = deck.replace('"B165" "+4.50" SECTION "B60x70"', '"B165" "+4.50" SECTION "S2"')
+                    src["geometry_capture"]["tables"]["FRAME_ASSIGNMENTS"]["rows"][0]["AnalysisSect"] = "S2"
+                    stages["beam_r10"]["beams"][0]["section_name"] = "S2"
+                elif mode == "object":
+                    deck = deck.replace('"B32" "+4.50"', '"B32" "+4.50" JMOD 0.25')
+                elif mode == "wrong_source":
+                    arc["source_data_sha256"] = "b"*64
+                arc["model_export_base64"] = base64.b64encode(deck.encode()).decode()
+                if mode != "stale_export":
+                    stages["analysis_setup_reconciliation"]["archived_analysis_order"]["model_export_sha256"] = sha256(deck.encode()).hexdigest()
+                res = evaluate_beam_independent_design(src,stages)
+                audit = res["e2k_modifiers_and_releases"]
+                if mode in ("default","explicit"):
+                    _require_beam_modifiers(res, stages)
+                    self.assertEqual(audit["sections"]["B60x70"]["jmod_origin"],
+                                     "EXPLICIT" if mode=="explicit" else "CSI_SECTION_DEFAULT")
+                    self.assertEqual(res["qualified_beam_count"],3)
+                else:
+                    self.assertIn("MODEL_ASSUMPTIONS_UNVERIFIED", _faz3_beam_and_c29_tables({"beam_independent_design":res}))
+                    with self.assertRaisesRegex(ValueError, "G6_E2K_BEAM_RELEASES_OR_MODIFIERS"):
+                        _require_beam_modifiers(res, stages)
+                    if mode in ("mixed","object"):
+                        self.assertEqual(res["qualified_beam_count"],2)
 
     def test_stirrup_station_selects_physical_zone_and_preserves_signed_witness(self):
         for station, zone in ((1.39999,"I"),(1.4,"I"),(1.40001,"SPAN"),(1.5,"SPAN"),
