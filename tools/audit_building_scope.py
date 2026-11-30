@@ -42,6 +42,53 @@ def coupled_columns(tables, stages):
             "failed_confinement":[c for c in building["columns"] if c["status"]=="failed"]}
 
 
+def opening_edge(panel, side):
+    edge = panel["native_support_edges"][side]
+    end = panel["two_way_shell"]["proposed_detail"]["ends"][side]
+    nodes = edge["nodes"]
+    signed = ("Grav_Service", "Grav_TempNeg", "Grav_TempPos", "Grav_Ult", "Soil_Ult", "Soil_Up", "WGHT")
+    expected = {(case, point) for case in signed for point in nodes}
+    interior = set(nodes[1:-1])
+    controls = edge["native_joint_controls"]
+    keys = {(r["combination"], r["point"]) for r in controls}
+    require(len(nodes) == len(set(nodes)) and len(nodes) > 2 and keys == expected and len(controls) == len(expected),
+            "OPENING_EDGE_CASE_OR_NODE_POPULATION")
+    passing = 0
+    for row in controls:
+        inside = row["point"] in interior
+        residual = row["all_incident_residual_kn_knm"]
+        limits = row["limits_kn_knm"]
+        require(len(residual) == len(limits) == 6 and all(t > 0 for t in limits), "OPENING_EDGE_SIX_COMPONENTS")
+        within = all(abs(value) <= tolerance for value, tolerance in zip(residual, limits))
+        require(row["interior"] is inside and row["balanced"] is (within if inside else None), "OPENING_EDGE_RESIDUAL")
+        passing += int(inside and within)
+    checked = len(interior) * len(signed)
+    require((passing, checked) == (edge["balanced_static_interior"], edge["checked_static_interior"]),
+            "OPENING_EDGE_REPORTED_COUNT")
+    return {"joint": panel["joint_" + side.lower()], "column": end["column"], "edge_status": edge["status"],
+            "balanced": passing, "checked": checked, "checked_cases": list(signed),
+            "anchorage": end["anchorage_type"], "position_i_required_mm": end["position_i_mm"],
+            "specified_embedment_mm": end["specified_embedment_mm"], "available_column_mm": end["column_available_mm"],
+            "end_status": end["status"]}
+
+
+def opening_panels(stages):
+    basement = stages["building_design"]["wall_sections"]["basement_piers"]
+    pier, = (r for r in basement if (r["story"], r["pier"]) == ("+0.00", "xP2"))
+    by_id = {r["member"]: r for r in pier["geometry"]["panels"]}
+    require(set(by_id) == {"436", "437", "438", "439", "440", "441"}, "OPENING_PANEL_POPULATION")
+    panels = {}
+    for uid in ("436", "437", "438"):
+        row = by_id[uid]
+        panels[row["wall"]] = {"member": uid, "status": row["schedule_status"],
+                               "horizontal_bar_mm": row["two_way_shell"]["proposed_detail"]["horizontal"]["diameter_mm"],
+                               "ends": {side: opening_edge(row, side) for side in ("I", "J")}}
+    layouts = {r["column"]: r["governing"] for r in pier["two_way_support_layouts"] if r["column"] in ("210", "211")}
+    require(set(layouts) == {"210", "211"}, "OPENING_CAGE_POPULATION")
+    return {"original_building_panels": panels, "governing_bar_pairs": layouts,
+            "adjacent_schedules": {by_id[u]["wall"]: by_id[u]["schedule_status"] for u in ("439", "440", "441")}}
+
+
 def inventory(source, stages, grains):
     tables=source["column_axial"]["r10_source"]["table_reads"]
     floors={r["UniqueName"]:r for r in tables["Floor Object Connectivity"]["rows"]}
@@ -107,6 +154,7 @@ def audit(run, spectrum_dir):
             ==expected["population_sha256"],"ARCHIVED_G4_POPULATION")
     stages=snapshot["results"]
     return {"source_sha256":digest,"result_sha256":snapshot["results_sha256"],
+            "opening":opening_panels(stages),
             "coupled":coupled_columns(source["column_axial"]["r10_source"]["table_reads"],stages),
             "spectrum":spectrum(stages,spectrum_dir),"building":inventory(source,stages,expected["grains"])}
 

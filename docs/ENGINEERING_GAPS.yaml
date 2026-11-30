@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-11-30T18:43:25.860621+00:00",
+  "updated_at_utc": "2026-11-30T19:04:50.607082+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575",
+  "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
-  "scope_note": "The original building retains 69 conditional columns, four C21–C24 foundation confinement failures, 14 wall-coupled holds, 180 conditional beams and 27 of 30 scheduled physical walls (90.0%) with 78/78 pier net-web P–M cuts, 221/221 two-curtain shell checks, 34/34 checked basement ends (29 satisfied), and 442/442 edge combinations. Faz 3+ evaluates all 4/4 coupling-role beam candidates (510, 767, 815, 980; 176 NOT_APPLICABLE, 0 BLOCKED in G4 Family 56, advancing zero-blocked/held evaluated G4 families to 41/57), independently verifies all 180 beams over 540 stations (1,080 signed zero-axial capacities), 93,841 native FrameForce vectors ([N_min, N_max] x [M3_min, M3_max] box <= 0.9945, |P|/(0.10 Ac fck) <= 0.5829), TS 500 §8.2 ULS torsion (max combined web ratio 0.5192 <= 1.0), and 360/360 physical beam-end support/anchorage classifications (350 standard, 10 narrow-girder headed/U-hairpin required), and completes the 3-storey C29 3D joint/column/beam collision-free takeoff (joints 40, 6, 25; min clearance +1.0 to +2.0 mm; ALGORITHM_SELECTED_CANDIDATE preserved). Twelve GAPs have scoped Supervisor acceptance (G1–G5). GAP-011 and GAP-012 remain PARTIAL with closure_ready: true (supervisor_approval: PENDING) in G6; GAP-006, 009, 015 and 018 remain PARTIAL. The 30 November counterexamples supersede the current closure recommendation for GAP-011 and GAP-012. The embedded G6 packet preserves the 28 November sealed candidate.",
+  "scope_note": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
   "status_policy": {
     "allowed": [
       "OPEN",
@@ -381,7 +381,8 @@
         "EV-C104-W22-W23-FOUR-MESH-20261122",
         "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128",
         "EV-OPENING-ABCD-REPLAY-20261130",
-        "EV-COUPLED-WORKER-20261130"
+        "EV-COUPLED-WORKER-20261130",
+        "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -443,7 +444,7 @@
         "status_changed": false
       },
       "current_review": {
-        "latest_worker_evidence": "EV-COUPLED-WORKER-20261130"
+        "latest_worker_evidence": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
       }
     },
     {
@@ -898,8 +899,8 @@
       "title": "Reinforcement selection and detailing",
       "status": "PARTIAL",
       "priority": "P0",
-      "achieved_scope": "87 same-run candidates on the verified live source: 32Phi16, As/Ac 1.0053%, Phi10/90 ties and three crossties per direction. Both confinement and shear reference branches verified; selected cages feed local R08/PMM and the recorded report. Original source preserved. The one-face independent C29 check rebuilt the recorded selected cage with the same 32 bar coordinates and transverse cover. Twelve new original-building columns reach conditional R14 with a selected 32Φ16 and Φ10/90 cage. The two rectangular corners, intermediate column bonds, dedicated dowels and developed terminal starter support four additional yP2 panel schedules. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), G6 independently audits all 69 conditional column cages (rho >= 1.0053%, restrained bar spacing ratio <= 0.72, four C21–C24 foundation confinement failures and synthetic s_conf = 180 mm tie-spacing failure precedence probe verified) and completes the 3-storey C29 stack (225, 142, 64; mat base 934; joints 40, 6, 25; 12 connected beams / 24 ends) with registered Y-outer (±290 mm) / X-inner (±261 mm) beam layers and 9 Ø10 joint hoops + 6 crossties (max pitch 86.0 mm <= 90.0 mm <= 100.0 mm unenclosed limit, min 3D non-bearing clearances +1.0 mm at joint 40 and +2.0 mm at joints 6 and 25, registered-cover PMM box <= 0.982 < 1.0), preserving ALGORITHM_SELECTED_CANDIDATE (`original_project_approval: NOT_GRANTED`) across R14 and the printable report.",
-      "blocker": "Repair missed bar clashes and verify three original C29 joints. Same-source replay and supervisor review pending. 14 wall-coupled columns (GAP-006/009), 10 narrow-girder headed/U-hairpin beam ends, and engineer as-built construction sign-off remain separate.",
+      "achieved_scope": "The repaired pair enumeration identifies physical bars and documents intended contacts. On the registered C29 cages it finds 64, 65 and 64 clashes at joints 40, 6 and 25. Independent distances reproduce the critical clearances of -24.5, -23 and -22 mm. The 69 conditional column results, four foundation confinement failures and 14 wall-coupled holds are preserved.",
+      "blocker": "The proposed C29 stack requires a clash-free revised detail and scoped supervisor disposition. The 14 wall-coupled columns, special beam anchorages and construction sign-off retain their separate scopes.",
       "closure_criteria": "Separately verify cage role, bar/leg geometry, cover, clear spacing, pitch, area and anchorage; retain actual-vs-proposed distinction.",
       "owner_paths": [
         "src/tbdy_next/engineering/rebar_selection.py",
@@ -951,22 +952,49 @@
       },
       "closure_ready": false,
       "closure_candidate": {
-        "run_id": "RUN-6f66a8cfdf804c10903c4605414f07d3",
+        "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "contract": "g6-contract.json",
         "verification": "g6-verification.json",
-        "contract_sha256": "2b8b6a9fa45d62ef5404307328da2b314d355c5d17142b78912502a462c8720f",
-        "verification_sha256": "893737c6e5a8faf1854744e6392040c9e0f8841960e1d5572ec139b5622fbf74",
+        "contract_sha256": "cef11d846972ab81c6594afa1b9a9b7455c5b4d04d7bb49fe50398e25a1734b6",
+        "verification_sha256": "0e707cec7f78fb93b980feaebb102651235b6d4311bd3aedd1ba31183c220c2f",
         "supervisor_approval": "PENDING",
-        "evidence_ref": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
-        "unresolved": []
+        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "unresolved": [
+          "G6_C29_PHYSICAL_BAR_CLASH"
+        ]
       },
       "current_review": {
         "as_of": "2026-11-30",
         "disposition": "CHANGES_REQUIRED",
-        "evidence_ref": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
-        "original_replay": "NOT_RUN",
+        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "original_replay": "SAME_SOURCE_REPLAYED_AND_VERIFIED",
         "sealed_candidate": "g6_supervisor_packet",
-        "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
+        "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
+        "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+        "supervisor_approval": "PENDING"
+      },
+      "worker_start_context_20261130": {
+        "achieved_scope": "87 same-run candidates on the verified live source: 32Phi16, As/Ac 1.0053%, Phi10/90 ties and three crossties per direction. Both confinement and shear reference branches verified; selected cages feed local R08/PMM and the recorded report. Original source preserved. The one-face independent C29 check rebuilt the recorded selected cage with the same 32 bar coordinates and transverse cover. Twelve new original-building columns reach conditional R14 with a selected 32Φ16 and Φ10/90 cage. The two rectangular corners, intermediate column bonds, dedicated dowels and developed terminal starter support four additional yP2 panel schedules. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), G6 independently audits all 69 conditional column cages (rho >= 1.0053%, restrained bar spacing ratio <= 0.72, four C21–C24 foundation confinement failures and synthetic s_conf = 180 mm tie-spacing failure precedence probe verified) and completes the 3-storey C29 stack (225, 142, 64; mat base 934; joints 40, 6, 25; 12 connected beams / 24 ends) with registered Y-outer (±290 mm) / X-inner (±261 mm) beam layers and 9 Ø10 joint hoops + 6 crossties (max pitch 86.0 mm <= 90.0 mm <= 100.0 mm unenclosed limit, min 3D non-bearing clearances +1.0 mm at joint 40 and +2.0 mm at joints 6 and 25, registered-cover PMM box <= 0.982 < 1.0), preserving ALGORITHM_SELECTED_CANDIDATE (`original_project_approval: NOT_GRANTED`) across R14 and the printable report.",
+        "blocker": "Repair missed bar clashes and verify three original C29 joints. Same-source replay and supervisor review pending. 14 wall-coupled columns (GAP-006/009), 10 narrow-girder headed/U-hairpin beam ends, and engineer as-built construction sign-off remain separate.",
+        "closure_candidate": {
+          "run_id": "RUN-6f66a8cfdf804c10903c4605414f07d3",
+          "contract": "g6-contract.json",
+          "verification": "g6-verification.json",
+          "contract_sha256": "2b8b6a9fa45d62ef5404307328da2b314d355c5d17142b78912502a462c8720f",
+          "verification_sha256": "893737c6e5a8faf1854744e6392040c9e0f8841960e1d5572ec139b5622fbf74",
+          "supervisor_approval": "PENDING",
+          "evidence_ref": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
+          "unresolved": []
+        },
+        "current_review": {
+          "as_of": "2026-11-30",
+          "disposition": "CHANGES_REQUIRED",
+          "evidence_ref": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+          "original_replay": "NOT_RUN",
+          "sealed_candidate": "g6_supervisor_packet",
+          "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
+        }
       }
     },
     {
@@ -974,8 +1002,8 @@
       "title": "Beam capacity and end topology",
       "status": "PARTIAL",
       "priority": "P0",
-      "achieved_scope": "180 beam candidate scenarios and shared-joint dependencies exist in the prior scenario scope. The twelve new R14 members consume capacity shear and assigned gravity shear from 68 distinct connected beams. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), independent bisection verifies all 540 beam stations (1,080 signed zero-axial capacities within 0.000293 kN·m <= 0.01 kN·m), `.e2k` stiffness (I2MOD = I3MOD = 0.35, JMOD = 1.0, zero end releases), all 93,841 native FrameForce vectors (max |P|/(0.10 Ac fck) = 0.5829 <= 1.0; max [N_min, N_max] x [M3_min, M3_max] box utilization = 0.9945 < 1.0), TS 500 §8.2 ULS torsion (111 <= Tcr, 12 compatibility, 57 equilibrium/girder; max combined web ratio 0.5192 <= 1.0; zero concurrent stirrup or longitudinal exceedances), all 4/4 TBDY §7.6.8 coupling-role beams (510, 767, 815, 980; ln_phys/h = 4.286..4.429 > 2.0; 0 BLOCKED in G4 Family 56), and all 360/360 physical beam-end support/anchorage classifications (254 column faces, 34 wall supports, 59 interior supporting girders, 12 corner beam junctions, 1 eccentric wall-column footprint at joint 917; 350 standard straight/hooked ok and 10 narrow-girder ends flagged HEADED_OR_U_HAIRPIN_REQUIRED_AT_GIRDER).",
-      "blocker": "Repair beam census, span stirrups and JMOD verification; assess incident C29 ends. Same-source replay and supervisor review pending. unfactored SLS deflection/crack-width combinations (G4 Family 55 BLOCKED), 10 narrow-girder headed/U-hairpin anchorages, and as-built sign-off remain separate.",
+      "achieved_scope": "The same-source run verifies the member, combination, cut, step and stiffness identity of 93,841 consumed rows. All 180 beams meet the audited ULS limits, with the governing web ratio 0.550807 at beam 566. All 360 end classifications and the four coupling-role checks were replayed. Of the 24 ends on the twelve C29-connected beams, the twelve far ends retain their anchorage checks and twelve near ends carry the joint hold.",
+      "blocker": "The twelve incident beam ends require the revised C29 geometry and scoped supervisor disposition. Beam serviceability, the ten special anchorage details and construction sign-off retain their separate scopes.",
       "closure_criteria": "Bind every incident beam physical face, selected bars and signed capacities to independent verification.",
       "owner_paths": [
         "src/tbdy_next/engineering/beam_r10_live.py",
@@ -1018,22 +1046,49 @@
       },
       "closure_ready": false,
       "closure_candidate": {
-        "run_id": "RUN-6f66a8cfdf804c10903c4605414f07d3",
+        "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "contract": "g6-contract.json",
         "verification": "g6-verification.json",
-        "contract_sha256": "2b8b6a9fa45d62ef5404307328da2b314d355c5d17142b78912502a462c8720f",
-        "verification_sha256": "893737c6e5a8faf1854744e6392040c9e0f8841960e1d5572ec139b5622fbf74",
+        "contract_sha256": "cef11d846972ab81c6594afa1b9a9b7455c5b4d04d7bb49fe50398e25a1734b6",
+        "verification_sha256": "0e707cec7f78fb93b980feaebb102651235b6d4311bd3aedd1ba31183c220c2f",
         "supervisor_approval": "PENDING",
-        "evidence_ref": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
-        "unresolved": []
+        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "unresolved": [
+          "G6_C29_INCIDENT_BEAMS"
+        ]
       },
       "current_review": {
         "as_of": "2026-11-30",
         "disposition": "CHANGES_REQUIRED",
-        "evidence_ref": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
-        "original_replay": "NOT_RUN",
+        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "original_replay": "SAME_SOURCE_REPLAYED_AND_VERIFIED",
         "sealed_candidate": "g6_supervisor_packet",
-        "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
+        "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
+        "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+        "supervisor_approval": "PENDING"
+      },
+      "worker_start_context_20261130": {
+        "achieved_scope": "180 beam candidate scenarios and shared-joint dependencies exist in the prior scenario scope. The twelve new R14 members consume capacity shear and assigned gravity shear from 68 distinct connected beams. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), independent bisection verifies all 540 beam stations (1,080 signed zero-axial capacities within 0.000293 kN·m <= 0.01 kN·m), `.e2k` stiffness (I2MOD = I3MOD = 0.35, JMOD = 1.0, zero end releases), all 93,841 native FrameForce vectors (max |P|/(0.10 Ac fck) = 0.5829 <= 1.0; max [N_min, N_max] x [M3_min, M3_max] box utilization = 0.9945 < 1.0), TS 500 §8.2 ULS torsion (111 <= Tcr, 12 compatibility, 57 equilibrium/girder; max combined web ratio 0.5192 <= 1.0; zero concurrent stirrup or longitudinal exceedances), all 4/4 TBDY §7.6.8 coupling-role beams (510, 767, 815, 980; ln_phys/h = 4.286..4.429 > 2.0; 0 BLOCKED in G4 Family 56), and all 360/360 physical beam-end support/anchorage classifications (254 column faces, 34 wall supports, 59 interior supporting girders, 12 corner beam junctions, 1 eccentric wall-column footprint at joint 917; 350 standard straight/hooked ok and 10 narrow-girder ends flagged HEADED_OR_U_HAIRPIN_REQUIRED_AT_GIRDER).",
+        "blocker": "Repair beam census, span stirrups and JMOD verification; assess incident C29 ends. Same-source replay and supervisor review pending. unfactored SLS deflection/crack-width combinations (G4 Family 55 BLOCKED), 10 narrow-girder headed/U-hairpin anchorages, and as-built sign-off remain separate.",
+        "closure_candidate": {
+          "run_id": "RUN-6f66a8cfdf804c10903c4605414f07d3",
+          "contract": "g6-contract.json",
+          "verification": "g6-verification.json",
+          "contract_sha256": "2b8b6a9fa45d62ef5404307328da2b314d355c5d17142b78912502a462c8720f",
+          "verification_sha256": "893737c6e5a8faf1854744e6392040c9e0f8841960e1d5572ec139b5622fbf74",
+          "supervisor_approval": "PENDING",
+          "evidence_ref": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
+          "unresolved": []
+        },
+        "current_review": {
+          "as_of": "2026-11-30",
+          "disposition": "CHANGES_REQUIRED",
+          "evidence_ref": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+          "original_replay": "NOT_RUN",
+          "sealed_candidate": "g6_supervisor_packet",
+          "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
+        }
       }
     },
     {
@@ -1276,7 +1331,8 @@
         "EV-G5-PIPELINE-FRAME-SPLICE-20261127",
         "EV-G5-ACCEPTANCE-931-SCHEDULE-24-20261127",
         "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128",
-        "EV-OPENING-ABCD-REPLAY-20261130"
+        "EV-OPENING-ABCD-REPLAY-20261130",
+        "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1516,7 +1572,7 @@
         "project_approved_wall_panels": 0
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-ABCD-REPLAY-20261130"
+        "latest_worker_evidence": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
       }
     },
     {
@@ -2515,6 +2571,57 @@
     "engineering_release": "NOT_READY"
   },
   "g6_supervisor_packet": {
+    "run": "RUN-874ab1d306634dde81a11c3ae1434341",
+    "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+    "gaps": {
+      "GAP-011": {
+        "closure_ready": false,
+        "status": "PARTIAL",
+        "supervisor_approval": "PENDING",
+        "unresolved": [
+          "G6_C29_PHYSICAL_BAR_CLASH"
+        ]
+      },
+      "GAP-012": {
+        "closure_ready": false,
+        "status": "PARTIAL",
+        "supervisor_approval": "PENDING",
+        "unresolved": [
+          "G6_C29_INCIDENT_BEAMS"
+        ]
+      }
+    },
+    "contract_sha256": "cef11d846972ab81c6594afa1b9a9b7455c5b4d04d7bb49fe50398e25a1734b6",
+    "verification_sha256": "0e707cec7f78fb93b980feaebb102651235b6d4311bd3aedd1ba31183c220c2f",
+    "parent_g4_contract_sha256": "12c19803ec084d92c132fdeb7e6b5bcfa3eeb2f31868c81138a4d90e985e601f",
+    "parent_g5_contract_sha256": "215ab5a787c5e946f93498dc481150f436a711b731f377b717b89f9bcd7e5eae",
+    "evidence_sha256": {
+      "c29_critical_pairs": "60244b4b0990a0b017e73159dcb702b70561592a43c8cd0b199a1035b84f6129"
+    },
+    "closed_gaps": [
+      "GAP-001",
+      "GAP-002",
+      "GAP-003",
+      "GAP-004",
+      "GAP-005",
+      "GAP-007",
+      "GAP-008",
+      "GAP-010",
+      "GAP-013",
+      "GAP-014",
+      "GAP-016",
+      "GAP-017"
+    ],
+    "separate_gaps": [
+      "GAP-006",
+      "GAP-009",
+      "GAP-015",
+      "GAP-018"
+    ],
+    "engineering_release": "NOT_READY",
+    "supersedes": "g6_supervisor_packet_20261128"
+  },
+  "g6_supervisor_packet_20261128": {
     "run": "RUN-6f66a8cfdf804c10903c4605414f07d3",
     "evidence_ref": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
     "gaps": {
@@ -2560,5 +2667,6 @@
       "GAP-018"
     ],
     "engineering_release": "NOT_READY"
-  }
+  },
+  "previous_g6_building_implementation_commit_20261128": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575"
 }

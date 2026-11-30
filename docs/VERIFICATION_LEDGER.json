@@ -19,29 +19,33 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "FAZ3_COUPLING_4_OF_4_BEAMS_180_C29_3D_G6_CANDIDATE",
-    "work_branch": "work/phase3-beams-coupling-g6",
+    "status": "G6_REPLAY_VERIFIED_C104_HORIZONTAL_SOLVED_READBACK_PENDING",
+    "work_branch": "work/c104-opening-audit",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b1020c80824c16b8a82fec752cb485b15ac06a7c",
-    "calculation_implementation_commit": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575",
+    "inspected_base_commit": "288291325140c470b3501ba92719621eb43491cd",
+    "calculation_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
     "tested_git_subtrees": {
-      "src": "8ff6816afaa7c8b75e5e68456998c6caf8abafb8",
-      "tests": "5cb119ca71d1c368b2b50c981da1f50de1596415",
+      "src": "c310e5be5807fe5e6a6a4a83f9bf6bbe78ec2ae7",
+      "tests": "93addf5b0c5e723c75219dca137dcfc184c4ed2d",
       "tools": "b0383602bc920e8d9d69dea4be1cff3c95d8dce5"
     },
-    "production_run_id": "RUN-6f66a8cfdf804c10903c4605414f07d3",
-    "results_sha256": "a36e5ea2a166414ae9b61529ca711141433a0fa096f2993fd15f36a70d9f9c94",
-    "snapshot_sha256": "a2d8e5361e291fd4b053599eb1c1854e553f7c21717c0c21cd2845dcb018587c",
-    "scope": "TBDY §7.6.8 qualification of all 4/4 coupling-role beam candidates (510, 767, 815, 980; 0 BLOCKED in G4 Family 56), independent 180-beam N–M3 interval box (93,841 FrameForce vectors), TS 500 §8.2 ULS torsion, and 360/360 physical beam-end support/anchorage classification, 3-storey C29 3D collision-free joint takeoff (joints 40, 6, 25), and scoped G6 Supervisor closure candidates for GAP-011 and GAP-012 while preserving 12/18 closed GAPs (G1–G5) and 27/30 scheduled walls.",
-    "verification": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
+    "production_run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
+    "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+    "snapshot_sha256": "1e2d3e10bed5d3d45096b3b1d955fbc005f43fcbb8663eb876576d772b00e80e",
+    "scope": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
+    "verification": [
+      "EV-G6-REPLAY-WORKER-20261130",
+      "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
+    ],
+    "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "b1020c80824c16b8a82fec752cb485b15ac06a7c",
-    "git_tree_sha": "ab692373495de5df447b9d18b95a4284d39c6c8e",
-    "observed_on": "2026-11-28",
-    "scope": "Published Faz 2 stepped xP2 (78/78 pier cuts) and 27/30 scheduled walls baseline prior to Faz 3+ fast-forward."
+    "commit_sha": "652c9f4ada4e9be287bbf4474d79349eb8f6a093",
+    "git_tree_sha": "8050ad296e4c8342f7bacadbb1ab200a54695dd1",
+    "observed_on": "2026-11-30",
+    "scope": "Verified integration ref immediately before this evidence-only and audit-tool update. The building calculation producer is recorded separately."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -17327,6 +17331,85 @@
       "limits": "Qualified collector/chord force paths, slab/mat design actions and reactions, soil contact demand and basis, beam service load cases, stiffness and detailing are outstanding. The B2 threshold exceedance remains visible.",
       "next": "OPENING",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+      "observed_at": "2026-11-30T19:04:50.607082+00:00",
+      "tested_base": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
+      "tested_working_files_sha256": {
+        "tools/audit_building_scope.py": "34ba2cf71d5ef10397ee391cec66bdaf1a9a77265e9ec2c9e46984b5ae082c22",
+        "tools/run_c104_crossed_meshes.py": "745327318e423bf6616ce2bd119576d0c8efc76c69f3a6d8d0cb907959946e83",
+        "tools/read_c104_design_interface.py": "9b190c504fb6d0eaa2c046131a6f304cc444f205ffbceccdbf53963dc74296cb",
+        "tools/prepare_c104_design_trace.py": "582b29b3c4a180c76cc7da869eadb545c0c4be6c68033deb80c359e3dc1c71fa",
+        "tools/verify_c104_refinement.py": "fba8ff9381f4b118e56fcfd6675a7f57ae384bd92d242f1b24deb26f2a2ef2b7",
+        "src/tbdy_next/engineering/transition_design_trace.py": "44049851680a32de57b276afff092e52f00355bd48f427b8f7ef51796a4248df",
+        "src/tbdy_next/reporting.py": "7cd9596f9beac92f713cd303b6c628849f564dc481991f258a9f8618277b0a5b",
+        "tests/test_transition_design_trace.py": "61009f65c69f2fdc50bcf893b3c4704bbb7c7e3f5b6241e0bbdb7be658fef596",
+        "docs/supervisor/audit_20261130/REMAINING_SCOPES.md": "48debf81d1b872566d472bc4be22af562c977cecc5589db5985fac1a02bebe9a"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_PANEL_EDGES_HORIZONTAL_SOLVED_READBACK_PENDING",
+      "scope": "The original building has 112/154 interior node/case balances across six W21–W23 ends. At W22 seam 1106 and W23 seam 920 the proposed embedment is 0 mm against 740.80 and 634.97 mm required. The separate horizontal C104 refinement solved 15 physical cases. Frame and shell readback and the vertical run remain pending. W24–W26 retain their schedules.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/opening-and-scopes.json": "a4523d58d9de80ef082c04309ae77206b88ff6c794dab4ab58269a32894f31cd",
+        ".receipts/g6-worker-20261130/opening-edge-controls.log": "9216d3b9e88ee388ef0007ab9fbafa763bb18fdc9e4b95afc3d26db8e4bb9d6a",
+        ".receipts/g6-worker-20261130/opening-horizontal-log-proof.json": "f98735eb171022f903eac31fa16c3aac0685e5f12e8f3b187772358db479a3af",
+        ".receipts/g6-worker-20261130/verify_horizontal_solver_record.py": "b3e2cb118e98bafb280f3e0b2ae1077ffd9524b782fcfafda3dba1c4db831873",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/analysis-requested.json": "58aecfe6400f222ce6485061012bfd3a3b38425d7963a8ddd10a07150da6ce34",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/C104_D_horizontal.LOG": "493739615d8e4898a8d72fc8df25c851befda26aa5e84b1ab33a26201792b07f",
+        ".receipts/g6-worker-20261130/opening-candidate-tested-files.json": "e99416617b4cda47bf06ed0e36bae7cb2b66957041ad682c1449a1797dc5bf3a",
+        ".receipts/g6-worker-20261130/phase4-head-offline.log": "4a0008b54cdd7391d705f9c68c8c988c75febbf73e52d852d5828e54c6940266",
+        ".receipts/g6-worker-20261130/phase4-wheel-build.log": "b26b5f20e1b9e078a3383d1660227511fcc0645a03f8eda03bc55867178830cd",
+        ".receipts/g6-worker-20261130/phase4-wheel-tests.log": "0f58bca65b54ce24416dcc3aea4ec292c272bc286689e0911ec32dd6810d73cc",
+        ".receipts/g6-worker-20261130/drive-reference-screen.json": "54216f8107bc2ebc852a9f094fa3808324fa4c54f19392dc1e681be5fc499281",
+        ".receipts/g6-worker-20261130/drive-other-workbooks.json": "4136eb631efcab6f904279bf5cd14dacf9619d270380877ba44b82a9b625563e"
+      },
+      "commands": [
+        "python -X utf8 -B tools/audit_building_scope.py .receipts/RUN-874ab1d306634dde81a11c3ae1434341 .receipts/verification/gap018-pair-20261119T140500Z/manual-readbacks/20261119T145922684342Z .receipts/g6-worker-20261130/opening-and-scopes.json",
+        "python -X utf8 -B .receipts/g6-worker-20261130/verify_horizontal_solver_record.py",
+        "python -X utf8 -B tools/test_offline.py",
+        "git archive 8292a6bcfe79d7e4590c07873269cfeec4b90fa2 and python -m pip wheel --no-index --no-deps --no-build-isolation . in the clean export",
+        "python -B tools/test_installed_wheel.py .receipts/g6-worker-20261130/phase4-wheel"
+      ],
+      "information_sources": {
+        "building_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "historical_c104": "RUN-f21f119300d845d78f27e8345a8bdf54",
+        "private_refinement": "One horizontal solve logged, frame, shell and case readback pending. No vertical request at this checkpoint.",
+        "recovery": "Use the local C104 launcher from the Windows desktop session that owns the private copy. Its fixed request marker prevents repeat solver submissions. The retained WIP branch is work/c104-opening-audit.",
+        "drive_scope": "Five B Block spreadsheets were screened privately. Storey and case identity differences keep them at reference scope."
+      },
+      "outcomes": {
+        "original_model_interior_edge_node_cases": 154,
+        "within_residual_limits": 112,
+        "opening_seams": [
+          {
+            "panel": "W22",
+            "joint": "1106",
+            "position_i_mm": 740.7960771881259,
+            "specified_mm": 0
+          },
+          {
+            "panel": "W23",
+            "joint": "920",
+            "position_i_mm": 634.9680661612507,
+            "specified_mm": 0
+          }
+        ],
+        "horizontal_physical_cases": 15,
+        "horizontal_solver_internal_cases": 3,
+        "horizontal_ritz_modes": 100,
+        "verified_refinement_force_captures": 0,
+        "vertical_analysis_requests": 0,
+        "offline_python_tests": 1835,
+        "offline_skips": 1,
+        "javascript_suites": 12,
+        "clean_installed_wheel_tests": 539,
+        "sha256_wheel": "96487cee924636b6d49915058f940171488424b3cc2ff6e6ace5dbcfecde4df9"
+      },
+      "registry_scope": "The current G6 packet, GAP-011/GAP-012 review and ledger now point to the repaired same-source replay. The superseded 28 November packet and earlier local checkpoint are preserved.",
+      "limits": "The native solver log establishes horizontal execution only. The C104 refinement implementation stays on its local work branch pending the real paired data and the independent sealed replay. The production building panel figures belong to the original mesh. No new structural acceptance or release.",
+      "next": "OPENING",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17351,7 +17434,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T18:43:25.860621+00:00",
+  "updated_at_utc": "2026-11-30T19:04:50.607082+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
@@ -18401,6 +18484,24 @@
       "scope": "TBDY §7.6.8 qualification of all 4/4 coupling-role beam candidates (510, 767, 815, 980; 0 BLOCKED in G4 Family 56), independent 180-beam N–M3 interval box (93,841 FrameForce vectors), TS 500 §8.2 ULS torsion, and 360/360 physical beam-end support/anchorage classification, 3-storey C29 3D collision-free joint takeoff (joints 40, 6, 25), and scoped G6 Supervisor closure candidates for GAP-011 and GAP-012 while preserving 12/18 closed GAPs (G1–G5) and 27/30 scheduled walls.",
       "verification": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "status": "PRIOR_REMOTE_OBSERVATION",
+      "observation": {
+        "branch": "baseline/local_import",
+        "commit_sha": "b1020c80824c16b8a82fec752cb485b15ac06a7c",
+        "git_tree_sha": "ab692373495de5df447b9d18b95a4284d39c6c8e",
+        "observed_on": "2026-11-28",
+        "scope": "Published Faz 2 stepped xP2 (78/78 pier cuts) and 27/30 scheduled walls baseline prior to Faz 3+ fast-forward."
+      },
+      "prior_remote_implementation_checkpoint": {
+        "base_commit": "0f1a809299ed0dbb6e0ecfde77be0642e1771ce3",
+        "work_branch": "work/vertical-slice-adopted-basis-20261121",
+        "evidence_ref": "EV-VERTICAL-SLICE-ADOPTED-BASIS-20261121",
+        "local_private_checkpoint_preserved": true,
+        "unpublished_local_changes": "NOT_INSPECTED",
+        "next_action": "Integrate reviewed branch without replacing newer local work; run current original C29 members225/142 and common joint with the actual adopted inputs. Continue C104 coupled work in parallel."
+      }
     }
   ],
   "remote_audit_correction_checkpoint": {
@@ -18434,12 +18535,11 @@
     "scope": "Verified base when this record was produced. Resolve the current published ref with git ls-remote."
   },
   "remote_implementation_checkpoint": {
-    "base_commit": "0f1a809299ed0dbb6e0ecfde77be0642e1771ce3",
-    "work_branch": "work/vertical-slice-adopted-basis-20261121",
-    "evidence_ref": "EV-VERTICAL-SLICE-ADOPTED-BASIS-20261121",
-    "local_private_checkpoint_preserved": true,
-    "unpublished_local_changes": "NOT_INSPECTED",
-    "next_action": "Integrate reviewed branch without replacing newer local work; run current original C29 members225/142 and common joint with the actual adopted inputs. Continue C104 coupled work in parallel."
+    "base_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+    "work_branch": "work/c104-opening-audit",
+    "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+    "published_baseline_before_this_checkpoint": "652c9f4ada4e9be287bbf4474d79349eb8f6a093",
+    "next_action": "Resume the marked horizontal readback in the interactive ETABS session, run the vertical private refinement once and replay both against D. Follow the active worker queue."
   },
   "supervisor_audit_checkpoint": {
     "evidence_ref": "EV-SUPERVISOR-SYSTEM-AUDIT-20261121",

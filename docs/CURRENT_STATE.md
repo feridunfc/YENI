@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · OPENING
+
+The original building has 112/154 interior node/case balances across six W21–W23 ends. At W22 seam 1106 and W23 seam 920 the proposed embedment is 0 mm against 740.80 and 634.97 mm required. The separate horizontal C104 refinement solved 15 physical cases. Frame and shell readback and the vertical run remain pending. W24–W26 retain their schedules. See [EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · BUILDING
 
 The independent G4 scope freezes three diaphragms, 84 slabs, two mats and 180 beams. The original 170 diaphragm joint force rows include 148 with a direct matching named joint assignment. D1 joint 741 records FYDia −367.0145 kN for RSY Max. Object 160 (slab F15) and object 2 (mat F185) bind to physical geometry. The four design families remain held. See [EV-BUILDING-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.
