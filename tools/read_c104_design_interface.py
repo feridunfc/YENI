@@ -86,6 +86,20 @@ def interface_geometry(areas,joints,frames):
             "coordinates":{n:xyz[n] for n in sorted(wanted|edge)}},incident
 
 
+def point_matrices(sap, xyz, needed):
+    matrices = {}
+    for node in sorted(needed):
+        try:
+            matrix, = native(sap.PointElm.GetTransformationMatrix(node,[]),"GetTransformationMatrix "+node)
+        except Exception:
+            angles = native(sap.PointElm.GetLocalAxes(node,0.,0.,0.),"GetLocalAxes "+node)
+            require(angles==[0.,0.,0.],"Unresolved point axes at "+node)
+            matrix = [1.,0.,0.,0.,1.,0.,0.,0.,1.]
+        joint_action_at_origin([0.]*6,matrix,xyz[node],[74,.4,-1.5])
+        matrices[node] = matrix
+    return matrices
+
+
 def read(sap, out, model, guard, archive_root, reference_export):
     guard(sap)
     fingerprint = digest(model)
@@ -175,20 +189,10 @@ def read(sap, out, model, guard, archive_root, reference_export):
             except Exception as exc:
                 reactions[n] = {"error":str(exc)}
         save(out/"edge-joint-reactions.json",reactions)
-        matrices={}
         body_nodes={r[k] for r in meshrows if r["ObjType"]=="Wall" and r["ObjName"] in ("437","438")
                     for k in POINTS if r.get(k) in xyz}
         needed=edge|body_nodes|{n for n in nds if abs(xyz[n][2]+1.5)<.051}
-        for n in sorted(needed):
-            try:
-                mat,=native(sap.PointElm.GetTransformationMatrix(n,[]),"GetTransformationMatrix "+n)
-            except Exception:
-                angles=native(sap.PointElm.GetLocalAxes(n,0.,0.,0.),"GetLocalAxes "+n)
-                require(angles==[0.,0.,0.], "Unresolved point axes at "+n)
-                mat=[1.,0.,0.,0.,1.,0.,0.,0.,1.]
-            joint_action_at_origin([0.]*6,mat,xyz[n],[74,.4,-1.5])
-            matrices[n]=mat
-        save(out/"point-matrices.json",matrices)
+        save(out/"point-matrices.json",point_matrices(sap,xyz,needed))
     finally:
         try:
             set_cases(db,display)

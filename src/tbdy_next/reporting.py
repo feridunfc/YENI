@@ -3238,6 +3238,17 @@ def _transition_design_html(trace: Mapping[str, Any]) -> str:
                +_table((("step","Native step"),*columns),crossed["assigned_frame_components"])+'</details>'
                +'<details><summary>Four-mesh signed effects on coupled section resultants</summary>'
                +_table(columns,crossed["signed_coupled_components"])+'</details>')
+    for name,model in trace.get("d_refinement",{}).get("models",{}).items():
+        cols=(("face","Face"),("case","Case"),("component","Component"),("a","D reference"),("d","Refined"),
+              ("previous_increment","Previous increment"),("difference","New increment"),("limit","Budget"),("within_budget","Within budget"))
+        frame=model["assigned_frame_components"];sections=model["signed_sections"]
+        bodies=model["whole_wall_balance"]["cases"]
+        html+=(f'<h3>{escape(name)} relative to D</h3><p>Assigned frame components within budget: '
+               f'{model["assigned_within_budget"]}/{len(frame)}. Signed section components within budget: '
+               f'{model["section_within_budget"]}/{len(sections)}. Balanced W22, W23 and joint enclosures: '
+               f'{sum(b["balanced"] for b in bodies)}/{len(bodies)}.</p>'
+               +'<details><summary>Assigned frame components at matched faces</summary>'+_table((("step","ETABS step"),*cols),frame)+'</details>'
+               +'<details><summary>Signed section resultants at matched faces</summary>'+_table(cols,sections)+'</details>')
     return html+'</section>'
 
 

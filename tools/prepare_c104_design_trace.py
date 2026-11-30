@@ -92,12 +92,14 @@ def w23_mesh(mesh):
     return {"cell_count":len(rings),"coordinate_rings_sha256":_digest(rings)}
 
 
-def cross_levels(folder, control, original_sha, assigned):
+def cross_levels(folder, control, original_sha, assigned, *, refinement=False):
     seal=read(folder/"both-complete.json")
     require(seal["a_d_capture"]==checksum(control/"both-complete.json") and seal["original_sha"]==original_sha,
             "Crossed run has another original or A/D reference")
     levels={}
-    for name,vertical,horizontal in (("B",2,1),("C",1,2)):
+    expected = (("D_horizontal",2,4),("D_vertical",4,2)) if refinement else (("B",2,1),("C",1,2))
+    require(set(seal["levels"])=={name for name,_,_ in expected},"Incomplete or unexpected mesh study")
+    for name,vertical,horizontal in expected:
         path=folder/name
         completed=read(path/"finished.json")
         require(checksum(path/"finished.json")==seal["levels"][name] and completed["case_count"]==15
@@ -109,12 +111,27 @@ def cross_levels(folder, control, original_sha, assigned):
         require([(int(assignments[u]["Nv"]),int(assignments[u]["Nh"])) for u in ("436","437")]
                 == [(103*vertical,7*horizontal),(30*vertical,4*horizontal)],"Unexpected crossed mesh divisions")
         level=native_slice(path,.05/vertical)
+        forces=read(path/"static_shell_forces.json")
+        interface=read(path/"interface-mesh.json")
         levels[name]={"level":level,"assigned_frame_rows":assigned_rows(read(path/"frame_forces.json"),level,assigned),
-                      "base_reactions":read(path/"static_shell_forces.json")["base_react"],
-                      "w23_mesh":w23_mesh(read(path/"interface-mesh.json")),"policies":read(path/"wall-policies.json"),
+                      "base_reactions":forces["base_react"],
+                      "w23_mesh":w23_mesh(interface),"policies":read(path/"wall-policies.json"),
                       "vertical":vertical,"horizontal":horizontal,"capture_sha256":seal["levels"][name],
                       "input_export_sha256":completed["input_export_sha256"]}
-    return {"schema":"tbdy.next.c104-crossed-mesh.v1","pair_sha256":checksum(folder/"both-complete.json"),"models":levels}
+        if refinement:
+            require(all(checksum(path/f)==completed[k] for f,k in (("point-matrices.json","point_matrices_sha256"),
+                        ("analysis_mesh.json","analysis_mesh_sha256"),("case_statuses.json","case_statuses_sha256"))),
+                    "Refinement point axes, native mesh or case statuses changed")
+            coords=interface["coordinates"]
+            cells=[[r["ObjName"],r["ElmName"],[n for k in ("ElmJt1","ElmJt2","ElmJt3","ElmJt4") if (n:=r.get(k)) in coords]]
+                   for r in interface["area_cells"] if r["ObjType"]=="Wall" and r["ObjName"] in ("437","438")]
+            nodes={n for _,_,ring in cells for n in ring}
+            matrices=read(path/"point-matrices.json")
+            require(nodes==set(matrices),"Missing or unexpected wall-body axes")
+            levels[name]["wall_body"]={"cells":cells,"coords":{n:coords[n] for n in nodes},"axes":matrices,
+                       "rows":[row for uid in ("437","438") for row in arrays(forces[uid],12)]}
+    schema="tbdy.next.c104-d-refinement.v1" if refinement else "tbdy.next.c104-crossed-mesh.v1"
+    return {"schema":schema,"pair_sha256":checksum(folder/"both-complete.json"),"models":levels}
 
 
 def interface_slice(folder, name, level, assigned):
@@ -170,6 +187,7 @@ def main():
     for arg in ("source","scenario","mesh-run","deck","out"):
         p.add_argument("--"+arg,type=Path,required=True)
     p.add_argument("--cross-run",type=Path,help="Optional crossed B/C meshes bound to the same A/D read.")
+    p.add_argument("--refinement-run",type=Path,help="Sealed horizontal and vertical refinements from D")
     p.add_argument("--interface-run",type=Path,help="Completed pair with both native capture seals.")
     p.add_argument("--interface-fine",type=Path,help="Independent completed D capture directory.")
     p.add_argument("--interface-coarse",type=Path,help="Independent completed A capture directory.")
@@ -205,6 +223,9 @@ def main():
     if a.cross_run:
         require(a.interface_run is not None,"Crossed levels require the corresponding A/D pair")
         packet["crossed_meshes"]=cross_levels(a.cross_run,a.interface_run,raw["original_edb_sha256"],assigned)
+    if a.refinement_run:
+        require(a.cross_run and a.interface_run,"D refinements require their A/B/C/D controls")
+        packet["d_refinement"]=cross_levels(a.refinement_run,a.interface_run,raw["original_edb_sha256"],assigned,refinement=True)
     packet["sha256"]=_digest(packet)
     raw["schema"]=DESIGN_SCHEMA
     raw["design_trace"]=packet

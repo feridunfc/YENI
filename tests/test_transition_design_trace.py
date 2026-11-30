@@ -1,10 +1,22 @@
 """Regression checks for physical cut identity and scale ownership in the C104 study."""
 import unittest
 
-from tbdy_next.engineering.transition_design_trace import _base_rows, _comparison, mesh_effects, scale_sensitivity
+from tbdy_next.engineering.transition_design_trace import _base_rows, _comparison, _mesh_sample, _refinement_study, mesh_effects, scale_sensitivity
 
 
 class DesignTraceTests(unittest.TestCase):
+    def test_d_refinement_requires_both_distinct_directions(self):
+        study={"schema":"tbdy.next.c104-d-refinement.v1","models":{"D_horizontal":{}}}
+        with self.assertRaisesRegex(ValueError,"DESIGN_REFINEMENT_POPULATION"):
+            _refinement_study({},study,{}, {},{"study_sha256":"reference"}, {},{})
+
+    def test_refinement_rejects_wrong_spacing_or_changed_w23_before_using_forces(self):
+        data={"vertical":2,"horizontal":4,"level":{"pitch_m":.025},"w23_mesh":{"cells":24},"policies":{"438":[True]}}
+        with self.assertRaisesRegex(ValueError,"DESIGN_CROSSED_LEVEL_IDENTITY"):
+            _mesh_sample({},data,(4,2),{}, {},data["w23_mesh"],data["policies"])
+        with self.assertRaisesRegex(ValueError,"DESIGN_CROSSED_W23_IS_AN_ADDITIONAL_VARIABLE"):
+            _mesh_sample({},data,(2,4),{}, {},data["w23_mesh"],{"438":[False]})
+
     def test_effective_total_scale_depends_on_the_observed_case_scale(self):
         # The required increase is relative to the already-scaled response.
         first = scale_sensitivity(4000.,3200.,10.)
