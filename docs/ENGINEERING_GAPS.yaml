@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-11-30T19:04:50.607082+00:00",
+  "updated_at_utc": "2026-11-30T19:13:31.288063+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
@@ -925,7 +925,8 @@
         "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
         "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
         "EV-G6-A3-WORKER-20261130",
-        "EV-G6-REPLAY-WORKER-20261130"
+        "EV-G6-REPLAY-WORKER-20261130",
+        "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -972,7 +973,8 @@
         "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
         "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
-        "supervisor_approval": "PENDING"
+        "supervisor_approval": "PENDING",
+        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
       },
       "worker_start_context_20261130": {
         "achieved_scope": "87 same-run candidates on the verified live source: 32Phi16, As/Ac 1.0053%, Phi10/90 ties and three crossties per direction. Both confinement and shear reference branches verified; selected cages feed local R08/PMM and the recorded report. Original source preserved. The one-face independent C29 check rebuilt the recorded selected cage with the same 32 bar coordinates and transverse cover. Twelve new original-building columns reach conditional R14 with a selected 32Φ16 and Φ10/90 cage. The two rectangular corners, intermediate column bonds, dedicated dowels and developed terminal starter support four additional yP2 panel schedules. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), G6 independently audits all 69 conditional column cages (rho >= 1.0053%, restrained bar spacing ratio <= 0.72, four C21–C24 foundation confinement failures and synthetic s_conf = 180 mm tie-spacing failure precedence probe verified) and completes the 3-storey C29 stack (225, 142, 64; mat base 934; joints 40, 6, 25; 12 connected beams / 24 ends) with registered Y-outer (±290 mm) / X-inner (±261 mm) beam layers and 9 Ø10 joint hoops + 6 crossties (max pitch 86.0 mm <= 90.0 mm <= 100.0 mm unenclosed limit, min 3D non-bearing clearances +1.0 mm at joint 40 and +2.0 mm at joints 6 and 25, registered-cover PMM box <= 0.982 < 1.0), preserving ALGORITHM_SELECTED_CANDIDATE (`original_project_approval: NOT_GRANTED`) across R14 and the printable report.",
@@ -1025,7 +1027,8 @@
         "EV-G6-A2-WORKER-20261130",
         "EV-G6-A3-WORKER-20261130",
         "EV-G6-A4-WORKER-20261130",
-        "EV-G6-REPLAY-WORKER-20261130"
+        "EV-G6-REPLAY-WORKER-20261130",
+        "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1066,7 +1069,8 @@
         "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
         "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
-        "supervisor_approval": "PENDING"
+        "supervisor_approval": "PENDING",
+        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
       },
       "worker_start_context_20261130": {
         "achieved_scope": "180 beam candidate scenarios and shared-joint dependencies exist in the prior scenario scope. The twelve new R14 members consume capacity shear and assigned gravity shear from 68 distinct connected beams. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), independent bisection verifies all 540 beam stations (1,080 signed zero-axial capacities within 0.000293 kN·m <= 0.01 kN·m), `.e2k` stiffness (I2MOD = I3MOD = 0.35, JMOD = 1.0, zero end releases), all 93,841 native FrameForce vectors (max |P|/(0.10 Ac fck) = 0.5829 <= 1.0; max [N_min, N_max] x [M3_min, M3_max] box utilization = 0.9945 < 1.0), TS 500 §8.2 ULS torsion (111 <= Tcr, 12 compatibility, 57 equilibrium/girder; max combined web ratio 0.5192 <= 1.0; zero concurrent stirrup or longitudinal exceedances), all 4/4 TBDY §7.6.8 coupling-role beams (510, 767, 815, 980; ln_phys/h = 4.286..4.429 > 2.0; 0 BLOCKED in G4 Family 56), and all 360/360 physical beam-end support/anchorage classifications (254 column faces, 34 wall supports, 59 interior supporting girders, 12 corner beam junctions, 1 eccentric wall-column footprint at joint 917; 350 standard straight/hooked ok and 10 narrow-girder ends flagged HEADED_OR_U_HAIRPIN_REQUIRED_AT_GIRDER).",
