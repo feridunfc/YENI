@@ -14,7 +14,9 @@ from tbdy_next.engineering.c29_joint_detail import (
     check_joint_3d_congestion,
 )
 from tbdy_next.engineering.coupling_beam_design import evaluate_coupling_beams
-from tbdy_next.engineering.g6_contract import _independent_beam_mr_knm
+from tbdy_next.engineering.g6_contract import _independent_beam_mr_knm, _require_beam_coverage
+from tbdy_next.engineering.beam_r10_live import BEAM_DESIGN_SUMMARY
+from tbdy_next.reporting import _faz3_beam_and_c29_tables
 
 
 def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0, p_kn: float = 80.0, t_knm: float = 8.0, add_release: bool = False):
@@ -125,18 +127,7 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
         "column_axial": {
             "r10_source": {
                 "beam_force_source": {
-                    "rowsets": {
-                        uid: {
-                            "LoadCase": ["Grav_Ult", "Duct_SeisX", "Duct_SeisX"],
-                            "ObjSta": [0.0, 0.0, len_m_b],
-                            "Elm": [uid + "-1", uid + "-1", uid + "-1"],
-                            "P": [-p_kn, -p_kn, p_kn],
-                            "V2": [50.0, v2_kn, -v2_kn],
-                            "T": [t_knm, t_knm, -t_knm],
-                            "M3": [-120.0, -180.0, 140.0],
-                        }
-                        for uid, len_m_b in (("767", length_m), ("556", 5.0))
-                    }
+                    "api": "Results.FrameForce", "units_code": 6, "errors": {}, "rowsets": {},
                 }
             }
         },
@@ -191,7 +182,8 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
                 "fywd_mpa": 500.0 / 1.15,
                 "effective_depth_mm": 640.0,
                 "vr_max_kn": 1971.2,
-                "confinement": {"diameter_mm": 10, "spacing_mm": 90.0, "asw_mm2": 314.159265, "vr_conservative_kn": 971.3},
+                "confinement": {"diameter_mm": 10, "spacing_mm": 90.0, "asw_mm2": 314.159265,
+                                "zone_length_mm": 1400.0, "vr_conservative_kn": 971.3},
                 "span": {"diameter_mm": 10, "spacing_mm": 90.0, "asw_mm2": 314.159265, "vr_conservative_kn": 1247.0},
             },
             "selected_design": {"status": "CONDITIONAL_DESIGN_CALCULATED"},
@@ -207,12 +199,47 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
     source["geometry_capture"]["tables"]["FRAME_ASSIGNMENTS"]["rows"].append(
         {"UniqueName": "555", "AnalysisSect": "B60x70"}
     )
-    source["column_axial"]["r10_source"]["beam_force_source"]["rowsets"]["555"] = deepcopy(
-        source["column_axial"]["r10_source"]["beam_force_source"]["rowsets"]["556"]
-    )
-    source["column_axial"]["r10_source"]["beam_force_source"]["rowsets"]["555"]["Elm"] = ["555-1", "555-1", "555-1"]
+    for table in source["geometry_capture"]["tables"].values():
+        table["row_count"] = len(table["rows"])
+    r10 = source["column_axial"]["r10_source"]
+    r10.update(schema="tbdy.next.r10-live-source.v1", model_locked_before=True, model_locked_after=True,
+               units_before=6, units_after=6, table_reads={})
+
+    def table(name, rows, units):
+        r10["table_reads"][name] = {"table_key": name, "status": "CAPTURED", "fields": list(rows[0]),
+            "row_count": len(rows), "rows": rows, "field_metadata": {"status": "OK", "table_version": 2 if name == BEAM_DESIGN_SUMMARY else 1,
+            "units_by_field": {key: units.get(key, "") for key in rows[0]}}}
+
+    mesh, design, station_assignments = [], [], []
+    for member in source["geometry_capture"]["tables"]["BEAM_CONNECTIVITY"]["rows"]:
+        uid = member["UniqueName"]
+        elm = uid + "-1"
+        mesh.append(dict(Story="+4.50", ObjType="Frame", ObjName=uid, ElmName=elm,
+                         ElmJtI=member["UniquePtI"], ElmJtJ=member["UniquePtJ"]))
+        station_assignments.append(dict(Story="+4.50", UniqueName=uid, StationOpt="Max Spacing",
+                                        MaxSpacing="1.5", MinStations="None"))
+        end = {"767": length_m, "556": 4.6, "555": 5.0}[uid]
+        native = []
+        for sta in (0.0, 1.5 if end > 1.5 else end/2, end):
+            design.append(dict(UniqueName=uid, Station=str(sta), DesignSect="B60x70"))
+            for lc, step, sign in (("Grav_Ult", "Single Value", 1), ("Duct_SeisX", "Max", 1), ("Duct_SeisX", "Min", -1)):
+                native.append(dict(Obj=uid, ObjSta=sta, Elm=elm, ElmSta=sta, LoadCase=lc, StepType=step,
+                                   StepNum=0.0, P=-sign*p_kn, V2=sign*(50.0 if lc == "Grav_Ult" else v2_kn),
+                                   V3=0.0, T=sign*t_knm, M2=0.0, M3=sign*(140.0 if sta==end else -180.0)))
+        r10["beam_force_source"]["rowsets"][uid] = {**{k: [row[k] for row in native] for k in native[0]},
+                                                     "NumberResults": len(native), "pRetVal": 0}
+    table(BEAM_DESIGN_SUMMARY, design, {"Station": "m"})
+    table("Objects and Elements - Frames", mesh, {})
+    table("Frame Assignments - Output Stations", station_assignments, {"MaxSpacing": "m"})
+    table("Objects and Elements - Joints", [
+        dict(ElmName=r["UniqueName"], GlobalX=r["X"], GlobalY=r["Y"], GlobalZ=r["Z"])
+        for r in source["vs06_b1_geometry_source"]["table_reads"]["Point Object Connectivity"]["rows"]],
+        dict.fromkeys(("GlobalX", "GlobalY", "GlobalZ"), "m"))
 
     stages = {
+        "column_axial": {"combination_plan": {"combinations": [
+            {"name": "Grav_Ult", "force_semantics": "STATIC_SIGNED_VECTOR"},
+            {"name": "Duct_SeisX", "force_semantics": "SCALAR_COMPONENT_ENVELOPE"}]}},
         "beam_r10": {
             "beams": [
                 _beam_rec("767", "P1", "P2", length_m * 1000.0, 0.0),
@@ -254,7 +281,7 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
     def test_beam_independent_design_catches_axial_torsion_crushing_and_e2k_release(self):
         src, stg = _synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0, p_kn=100.0, t_knm=10.0)
         ok = evaluate_beam_independent_design(src, stg)
-        self.assertEqual(ok["uls_axial_flexure_torsion_status"], "ALL_180_BEAMS_ULS_QUALIFIED")
+        self.assertEqual(ok["uls_axial_flexure_torsion_status"], "ALL_3_BEAMS_ULS_QUALIFIED")
         self.assertLess(ok["max_axial_interval_box_utilization"], 1.0)
 
         # Counterexample 1: axial force |P| > 0.10 * Ac * fck (0.10 * 600 * 700 * 35 / 1000 = 1470 kN)
@@ -273,7 +300,50 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         src_rel, stg_rel = _synthetic_wall_beam_fixture(add_release=True)
         bad_rel = evaluate_beam_independent_design(src_rel, stg_rel)
         self.assertFalse(bad_rel["e2k_modifiers_and_releases"]["verified"])
-        self.assertEqual(bad_rel["uls_axial_flexure_torsion_status"], "EXCEEDANCE_DETECTED")
+        self.assertEqual(bad_rel["uls_axial_flexure_torsion_status"], "MODEL_ASSUMPTIONS_UNVERIFIED")
+
+    def test_assigned_population_is_independent_of_force_success(self):
+        src, stg = _synthetic_wall_beam_fixture()
+        for mode in ("control", "mixed", "unassigned", "empty", "truncated", "absent_case", "cut", "missing_member"):
+            with self.subTest(mode=mode):
+                changed, stages = deepcopy(src), deepcopy(stg)
+                row = changed["column_axial"]["r10_source"]["beam_force_source"]["rowsets"]["767"]
+                if mode == "mixed":
+                    for key, values in row.items():
+                        if isinstance(values, list):
+                            values.append("OTHER" if key == "LoadCase" else values[0])
+                    row["NumberResults"] += 1
+                    row["P"][-1] = 1e8
+                elif mode == "unassigned":
+                    row["LoadCase"] = ["OTHER-" + x for x in row["LoadCase"]]
+                elif mode == "empty":
+                    row["M3"] = []
+                elif mode == "truncated":
+                    row["ElmSta"].pop()
+                elif mode in ("absent_case", "cut"):
+                    keep = [i for i in range(row["NumberResults"])
+                            if (row["LoadCase"][i] != "Grav_Ult" if mode == "absent_case" else row["ObjSta"][i] != 1.5)]
+                    for key, values in list(row.items()):
+                        if isinstance(values, list):
+                            row[key] = [values[i] for i in keep]
+                    row["NumberResults"] = len(keep)
+                elif mode == "missing_member":
+                    stages["beam_r10"]["beams"].pop(0)
+                result = evaluate_beam_independent_design(changed, stages)
+                html = _faz3_beam_and_c29_tables({"beam_independent_design": result})
+                self.assertEqual(result["beam_count"], 3)
+                if mode in ("control", "mixed"):
+                    _require_beam_coverage(result, 3)
+                    self.assertIn("ALL_3_BEAMS_ULS_QUALIFIED", html)
+                    self.assertEqual(result["demand_coverage"]["imported"], 27 + int(mode == "mixed"))
+                    self.assertEqual(result["native_force_vectors_checked"], 27)
+                    self.assertAlmostEqual(result["max_axial_over_0_10_ac_fck"], 80/1470)
+                else:
+                    self.assertIn("DEMAND_SCOPE_INCOMPLETE", html)
+                    self.assertEqual(result["qualified_beam_count"], 2)
+                    self.assertGreater(result["demand_coverage"]["missing"], 0)
+                    with self.assertRaisesRegex(ValueError, "G6_BEAM_DEMAND_SCOPE_INCOMPLETE"):
+                        _require_beam_coverage(result, 3)
 
     def test_c29_3d_congestion_detector_catches_unshifted_clash_and_passes_registered_layers(self):
         col_bars, _, _ = perimeter(800.0, 800.0, 40.0, 10.0, 16.0, n2=9, n3=9)

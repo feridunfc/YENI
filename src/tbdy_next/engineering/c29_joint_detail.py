@@ -178,6 +178,7 @@ def evaluate_c29_joint_detail(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
     confinement: Mapping[str, Any],
+    *, covered_beams: set[str] | None = None,
 ) -> dict[str, Any]:
     """Build and verify the 3-storey C29 column-joint-beam 3D takeoff (members 225, 142, 64; joints 934, 40, 6, 25)."""
     vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
@@ -272,6 +273,11 @@ def evaluate_c29_joint_detail(
         ("6", "+4.50", 4.5, "142", ("541", "J"), ("542", "I"), ("533", "J"), ("545", "I"), False),
         ("25", "+9.00", 9.0, "64", ("361", "J"), ("362", "I"), ("354", "J"), ("364", "I"), True),
     )
+    required_beams = {bid for spec in joint_specs for bid, _ in spec[4:8]}
+    missing = required_beams - (covered_beams if covered_beams is not None else rowsets.keys())
+    if missing:
+        return {"schema": SCHEMA, "status": "C29_BEAM_DEMAND_SCOPE_INCOMPLETE", "missing_beams": sorted(missing),
+                "columns": c29_members, "joints": [], "connected_beams": []}
     hoop_pitches = [b - a for a, b in zip(HOOP_Z_OFFSETS_MM, HOOP_Z_OFFSETS_MM[1:])]
     joint_records = []
     beam_takeoffs = []

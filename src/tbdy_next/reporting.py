@@ -1643,9 +1643,13 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
             ), c_rows),
         ])
     indep = building.get("beam_independent_design") or {}
-    if indep.get("beams"):
+    if indep:
+        coverage = indep.get("demand_coverage") or {}
         summary_row = [{
             "beam_count": indep.get("beam_count"),
+            "qualified": indep.get("qualified_beam_count"),
+            "imported": coverage.get("imported"), "selected": coverage.get("selected"),
+            "expected": coverage.get("expected"), "missing": coverage.get("missing"),
             "vectors": indep.get("native_force_vectors_checked"),
             "max_p_ratio": indep.get("max_axial_over_0_10_ac_fck"),
             "max_n0": indep.get("max_n0_m3_utilization"),
@@ -1655,14 +1659,21 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
             "sls_status": indep.get("serviceability_status"),
         }]
         parts.extend([
-            "<h3>Independent beam axial-flexure, TS 500 8.2 torsion and 360-end topology</h3>",
+            "<h3>Independent beam axial-flexure, TS 500 8.2 torsion and end topology</h3>",
             _table((
-                ("beam_count", "Beams"), ("vectors", "FrameForce vectors"),
+                ("beam_count", "Physical beams"), ("qualified", "ULS qualified"),
+                ("expected", "Expected rows"), ("imported", "Imported rows"), ("selected", "Assigned rows"),
+                ("vectors", "Native rows checked"), ("missing", "Missing required rows"),
                 ("max_p_ratio", "Max |P| / (0.10 Ac fck)"), ("max_n0", "Max N=0 ratio"),
                 ("max_box", "Max [Nmin, Nmax] box ratio"), ("max_web_tau", "Max (V+T) web ratio"),
                 ("uls_status", "ULS outcome"), ("sls_status", "Serviceability scope"),
             ), summary_row),
         ])
+        held = [{"member_id": b["member_id"], "status": b["uls_status"],
+                 "issues": ", ".join(b["demand_coverage"]["issues"])}
+                for b in indep.get("beams", ()) if b.get("uls_status") not in (None, "ULS_QUALIFIED")]
+        if held:
+            parts.append(_table((("member_id", "Beam ID"), ("status", "ULS outcome"), ("issues", "Coverage issues")), held))
     c29 = building.get("c29_joint_detail") or {}
     if c29.get("joints"):
         j_rows = [{

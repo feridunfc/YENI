@@ -241,6 +241,18 @@ def _audit_gap_011(
     }
 
 
+def _require_beam_coverage(indep, expected):
+    coverage = indep.get("demand_coverage") or {}
+    require(coverage.get("complete") is True and coverage.get("missing") == 0
+            and 0 < coverage["expected"] == coverage["consumed"] == coverage["selected"] <= coverage["imported"]
+            and coverage["consumed"] == indep["native_force_vectors_checked"]
+            and len(indep["beams"]) == len({b["member_id"] for b in indep["beams"]}) == expected
+            and all(b["demand_coverage"]["complete"] for b in indep["beams"]), "G6_BEAM_DEMAND_SCOPE_INCOMPLETE")
+    require(indep["qualified_beam_count"] == expected
+            and indep["uls_axial_flexure_torsion_status"] == f"ALL_{expected}_BEAMS_ULS_QUALIFIED"
+            and all(b["uls_status"] == "ULS_QUALIFIED" for b in indep["beams"]), "G6_BEAM_ULS_OUTCOME_UNQUALIFIED")
+
+
 def _audit_gap_012(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
@@ -252,6 +264,7 @@ def _audit_gap_012(
     coup = building["coupling_beams"]
     c29 = building["c29_joint_detail"]
     require(len(beams) == indep["beam_count"] == coup["expected_beam_population"] == 180, "G6_BEAM_CENSUS_MISMATCH")
+    _require_beam_coverage(indep, len(beams))
     require(indep["e2k_modifiers_and_releases"]["verified"] is True, "G6_E2K_BEAM_RELEASES_OR_MODIFIERS")
 
     # 1. Independently integrate all 540 stations (180 x {I, J, SPAN} = 1,080 signed N=0 capacities)
@@ -276,7 +289,7 @@ def _audit_gap_012(
 
     # 2. Verify all 93,841 FrameForce vectors satisfy axial, N-M3 interval box, and TS 500 §8.2 torsion limits
     require(
-        indep["native_force_vectors_checked"] == 93841
+        indep["demand_coverage"]["expected"] == 93841
         and indep["tbdy_7_4_1_2_axial_qualified_beams"] == 180
         and indep["max_axial_over_0_10_ac_fck"] <= 1.0
         and indep["axial_interval_box_exceedances"] == 0
@@ -327,6 +340,7 @@ def _audit_gap_012(
         "max_independent_capacity_residual_knm": max_cap_diff_knm,
         "max_independent_axial_residual_n": max_axial_res_n,
         "native_beam_vectors_checked": indep["native_force_vectors_checked"],
+        "demand_coverage": indep["demand_coverage"],
         "max_axial_over_0_10_ac_fck": indep["max_axial_over_0_10_ac_fck"],
         "max_axial_interval_box_utilization": indep["max_axial_interval_box_utilization"],
         "max_combined_shear_torsion_web_ratio": indep["max_combined_shear_torsion_web_ratio"],

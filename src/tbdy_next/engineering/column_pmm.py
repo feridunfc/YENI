@@ -18,8 +18,8 @@ _EXCEEDED = {"EXCEEDS_SCENARIO_SURFACE", "OUTSIDE_SCENARIO_AXIAL_RANGE"}
 _RESOLVED = _EXCEEDED | {"WITHIN_SCENARIO_SURFACE", "AXIAL_ONLY_SCENARIO"}
 
 
-def _source_rows(source, key, units):
-    """Qualify the exact ETABS 23 table and v1 field contract before binding any rows."""
+def _source_rows(source, key, units, *, version=1):
+    """Qualify the exact ETABS table and field contract before binding any rows."""
     if not isinstance(source, Mapping):
         return None, "NOT_CAPTURED"
     tables = source.get("table_reads")
@@ -29,7 +29,7 @@ def _source_rows(source, key, units):
         return None, "CAPTURE_ERROR" if isinstance(errors, Mapping) and key in errors else "NOT_CAPTURED"
     if not _source_session_verified(source):
         return None, "UNVERIFIED_CAPTURE_SESSION"
-    return _qualified_table_rows(table, key, units)
+    return _qualified_table_rows(table, key, units, version=version)
 
 
 def _source_session_verified(source):
@@ -38,7 +38,7 @@ def _source_session_verified(source):
                     for side in ("before", "after")))
 
 
-def _qualified_table_rows(table, key, units):
+def _qualified_table_rows(table, key, units, *, version=1):
     if not isinstance(table, Mapping) or table.get("table_key") != key:
         return None, "UNSUPPORTED_TABLE_SCHEMA"
     if table.get("status") not in ("CAPTURED", "EMPTY_TABLE"):
@@ -46,7 +46,7 @@ def _qualified_table_rows(table, key, units):
     metadata = table.get("field_metadata")
     fields, rows = table.get("fields"), table.get("rows")
     if (not isinstance(metadata, Mapping) or metadata.get("status") != "OK"
-            or type(metadata.get("table_version")) is not int or metadata["table_version"] != 1
+            or type(metadata.get("table_version")) is not int or metadata["table_version"] != version
             or not isinstance(fields, list) or any(not isinstance(f, str) for f in fields)
             or len(set(fields)) != len(fields) or not units.keys() <= set(fields)
             or not isinstance(metadata.get("units_by_field"), Mapping)

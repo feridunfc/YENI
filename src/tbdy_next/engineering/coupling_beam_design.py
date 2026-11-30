@@ -74,6 +74,7 @@ def _wall_geometries(source: Mapping[str, Any], points: Mapping[str, tuple[float
 def evaluate_coupling_beams(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
+    *, covered_beams: set[str] | None = None,
 ) -> dict[str, Any]:
     """Classify and evaluate all 180 beams for coupling-beam role and TBDY 2018 §7.6.8 compliance."""
     geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
@@ -146,7 +147,9 @@ def evaluate_coupling_beams(
 
         b = beam_map.get(uid)
         rs = rowsets.get(uid)
-        if not b or not rs or b.get("selected_design", {}).get("status") != "CONDITIONAL_DESIGN_CALCULATED":
+        if (not b or not rs or (covered_beams is not None and uid not in covered_beams)
+                or not seismic_cases.intersection(rs.get("LoadCase", ()))
+                or b.get("selected_design", {}).get("status") != "CONDITIONAL_DESIGN_CALCULATED"):
             blocked_count += 1
             records.append({
                 "member_id": uid,

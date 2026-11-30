@@ -17023,6 +17023,43 @@
       "disposition": "G6_CHANGES_REQUIRED",
       "formal_gap_status_changes": [],
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-G6-A1-WORKER-20261130",
+      "observed_at": "2026-11-30T17:04:27.215986+00:00",
+      "tested_base": "288291325140c470b3501ba92719621eb43491cd",
+      "tested_working_files_sha256": {
+        "src/tbdy_next/engineering/beam_independent_design.py": "e5cc789b0dfcc5c651485138b060e824398b01da7540becc55ac6490849d3d70",
+        "src/tbdy_next/engineering/building_design.py": "313d90fa52925a4eef7619c44614feaa3df2976491b6281f092db4971de82418",
+        "src/tbdy_next/engineering/c29_joint_detail.py": "3c0fbbb2e08dcee9dcc49bed551b41e9efeacbb5b66e8ee377275ae4a15cd047",
+        "src/tbdy_next/engineering/column_pmm.py": "a53e47a700009721456c25028d2a4713d4cfa5ec7009be9216c3fbc4aabc50b3",
+        "src/tbdy_next/engineering/coupling_beam_design.py": "dc9303e159bcd04c91330d2cde3509824d4151c2a9f8ee91ad2cac76a85802c9",
+        "src/tbdy_next/engineering/g6_contract.py": "ec338bab1bdd00717066df6b71e67b78cee147bf3487329f97d67938652e5edd",
+        "src/tbdy_next/reporting.py": "9a8762f52ed0dc146c71c5d6431dee2b7abbc01bd9555303a1c9af36503f7a36",
+        "tests/test_faz3_beams_coupling_g6.py": "97a018595fef0760a19599d3969a4d53fdb26c60c029ab097c77c7b4e70e16cb"
+      },
+      "environment": "Windows, CPython 3.12.10, editable src/tbdy_next",
+      "result": "VERIFIED_OFFLINE",
+      "scope": "The three-member control qualifies three beams and consumes 27 assigned vectors. A mixed 28-row import still consumes 27. Unassigned-only, empty/truncated arrays, missing cases, missing cuts and missing selected members withhold qualification through the G6 gate and print projection. On the original archive the independently frozen 4,939 element-side cuts require 93,841 rows across 180 beams and 11 combinations. The direct owner consumed all 93,841.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/baseline-probe.json": "c277433c608f1b6820294a4974f98a2c6a6334156b1e4026313a48438e72ae5c",
+        ".receipts/g6-worker-20261130/a1-probe.json": "d4ccfc5f2f15de686fa5e7248dae1b2566f7060b37c0f542c961d385785a500f",
+        ".receipts/g6-worker-20261130/a1-tests.log": "1962b8aa29bbd8cc6ea11f0685af7f6310b3657b7843ef82f36980b1046604a0",
+        ".receipts/g6-worker-20261130/a1-owners.json": "4b5d1b3a78bd87d72f47cf39ae71996123d8865eaa050f59f987a4e14c1a5055",
+        ".receipts/g6-worker-20261130/a1-owners.html": "69e5544ea2bab9f93d3c44213be2b3d6a60de1d18c4e887a94b2cf2046ba8bf4",
+        ".receipts/g6-worker-20261130/inspect_owners.py": "f174e9feb8812778fea4478bb8296f7112aca4ac0327de7a5f88dbfd4a3fb511"
+      },
+      "commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p test_faz3_beams_coupling_g6.py",
+        "python -X utf8 -B docs/supervisor/audit_20261130/reproduce_faz3.py .",
+        "python -X utf8 -B .receipts/g6-worker-20261130/inspect_owners.py a1"
+      ],
+      "tests": 5,
+      "original_input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "original_whole_building_replay": "PENDING_G6_REPLAY",
+      "limits": "Read-only original input and archived R10 stages for the owner check. The fixture now carries complete native identity and independent station/mesh tables. The old observations remain bound to their original revision.",
+      "next": "G6-A2",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17047,7 +17084,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T15:56:06+00:00",
+  "updated_at_utc": "2026-11-30T17:04:27.215986+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

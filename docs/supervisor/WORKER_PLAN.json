@@ -4,13 +4,13 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "G6-A1",
+  "active_task": "G6-A2",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
+  "evidence_id": "EV-G6-A1-WORKER-20261130",
   "tasks": [
     {
       "id": "G6-A1",
-      "status": "NEXT",
+      "status": "VERIFIED_OFFLINE",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-012"
@@ -25,11 +25,12 @@
       "acceptance": [
         "Three-member control must report three. Unassigned-only data, an empty M3 array, one truncated array and one absent required case must withhold the qualified result. Add a mixed assigned/unassigned control and prove the selected rows still calculate.",
         "Propagate incomplete/failed outcomes to G6 and the sealed report."
-      ]
+      ],
+      "worker_evidence": "EV-G6-A1-WORKER-20261130"
     },
     {
       "id": "G6-A2",
-      "status": "QUEUED",
+      "status": "NEXT",
       "phase": "Faz 3 repair",
       "gaps": [
         "GAP-012"

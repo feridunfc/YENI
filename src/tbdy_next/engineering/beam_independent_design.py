@@ -8,9 +8,109 @@ import math
 import re
 from typing import Any, Mapping
 
+from ..column_engine.source_bank import native_frame_force_rows
+from .beam_r10_live import BEAM_DESIGN_SUMMARY
+from .column_pmm import _oriented_element_chain, _source_rows, bind_pmm_mesh_source
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
+from .design_scenario import _digest
 
 SCHEMA = "tbdy.next.beam-independent-design.v1"
+
+
+def _expected_beam_cuts(source, members):
+    """Bind design-table station multiplicity to oriented analysis-element sides before reading forces."""
+    r10 = source.get("column_axial", {}).get("r10_source") or {}
+    design, _ = _source_rows(r10, BEAM_DESIGN_SUMMARY, {"UniqueName": "", "Station": "m", "DesignSect": ""}, version=2)
+    joints, _ = _source_rows(r10, "Objects and Elements - Joints",
+                             {"ElmName": "", "GlobalX": "m", "GlobalY": "m", "GlobalZ": "m"})
+    xyz = {r["ElmName"]: tuple(float(r[k]) for k in ("GlobalX", "GlobalY", "GlobalZ")) for r in joints or ()}
+    if not design or not xyz or len(xyz) != len(joints):
+        return {}
+    stations = defaultdict(Counter)
+    for r in design:
+        stations[r["UniqueName"]][float(r["Station"])] += 1
+    meshes = bind_pmm_mesh_source(source, {uid: r["Story"] for uid, r in members.items()})["members"]
+    grids = {}
+    for uid, mesh in meshes.items():
+        m = members[uid]
+        chain = _oriented_element_chain(mesh["expected_analysis_element_ids"], mesh["analysis_element_end_joints"],
+                                        m["UniquePtI"], m["UniquePtJ"])
+        if not chain or not stations[uid] or not set(chain[1]) <= xyz.keys():
+            continue
+        elements, nodes = chain
+        lengths = [math.dist(xyz[nodes[0]], xyz[n]) for n in nodes]
+        if any(b <= a or abs(math.dist(xyz[i], xyz[j]) - (b-a)) > 2e-5
+               for i, j, a, b in zip(nodes, nodes[1:], lengths, lengths[1:])):
+            continue
+        lo, hi = min(stations[uid]), max(stations[uid])
+        if lo >= hi:
+            continue
+        grid = {}
+        for sta, count in stations[uid].items():
+            # Native design stations and global coordinates are displayed to 0.00001 m.
+            sides = [(el, start) for el, start, end in zip(elements, lengths, lengths[1:])
+                     if start-2e-5 <= sta <= end+2e-5 and min(end, hi)-max(start, lo) > 2e-5]
+            # A physical face can fall a few ULP beyond an internal node (original beam 361).
+            # The design table retains two node sides plus a separate face cut on the end element.
+            if count == 3 and len(sides) == 1 and sta in (lo, hi):
+                for el, start, end in zip(elements, lengths, lengths[1:]):
+                    if (sta == hi and abs(start-hi) <= 2e-5) or (sta == lo and abs(end-lo) <= 2e-5):
+                        sides.extend([(el, start), (el, start)])
+            if len(sides) != count:
+                break
+            for el, start in sides:
+                key = (sta, el, sta-start)
+                grid[key] = grid.get(key, 0) + 1
+        else:
+            grids[uid] = grid
+    return grids
+
+
+def _assigned_beam_rows(uid, force, grid, steps):
+    rs = force.get("rowsets", {}).get(uid) or {}
+    labels = rs.get("LoadCase") or []
+    expected = sum(grid.values()) * sum(map(len, steps.values()))
+    coverage = {"imported": len(labels), "selected": sum(k in steps for k in labels), "consumed": 0,
+                "expected": expected, "missing": expected, "expected_cut_count": sum(grid.values()),
+                "complete": False, "issues": []}
+    issues = coverage["issues"]
+    if not grid or not steps or not all(steps.values()):
+        issues.append("EXPECTED_CUT_OR_CASE_STEP_CONTRACT_UNAVAILABLE")
+    if force.get("api") != "Results.FrameForce" or force.get("units_code") != 6 or uid in (force.get("errors") or {}):
+        issues.append("FRAME_FORCE_SOURCE_OR_UNITS_UNVERIFIED")
+        return [], coverage
+    try:
+        rows = [r for r in native_frame_force_rows(rs, uid) if r[4] in steps]
+    except (TypeError, ValueError) as exc:
+        issues.append(str(exc))
+        return [], coverage
+    per_case = defaultdict(set)
+    for r in rows:
+        per_case[r[4], r[5] or "Single Value", r[6]].add(r[1:4])
+    matched = 0
+    reference = None
+    by_element = defaultdict(list)
+    for key in grid:
+        by_element[key[1]].append(key)
+    for case, required in sorted(steps.items()):
+        for step in required:
+            observed = per_case.pop((case, step, 0), set())
+            if reference is None:
+                reference = observed
+            elif observed != reference:
+                issues.append(f"NATIVE_CUT_IDENTITY_MISMATCH:{case}:{step}")
+            counts = Counter()
+            for sta, el, local in observed:
+                keys = [k for k in by_element[el] if abs(sta-k[0]) <= 5.01e-6 and abs(local-k[2]) <= 2e-5]
+                if len(keys) == 1:
+                    counts[keys[0]] += 1
+            matched += sum((counts & Counter(grid)).values())
+            if not observed or counts != grid or len(observed) != sum(counts.values()):
+                issues.append(f"ASSIGNED_CASE_STEP_CUT_INCOMPLETE:{case}:{step}")
+    if per_case:
+        issues.append("UNEXPECTED_NATIVE_STEP")
+    coverage.update(missing=expected-matched, complete=not issues)
+    return rows, coverage
 
 
 @lru_cache(maxsize=16384)
@@ -129,36 +229,53 @@ def evaluate_beam_independent_design(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Evaluate 180 beams independently on Results.FrameForce (93,841 vectors) and 360 physical ends."""
+    """Evaluate assigned native demands against the frozen physical beam population."""
     geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
     c_conn = (geom_tables.get("COLUMN_CONNECTIVITY") or {}).get("rows") or []
     vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     pt_tbl = vs06_tables.get("Point Object Connectivity") or {}
     beam_r10 = (stages.get("beam_r10") or {}).get("beams") or []
-    rowsets = (((source.get("column_axial") or {}).get("r10_source") or {}).get("beam_force_source") or {}).get("rowsets") or {}
-    if (
-        pt_tbl.get("status") != "CAPTURED"
-        or not beam_r10
-        or any(
-            b.get("member_id") not in rowsets
-            or not b.get("engineer_stirrups")
-            or not (b.get("engineer_midspan") or {}).get("bars")
-            for b in beam_r10
-        )
-    ):
+    force = ((source.get("column_axial") or {}).get("r10_source") or {}).get("beam_force_source") or {}
+    roster = geom_tables.get("BEAM_CONNECTIVITY") or {}
+    physical = {r["UniqueName"]: r for r in roster.get("rows", ()) if r.get("UniqueName")}
+    if (pt_tbl.get("status") != "CAPTURED" or not physical or roster.get("status") != "CAPTURED"
+            or len(physical) != roster.get("row_count") or len(physical) != len(roster.get("rows", ()))):
         return {
             "schema": SCHEMA,
-            "beam_count": len(beam_r10),
-            "uls_axial_flexure_torsion_status": "FIXTURE_SCOPE_INCOMPLETE",
+            "beam_count": len(physical), "qualified_beam_count": 0, "native_force_vectors_checked": 0,
+            "uls_axial_flexure_torsion_status": "DEMAND_SCOPE_INCOMPLETE",
             "serviceability_status": "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED",
             "beams": [],
         }
     pt_rows = pt_tbl.get("rows") or []
     points = {r["UniqueName"]: (float(r["X"]), float(r["Y"]), float(r["Z"])) for r in pt_rows}
     walls = _wall_geometries(source, points)
-    beam_map = {b["member_id"]: b for b in beam_r10}
     design_groups = ((source.get("analysis_basis") or {}).get("design_groups") or {})
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
+    plan = (stages.get("column_axial") or {}).get("combination_plan") or {}
+    semantics = {c["name"]: c.get("force_semantics") for c in plan.get("combinations", ())}
+    step_types = {"STATIC_SIGNED_VECTOR": ("Single Value",), "SCALAR_COMPONENT_ENVELOPE": ("Max", "Min")}
+    steps = {case: step_types.get(semantics.get(case), ()) for case in sorted(all_cases)}
+    grids = _expected_beam_cuts(source, physical)
+    stage_counts = Counter(b.get("member_id") for b in beam_r10)
+    stage_members = {b["member_id"]: b for b in beam_r10}
+    beam_map = {}
+    coverage_by_id = {}
+    selected_by_id = {}
+    for uid, member in sorted(physical.items()):
+        b = stage_members.get(uid, {})
+        rows, coverage = _assigned_beam_rows(uid, force, grids.get(uid, {}), steps)
+        coverage_by_id[uid] = coverage
+        if (stage_counts[uid] != 1 or not b.get("engineer_stirrups") or not (b.get("engineer_midspan") or {}).get("bars")
+                or not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars")
+                           and b.get("point_" + side.lower()) == member.get("UniquePt" + side)
+                           and member.get("UniquePt" + side) in points for side in ("I", "J"))):
+            coverage["issues"].append("BEAM_STAGE_SELECTION_OR_IDENTITY_UNAVAILABLE")
+            coverage["complete"] = False
+            coverage["missing"] = coverage["expected"]
+            continue
+        beam_map[uid] = b
+        selected_by_id[uid] = rows
 
     e2k_audit = _verify_e2k_beam_modifiers_and_releases(
         source, {b["section_name"] for b in beam_r10 if b.get("section_name")}
@@ -232,7 +349,6 @@ def evaluate_beam_independent_design(
 
     for uid in sorted(beam_map):
         b = beam_map[uid]
-        rs = rowsets[uid]
         bw = float(b["width_mm"])
         h = float(b["height_mm"])
         fyk = float(b["fyk_mpa"])
@@ -266,7 +382,7 @@ def evaluate_beam_independent_design(
             "SPAN": b["engineer_midspan"],
         }
 
-        grouped_cuts: dict[tuple[str, str, float], list[tuple[float, float, float, float]]] = defaultdict(list)
+        grouped_cuts = defaultdict(list)
         beam_p_max = 0.0
         beam_t_max = 0.0
         beam_web_crush_max = 0.0
@@ -274,11 +390,7 @@ def evaluate_beam_independent_design(
         beam_long_comb_max = 0.0
         beam_asl_max = 0.0
 
-        for lc, sta, elm, p_kn, v2_kn, t_knm, m3_knm in zip(
-            rs["LoadCase"], rs["ObjSta"], rs["Elm"], rs["P"], rs["V2"], rs["T"], rs["M3"]
-        ):
-            if lc not in all_cases:
-                continue
+        for _, sta, elm, local, lc, step, number, p_kn, v2_kn, _, t_knm, _, m3_knm in selected_by_id[uid]:
             pa, va, ta = abs(float(p_kn)), abs(float(v2_kn)), abs(float(t_knm))
             beam_p_max = max(beam_p_max, pa)
             beam_t_max = max(beam_t_max, ta)
@@ -287,7 +399,7 @@ def evaluate_beam_independent_design(
             beam_web_crush_max = max(beam_web_crush_max, comb_tau)
 
             if off_i_m - 1e-4 <= float(sta) <= off_j_m + 1e-4:
-                grouped_cuts[(lc, str(elm), round(float(sta), 6))].append(
+                grouped_cuts[(lc, elm, sta, local)].append(
                     (float(p_kn), float(v2_kn), float(t_knm), float(m3_knm))
                 )
                 zname = "I" if abs(float(sta) - off_i_m) <= 1e-4 else ("J" if abs(float(sta) - off_j_m) <= 1e-4 else "SPAN")
@@ -307,7 +419,7 @@ def evaluate_beam_independent_design(
 
         beam_u_n0 = 0.0
         beam_u_box = 0.0
-        for (_, _, sta_r), vecs in grouped_cuts.items():
+        for (_, _, sta_r, _), vecs in grouped_cuts.items():
             zname = "I" if abs(sta_r - off_i_m) <= 1e-4 else ("J" if abs(sta_r - off_j_m) <= 1e-4 else "SPAN")
             layers = layers_by_zone[zname]
             nds = [-v[0] for v in vecs]
@@ -355,7 +467,8 @@ def evaluate_beam_independent_design(
             n_layers = max(1, math.ceil(h1 / 300.0) - 1)
             bar_d_web = next((d for d in (12, 14, 16, 20) if 2 * n_layers * (math.pi * d * d / 4.0) >= req_web_mm2), 20)
             side_web_bars = f"2x{n_layers}Φ{bar_d_web}"
-        torsion_class_counts[torsion_class] += 1
+        if selected_by_id[uid]:
+            torsion_class_counts[torsion_class] += 1
 
         # 2. Physical 360-end support & bar anchorage classification
         pi, pj = points[b["point_i"]], points[b["point_j"]]
@@ -461,11 +574,22 @@ def evaluate_beam_independent_design(
                 "required_hook_embedment_mm": bond["tbdy_hook_a_req_pos2_mm"],
             }
 
+        coverage = coverage_by_id[uid]
+        coverage["consumed"] = len(selected_by_id[uid])
+        coverage["physical_span_rows"] = sum(map(len, grouped_cuts.values()))
+        if not grouped_cuts or coverage["consumed"] != coverage["physical_span_rows"]:
+            coverage["issues"].append("DEMAND_OUTSIDE_OR_MISSING_AT_PHYSICAL_SPAN")
+            coverage["complete"] = False
+        failed = (p_ratio > 1.0+1e-9 or max(beam_u_box, beam_web_crush_max,
+                                              beam_stirrup_comb_max, beam_long_comb_max) > 1.0+1e-6)
         beam_rows.append({
             "member_id": uid,
             "label": b["label"],
             "story": b["story"],
             "section_name": b["section_name"],
+            "demand_coverage": coverage,
+            "uls_status": ("EXCEEDANCE_DETECTED" if failed else "DEMAND_SCOPE_INCOMPLETE" if not coverage["complete"]
+                           else "ULS_QUALIFIED" if e2k_audit["verified"] else "MODEL_ASSUMPTIONS_UNVERIFIED"),
             "max_axial_kn": beam_p_max,
             "axial_over_0_10_ac_fck": p_ratio,
             "max_n0_utilization": beam_u_n0,
@@ -481,32 +605,44 @@ def evaluate_beam_independent_design(
             "ends": end_topologies,
         })
 
-    all_uls_satisfied = (
-        e2k_audit["verified"]
-        and axial_exceedances == 0
-        and box_exceedances == 0
-        and web_crush_exceedances == 0
-        and concurrent_long_exceedances == 0
-        and concurrent_stirrup_exceedances == 0
-    )
+    for uid in sorted(physical.keys() - beam_map.keys()):
+        beam_rows.append({"member_id": uid, "demand_coverage": coverage_by_id[uid], "uls_status": "DEMAND_SCOPE_INCOMPLETE"})
+    totals = {key: sum(c[key] for c in coverage_by_id.values())
+              for key in ("expected", "imported", "selected", "consumed", "missing")}
+    for b in beam_rows:
+        if not b["demand_coverage"]["consumed"]:
+            for k in ("max_axial_kn", "axial_over_0_10_ac_fck", "max_n0_utilization", "max_axial_interval_box_utilization",
+                      "max_torsion_knm", "web_crushing_shear_torsion_ratio", "concurrent_stirrup_shear_torsion_ratio",
+                      "concurrent_longitudinal_flexure_torsion_ratio", "torsion_classification"):
+                b[k] = None
+    qualified = sum(b["uls_status"] == "ULS_QUALIFIED" for b in beam_rows)
+    roster_match = set(stage_counts) == physical.keys() == force.get("rowsets", {}).keys()
+    complete = roster_match and all(c["complete"] for c in coverage_by_id.values())
+    verdict = ("EXCEEDANCE_DETECTED" if any(b["uls_status"] == "EXCEEDANCE_DETECTED" for b in beam_rows)
+               else "DEMAND_SCOPE_INCOMPLETE" if not complete else "MODEL_ASSUMPTIONS_UNVERIFIED"
+               if not e2k_audit["verified"] else f"ALL_{qualified}_BEAMS_ULS_QUALIFIED")
     return {
         "schema": SCHEMA,
-        "beam_count": len(beam_rows),
-        "native_force_vectors_checked": sum(len(rowsets[uid]["LoadCase"]) for uid in beam_map),
+        "beam_count": len(physical), "qualified_beam_count": qualified,
+        "demand_coverage": {**totals, "complete": complete, "roster_match": roster_match,
+                            "assigned_cases": sorted(steps), "expected_cuts_sha256": _digest(
+                                [[uid, sorted((*k, n) for k, n in g.items())] for uid, g in sorted(grids.items())])},
+        "native_force_vectors_checked": totals["consumed"],
         "e2k_modifiers_and_releases": e2k_audit,
-        "tbdy_7_4_1_2_axial_qualified_beams": len(beam_rows) - axial_exceedances,
-        "max_axial_over_0_10_ac_fck": max_axial_ratio,
-        "max_n0_m3_utilization": max_n0_util,
-        "max_axial_interval_box_utilization": max_box_util,
+        "tbdy_7_4_1_2_axial_qualified_beams": sum(b["demand_coverage"]["complete"] and
+            b.get("axial_over_0_10_ac_fck", math.inf) <= 1.0 + 1e-9 for b in beam_rows),
+        "max_axial_over_0_10_ac_fck": max_axial_ratio if totals["consumed"] else None,
+        "max_n0_m3_utilization": max_n0_util if totals["consumed"] else None,
+        "max_axial_interval_box_utilization": max_box_util if totals["consumed"] else None,
         "axial_interval_box_exceedances": box_exceedances,
         "ts500_8_2_torsion_classification_counts": dict(sorted(torsion_class_counts.items())),
-        "max_combined_shear_torsion_web_ratio": max_web_crush_ratio,
+        "max_combined_shear_torsion_web_ratio": max_web_crush_ratio if totals["consumed"] else None,
         "combined_web_crushing_exceedances": web_crush_exceedances,
         "concurrent_stirrup_exceedances": concurrent_stirrup_exceedances,
         "concurrent_longitudinal_exceedances": concurrent_long_exceedances,
         "end_topology_counts": dict(sorted(end_topology_counts.items())),
         "end_anchorage_counts": dict(sorted(anchorage_counts.items())),
-        "uls_axial_flexure_torsion_status": "ALL_180_BEAMS_ULS_QUALIFIED" if all_uls_satisfied else "EXCEEDANCE_DETECTED",
+        "uls_axial_flexure_torsion_status": verdict,
         "serviceability_status": "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED",
         "beams": beam_rows,
     }

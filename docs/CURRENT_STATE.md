@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 30 November 2026 · G6-A1
+
+The three-member control qualifies three beams and consumes 27 assigned vectors. A mixed 28-row import still consumes 27. Unassigned-only, empty/truncated arrays, missing cases, missing cuts and missing selected members withhold qualification through the G6 gate and print projection. On the original archive the independently frozen 4,939 element-side cuts require 93,841 rows across 180 beams and 11 combinations. The direct owner consumed all 93,841. See [EV-G6-A1-WORKER-20261130](VERIFICATION_LEDGER.json). Next queue item: G6-A2. Supervisor disposition is pending. Engineering release remains NOT_READY.
+
 ## 30 November 2026 · Single-worker handoff and G6 repair
 
 The uploaded Windows checkout and the GitHub baseline matched at 8ccd937 across all 687 tracked paths after CRLF normalization. The build/lib copy is older. The active calculation producer remains b02f3b8. On the uploaded source, four offline counterexamples reproduced in the Faz 3 owners: unconsumed demands received a qualified verdict, span stirrup changes left the reported ratio unchanged, a penetrating bar pair was missed and a changed JMOD passed the aggregate verification. Original-building impact awaits a new same-source run. The G6 candidates from 28 November remain historical evidence. The current review requires changes before GAP-011/012 can be recommended for closure. Twelve GAPs remain closed, six partial. Release remains NOT_READY.
