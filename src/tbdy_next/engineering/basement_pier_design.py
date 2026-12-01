@@ -418,6 +418,9 @@ def _design(result, source, stages, bound, scope, *, boundaries=None):
                                             if r["status"] != "PROPOSED_PRESSURE_BARS_FIT"), "COMBINED_DESIGN_INCOMPLETE"))
         from .wall_collinear_run import qualify_run_terminals
         qualify_run_terminals(geom["panels"], through)
+        if geom.get("stepped"):
+            from .wall_opening_anchorage import opening_anchorage
+            opening_anchorage(geom, designs, corner_fields, read, combos, mat, aggregate, source, bound["deck"])
     for row in result["cuts"]:
         checks = row.get("web_demands",[])
         if checks and all("pmm_upper" in d for d in checks):

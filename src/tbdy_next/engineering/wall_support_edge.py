@@ -150,7 +150,9 @@ def support_edge_actions(panel, geometry, raw, states, combinations, *, record_t
                 limits=[max(.02,1e-6*fsum(abs(f[i]) for _,_,f in actions)) for i in range(6)]
                 controls.append({"combination":name,"point":node,"interior":internal,
                     "wall_kn_knm":[fsum(f[i] for f in own) for i in range(6)],
-                    ("column_kn_knm" if column else "adjacent_walls_kn_knm"):[fsum(f[i] for f in opposite) for i in range(6)],
+                    ("column_kn_knm" if column else "adjacent_walls_kn_knm"):(
+                        [fsum(f[i] for f in opposite) for i in range(6)] if opposite else None),
+                    **({"opposite_corner_count": len(opposite)} if stepped_seam else {}),
                     "all_incident_residual_kn_knm":residual,"limits_kn_knm":limits,
                     "balanced":all(abs(v)<=lim for v,lim in zip(residual,limits)) if internal else None})
         # Each field is already in the wall h,z frame. Positive Fhh is tension on either cut.
