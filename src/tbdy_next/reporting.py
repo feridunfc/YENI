@@ -1181,6 +1181,51 @@ def _with_material_members(items: list[dict], roster: list[dict]) -> list[dict]:
             for group in by_material.get(item.get("material_name"), [{}])]
 
 
+def _opening_anchorage_table(panel):
+    evidence = panel["opening_anchorage"]
+    title = _val(f'{panel["wall"]} / {evidence["joint"]} · {evidence["side"]} end')
+    upper = evidence.get("upper_detail") or {}
+    lower = evidence.get("lower_detail") or {}
+    dowel = upper.get("dowelling", {})
+    rows = []
+    if upper:
+        rows.append({"zone":"Upper overlap", "bar":upper["bar_mm"], "shape":"Continuous across both webs",
+            "levels":len(upper["levels_m"]), "axes":upper["face_axes_mm"], "lb":upper["required_full_yield_mm"],
+            "length":upper["minimum_straight_each_side_mm"], "open":upper["coordination"]})
+        web = upper.get("receiving_web_check")
+        if web:
+            rows[-1]["open"] += f' Receiving web, {web["checks"]} signed or bounded checks, maximum steel ratio {web["steel_max"]:.3f}.'
+        rows.append({"zone":"Dedicated transfer steel", "bar":dowel["bar_mm"], "shape":"Two straight dowels per level",
+            "levels":len(dowel["levels_m"]), "axes":dowel["face_axes_mm"], "lb":dowel["ld_mm"],
+            "length":dowel["straight_each_side_mm"], "open":f'Steel demand / capacity {dowel["steel_ratio"]:.3f}'})
+    if lower:
+        rows.append({"zone":"Free edge and soffit shoulder", "bar":lower["bar_mm"], "shape":"Integral U in plan",
+            "levels":len(lower["levels_m"]), "axes":lower["face_axes_mm"], "lb":lower["required_full_yield_mm"],
+            "length":lower["straight_leg_each_from_tangent_mm"],
+            "open":f'Tangent {lower["tangent_inside_face_mm"]:.1f} mm, inside bend Ø {lower["inside_bend_diameter_mm"]:.1f} mm. '+lower["coordination"]})
+        trim = lower["trim_bars"]
+        hook = trim.get("foundation_hook")
+        if hook:
+            rows.append({"zone":"Mat " + hook["object"], "bar":trim["diameter_mm"], "shape":"Opposed 90° trimming-bar hooks",
+                "levels":1, "axes":trim["x_from_open_edge_mm"], "lb":hook["required_hook_projection_mm"],
+                "length":hook["projection_mm"], "open":f'Tail {hook["tail_mm"]:.0f} mm, bottom cover {hook["available_bottom_cover_mm"]:.0f} mm. '+hook["limits"]})
+    forces = []
+    for control in evidence.get("local_controls", []):
+        strip = control["overlap_strip"] or {}
+        sides = strip.get("sides", {})
+        forces.append({**control, "strip":strip.get("bounds_m"), "sides":{k:v["global_kn_knm"] for k,v in sides.items()},
+                       "jump":strip.get("jump_kn_knm")})
+    return (f"<details><summary>{title} · proposed opening anchorage · HOLD</summary><p>"
+            + _val(evidence.get("open_input") or "Dimensions are proposed. Original nodal equilibrium and common-strip shell resultants are reported separately.")
+            + "</p>" + _table((("zone","Zone"),("shape","Path"),("bar","Ø (mm)"),("levels","Levels"),
+                ("axes","Bar offsets (mm)"),("lb","Required length or hook projection (mm)"),("length","Proposed length or projection (mm)"),
+                ("open","Coordination")),rows)
+            + "<p>Global FX, FY, FZ (kN) and MX, MY, MZ (kN·m) about the audit node. Each strip uses the two outward shell faces over identical elevations. An empty strip lies outside the overlap.</p>"
+            + _table((("case","Signed combination"),("point","Node"),("z_m","z (m)"),
+                ("opposite_corner_count","Opposite native corners"),("native_balanced","Native balance"),
+                ("strip","Overlap strip (m)"),("sides","Resultants by wall ID"),("jump","Sum")), forces) + "</details>")
+
+
 def _basement_pier_tables(piers):
     groups = piers.get("basement_piers", [])
     if not groups:
@@ -1189,6 +1234,7 @@ def _basement_pier_tables(piers):
     membrane, edge_rows, through_bars = [], [], []
     returns, bridge_rows, bridge_series, bridge_phases, starters = [], [], [], [], []
     remote_walls = []
+    opening_details = []
     for pier in groups:
         name = pier["pier"]
         geom = pier.get("geometry", {})
@@ -1246,6 +1292,8 @@ def _basement_pier_tables(piers):
             cuts.append({"pier": name, **cut, **bounds})
         for panel in geom.get("panels", []):
             h, v = panel.get("horizontal", {}), panel.get("vertical", {})
+            if panel.get("opening_anchorage"):
+                opening_details.append(_opening_anchorage_table(panel))
             field = panel.get("two_way_shell") or {}
             for check in field.get("checks") or ([{"status": field.get("reason")}] if field else []):
                 shells.append({"pier":name,"wall":panel["wall"], **check})
@@ -1297,7 +1345,7 @@ def _basement_pier_tables(piers):
             for row in h.get("cuts", []):
                 pressure.append({"pier": name, "wall": panel["wall"], **row,
                                  "mr": h["design_moment_resistance_knm_m"], "vcr": h["diagonal_cracking_kn_m"]})
-    return "".join(("<h4>Basement pier sections and pressure design</h4>",
+    return "".join(("<h4>Basement pier sections and pressure design</h4>", "".join(opening_details),
         "<p>Each pier-end resultant is resolved over the clear webs with an affine vertical stress distribution. "
         "Supporting columns keep their concrete and reinforcement. The proposed two-curtain grids carry vertical "
         "section demand and horizontal bending from the assigned uniform pressure. The one-metre strips span "

@@ -1,6 +1,6 @@
 """Recover horizontal section actions from native, unaveraged rectangular shell corner fields."""
 
-from math import dist, isfinite
+from math import dist, fsum, isfinite
 
 from .basement_pier_geometry import required
 from .gravity_wall_cut import _global_force, joint_action_at_origin
@@ -20,13 +20,14 @@ def _basis(matrix, normal):
     return choices[0]
 
 
-def _traction(values, axes):
+def _traction(values, axes, inward=None):
     # ETABS shell moments are minus the first stress moment across positive local 3.
-    # Use the lower face of an upper free body consistently for all planes.
+    # The default is the lower face of the upper free body at a horizontal cut.
     a, b, n = axes
     f11, f22, f12, m11, m22, m12, v13, v23 = values
     required(all(isfinite(v) for v in values), "NONFINITE_SHELL_CORNER_RESULTANT")
-    u, v = a[2], b[2]
+    u, v = (a[2], b[2]) if inward is None else (
+        fsum(x*y for x, y in zip(axis, inward)) for axis in (a, b))
     f1, f2, f3 = f11 * u + f12 * v, f12 * u + f22 * v, v13 * u + v23 * v
     m1, m2 = m11 * u + m12 * v, m12 * u + m22 * v
     return tuple(-(f1 * a[i] + f2 * b[i] + f3 * n[i]) for i in range(3)) + tuple(
@@ -36,9 +37,13 @@ def _traction(values, axes):
 
 def _line_element(ends, values, axes, origin):
     """Consistent line weights integrate a linear force and its quadratic moment arm."""
+    return integrate_line_actions(ends, [_traction(v, axes) for v in values], origin)
+
+
+def integrate_line_actions(ends, actions, origin):
     a, b = ends
     length = dist(a, b)
-    left, right = [_traction(v, axes) for v in values]
+    left, right = actions
     result = []
     for pos, near, far in ((a, left, right), (b, right, left)):
         w = [length * (2 * near[i] + far[i]) / 6 for i in range(3)] + [

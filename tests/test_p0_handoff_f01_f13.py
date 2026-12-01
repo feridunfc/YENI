@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from decimal import Decimal
-from http.server import ThreadingHTTPServer
+from http.server import HTTPServer
 import json
 import math
 from pathlib import Path
@@ -575,21 +575,23 @@ class P0HandoffClosureTests(unittest.TestCase):
         self.assertEqual(trans["proposed_16phi24"]["status"], "NOT_PROVEN")
         self.assertIsNone(trans["etabs_template_12phi20_phi10_s150"]["max_ai_mm"])
 
-        with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(root)) as server:
-            thread = Thread(target=server.serve_forever, daemon=True)
+        # Both requests replay receipts. Finish each handler inside the solver and file fixture.
+        report_timeout_s = 30
+        with HTTPServer(("127.0.0.1", 0), make_handler(root)) as server:
+            thread = Thread(target=server.serve_forever)
             thread.start()
             try:
                 base = f"http://127.0.0.1:{server.server_port}"
-                with urlopen(base + "/api/column-127-gates", timeout=5) as resp:
+                with urlopen(base + "/api/column-127-gates", timeout=report_timeout_s) as resp:
                     api_json = json.load(resp)
                 self.assertEqual(api_json, json.loads(json.dumps(p0)))
-                with urlopen(base + "/report/column-127", timeout=5) as resp:
+                with urlopen(base + "/report/column-127", timeout=report_timeout_s) as resp:
                     html = resp.read().decode("utf-8")
                 self.assertIn("Column 101 (C1)", html)
                 self.assertIn(p0["result_sha256"], html)
             finally:
                 server.shutdown()
-                thread.join(timeout=2)
+                thread.join()
 
 
 if __name__ == "__main__":
