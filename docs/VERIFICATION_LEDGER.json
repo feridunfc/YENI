@@ -38,7 +38,8 @@
       "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
       "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
       "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
-      "EV-OPENING-C104-VERTICAL-START-MESH-20261201"
+      "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+      "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY"
@@ -17867,6 +17868,66 @@
       "limits": "No vertical case, frame or shell readback was produced by the 07:25 owner attempt. Horizontal evidence contains 24/24 signed case/face steps and 0/76 assigned design case/face steps. The restored-input test exercised a synthetic ETABS table interface; native recovery still requires an owner-session execution.",
       "next": "Continue C104-baslat.cmd in the owner session. Verify the vertical request, solved statuses, frame/shell seals and equal physical faces. Read any recoverable horizontal design rows from its solved generation.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+      "observed_at": "2026-12-01T04:42:33.882290+00:00",
+      "result": "NATIVE_VERTICAL_PREPARATION_EXPORT_VERIFIED_BEFORE_FIRST_SUBMISSION",
+      "tested_base": "763bc9b64ebdad416b2ea41248f840278a2e2bb5",
+      "prior_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+      "environment": "Private C104 owner session in ETABS 23.2.0 on Windows, 07:37 Istanbul, and local Python 3.12.",
+      "source": "The owner identified the unsubmitted vertical EDB and exported before.e2k. The post-export model identity check stopped the client before the first editable-table write. The client did not log the model filename after the export. The attended window caption still named C104_D_horizontal.",
+      "native_export": {
+        "bytes": 244667,
+        "normalized_physical_lines_equal_to_D": 2512,
+        "W21_vertical_horizontal": [
+          206,
+          28
+        ],
+        "W22_vertical_horizontal": [
+          60,
+          16
+        ],
+        "model_sha256": {
+          "D": "455ae150ea5aada6bdbb66e97799ca8615690f09c00125927337102ffb54b762",
+          "horizontal": "0f70ead252390d7797cb4942a3472e7a07044b6a07c7cfb6c008691d5a5c9ac8",
+          "original": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
+        }
+      },
+      "recovery": "The input editor recognizes each newly written text export only after checking its complete physical deck, both native wall subdivisions and its digest. Its temporary filename is permitted only during vertical preparation. Saving and submitting the analysis still require the explicit native vertical binary. Re-entry from a previous export checks its identity and reopens the pristine private binary.",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "tests.test_c104_refinement_capture",
+        "tests.test_transition_design_trace",
+        "tests.test_etabs_source_gateway"
+      ],
+      "offline_tests": 41,
+      "tested_files_sha256": {
+        "tools/run_c104_crossed_meshes.py": "22f239cebc2a180d59a4bd36f05b4d5b3fb62346088d98f485747ef9dbe6f5d7",
+        "tools/read_c104_design_interface.py": "7c281bd2b2bf1bfc4337ce45dec619fe6e0e6a6abeb23b18d0d9e0948d412a0d",
+        "tests/test_c104_refinement_capture.py": "b0454d4e376334f20dc5aaf05ad5154bea81c91757f3aa5cc77da18f5b80c833",
+        "tests/test_transition_design_trace.py": "61009f65c69f2fdc50bcf893b3c4704bbb7c7e3f5b6241e0bbdb7be658fef596",
+        "tests/test_etabs_source_gateway.py": "4a61a69d510e42be7bba2e3b2272cd63d13e27ad160f2f48ca12f085a6574018",
+        "src/tbdy_next/etabs_source_gateway_windows.py": "89796b3dd9df351aea492ae3b58dfa988417d4e0b126ac5f397d6fec5673c887",
+        "src/tbdy_next/frame_force_capture.py": "7f08adf5ebe4574d7ee61d1fb5f802f746304a06f06c12975d9e274d9aca7c58",
+        ".receipts/g6-worker-20261130/start_c104_refinement.py": "215b5aca70f4cfdf64725ea70f3d6a3f0bc2db3365bc7892494763c45c77730a",
+        ".receipts/g6-worker-20261130/opening-20261201/verify_vertical_start.py": "66a1e8f2be200f0c6ad6cdda3aeddf7e375f6d39f33bd8c01d97b76b1331199c"
+      },
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/vertical-input-20261201T043757190375Z/before.e2k": "fb30b1166f1f746c93ce9603efb34e3049bf640a4861ca6e7b03d264990fbd50",
+        ".receipts/g6-worker-20261130/interactive-20261201-073755.log": "e9c6e714b23c588d11e87a29b0afd00ae9a4a2e199c41e62b1033dd26bab087a",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-export-identity-tests.log": "7ff6663eed301eaa297c2037383e2d1a3678eefdcb62219531a66b386d763d8d",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-export-identity-tested-files.json": "e4f388f3fc86fa9bb53d4e154fcacc41218abb8c7b2321c49d233424f510105f"
+      },
+      "limits": "The 07:37 attempt stopped before editing or requesting the vertical analysis. The native text file confirms the resident horizontal mesh and physical inputs. Paired P, V2 and V3 percentages await the vertical force seal. The synthetic filename-transition test supplies no structural forces.",
+      "next": "Use the existing C104-baslat.cmd in the owner session, inspect the logged native filename at each export, seal the vertical solution, and compare each matching case, step and physical face.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17891,7 +17952,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T04:35:17.227750+00:00",
+  "updated_at_utc": "2026-12-01T04:42:33.882290+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

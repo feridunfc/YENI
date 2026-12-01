@@ -134,6 +134,8 @@ class VerticalDInputTests(unittest.TestCase):
         self.clone.write_bytes(b"archived D EDB")
         self.d_sha = digest(self.clone)
         self.d_deck = self.root / "D.$et"
+        self.template = self.root / "D.EDB"
+        self.template.write_bytes(self.clone.read_bytes())
         self.h_model = self.root / "D_horizontal" / "C104_D_horizontal.EDB"
         self.h_model.parent.mkdir()
         self.h_model.write_bytes(b"solved H EDB")
@@ -154,6 +156,8 @@ class VerticalDInputTests(unittest.TestCase):
         (self.h_model.parent/"finished.json").write_text(json.dumps(seal))
         self.sap = Mock()
         self.sap.GetModelIsLocked.return_value = False
+        self.active = self.clone
+        self.sap.GetModelFilename.side_effect = lambda *_: str(self.active)
         self.sap.AreaObj.GetLabelFromName.side_effect = lambda u,*_: (self.rows[u]["Label"],self.rows[u]["Story"],0)
         self.sap.AreaObj.GetEdgeConstraint.side_effect = lambda u,*_: (*self.policies[u],0)
         self.sap.File.ExportFile.side_effect = self.export
@@ -162,7 +166,10 @@ class VerticalDInputTests(unittest.TestCase):
         self.db.GetTableForEditingArray.side_effect = lambda *_: self.table_arrays(False)
         self.db.SetTableForEditingArray.side_effect = self.edit
         self.db.ApplyEditedTables.return_value = (0,0,0,0,"",0)
-        self.guard = Mock()
+        self.exports = {}
+        self.strict_guard = Mock(side_effect=lambda: self.assertEqual(self.active,self.clone,"foreign model"))
+        self.guard = Mock(side_effect=lambda: runner.guard_vertical_preparation(
+            self.sap,self.clone,self.d_sha,self.exports,self.strict_guard))
 
     def deck(self):
         text = ["$ export", '  STORY "Base" HEIGHT 3']
@@ -173,6 +180,7 @@ class VerticalDInputTests(unittest.TestCase):
     def export(self, filename, kind):
         self.assertEqual(kind,1)
         Path(filename).write_text(self.deck(),encoding="ascii")
+        self.active = Path(filename)
         return 0
 
     def table_arrays(self, display):
@@ -189,7 +197,7 @@ class VerticalDInputTests(unittest.TestCase):
 
     def restore(self):
         return runner.restore_vertical_d_start(self.sap,self.clone,self.d_sha,self.d_deck,self.expected,
-                    runner.read_table(self.db,runner.MESH),self.policies,self.guard)
+                    runner.read_table(self.db,runner.MESH),self.policies,self.guard,self.exports)
 
     def test_resident_horizontal_restores_two_counts_and_seals_both_exports(self):
         untouched = dict(self.rows["438"])
@@ -204,6 +212,8 @@ class VerticalDInputTests(unittest.TestCase):
         for name,key in (("before","before_e2k_sha256"),("restored-D","restored_D_e2k_sha256")):
             self.assertEqual(digest(proof.with_name(name+".e2k")),record[key])
         self.assertGreaterEqual(self.guard.call_count,6)
+        self.assertTrue(runner.previous_vertical_export(self.active,self.clone,self.template,self.d_sha))
+        self.assertEqual(self.active.name,"restored-D.e2k")
         self.sap.Analyze.RunAnalysis.assert_not_called()
         self.sap.File.Save.assert_not_called()
 
@@ -227,3 +237,24 @@ class VerticalDInputTests(unittest.TestCase):
             self.restore()
         self.sap.File.ExportFile.assert_not_called()
         self.db.SetTableForEditingArray.assert_not_called()
+
+    def test_export_to_unrelated_active_model_never_authorizes_an_edit(self):
+        def switch_to_foreign(filename,kind):
+            result = self.export(filename,kind)
+            self.active = self.h_model
+            return result
+        self.sap.File.ExportFile.side_effect = switch_to_foreign
+        with self.assertRaisesRegex(AssertionError,"foreign model"):
+            self.restore()
+        self.db.SetTableForEditingArray.assert_not_called()
+        self.sap.Analyze.RunAnalysis.assert_not_called()
+
+    def test_matching_filename_requires_verified_input_bytes_in_its_private_folder(self):
+        self.restore()
+        accepted = self.active
+        accepted.write_text("changed",encoding="ascii")
+        with self.assertRaisesRegex(ValueError,"active text export changed"):
+            self.guard()
+        with self.assertRaisesRegex(ValueError,"deck mesh"):
+            runner.previous_vertical_export(accepted,self.clone,self.template,self.d_sha)
+        self.assertIsNone(runner.vertical_export_file(self.root/"untouched"/"restored-D.e2k",self.clone))

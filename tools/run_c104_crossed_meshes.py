@@ -158,7 +158,50 @@ def verify_deck_divisions(deck, expected):
         require(counts == [(row["Nv"],row["Nh"])], "Exported mesh differs for " + row["UniqueName"])
 
 
-def restore_vertical_d_start(sap, clone, d_sha, d_deck, expected, display, policies, guard):
+def vertical_export_file(active, clone):
+    if (clone.parent.name != "D_vertical" or clone.name != "C104_D_vertical.EDB"
+            or active.parent.parent != clone.parent.parent
+            or not re.fullmatch(r"vertical-input-\d{8}T\d{12}Z",active.parent.name)
+            or active.stem not in ("before","restored-D") or active.suffix.lower() not in (".e2k",".$et",".edb")):
+        return None
+    path = active.with_suffix(".e2k")
+    if not path.is_file() or path.stat().st_nlink != 1 or not direct_model_path(path):
+        return None
+    if active != path and (active.exists() or active.is_symlink()):
+        return None
+    return path
+
+
+def previous_vertical_export(active, clone, template, template_sha):
+    """Only identify a private text export for reopening the untouched binary vertical copy."""
+    path = vertical_export_file(active,clone)
+    if path is None:
+        return False
+    require(pristine_refinement(clone,template_sha) and digest(template)==template_sha,
+            "Vertical binary or archive changed after the private export")
+    horizontal = clone.parent.parent/"D_horizontal"
+    seal = load(horizontal/"finished.json")
+    mesh = horizontal/"mesh_assignments.json"
+    require(digest(mesh)==seal["mesh_assignment_sha256"] and seal["inputs_match_reference"] is True
+            and digest(horizontal/"C104_D_horizontal.EDB")==seal["model_sha_before_final_save"],
+            "Horizontal source changed after the vertical export")
+    known = load(mesh)
+    verify_deck_divisions(path,known if path.stem=="before" else cross_inputs(known.values(),2,2))
+    require(text_shape(path)==text_shape(template.with_suffix(".$et")), "Previous export differs from physical D")
+    return True
+
+
+def guard_vertical_preparation(sap, clone, d_sha, exports, strict_guard):
+    active = Path(model_file(sap))
+    path = vertical_export_file(active,clone)
+    if path is None or path not in exports:
+        strict_guard()
+        return
+    require(pristine_refinement(clone,d_sha) and digest(path)==exports[path],
+            "Private vertical input or its active text export changed")
+
+
+def restore_vertical_d_start(sap, clone, d_sha, d_deck, expected, display, policies, guard, exports):
     """Restore only the two sealed H counts in an unsubmitted, byte-verified vertical D copy."""
     horizontal = cross_inputs(expected.values(),2,4)
     observed = {r["UniqueName"]:r for r in display["rows"] if r["UniqueName"] in expected}
@@ -192,10 +235,13 @@ def restore_vertical_d_start(sap, clone, d_sha, d_deck, expected, display, polic
         guard()
         path = proof/(name+".e2k")
         native(sap.File.ExportFile(str(path),1),"Export private text input "+name)
-        guard()
         require(path.is_file() and text_shape(path)==reference,"Live physical deck differs from D at "+name)
         verify_deck_divisions(path,divisions)
-        return digest(path)
+        checksum = digest(path)
+        exports[path] = checksum
+        guard()
+        print("Verified native text export",name,"active path",model_file(sap),flush=True)
+        return checksum
     before_sha = export_deck("before",horizontal)
     db = sap.DatabaseTables
     target = cross_inputs(display["rows"],2,2)
@@ -359,6 +405,14 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
     levels = (("D_horizontal",2,4),("D_vertical",4,2)) if refine_from_d else (("B",2,1),("C",1,2))
     active=Path(model_file(sap))
     base=load(pair/"both-complete.json")
+    template=model if template is None else template
+    if refine_from_d:
+        vertical = root/"D_vertical"/"C104_D_vertical.EDB"
+        if previous_vertical_export(active,vertical,template,base["fine_edb_sha256"]):
+            print("Reopening the private vertical EDB from its verified text export",active,flush=True)
+            native(sap.File.OpenFile(str(vertical)),"Return to private vertical binary")
+            guard_model(sap,vertical,original)
+            active=Path(model_file(sap))
     recoverable=[]
     if refine_from_d:
         for n,_,_ in levels:
@@ -371,7 +425,6 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
         exact_copy(sap)
     set_clone_units(sap)
     fine=load(pair/"fine/complete.json")
-    template=model if template is None else template
     active_hash=digest(model)
     require(not template.samefile(original) and digest(template)==base["fine_edb_sha256"] and digest(original)==base["original_edb_sha256"]
             and digest(pair/"fine/complete.json")==base["fine_capture"] and fine["archived_controls_match"],
@@ -427,10 +480,11 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 copyfile(template,clone)
                 require(digest(clone)==base["fine_edb_sha256"],"Clone fingerprint differs")
             def guard():
-                require(Path(model_file(sap)) in (clone,clone.with_suffix(".$et")) and not clone.samefile(model)
+                current=Path(model_file(sap))
+                require(current in (clone,clone.with_suffix(".$et")) and not clone.samefile(model)
                         and not clone.samefile(original) and clone.stat().st_nlink==1
                         and direct_model_path(clone),
-                        "Operation outside the new private clone")
+                        "Operation outside the new private clone: "+str(current))
             if Path(model_file(sap)) not in (clone,clone.with_suffix(".$et")):
                 native(sap.File.OpenFile(str(clone)),"Open "+name)
             switched=True
@@ -450,9 +504,13 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 db=sap.DatabaseTables
                 before=read_table(db,MESH)
                 restoration=None
+                preparing=guard
                 if refine_from_d and name=="D_vertical":
+                    exports={}
+                    def preparing():
+                        guard_vertical_preparation(sap,clone,base["fine_edb_sha256"],exports,guard)
                     before,restoration=restore_vertical_d_start(sap,clone,base["fine_edb_sha256"],
-                        template.with_suffix(".$et"),expected,before,load(pair/"fine/wall-policies.json"),guard)
+                        template.with_suffix(".$et"),expected,before,load(pair/"fine/wall-policies.json"),preparing,exports)
                 observed={r["UniqueName"]:r for r in before["rows"] if r["UniqueName"] in expected}
                 display_matches=before["status"]=="CAPTURED" and observed==expected
                 if not display_matches:
@@ -464,7 +522,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                     if not display_matches:
                         verify_editable_start(sap,rows,expected)
                     edited=cross_inputs(rows,vscale,hscale)
-                    apply_mesh_rows(db,ver,cols,rows,edited,guard)
+                    apply_mesh_rows(db,ver,cols,rows,edited,preparing)
                 finally:
                     db.CancelTableEditing()
                 actual=read_table(db,MESH)
@@ -481,8 +539,9 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                         db.CancelTableEditing()
                 policies={u:native(sap.AreaObj.GetEdgeConstraint(u,False),"Read "+u) for u in ("436","437","438")}
                 require(policies==load(pair/"fine/wall-policies.json"),"W23 or adjoining edge policy differs")
-                guard()
+                preparing()
                 for case in physical:native(sap.Analyze.SetRunCaseFlag(case,True,False),"Arm "+case)
+                preparing()
                 native(sap.File.Save(str(clone)),"Save "+name+" private input")
                 guard()
                 require(text_shape(clone.with_suffix(".$et"))==text_shape(reference_export) and sap.GetPresentUnits()==6,

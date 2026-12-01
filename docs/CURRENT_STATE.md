@@ -4,7 +4,9 @@
 
 The 07:25 owner-session run identified the private vertical file. Its displayed W21/W22 meshes were 206 × 28 and 60 × 16. The editable W21 row confirmed 206 × 28. The archived D inputs are 206 × 14 and 60 × 8. Validation stopped before a vertical analysis request. The vertical EDB on disk still matched D byte for byte. All 2,512 normalized physical input lines agreed between the archived D and the sealed horizontal export.
 
-The launcher now checks the full live input and restores those two horizontal counts when it encounters this verified state. The vertical target is W21 at 412 × 14 and W22 at 120 × 8. All 39 offline tests passed. The owner-session vertical force record and the paired D-relative percentages remain pending. The horizontal seal contains 24 signed case/face steps and zero of 76 assigned steps. W22/1106 and W23/920 both retain their anchorage holds. [Verification ledger, EV-OPENING-C104-VERTICAL-START-MESH-20261201](VERIFICATION_LEDGER.json)
+At 07:37 ETABS wrote a 244,667-byte text export with the same 2,512 physical input lines as D and the horizontal counts above. Its native filename check then stopped the client before the first mesh edit. The revised launcher verifies the full text export and its digest before accepting its temporary identity during vertical preparation. It requires the private vertical binary before analysis. The target remains W21 at 412 × 14 and W22 at 120 × 8. All 41 offline tests passed. [Native export evidence, EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201](VERIFICATION_LEDGER.json)
+
+The vertical analysis and paired percentages remain pending. The sealed horizontal results contain 24/24 signed case/face steps and zero of 76 assigned steps. The original-building W22/1106 and W23/920 anchorages both remain held. [Initial mesh evidence, EV-OPENING-C104-VERTICAL-START-MESH-20261201](VERIFICATION_LEDGER.json)
 
 ## 1 December 2026 · C104 horizontal force readback
 

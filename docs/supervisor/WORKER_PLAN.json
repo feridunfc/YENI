@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+  "evidence_id": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -120,11 +120,12 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+      "worker_evidence": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Use the existing owner-session launcher. Verify D and its vertical-only refinement on the private copy, seal the first vertical solution, then compare P, V2 and V3 against D by case, step and physical face. Recover any additional horizontal design rows from the completed generation.",
+      "next_action": "Resume from the private vertical binary or its verified native text export. Seal the first vertical solution, compare the D-relative P, V2 and V3 ordinates with matching case steps and physical faces, and report the W22 and W23 anchorage results separately.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
-      "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
+      "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201"
     },
     {
       "id": "COUPLED",
