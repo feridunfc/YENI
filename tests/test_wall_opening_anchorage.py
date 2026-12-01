@@ -2,7 +2,7 @@
 import unittest
 
 from tbdy_next.column_engine.section_capacity import Material
-from tbdy_next.engineering.wall_opening_anchorage import _control_rows, _edge_segments, _lower, _strip, _trace
+from tbdy_next.engineering.wall_opening_anchorage import _control_rows, _edge_segments, _lower, _require_mat_top, _strip, _trace
 
 
 def wall(side, heights, variation=None):
@@ -86,3 +86,26 @@ class TestOpeningAnchorage(unittest.TestCase):
         self.assertEqual(proposal["straight_leg_each_from_tangent_mm"],635.)
         with self.assertRaisesRegex(ValueError,"OPENING_RETURN_OR_TRIM_CLEARANCE"):
             _lower(dict(panel,clear_length_m=.8),{"horizontal":horizontal,"vertical":vertical},upper,material,20)
+
+    def test_mat_top_requires_a_complete_offset_schema_and_correct_native_corners(self):
+        name = "Area Assignments - Insertion Point"
+        basic = ["UniqueName", "CardinalPt", "Transform"]
+        offsets = ["Offset1", "Offset2", "Offset3"]
+        detail = ["CoordSys", "PointLabel", "PointName", "PointNumber", *offsets]
+        data = {"status": "CAPTURED", "api_signature": "seven_list", "fields": basic, "row_count": 1,
+                "rows": [{"UniqueName": "M", "CardinalPt": "Top", "Transform": "No"}],
+                "field_metadata": {"status": "OK", "table_version": 2, "field_keys": basic+detail,
+                                   "units_by_field": dict.fromkeys(offsets, "m")}}
+        nodes = ["a", "b", "c", "d"]
+        _require_mat_top({name: data}, "M", nodes)
+        with self.assertRaisesRegex(ValueError, "Incomplete insertion offset"):
+            _require_mat_top({name: {**data, "fields": basic+["Offset1"]}}, "M", nodes)
+        rows = [dict(data["rows"][0], CoordSys="Global", PointLabel=n, PointName=n, PointNumber=str(i),
+                     **dict.fromkeys(offsets, "0.000")) for i, n in enumerate(nodes, 1)]
+        explicit = {**data, "fields": basic+detail, "row_count": len(nodes), "rows": list(reversed(rows))}
+        _require_mat_top({name: explicit}, "M", nodes)
+        with self.assertRaisesRegex(ValueError, "OFFSET_CORNERS_UNVERIFIED"):
+            _require_mat_top({name: {**explicit, "rows": rows[:-1], "row_count": 3}}, "M", nodes)
+        rows[1]["Offset3"] = ".020"
+        with self.assertRaisesRegex(ValueError, "TOP_FACE_UNVERIFIED"):
+            _require_mat_top({name: explicit}, "M", nodes)

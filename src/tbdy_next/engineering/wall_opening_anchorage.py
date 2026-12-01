@@ -250,6 +250,25 @@ def _lower(full, design, upper, mat, aggregate):
             "coordination":"Check local bend bearing, edge collector forces and end anchorage into the mat and upper cage. Existing straight crossties cross the bend at the listed stations."}
 
 
+def _require_mat_top(tables, uid, nodes):
+    from ..etabs_geometry import AREA_INSERTION
+    from .column_clear_length import _SHELL_TRANSLATION, _index, _no_translation, _records, _translation_fields
+
+    offsets = _translation_fields(tables[AREA_INSERTION], 2, _SHELL_TRANSLATION,
+                                  ("CoordSys", "PointLabel", "PointName", "PointNumber"))
+    rows = [row for row in _records(tables, AREA_INSERTION, "UniqueName CardinalPt Transform")
+            if row["UniqueName"] == uid]
+    if offsets:
+        by_number = _index(rows, "PointNumber")
+        expected = {str(i): node for i, node in enumerate(nodes, 1)}
+        required({i: row["PointName"] for i, row in by_number.items()} == expected,
+                 "OPENING_MAT_OFFSET_CORNERS_UNVERIFIED")
+    else:
+        required(len(rows) == 1, "OPENING_MAT_INSERTION_ROW_REQUIRED")
+    required(all(row["CardinalPt"] == "Top" and row["Transform"] == "No"
+                 and _no_translation(row, offsets) for row in rows), "OPENING_MAT_TOP_FACE_UNVERIFIED")
+
+
 def _foundation_hook(source, deck, panel, xy, lower, material):
     """Bind the proposed trimming hooks to the top-inserted mat under both legs."""
     from .column_clear_length import _floor_at_joint, _group, _index, _records
@@ -259,7 +278,6 @@ def _foundation_hook(source, deck, panel, xy, lower, material):
     floors = _group(_records(native,"Floor Object Connectivity","UniqueName Story UniquePt1 UniquePt2 UniquePt3"),"UniqueName")
     sections = _index(_records(geom,"Area Assignments - Section Properties","UniqueName SectProp"),"UniqueName")
     props = _index(_records(native,"Slab Property Definitions","Name PropType Material Thickness",("Thickness",)),"Name")
-    insert = _index(_records(native,"Area Assignments - Insertion Point","UniqueName CardinalPt Transform"),"UniqueName")
     trim = lower["trim_bars"]
     dia = trim["diameter_mm"]
     radius, tail, reserve = 3.5*dia, 12*dia, 75.
@@ -283,9 +301,7 @@ def _foundation_hook(source, deck, panel, xy, lower, material):
         vertices = {(float(points[n]["X"]),float(points[n]["Y"])) for n in nodes}
         required(len(vertices)==4 and len({x for x,y in vertices})==len({y for x,y in vertices})==2,
                  "OPENING_HOOK_RECTANGULAR_MAT_REQUIRED")
-        required(insert[uid]["CardinalPt"]=="Top" and insert[uid]["Transform"]=="No"
-                 and all(insert[uid].get(k) in (None,"","0","0.0") for k in ("Offset1","Offset2","Offset3","Offset4")),
-                 "OPENING_MAT_TOP_FACE_UNVERIFIED")
+        _require_mat_top(native, uid, nodes)
         matches.append((uid,prop))
     required(len(matches)==1 and re.search(r'^\s*UNITS\s+"KN"\s+"M"\s+"C"\s*$',deck,re.M),
              "OPENING_MAT_IDENTITY_OR_UNITS")
