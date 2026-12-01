@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · Windows archive verification
+
+The Windows job on `226a333` returned the same verification key after a stage receipt changed at the same length and restored last-write time. The job did not record the native file metadata. Holding the complete Windows identity constant reproduced the stale key for a receipt, an archive pointer and a shared gzip file through both the history and print paths. Windows now hashes the current stored bytes on every verification. The prior persisted print hash still matches the original building's report. All 17 focused Windows tests passed. [Windows CI failure](https://github.com/feridunfc/YENI/actions/runs/46686179754/job/142780647148) · [Verification ledger](VERIFICATION_LEDGER.json)
+
+The baseline integration covers software and audit evidence. OPENING remains active and engineering release remains NOT_READY. The sealed C104 design populations are 0/76 horizontally and 76/76 vertically. The W22/1106 and W23/920 details retain separate acceptance criteria. [Integration PR and CI checks](https://github.com/feridunfc/YENI/pull/12)
+
 ## 1 December 2026 · C104 combination diagnosis
 
 The paired-solve handoff was published and verified on GitHub at `226a33311b8d27b0072e2de0f13418ef7a230713` before this diagnosis. D and horizontal selected the same six force cases and the same 11 project design combinations. For member 211 they returned 6,764 and zero native combination rows respectively. Vertical returned 13,528. All 36 combination definitions, references and factors agree. At the four physical faces all three models retain 24/24 signed controls. Assigned coverage is 76/76 for D and vertical and 0/76 for horizontal. The omission precedes face filtering. The horizontal record contains three completed internal cases and the vertical record contains 11. The precise cause inside ETABS remains open.
@@ -8,7 +14,7 @@ At 19:30 and 19:32 Istanbul time the owner-session reader reached the sealed hor
 
 Both authorized analyses are complete. The signed P/V2/V3 tolerance counts remain 7/15/1 of 24 horizontally and 20/0/4 of 24 vertically. The vertical design counts are 69/4/15 of 76.
 
-The original W22/1106 J-end Ø14 detail has 0 of 740.80 mm specified. Its one interior node fails all seven signed cases. The W23/920 I-end Ø12 detail has 0 of 634.97 mm specified. Three of five interior nodes pass all seven, and the other two fail all seven. The queue contains a separate design job and acceptance criteria for each end. OPENING remains active. Baseline is `cae4455` and release is NOT_READY. [Combination evidence and anchorage jobs](supervisor/audit_20261130/C104_COMBINATION_READBACK.md)
+The original W22/1106 J-end Ø14 detail has 0 of 740.80 mm specified. Its one interior node fails all seven signed cases. The W23/920 I-end Ø12 detail has 0 of 634.97 mm specified. Three of five interior nodes pass all seven, and the other two fail all seven. The queue contains a separate design job and acceptance criteria for each end. At the owner-read checkpoint the integration base was `cae4455`. [Combination evidence and anchorage jobs](supervisor/audit_20261130/C104_COMBINATION_READBACK.md)
 
 ## 1 December 2026 · C104 paired force results
 

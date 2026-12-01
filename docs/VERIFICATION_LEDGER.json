@@ -46,7 +46,8 @@
       "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
       "EV-OPENING-W22-1106-DESIGN-20261201",
       "EV-OPENING-W23-920-DESIGN-20261201",
-      "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201"
+      "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+      "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
@@ -18714,6 +18715,86 @@
         "EV-OPENING-C104-PAIRED-FORCES-20261201"
       ],
       "report": "docs/supervisor/audit_20261130/C104_COMBINATION_READBACK.md"
+    },
+    {
+      "id": "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
+      "observed_at": "2026-12-01T17:01:58.359888+00:00",
+      "tested_base": "abbf6510b8c61e95f860a0f58cc717f760ec7ff9",
+      "result": "WINDOWS_ARCHIVE_KEYS_REVALIDATE_CURRENT_BYTES",
+      "environment": "Local Windows 11 build 26200, CPython 3.12.10. The failed GitHub job used Windows Server 2025, image 20261123.321.1, CPython 3.12.10.",
+      "scope": "Archive evidence keys for history/export and the persisted print index. The original C104 engineering evidence and case populations are unchanged.",
+      "prior_ci": {
+        "failed_head": "226a33311b8d27b0072e2de0f13418ef7a230713",
+        "failed_run": 46686179754,
+        "windows_job": 142780647148,
+        "failed_test": "test_verified_history_catalog.TestVerifiedHistoryCatalog.test_edited_stage_receipt_invalidates_even_at_the_same_length",
+        "windows_result": "1 failure among 1850 tests. The before and after verification keys were identical.",
+        "passing_push_runs_without_a_key_change": [
+          46691437668,
+          46693758007
+        ],
+        "unchanged_git_blobs": {
+          "src/tbdy_next/archive_blobs.py": "3cb8931e26323fabb17d6b21723eafc4225ba41c",
+          "src/tbdy_next/history_catalog.py": "41cf0be31e3b608a9d8a19e39b2548f8267fdc38",
+          "tests/test_verified_history_catalog.py": "4595b04858579bd0b0bebe62924509c42248e4c1"
+        }
+      },
+      "cause": "The digest cache reused a previous hash on equality of path, device, file ID, size, mtime and native ChangeTime. Windows ChangeTime is a metadata timestamp. With the same tuple a later write reused the old digest. The print state could independently retrieve the same stale key from SQLite.",
+      "limits": "The historical runner logged the assertion and keys, without its timestamps or cache counters. The controlled regression establishes the mechanism. In 600 unforced local edits there were zero repeats of the full identity.",
+      "change": "Windows hashes the direct stored bytes of each receipt or pointer and the bytes of the referenced gzip. Metadata still checks for changes across a read. Windows print verification uses the full content key. Existing SHA-256 key and report formats continue to work.",
+      "regression": {
+        "controlled_windows_clock": "Only ChangeTime was held constant. Each real file was rewritten at the same size and its original mtime restored.",
+        "targets": [
+          "stage receipt",
+          "archive pointer",
+          "gzip backing file"
+        ],
+        "key_consumers": [
+          "verification_key",
+          "print_verification_key"
+        ],
+        "failing_subtests_before": 6,
+        "focused_tests_passing_after": 17,
+        "original_natural_test_retained": true
+      },
+      "original_archive": {
+        "run": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "verified_key": "58de6a693ee21be8f5df0343c11c44d3124b099e7b3b44835a28e1b17e7f84aa",
+        "file_reads": 23,
+        "stored_bytes": 50287899,
+        "matches_independent_byte_hash": true,
+        "registered_report_hash_matches_existing_report": true,
+        "windows_median_ms_over_five": {
+          "verification_key": 49.098,
+          "print_verification_key": 52.203
+        }
+      },
+      "commands": [
+        ".venv/Scripts/python.exe -X utf8 -B -m unittest tests.test_verified_history_catalog.TestVerifiedHistoryCatalog.test_repeated_windows_change_time_rechecks_receipts_pointers_and_blobs",
+        ".venv/Scripts/python.exe -X utf8 -B -m unittest -v tests.test_verified_history_catalog tests.test_archive_and_session_restore tests.test_web",
+        "git diff 226a333..abbf651 -- src/tbdy_next/archive_blobs.py src/tbdy_next/history_catalog.py tests/test_verified_history_catalog.py"
+      ],
+      "tested_files_sha256": {
+        "src/tbdy_next/archive_blobs.py": "ac408cc933249fb8b79bcc307054f94f92a8fb459a475057aa73a548cf9801a6",
+        "src/tbdy_next/history_catalog.py": "8169e0f1cd8c7c18a67a4bd39d4a84f3d629856aa3c4a077a6274c914130c3ad",
+        "tests/test_verified_history_catalog.py": "6dcd2c867987072b65de944a1182c9ba31c07f708ee62b949bb2cf319d5d4ad2",
+        "tests/test_archive_and_session_restore.py": "70786c1f4042128b0fa49c6c0767650153fd563106aa3467995a3e49567f82f5",
+        "tests/test_web.py": "af3a8e1274dc74a00aee4be582e75793bbf504baede30510bb4afbf96a39bad6"
+      },
+      "private_artifacts_sha256": {
+        ".receipts/c104-windows-key-20261201/previous-workflow.json": "3ca607c84e4cdc615af65588ff3daa9dd1503065e9fe59c0f8e12b5c99bca040",
+        ".receipts/c104-windows-key-20261201/before-native.json": "973b5fdf98a0e125071edafdca3ff343c28a79cfafa920e7dd853f170830e782",
+        ".receipts/c104-windows-key-20261201/before-regression.log": "8f256b8476682cd8062f31a3be4c4435cef4fb2fb00c83d596d70e0a92d2e5d9",
+        ".receipts/c104-windows-key-20261201/after-regression.log": "4e4014864da5bab544c780109127d15f60481892ae2de24dbf7c54be65a27130",
+        ".receipts/c104-windows-key-20261201/after-original-archive.json": "955c8238b4eae7862ec0a470a7b437d4f36b4f9ce9aa6347c97739c9831de1b6"
+      },
+      "references": [
+        "https://github.com/feridunfc/YENI/actions/runs/46686179754/job/142780647148",
+        "https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_basic_info",
+        "https://github.com/feridunfc/YENI/pull/12"
+      ],
+      "integration_criterion": "The pull request records final checks on the candidate head. The active engineering scope and held anchorages are independent of this integration.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -18738,7 +18819,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T16:36:27.950301+00:00",
+  "updated_at_utc": "2026-12-01T17:01:58.359888+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

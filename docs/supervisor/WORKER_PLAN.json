@@ -316,5 +316,12 @@
       ],
       "worker_evidence": "EV-BUILDING-WORKER-20261130"
     }
-  ]
+  ],
+  "baseline_integration": {
+    "pull_request": "https://github.com/feridunfc/YENI/pull/12",
+    "base_at_review": "cae4455de4bb39e7d895e115f2875b8539b207cb",
+    "software_evidence": "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
+    "scope": "Software and sealed audit evidence. The exact integration candidate must pass Windows Python 3.12 and Ubuntu Python 3.11 and 3.12.",
+    "engineering_disposition": "OPENING remains active and engineering release remains NOT_READY. The 0/76 horizontal population and the two anchorage design jobs retain their recorded dispositions."
+  }
 }

@@ -245,9 +245,12 @@ def verification_key(directory, paths=None):
 def _print_state(directory):
     from hashlib import sha256
     from .archive_blobs import archive_storage_identity
-    state = [(path.name, archive_storage_identity(path)) for path in _verification_paths(directory)]
-    if any(identity is None for _, identity in state):
-        return None
+    state = []
+    for path in _verification_paths(directory):
+        identity = archive_storage_identity(path)
+        if identity is None:
+            return None
+        state.append((path.name, identity))
     return sha256(json.dumps(state, separators=(",", ":")).encode()).hexdigest()
 
 
