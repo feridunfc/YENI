@@ -38,7 +38,8 @@ def signed_native_controls(path):
     return controls
 
 
-def vectors(folder, combinations, assigned_file=None):
+def native_cut_vectors(folder, combinations, assigned_file=None):
+    """Read physical cuts with all six signed cases, retaining only returned design rows."""
     mesh=read(folder/"analysis_mesh.json")
     ff=read(folder/"frame_forces.json")["rowsets"]["211"]
     assigned=read(assigned_file)["rowsets"]["211"] if assigned_file else ff
@@ -82,7 +83,13 @@ def vectors(folder, combinations, assigned_file=None):
             solids[c].append([p,v2,v3,tor,-m2-(z+1.5)*v3,m3+(z+1.5)*v2])
             for k,col in zip(SECTION,zip(*solids[c],strict=True),strict=True):
                 sections[face,c,k]=fsum(col)
-    require(len(frames)==456 and len(sections)==144,"C104_FIXED_POPULATION")
+    require(len(sections)==144,"C104_SIGNED_SECTION_POPULATION")
+    return frames,sections
+
+
+def vectors(folder, combinations, assigned_file=None):
+    frames,sections=native_cut_vectors(folder,combinations,assigned_file)
+    require(len(frames)==456,"C104_FIXED_POPULATION")
     return frames,sections
 
 

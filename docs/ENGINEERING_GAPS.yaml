@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-01T04:45:16.114513+00:00",
+  "updated_at_utc": "2026-12-01T04:54:35.676963+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
@@ -356,7 +356,7 @@
       "status": "PARTIAL",
       "priority": "P0",
       "achieved_scope": "Supported MinStations=3 / zero-I-offset subset: 4422/4422 required cuts, including both sides in 14 meshed columns. Model support elevations and individual native cuts agree for both C29 segments and 59 of 87 columns. The five native face/connectivity tables include polygon continuation rows and the radye foundation mesh contact. Independently derived 402 distinct configured cuts match all 957 member/combination inventories and 7,638 force rows with native steps. Standalone physical lengths and cuts agree for 73 columns. Fourteen basement frame objects have identified wall shell contacts, including one partially coincident shell edge chain. The original ETABS model confirms automatic edge constraints on both C104 walls and geometric shell-edge coverage for all three nonmatching segments. In the private W21/W22 remesh, all 103 C104 frame segments have exact shared shell edges. Six signed cases balance at all 55 sampled internal joints. The original and private models were compared at six matching cut sides with all 11 assigned combinations and six signed component cases. A second 25 mm mesh matched all 206 C104 segments. The six signed static cases balance at 112 interior joints. The comparison covers 900 scalar values on six identical physical cut sides and shows remaining mesh sensitivity. R10 withholds offset-based capacity shear for all 14 wall-coupled columns. The C104 model view and verified native geometry establish a two-stage gross concrete union with a transition at -1.50 m. The sealed C104 R08 run computed 288 signed components on two meshes at four common faces and balanced all 12 thin free bodies. At the transition 16/72 components met the numerical mesh budget. W22 end-force redistribution dominates the upper-face LC_EQX M3 difference. The paired W22/W23 read closes 36 first-order free-body checks. The crossed A/B/C/D meshes resolve vertical and horizontal effects on all 456 assigned C104 ordinates and 144 coupled resultants.",
-      "blocker": "Only 61/456 assigned C104 A/D components meet the fixed mesh budget. Qualify local design P and V3 at the next horizontal pitch, V2 on both refinement axes, and reinforcement continuity for the adopted connection.",
+      "blocker": "The archived A/D comparison passes for 61/456 assigned components. In the next vertical refinement 69/76 P, 4/76 V2 and 15/76 V3 ordinates meet the budget. The horizontal capture has six signed static cases and zero of 76 assigned face steps. The signed comparisons exceed tolerance on both axes and reinforcement continuity remains unresolved.",
       "closure_criteria": "Establish all supported cut/face/mesh identities independently of force results; reject missing or ambiguous side matches.",
       "owner_paths": [
         "src/tbdy_next/engineering/column_pmm.py",
@@ -387,7 +387,9 @@
         "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
         "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
         "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
-        "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201"
+        "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+        "EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201",
+        "EV-OPENING-C104-PAIRED-FORCES-20261201"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -449,7 +451,7 @@
         "status_changed": false
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201"
+        "latest_worker_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201"
       }
     },
     {
@@ -1346,7 +1348,9 @@
         "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
         "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
         "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
-        "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201"
+        "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+        "EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201",
+        "EV-OPENING-C104-PAIRED-FORCES-20261201"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1586,7 +1590,7 @@
         "project_approved_wall_panels": 0
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201"
+        "latest_worker_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201"
       }
     },
     {

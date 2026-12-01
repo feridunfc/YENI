@@ -1,10 +1,24 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · C104 paired force results
+
+Both private analyses finished and their case, frame and shell records were sealed. Each solved 15 physical cases. The horizontal mesh has 206 connected C104 segments and 2,136 frame rows. The vertical mesh has 412 and 23,496. Each has 162,048 W21/W22/W23 shell corner/case rows. Both captured 24 signed case/face steps. The vertical mesh also returned all 76 assigned design steps. The horizontal mesh returned zero, and ETABS reopened that generation unlocked.
+
+| C104 member ordinates within the D-relative tolerance | P | V2 | V3 |
+| --- | ---: | ---: | ---: |
+| Horizontal, signed static | 7/24 | 15/24 | 1/24 |
+| Vertical, signed static | 20/24 | 0/24 | 4/24 |
+| Vertical, assigned design | 69/76 | 4/76 | 15/76 |
+
+At the upper J face (−1.45 m), Duct_SeisX Max V2 fell from 81.669 kN to 71.465 kN in the vertical mesh, a 12.49% difference. At −1.50 m the named axial and V3 design ordinates differed by 0.33% and 1.79%. The six-component vertical design comparison passes for 299/456. The historical A/D result was 61/456. All 18 W22/W23 free-body checks passed in each refinement. The original-building W22/1106 J-end Ø14 bar has 0 mm specified against 740.80 mm required and 0/7 interior balances. The W23/920 I-end Ø12 bar has 0 mm against 634.97 mm and 21/35 interior balances. Each requires a separate anchorage detail.
+
+OPENING remains active. Mesh tolerance was exceeded and horizontal design coverage is incomplete. The local baseline remains at cae4455. Engineering release remains NOT_READY. [Paired native evidence, EV-OPENING-C104-PAIRED-FORCES-20261201](VERIFICATION_LEDGER.json)
+
 ## 1 December 2026 · C104 vertical input
 
 The 07:25 owner-session run identified the private vertical file. Its displayed W21/W22 meshes were 206 × 28 and 60 × 16. The editable W21 row confirmed 206 × 28. The archived D inputs are 206 × 14 and 60 × 8. Validation stopped before a vertical analysis request. The vertical EDB on disk still matched D byte for byte. All 2,512 normalized physical input lines agreed between the archived D and the sealed horizontal export.
 
-At 07:37 ETABS wrote a 244,667-byte text export with the same 2,512 physical input lines as D and the horizontal counts above. Its native filename check then stopped the client before the first mesh edit. The revised launcher verifies the full text export and its digest before accepting its temporary identity during vertical preparation. It requires the private vertical binary before analysis. The target remains W21 at 412 × 14 and W22 at 120 × 8. The 07:43 owner log identified the temporary name as `D_vertical/C104_D_vertical.e2k`. The physical export uses a separate path. The runner now binds that exact name to the verified native bytes. All 42 offline tests passed. [Native filename evidence, EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201](VERIFICATION_LEDGER.json)
+At 07:37 ETABS exported 244,667 bytes with the same physical inputs as D and the horizontal subdivisions above. At 07:43 the native API reported the private vertical stem with an .e2k extension. At 07:45 the owner reopened the exact vertical EDB. ETABS created an .ebk backup that also matched D byte for byte. The directory check stopped before an analysis request. The revised client accepts this verified backup. All 43 offline tests passed. The target remains W21 at 412 × 14 and W22 at 120 × 8. [Vertical binary and backup evidence, EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201](VERIFICATION_LEDGER.json)
 
 The vertical analysis and paired percentages remain pending. The sealed horizontal results contain 24/24 signed case/face steps and zero of 76 assigned steps. The original-building W22/1106 and W23/920 anchorages both remain held. [Initial mesh evidence, EV-OPENING-C104-VERTICAL-START-MESH-20261201](VERIFICATION_LEDGER.json)
 

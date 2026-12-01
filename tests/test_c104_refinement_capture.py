@@ -53,6 +53,19 @@ class C104RefinementCaptureTests(unittest.TestCase):
             (folder / "analysis-requested.json").write_text("{}")
             self.assertFalse(pristine_refinement(copy, sha))
 
+    def test_etabs_reopen_backup_must_be_an_independent_exact_copy_of_d(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp)/"C104_D_vertical.EDB"
+            clone.write_bytes(b"D source")
+            backup = clone.with_suffix(".ebk")
+            backup.write_bytes(clone.read_bytes())
+            self.assertTrue(pristine_refinement(clone,digest(clone)))
+            backup.write_bytes(b"another generation")
+            self.assertFalse(pristine_refinement(clone,digest(clone)))
+            backup.write_bytes(clone.read_bytes())
+            (clone.parent/"analysis-requested.json").write_text("{}")
+            self.assertFalse(pristine_refinement(clone,digest(clone)))
+
     def test_editable_fallback_requires_divisions_identity_and_restraints(self):
         sap = Mock()
         sap.AreaObj.GetLabelFromName.return_value = ("W21", "+0.00", 0)

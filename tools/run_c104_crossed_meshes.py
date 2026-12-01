@@ -113,6 +113,12 @@ def pristine_refinement(clone, template_sha):
     if not direct_model_path(clone):
         return False
     allowed = {clone.name, clone.name + ".tlog", clone.with_suffix(".ico").name}
+    backup = clone.with_suffix(".ebk")
+    if backup.exists():
+        if (not backup.is_file() or not direct_model_path(backup) or backup.stat().st_nlink != 1
+                or digest(backup) != template_sha):
+            return False
+        allowed.add(backup.name)
     return (all(p.is_file() and not p.is_symlink() and p.name in allowed for p in clone.parent.iterdir())
             and digest(clone) == template_sha)
 

@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+  "evidence_id": "EV-OPENING-C104-PAIRED-FORCES-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "HORIZONTAL_SIGNED_SEALED_VERTICAL_PRE_REQUEST",
+      "status": "REFINEMENT_TOLERANCE_EXCEEDED_HORIZONTAL_DESIGN_INCOMPLETE",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -120,13 +120,54 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+      "worker_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Resume from the private vertical binary or its verified native text export. Seal the first vertical solution, compare the D-relative P, V2 and V3 ordinates with matching case steps and physical faces, and report the W22 and W23 anchorage results separately.",
+      "next_action": "Obtain the missing horizontal native design rows for a full assigned comparison. Resolve the W22/1106 and W23/920 anchorage details and lower-opening enclosure basis. The measured mesh-tolerance exceedances remain open.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
       "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
-      "native_export_evidence": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201"
+      "native_export_evidence": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+      "mesh_result": {
+        "signed_faces_per_direction": 24,
+        "assigned_faces_expected_per_direction": 76,
+        "assigned_faces_returned": {
+          "horizontal": 0,
+          "vertical": 76
+        },
+        "signed_frame_within_budget": {
+          "D_horizontal": {
+            "P": 7,
+            "V2": 15,
+            "V3": 1
+          },
+          "D_vertical": {
+            "P": 20,
+            "V2": 0,
+            "V3": 4
+          }
+        },
+        "vertical_design_within_budget": {
+          "P": 69,
+          "V2": 4,
+          "V3": 15
+        },
+        "whole_wall_balanced": {
+          "horizontal": "18/18",
+          "vertical": "18/18"
+        }
+      },
+      "original_anchorage": {
+        "W22/1106": {
+          "specified_mm": 0.0,
+          "required_mm": 740.796,
+          "balanced_interior": "0/7"
+        },
+        "W23/920": {
+          "specified_mm": 0.0,
+          "required_mm": 634.968,
+          "balanced_interior": "21/35"
+        }
+      }
     },
     {
       "id": "COUPLED",
