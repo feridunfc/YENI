@@ -6,6 +6,8 @@ The four repairs and the same-source building replay are complete. The repaired 
 
 ## Establish the working source
 
+The first same-solution W22 local free body identifies six missing generated-line end actions at −0.750 m for `Soil_Ult`. The next source target and the two independent detailing holds are recorded in the [local equilibrium audit](../supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md).
+
 Read [AGENTS](../../AGENTS.md), [current state](../CURRENT_STATE.md), the [active queue](../supervisor/WORKER_PLAN.json) and the [roadmap](../supervisor/ROADMAP.md). Check the local branch, HEAD, staged/unstaged and untracked changes before selecting a worktree. Inspect anything newer on the actual Windows machine. Preserve private evidence and unfinished work. Start a scoped work branch from the reconciled base.
 
 The uploaded 46,044,960-byte build(1).zip has SHA-256 `5626a5502aec57ed3ec3c51bc4600a4443e0270f1406a1d2338356a2f3be8cda`. Its embedded HEAD and the remote baseline at inspection were `8ccd937060d86b79a34c3759884ff9a39e98c42d`. Of 687 tracked paths, 105 matched Git blob bytes exactly and the other 582 matched after CRLF normalization. The index has no staged changes. The untracked November 14 master recipe matches the historical charter digest `71aebf28114f34709f70e2ddbd02b78159ab55deed950e7c6264a4706d12960f`. Use `src/tbdy_next`. The packaged `build/lib/tbdy_next` lacks 39 of its 238 tracked files and 27 common files differ after line-ending normalization. The ZIP includes earlier private reference material and two SQLite banks. It omits the original building run's receipt directory. Whole-building replay needs that directory and its referenced blobs on the workstation.

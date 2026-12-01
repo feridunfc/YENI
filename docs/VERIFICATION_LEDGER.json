@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-01",
+  "updated_on": "2026-12-02",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -57,7 +57,14 @@
     "engineering_release": "NOT_READY",
     "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
     "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713",
-    "local_calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1"
+    "local_calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+    "opening_local_equilibrium": {
+      "work_branch": "work/opening-local-free-body",
+      "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+      "evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+      "report": "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
+      "result": "INCOMPLETE_GENERATED_LINE_ACTIONS"
+    }
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -19210,6 +19217,109 @@
       "production_tree": "d75600e462d98a1b72625dfda173a018916417f0",
       "calculation_evidence": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+      "observed_at": "2026-12-01T21:27:55.514156+00:00",
+      "tested_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+      "result": "INCOMPLETE_GENERATED_LINE_ACTIONS",
+      "scope": "One original-building Soil_Ult step at W22 / -0.750 m, with W23 opposite. Source audit and independent equilibrium attempt.",
+      "environment": "Windows CPython 3.12.10, repository .venv, original sealed building input and native mesh tables.",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+      "pressure_payload_sha256": "61be4b4f136fa0dbb9d91b916c95edf956e26739aa4eb139e00e9231ad4ef002",
+      "retained_results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+      "reference_baseline_ci": {
+        "sha": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+        "run": 46741997288,
+        "passed": 3
+      },
+      "references": [
+        "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
+        "docs/supervisor/audit_20261130/verify_opening_local_body.py"
+      ],
+      "origin_m": [
+        77.4,
+        0.4,
+        -0.75
+      ],
+      "physical_patch_xz_m": [
+        76.975,
+        77.85,
+        -1.125,
+        -0.375
+      ],
+      "native_known_sum_kn_knm": [
+        25.07613033,
+        -38.129126192,
+        -23.292540182,
+        3.415438819,
+        -17.836846019,
+        -55.351013476
+      ],
+      "recovered_contour_plus_direct_load_kn_knm": [
+        0.378947076,
+        13.165024725,
+        49.680886157,
+        -4.257550417,
+        -17.695937135,
+        15.941998344
+      ],
+      "crossing_ends": {
+        "bottom": 4,
+        "top": 2,
+        "retained": 0,
+        "internal_branches": 2,
+        "required_end_incidences_for_separate_nodes": 10
+      },
+      "complete_residual_kn_knm": null,
+      "cross_checks": {
+        "contour_components": 36,
+        "max_contour_difference": 2.842170943040401e-14,
+        "native_components": 24,
+        "max_native_difference": 0.0,
+        "guard_probes": 3,
+        "null_actions_and_residual": true,
+        "matched_backup_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "sibling_edb_sha256": "fa65b57cbc08e74d25db53e9fcedc3e647ed6aeefcfba5bcfe451ad31f340540",
+        "maximum_cell_residual": 1.5003109865574515e-11
+      },
+      "previous_controls": {
+        "437_native_passed": 0,
+        "node_cases": 42,
+        "point_side_traces": 112,
+        "paired_strips": 21,
+        "438_native_passed": 21
+      },
+      "private_matching_backup": ".receipts/wall-analysis-copies/5772c261eb4742d0b02ece35563a802f/kompakt_b.ebk",
+      "backup_limit": "Verified backup bytes and matching pressure read. Sibling SAPFire sidecars are present. No visible ETABS owner or listening standard bridge. Availability of signed generated-line end actions in the native database is unverified.",
+      "commands": [
+        "python -B docs/supervisor/audit_20261130/verify_opening_local_body.py <sealed-building-run>",
+        "python -B .receipts/opening-local-body-20261202/crosscheck.py",
+        "python -B docs/supervisor/audit_20261130/verify_opening_anchorage.py <sealed-anchorage-replay>"
+      ],
+      "private_log_root": ".receipts/opening-local-body-20261202",
+      "private_sha256": {
+        "body.json": "fd9900534c64f88bae5397528c66af499cba6e100be7926e9c0b0b06484f388a",
+        "crosscheck.py": "1d4abcc301418a124c13f85234f88ca8555a290d31dee5b955283a23ee0d76ba",
+        "crosscheck.log": "76321a04f297e3395b96ebd4f8c83c8f1ba6f349d83e95a551e9abe42eb19548",
+        "previous-controls.log": "89026e06c8a8994e7930b7639ed7a9d63d3472319073692009646a11d4d61c92",
+        "native-candidate.json": "84432a47a48e9427934c3330f3d1e81c848fb39d6cc638d6c2eac0e0050c59bc"
+      },
+      "tested_verifier_git_blob": "2c02420d62e0d61fd66c0670782143a429a4f0dc",
+      "acceptance": "First source-audit delivery complete. Equilibrium of the complete patch remains unproved. W22 native 0/7, W23 native 21/35. The seven-case, three-elevation expansion awaits primary closure. Both anchorage details remain HOLD.",
+      "engineering_release": "NOT_READY",
+      "matching_candidate_inventory": {
+        "files_fingerprinted": 18,
+        "SAPFire_Y_family_files": 11,
+        "force_rows_verified_in_sidecars": false
+      },
+      "product_tested_subtrees": {
+        "src": "d75600e462d98a1b72625dfda173a018916417f0",
+        "tests": "903193e16d0673602187775052620dc162da51f6",
+        "tools": "45b1c640a4b449fe0657473b92f59c504069c869"
+      },
+      "scope_verification": "Independent archived audit and source controls passed. Product code and packaged calculation methods have the listed baseline subtree identities. Software integration is checked on the published commit."
     }
   ],
   "new_record_template": {
@@ -19234,7 +19344,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T20:30:15.515595+00:00",
+  "updated_at_utc": "2026-12-01T21:27:55.514156+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-01",
-  "inspected_base": "8ccd937060d86b79a34c3759884ff9a39e98c42d",
+  "as_of": "2026-12-02",
+  "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+  "evidence_id": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
   "tasks": [
     {
       "id": "G6-A1",
@@ -122,9 +122,9 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+      "worker_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Review the two proposed bar schedules separately. At W22 qualify the soffit, remote transition and revised links. At W23 qualify the free-edge collector and mat anchorage. Reconcile the local signed actions with same-generation constraint actions or a closed equilibrium cut. Continue the horizontal C104 combinations only if a matching solved-result backup becomes available.",
+      "next_action": "Inspect an isolated copy of the hash-matched whole-building backup for the six signed generated-line ends for W22 / -0.750 m / Soil_Ult. Retain the two internal branches for nodal attribution. Expand only after six-component closure. Continue the separate W22 and W23 detailing holds. Horizontal C104 combinations still require their own same-solution result backup.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
       "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
@@ -224,7 +224,7 @@
               "failed_cases": 7
             }
           ],
-          "next": "Qualify the Ø14-to-Ø12 transition at column 212, upper link hooks, the soffit collector and local transfer at -0.750 m. Obtain the same-generation constraint actions or an independently closed free body.",
+          "next": "Recover the six crossing-end actions or an equivalent signed constraint resultant and verify individual P and Q balance. Qualify the soffit collector, column 212 Ø14–Ø12 transition and upper crosstie hook ends.",
           "acceptance": [
             "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
             "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
@@ -240,7 +240,8 @@
             "dedicated_transfer": "7 levels of 2 Ø25 at 198.27 mm, 1325 mm straight each side",
             "receiver_checks": 60,
             "local_paired_signed_strips": 7
-          }
+          },
+          "local_body_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
         },
         {
           "id": "OPENING-W23-920",
@@ -268,7 +269,7 @@
               "failed_cases": 7
             }
           ],
-          "next": "Dimension and verify replacement links at the 74 return levels, collector forces, bend bearing, trimming-bar top anchorage and the actual mat cage. Review the clipped shoulder strip and upper strip with complete same-generation equilibrium terms.",
+          "next": "Dimension the 74 replacement crosstie routes, bend bearing, collector transfer, trimming-bar top anchorage, actual mat cage and net fabrication/placement allowance beyond 634.968 mm. At the -1.7167 m control track 0.21250 m of overlap and 0.64583 m on W23 alone.",
           "acceptance": [
             "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
             "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
@@ -301,7 +302,37 @@
         "producer": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
         "production_run": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
         "pull_request": "https://github.com/feridunfc/YENI/pull/13",
-        "software_integration_evidence": "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201"
+        "software_integration_evidence": "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201",
+        "merged_baseline_sha": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+        "baseline_ci": 46741997288,
+        "successful_matrix_jobs": 3
+      },
+      "local_equilibrium": {
+        "evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "report": "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
+        "primary_case": "Soil_Ult",
+        "moment_origin_m": [
+          77.4,
+          0.4,
+          -0.75
+        ],
+        "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "crossing_end_records": {
+          "required": 6,
+          "retained": 0
+        },
+        "native_known_sum_kn_knm": [
+          25.07613,
+          -38.129126,
+          -23.29254,
+          3.415439,
+          -17.836846,
+          -55.351013
+        ],
+        "complete_residual_kn_knm": null,
+        "outcome": "INCOMPLETE_GENERATED_LINE_ACTIONS",
+        "expanded_cases_or_elevations": false
       }
     },
     {
