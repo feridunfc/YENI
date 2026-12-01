@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-01T03:38:02.250Z",
+  "updated_at_utc": "2026-12-01T04:15:50.072652+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
@@ -383,7 +383,8 @@
         "EV-OPENING-ABCD-REPLAY-20261130",
         "EV-COUPLED-WORKER-20261130",
         "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
-        "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
+        "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+        "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -445,7 +446,7 @@
         "status_changed": false
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
+        "latest_worker_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
       }
     },
     {
@@ -1338,7 +1339,8 @@
         "EV-FAZ2-XP2-STEPPED-SCHEDULE-27-20261128",
         "EV-OPENING-ABCD-REPLAY-20261130",
         "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
-        "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
+        "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+        "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1578,7 +1580,7 @@
         "project_approved_wall_panels": 0
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
+        "latest_worker_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
       }
     },
     {

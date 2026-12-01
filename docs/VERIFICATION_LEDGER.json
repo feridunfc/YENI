@@ -17661,6 +17661,77 @@
       ],
       "next": "From the ETABS owner session run C104-baslat.cmd to continue the existing horizontal readback, then acquire the vertical refinement.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "observed_at": "2026-12-01T04:15:50.072652+00:00",
+      "native_execution_base": "8436ebc36ebff3d0baa564bd0945b2235c916f62",
+      "recovery_implementation": "1a6751c347028eb8b26269600b6e1db90952af2d",
+      "result": "HORIZONTAL_SIGNED_CAPTURE_VERIFIED_ASSIGNED_ROWS_MISSING",
+      "environment": "ETABS 23.2.0 Windows owner session and independent local Python 3.12 native-array verification",
+      "scope": "Nine file digests agree with the private horizontal capture seal. Counts use actual returned values, case steps and the four independently identified C104 element faces.",
+      "horizontal": {
+        "physical_cases": 15,
+        "internal_cases": 3,
+        "C104_connected_segments": 206,
+        "frame_rows": 2136,
+        "signed_frame_cases": 6,
+        "signed_case_faces": 24,
+        "shell_corner_case_rows": {
+          "436": 138432,
+          "437": 23040,
+          "438": 576
+        },
+        "total_shell_corner_case_rows": 162048,
+        "assigned_combinations_selected": 11,
+        "assigned_case_faces_returned": 0,
+        "assigned_case_faces_expected": 76,
+        "native_frame_selections_restored": true,
+        "solver_request_reused": true
+      },
+      "vertical_at_owner_exit": {
+        "state": "PRISTINE_COPY_BEFORE_FIRST_REQUEST",
+        "expected_D_sha256": "455ae150ea5aada6bdbb66e97799ca8615690f09c00125927337102ffb54b762",
+        "submitted": false,
+        "reason": "Initial mesh differs from D"
+      },
+      "prior_anchor_record": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+      "recovery_tests": {
+        "passed": 33,
+        "tested_files_sha256": {
+          "tools/run_c104_crossed_meshes.py": "92e0d60a6093b736e5db9bd75c91fb1169f066f00e7adf5c0cb8082c8906eda1",
+          "tools/prepare_c104_design_trace.py": "369e97aa1249b3ce6aa46c3837ac2d33873f13aac576f1e7f78e3c5591a2c8fe",
+          "tools/verify_c104_refinement.py": "659e6bbec93f566c199d79d7541c693468752e89ab277b166adb48287476170c",
+          "tests/test_c104_refinement_capture.py": "ef16584aaf5c3e5a31461be9edae4f24c32b6f0e06fae6dfe7bd2817f333aada",
+          ".receipts/g6-worker-20261130/start_c104_refinement.py": "130f8b00db360fe57aa2424cb8435b656da300440ab175b3bbc6b8b462379964",
+          ".receipts/g6-worker-20261130/opening-20261201/audit_sealed_refinement.py": "afd434db8407abf644b1e12bc2058b06bd786c9d89f6193aa7eee20ee0d9d76d"
+        }
+      },
+      "commands": [
+        "C104-baslat.cmd",
+        "python -X utf8 -B .receipts/g6-worker-20261130/opening-20261201/audit_sealed_refinement.py D_horizontal",
+        "python -X utf8 -B -m unittest -v tests.test_c104_refinement_capture tests.test_transition_design_trace tests.test_etabs_source_gateway"
+      ],
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/interactive-20261201-070453.log": "7743c6f46a14330f58b26738b0a26b642fc6549203218a82ce2e8349b459a391",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/finished.json": "ca774d1db07ff96a243e6351bb458f3056f5c479a9c58ed6efa1014f39199624",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/case_statuses.json": "cbcedb03d6a3002d7041a91444fcc9455f83a57cb119a602c4a2c2821e057aa0",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/frame_forces.json": "5b74aab8d0d4af0a44f90910c645bf3038e97f6eca9567d8baa3ec2d078f43c2",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/static_shell_forces.json": "968431a0c098b1ccd0eba36adbffa8014b9fa153f4cf2a76c70cc11f96d3f920",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/analysis_mesh.json": "06d0c3b33ce05044cff201348c0c43ac92853c4f9217646fc98d9c4c136270d2",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/mesh_assignments.json": "fd547a09db7862ecf6080170391ad354483b58a006a796d28a9de32c317e402a",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/interface-mesh.json": "b550244f3957cb97793f99f3e9f1fff05124dcdc0c98b20a6500f6b95df220e6",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/wall-policies.json": "52be35ba2608d419f7131e61eee9005437bce2a8784f3b9d61ce4194a68a36e5",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/point-matrices.json": "fc19ad753686e186bfa85afd51fc6629de42af3833b404250b1d04471b4f6bd8",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/C104_D_horizontal.$et": "146f13ce40b082e6fc12096c19d1745f150412896f1d82a01fb085a93a5aab01",
+        ".receipts/g6-worker-20261130/opening-20261201/D_horizontal-coverage-0.json": "568d2c564153ce050055f9c4c564e5b81469c538176141f7ec149b1e673ff6df",
+        ".receipts/g6-worker-20261130/opening-20261201/native-recovery-tested-files.json": "a5913182234b533b1e05ba1680b115f327f9a5e739aeed466a712ca25c043203",
+        ".receipts/g6-worker-20261130/opening-20261201/native-recovery-tests.log": "da27ab47196800ae3041d097fc83d4023f121f6d1c20e3c628bd37864714c32e",
+        ".receipts/g6-worker-20261130/opening-20261201/d-reference-and-anchorage.json": "74023f29a561cdb6b85769dac8b02a51086872392dc699ef7a5b835e6666c486"
+      },
+      "limits": "Engineering acceptance remains pending. The six signed static cases supply 24 measured face steps. The three gravity and eight ductile combinations have zero of 76 required face steps in the captured horizontal frame arrays. Two complete numerical records are required for the paired design comparison.",
+      "next": "Continue the untouched vertical copy in the ETABS owner session. Attempt a read-only recovery of the assigned horizontal rows and verify its signed witnesses.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17685,7 +17756,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T03:43:55.494Z",
+  "updated_at_utc": "2026-12-01T04:15:50.072652+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

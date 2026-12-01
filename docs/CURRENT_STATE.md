@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · C104 horizontal force readback
+
+The owner session sealed 2,136 frame rows for six signed static cases and 162,048 shell corner/case rows across W21, W22 and W23. All 206 C104 segments have a matching wall edge. The frame arrays contain 24/24 signed case/face steps, with the ETABS output selection restored. The 11 selected design combinations returned 0/76 required case/face steps. The D-relative assigned comparison remains pending.
+
+The vertical copy matched the archived D EDB byte for byte at the 07:05 owner-session exit. Its initial mesh check stopped before any analysis request. The recovery runner recognizes that untouched copy, checks the native editable mesh if the display differs and checks the combination rows actually returned. The horizontal request is preserved. Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201](VERIFICATION_LEDGER.json)
+
 ## 1 December 2026 · OPENING
 
 The owner session recovered the completed C104 horizontal solution. Native status 4 covers all 15 physical cases and all three internal cases. W21 has 206 vertical and 28 horizontal subdivisions. W22 has 60 and 16. The drive filled before frame and shell forces were recorded. The vertical copy has no analysis request. Both native force seals are required for the D-relative P, V2 and V3 percentages.

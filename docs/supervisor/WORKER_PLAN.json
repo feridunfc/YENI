@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+  "evidence_id": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "HORIZONTAL_CASES_VERIFIED_FORCE_READBACK_PENDING",
+      "status": "HORIZONTAL_SIGNED_CAPTURE_VERIFIED_ASSIGNED_ROWS_MISSING",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -120,9 +120,9 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Resume C104-baslat.cmd in the ETABS owner session. Reuse the horizontal request, seal its frame and shell forces, then solve and seal the vertical copy."
+      "next_action": "Continue the untouched vertical copy in the ETABS owner session. Attempt a read-only recovery of the assigned horizontal rows and verify its signed witnesses."
     },
     {
       "id": "COUPLED",
