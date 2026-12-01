@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · OPENING
+
+The owner session recovered the completed C104 horizontal solution. Native status 4 covers all 15 physical cases and all three internal cases. W21 has 206 vertical and 28 horizontal subdivisions. W22 has 60 and 16. The drive filled before frame and shell forces were recorded. The vertical copy has no analysis request. Both native force seals are required for the D-relative P, V2 and V3 percentages.
+
+The sealed D frame supplies 76 ordinates per component at four physical faces. In the original building, W22 joint 1106 (object 437, J end, 14 mm bar) has 0 mm specified against 740.80 mm required and 0/7 interior balances. W23 joint 920 (object 438, I end, 12 mm bar) has 0 mm against 634.97 mm and 21/35 interior balances. Both details require an anchorage layout. Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201](VERIFICATION_LEDGER.json)
+
 ## 30 November 2026 · OPENING
 
 The original building has 112/154 interior node/case balances across six W21–W23 ends. At W22 seam 1106 and W23 seam 920 the proposed embedment is 0 mm against 740.80 and 634.97 mm required. The separate horizontal C104 refinement solved 15 physical cases. Frame and shell readback and the vertical run remain pending. W24–W26 retain their schedules. See [EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.

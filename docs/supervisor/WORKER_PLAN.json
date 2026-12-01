@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-01",
   "inspected_base": "8ccd937060d86b79a34c3759884ff9a39e98c42d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+  "evidence_id": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "VERIFIED_PANEL_EDGES_HORIZONTAL_SOLVED_READBACK_PENDING",
+      "status": "HORIZONTAL_CASES_VERIFIED_FORCE_READBACK_PENDING",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -120,7 +120,7 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
+      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
     },
     {
       "id": "COUPLED",

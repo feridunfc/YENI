@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-11-30",
+  "updated_on": "2026-12-01",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -17466,6 +17466,167 @@
       },
       "limits": "Same-source engineering decisions and supervisor scope are preserved. OPENING remains the active worker task.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+      "observed_at": "2026-12-01T03:38:02.250Z",
+      "tested_base": "89504a944b0fa6e8be77559a5d8b77b80d4f807e",
+      "integration_base": "cae4455de4bb39e7d895e115f2875b8539b207cb",
+      "environment": "Windows, ETABS 23.2.0 owner session and local project Python 3.12.10",
+      "result": "HORIZONTAL_CASES_VERIFIED_FORCE_READBACK_PENDING",
+      "commands": [
+        "C104-baslat.cmd",
+        "python -X utf8 -B .receipts/g6-worker-20261130/opening-20261201/freeze_d_reference.py"
+      ],
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/analysis-requested.json": "58aecfe6400f222ce6485061012bfd3a3b38425d7963a8ddd10a07150da6ce34",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/case_statuses.json": "cbcedb03d6a3002d7041a91444fcc9455f83a57cb119a602c4a2c2821e057aa0",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/mesh_assignments.json": "fd547a09db7862ecf6080170391ad354483b58a006a796d28a9de32c317e402a",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/C104_D_horizontal.LOG": "493739615d8e4898a8d72fc8df25c851befda26aa5e84b1ab33a26201792b07f",
+        ".receipts/g6-worker-20261130/interactive-20261201-062805.log": "fb60dce944d3161eccff429fa716a4c28390318ae135ec25d9d40e16bd770eaf",
+        ".receipts/R08_C104_MESH/runs/20261121T063930812557Z/mesh-2/frame_forces.json": "da4978fc9907c21ff4a214a559c809fe6315b7db46054ae40c00352515da824f",
+        ".receipts/R08_C104_MESH/interface-readbacks/20261122T111429185951Z/fine/complete.json": "9b02747100128995ed56470ac0027d58f0340ceddfd45f244f79905214490114",
+        ".receipts/g6-worker-20261130/opening-and-scopes.json": "a4523d58d9de80ef082c04309ae77206b88ff6c794dab4ab58269a32894f31cd",
+        ".receipts/g6-worker-20261130/opening-20261201/freeze_d_reference.py": "aa106c5b5bab251ead7118889c51cae72d5ac5660f021a4ef25d8ded640da9b2",
+        ".receipts/g6-worker-20261130/opening-20261201/d-reference-and-anchorage.json": "74023f29a561cdb6b85769dac8b02a51086872392dc699ef7a5b835e6666c486"
+      },
+      "horizontal": {
+        "refinement": "D_horizontal",
+        "native_return": 0,
+        "finished_status_code": 4,
+        "physical_cases": [
+          "EDZ",
+          "LC_DDL",
+          "LC_DL",
+          "LC_EQX",
+          "LC_EQY",
+          "LC_H",
+          "LC_HE",
+          "LC_LL",
+          "LC_S",
+          "LC_SDL",
+          "LC_T",
+          "LC_WDL",
+          "Modal",
+          "RSX",
+          "RSY"
+        ],
+        "finished_internal_cases": 3,
+        "mesh_divisions_nv_nh": {
+          "W21": [
+            "206",
+            "28"
+          ],
+          "W22": [
+            "60",
+            "16"
+          ]
+        },
+        "prior_solver_request_reused": true,
+        "frame_and_shell_seal": "PENDING"
+      },
+      "vertical": {
+        "requests": 0,
+        "seal": "PENDING"
+      },
+      "frozen_reference": {
+        "run": "RUN-f21f119300d845d78f27e8345a8bdf54",
+        "results_sha256": "cdcd23a1b7d8e95be0def5cd0c721cfd15d5b82158021ada25b25a743781857a",
+        "assigned_ordinates": {
+          "P": 76,
+          "V2": 76,
+          "V3": 76
+        },
+        "face_elevations_and_element_ends": {
+          "lower": [
+            -1.55,
+            "I"
+          ],
+          "below_transition": [
+            -1.5,
+            "J"
+          ],
+          "above_transition": [
+            -1.5,
+            "I"
+          ],
+          "upper": [
+            -1.45,
+            "J"
+          ]
+        },
+        "selected_D_rows": [
+          {
+            "face": "above_transition",
+            "elevation_m": -1.5,
+            "element_end": "I",
+            "d_element": "211-147",
+            "d_object_station_m": 3.6500000000000004,
+            "d_element_station_m": 0,
+            "case": "Duct_SeisX_Soil",
+            "step": "Min",
+            "step_number": 0,
+            "component": "P",
+            "d_kN": -403.80522271042616
+          },
+          {
+            "face": "upper",
+            "elevation_m": -1.45,
+            "element_end": "J",
+            "d_element": "211-148",
+            "d_object_station_m": 3.7000000536441804,
+            "d_element_station_m": 0.025000062584877015,
+            "case": "Duct_SeisX",
+            "step": "Max",
+            "step_number": 0,
+            "component": "V2",
+            "d_kN": 81.66875305994515
+          },
+          {
+            "face": "below_transition",
+            "elevation_m": -1.5,
+            "element_end": "J",
+            "d_element": "211-146",
+            "d_object_station_m": 3.6500000000000004,
+            "d_element_station_m": 0.02500013411045084,
+            "case": "Duct_SeisY_Soil",
+            "step": "Min",
+            "step_number": 0,
+            "component": "V3",
+            "d_kN": -58.76982603237988
+          }
+        ],
+        "budget": "max(0.05 kN, 0.01 * max(abs(D), abs(refined)))"
+      },
+      "original_building_anchorages": [
+        {
+          "panel": "W22",
+          "joint": "1106",
+          "object": "437",
+          "side": "J",
+          "bar_diameter_mm": 14,
+          "required_mm": 740.7960771881259,
+          "specified_mm": 0,
+          "interior_balanced": 0,
+          "interior_checked": 7,
+          "disposition": "DOWEL_OR_ANCHORAGE_LAYOUT_REQUIRED"
+        },
+        {
+          "panel": "W23",
+          "joint": "920",
+          "object": "438",
+          "side": "I",
+          "bar_diameter_mm": 12,
+          "required_mm": 634.9680661612507,
+          "specified_mm": 0,
+          "interior_balanced": 21,
+          "interior_checked": 35,
+          "disposition": "DOWEL_OR_ANCHORAGE_LAYOUT_REQUIRED"
+        }
+      ],
+      "limits": "The owner-session log records readback of the completed horizontal solve. The volume reached zero free bytes before the frame and shell receipt. H/D and V/D percentages require both sealed refinements. The seam details belong to original-building RUN-874ab1d306634dde81a11c3ae1434341. The offline engineering suite was not rerun at this checkpoint.",
+      "next": "Resume horizontal force readback, then solve and read the vertical copy. Match D by case, step, elevation and element face. Review each panel separately.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17490,7 +17651,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-11-30T19:13:31.288063+00:00",
+  "updated_at_utc": "2026-12-01T03:38:02.250Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
