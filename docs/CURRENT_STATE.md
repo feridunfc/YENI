@@ -4,6 +4,8 @@
 
 The owner session recovered the completed C104 horizontal solution. Native status 4 covers all 15 physical cases and all three internal cases. W21 has 206 vertical and 28 horizontal subdivisions. W22 has 60 and 16. The drive filled before frame and shell forces were recorded. The vertical copy has no analysis request. Both native force seals are required for the D-relative P, V2 and V3 percentages.
 
+Storage recovery left 5.03 GB free. All 173 compressed reports and the retained source copies of 476 staging files passed SHA-256 verification. Resume C104-baslat.cmd in the Windows session that owns the horizontal model. [Storage recovery record, EV-OPENING-C104-STORAGE-RECOVERY-20261201](VERIFICATION_LEDGER.json)
+
 The sealed D frame supplies 76 ordinates per component at four physical faces. In the original building, W22 joint 1106 (object 437, J end, 14 mm bar) has 0 mm specified against 740.80 mm required and 0/7 interior balances. W23 joint 920 (object 438, I end, 12 mm bar) has 0 mm against 634.97 mm and 21/35 interior balances. Both details require an anchorage layout. Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201](VERIFICATION_LEDGER.json)
 
 ## 30 November 2026 · OPENING

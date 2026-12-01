@@ -17627,6 +17627,40 @@
       "limits": "The owner-session log records readback of the completed horizontal solve. The volume reached zero free bytes before the frame and shell receipt. H/D and V/D percentages require both sealed refinements. The seam details belong to original-building RUN-874ab1d306634dde81a11c3ae1434341. The offline engineering suite was not rerun at this checkpoint.",
       "next": "Resume horizontal force readback, then solve and read the vertical copy. Match D by case, step, elevation and element face. Review each panel separately.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
+      "observed_at": "2026-12-01T03:43:55.494Z",
+      "tested_base": "b3e6077f63754abfe8237b8ff437d1d5722a9fba",
+      "result": "STORAGE_RESTORED",
+      "related_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+      "scope": "Space for the two authorized private C104 refinements. Both staging build trees were checked against their retained source trees before removal. Archived reports kept their existing paths under NTFS compression.",
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/opening-20261201/removed-build-copies.json": "72993f40b817c371f51e37456bcd4de63a449713969c55087eb4c6e1fa14ab69",
+        ".receipts/g6-worker-20261130/opening-20261201/ntfs-space.jsonl": "1549ff231451919c73808d722a484c866df7b2ece161db20b20963dea1ea6604",
+        ".receipts/g6-worker-20261130/opening-20261201/space-recovery.json": "0c39d05f38cc92f27da4b789f30b122a153a1c99d270d7535ea29e636303757d",
+        ".receipts/g6-worker-20261130/opening-20261201/space-verification.json": "3cfce387532bc802d7e336c1a4dfa89c79792dbc4e3a5e97ec2f57378031b42c"
+      },
+      "outcomes": {
+        "removed_build_dirs": [
+          "g6-worker-20261130/wheel-source/build",
+          "g6-worker-20261130/phase4-wheel-src/build"
+        ],
+        "surviving_identical_build_files": 476,
+        "removed_duplicate_logical_bytes": 9163748,
+        "reverified_compressed_files": 173,
+        "ntfs_reduction_bytes": 4903103925,
+        "free_bytes_observed_after_batch": 5025099776,
+        "original_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+        "archived_d_edb_sha256": "455ae150ea5aada6bdbb66e97799ca8615690f09c00125927337102ffb54b762"
+      },
+      "operations": [
+        "Get-FileHash -Algorithm SHA256 against the retained source for every staging file",
+        "Remove-Item -LiteralPath <verified staging build directory> -Recurse -Force",
+        "compact.exe /C <archived report file>; full SHA-256 readback for every path in the manifest"
+      ],
+      "next": "From the ETABS owner session run C104-baslat.cmd to continue the existing horizontal readback, then acquire the vertical refinement.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17651,7 +17685,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T03:38:02.250Z",
+  "updated_at_utc": "2026-12-01T03:43:55.494Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

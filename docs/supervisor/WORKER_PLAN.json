@@ -120,7 +120,9 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201"
+      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201",
+      "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
+      "next_action": "Resume C104-baslat.cmd in the ETABS owner session. Reuse the horizontal request, seal its frame and shell forces, then solve and seal the vertical copy."
     },
     {
       "id": "COUPLED",
