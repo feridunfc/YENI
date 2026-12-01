@@ -258,30 +258,30 @@ def mesh_effects(a,b,c,d):
             "interaction":fsum((d,-b,-c,a)), "a_d_difference":d-a}
 
 
+def _mesh_sample(raw, data, wanted, combinations, normals, topology, policy):
+    from .coupled_wall_transition import _mesh_actions, check_transition_level
+    level=data["level"]
+    _check((data["vertical"],data["horizontal"])==wanted and level["pitch_m"]==.05/wanted[0],
+           "DESIGN_CROSSED_LEVEL_IDENTITY")
+    _check(data["w23_mesh"]==topology and data["policies"]==policy,"DESIGN_CROSSED_W23_IS_AN_ADDITIONAL_VARIABLE")
+    check_transition_level(level,raw["cases"])
+    _,base=_base_rows(data["base_reactions"],SIGNED_CASES)
+    return {"section":_mesh_actions(raw,level,normals),"frame":_at_faces(raw,level,data,combinations),
+            "base":base,"generation":level["generation_sha256"]}
+
+
 def _crossed_study(raw, cross, source, combinations, faces, section_models, models):
-    from .coupled_wall_transition import _mesh_actions, _parent_geometry, check_transition_level
+    from .coupled_wall_transition import _parent_geometry
     _check(cross["schema"]=="tbdy.next.c104-crossed-mesh.v1" and set(cross["models"])=={"B","C"},
            "DESIGN_CROSSED_POPULATION")
     native=[m["native_interface"] for m in models]
     _check(all(native),"DESIGN_CROSSED_AD_STUDY_REQUIRED")
     topologies=[n["w23_mesh"] for n in native]
     policies=[n["auto_edge"] for n in native]
+    _check(topologies[0]==topologies[1] and policies[0]==policies[1],"DESIGN_CROSSED_W23_IS_AN_ADDITIONAL_VARIABLE")
     normals=_parent_geometry(raw,source)
-    samples={}
-    for name,wanted in (("B",(2,1)),("C",(1,2))):
-        data=cross["models"][name]
-        level=data["level"]
-        _check((data["vertical"],data["horizontal"])==wanted and level["pitch_m"]==.05/wanted[0],
-               "DESIGN_CROSSED_LEVEL_IDENTITY")
-        check_transition_level(level,raw["cases"])
-        topologies.append(data["w23_mesh"])
-        policies.append(data["policies"])
-        section=_mesh_actions(raw,level,normals)
-        frame=_at_faces(raw,level,data,combinations)
-        _,base=_base_rows(data["base_reactions"],SIGNED_CASES)
-        samples[name]={"section":section,"frame":frame,"base":base,"generation":level["generation_sha256"]}
-    _check(all(t==topologies[0] for t in topologies) and all(p==policies[0] for p in policies),
-           "DESIGN_CROSSED_W23_IS_AN_ADDITIONAL_VARIABLE")
+    samples={n:_mesh_sample(raw,cross["models"][n],dims,combinations,normals,topologies[0],policies[0])
+             for n,dims in (("B",(2,1)),("C",(1,2)))}
     frames=[]
     for key,a in sorted(faces[0].items()):
         for j,component in enumerate(COMPONENTS):
@@ -300,6 +300,39 @@ def _crossed_study(raw, cross, source, combinations, faces, section_models, mode
                       for n,x in samples.items()},"w23_mesh":topologies[0],"edge_policies":policies[0],
             "assigned_frame_components":frames,"signed_coupled_components":sections,
             "scope":"Two-level mesh sensitivity with fixed physical inputs and W23 connectivity policy."}
+
+
+def _refinement_study(raw, study, source, combinations, crossed, geometry, deck):
+    from .coupled_wall_transition import _parent_geometry
+    from .wall_interface_transfer import _whole_wall_balance
+    levels={"D_horizontal":((2,4),"b"), "D_vertical":((4,2),"c")}
+    _check(crossed and study["schema"]=="tbdy.next.c104-d-refinement.v1" and set(study["models"])==set(levels),
+           "DESIGN_REFINEMENT_POPULATION")
+    normals=_parent_geometry(raw,source)
+    results={}
+    for name,(dims,previous) in levels.items():
+        data=study["models"][name]
+        sample=_mesh_sample(raw,data,dims,combinations,normals,crossed["w23_mesh"],crossed["edge_policies"])
+        frame,sections=[],[]
+        for previous_row in crossed["assigned_frame_components"]:
+            f,c,s,k=(previous_row[field] for field in ("face","case","step","component"))
+            current=sample["frame"][f,c,s][COMPONENTS.index(k)]
+            frame.append({"face":f,"case":c,"step":s,"component":k,"previous_increment":previous_row["d"]-previous_row[previous],
+                          **_comparison(previous_row["d"],current)})
+        for previous_row in crossed["signed_coupled_components"]:
+            f,c,k=(previous_row[field] for field in ("face","case","component"))
+            sections.append({"face":f,"case":c,"component":k,"previous_increment":previous_row["d"]-previous_row[previous],
+                             **_comparison(previous_row["d"],sample["section"]["cases"][c]["cuts"][f][k])})
+        x,y=geometry["edge_xy_m"];lo,hi=geometry["z_range_m"]
+        body=data["wall_body"]
+        edge={n for n,(px,py,pz) in body["coords"].items() if abs(px-x)<1e-7 and abs(py-y)<1e-7 and lo-1e-7<=pz<=hi+1e-7}
+        _check(bool(edge),"DESIGN_REFINEMENT_PHYSICAL_EDGE_MISSING")
+        results[name]={"generation_sha256":sample["generation"],"assigned_frame_components":frame,"signed_sections":sections,
+                       "assigned_within_budget":sum(v["within_budget"] for v in frame),
+                       "section_within_budget":sum(v["within_budget"] for v in sections),
+                       "signed_base_reactions":sample["base"],"whole_wall_balance":_whole_wall_balance(raw,body,edge,geometry,deck),
+                       "thin_body_balanced":{c:v["balance_status"] for c,v in sample["section"]["cases"].items()}}
+    return {"study_sha256":study["pair_sha256"],"models":results,"reference":"D","construction_continuity":"UNVERIFIED"}
 
 
 def project_design_trace(raw, source, transition_models):
@@ -369,7 +402,10 @@ def project_design_trace(raw, source, transition_models):
     crossed=None
     if "crossed_meshes" in trace:
         crossed=_crossed_study(raw,trace["crossed_meshes"],source,combos,faces,transition_models,models)
-    return {"schema":SCHEMA,"crossed_meshes":crossed, "interface_geometry":geometry, "mass_definition":deck["mass_source"],
+    extra={}
+    if "d_refinement" in trace:
+        extra["d_refinement"]=_refinement_study(raw,trace["d_refinement"],source,combos,crossed,geometry,deck)
+    return {"schema":SCHEMA,**extra,"crossed_meshes":crossed, "interface_geometry":geometry, "mass_definition":deck["mass_source"],
             "mass_patterns":deck["mass_patterns"], "member_id":raw["member_id"], "scope":"ASSIGNED_FIRST_ORDER_FRAME_COMPONENTS",
             "design_groups":source["column_axial"]["request"]["design_assignment"], "combinations":combos,"case_roles":roles,
             "direct_equivalent_case_conflict":bool(roles["LC_EQX"] or roles["LC_EQY"]),

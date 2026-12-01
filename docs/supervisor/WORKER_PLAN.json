@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-01",
   "inspected_base": "8ccd937060d86b79a34c3759884ff9a39e98c42d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+  "evidence_id": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "VERIFIED_PANEL_EDGES_HORIZONTAL_SOLVED_READBACK_PENDING",
+      "status": "REFINEMENT_TOLERANCE_EXCEEDED_HORIZONTAL_DESIGN_INCOMPLETE",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -120,7 +120,149 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130"
+      "worker_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+      "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
+      "next_action": "For the missing 76 horizontal design steps, use a separately preserved same-generation result set if available and verify the signed controls. A newly solved private copy would require a separate analysis decision and generation identity. Continue OPENING-W22-1106 and OPENING-W23-920 independently, with the lower-opening enclosure and overturning basis outstanding.",
+      "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
+      "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+      "native_export_evidence": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+      "mesh_result": {
+        "signed_faces_per_direction": 24,
+        "assigned_faces_expected_per_direction": 76,
+        "assigned_faces_returned": {
+          "horizontal": 0,
+          "vertical": 76
+        },
+        "signed_frame_within_budget": {
+          "D_horizontal": {
+            "P": 7,
+            "V2": 15,
+            "V3": 1
+          },
+          "D_vertical": {
+            "P": 20,
+            "V2": 0,
+            "V3": 4
+          }
+        },
+        "vertical_design_within_budget": {
+          "P": 69,
+          "V2": 4,
+          "V3": 15
+        },
+        "whole_wall_balanced": {
+          "horizontal": "18/18",
+          "vertical": "18/18"
+        }
+      },
+      "original_anchorage": {
+        "W22/1106": {
+          "specified_mm": 0.0,
+          "required_mm": 740.796,
+          "balanced_interior": "0/7"
+        },
+        "W23/920": {
+          "specified_mm": 0.0,
+          "required_mm": 634.968,
+          "balanced_interior": "21/35"
+        }
+      },
+      "paired_force_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201",
+      "combination_readback": {
+        "handoff_on_github": "226a33311b8d27b0072e2de0f13418ef7a230713",
+        "result": "HORIZONTAL_NATIVE_COMBINATIONS_ABSENT_BEFORE_FACE_FILTER",
+        "model_book_definitions": 36,
+        "selected_project_combinations": 11,
+        "native_combination_rows_C104": {
+          "D": 6764,
+          "horizontal": 0,
+          "vertical": 13528
+        },
+        "matched_design_face_steps": {
+          "D": "76/76",
+          "horizontal": "0/76",
+          "vertical": "76/76"
+        },
+        "read_only": "Completed in the owner session at 19:30 (unlocked) and 19:32 (locked), both in kN/m/C. All 15 physical and three internal cases were status 1 on each read. All 11 definitions and 88 signed case factors were verified.",
+        "cause": "Matching definitions, verified output flags and four resolved faces. The historical ETABS-internal cause remains unverified.",
+        "diagnosis_evidence": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+        "owner_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+        "owner_locked_attempt": {
+          "selected_force_cases": 0,
+          "selected_combinations": 11,
+          "accepted_C104_rowsets": 0,
+          "error": "FORCE_ARRAY_LENGTH_MISMATCH",
+          "raw_return_code": null,
+          "raw_row_count": null,
+          "selections_restored": true
+        },
+        "recovery_status": "NO_RETAINED_CASE_RESULTS_IN_OPEN_HORIZONTAL_COPY"
+      },
+      "design_jobs": [
+        {
+          "id": "OPENING-W22-1106",
+          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "evidence": "EV-OPENING-W22-1106-DESIGN-20261201",
+          "member": "437",
+          "end": "J",
+          "joint": "1106",
+          "bar_mm": 14,
+          "required_development_mm": 740.796,
+          "specified_embedment_mm": 0.0,
+          "original_panel_z_m": [
+            -1.5,
+            0.0
+          ],
+          "checked_interior_node_cases": 7,
+          "balanced_interior_node_cases": 0,
+          "failed_interiors": [
+            {
+              "elevation_m": -0.75,
+              "failed_cases": 7
+            }
+          ],
+          "next": "Identify and dimension a receiving detail into W23 over the 1.50 m overlap. Reconcile the W22 soffit and the two-sided signed actions at -0.750 m.",
+          "acceptance": [
+            "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
+            "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
+            "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
+          ]
+        },
+        {
+          "id": "OPENING-W23-920",
+          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "evidence": "EV-OPENING-W23-920-DESIGN-20261201",
+          "member": "438",
+          "end": "I",
+          "joint": "920",
+          "bar_mm": 12,
+          "required_development_mm": 634.968,
+          "specified_embedment_mm": 0.0,
+          "original_panel_z_m": [
+            -5.15,
+            0.0
+          ],
+          "checked_interior_node_cases": 35,
+          "balanced_interior_node_cases": 21,
+          "failed_interiors": [
+            {
+              "elevation_m": -1.71667,
+              "failed_cases": 7
+            },
+            {
+              "elevation_m": -0.85833,
+              "failed_cases": 7
+            }
+          ],
+          "next": "Detail the lower termination over the 3.65 m without W22 and the upper overlap separately. Reconcile the failing W23 nodes at -1.7167 and -0.8583 m.",
+          "acceptance": [
+            "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
+            "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
+            "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
+          ]
+        }
+      ]
     },
     {
       "id": "COUPLED",
@@ -174,5 +316,12 @@
       ],
       "worker_evidence": "EV-BUILDING-WORKER-20261130"
     }
-  ]
+  ],
+  "baseline_integration": {
+    "pull_request": "https://github.com/feridunfc/YENI/pull/12",
+    "base_at_review": "cae4455de4bb39e7d895e115f2875b8539b207cb",
+    "software_evidence": "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
+    "scope": "Software and sealed audit evidence. The exact integration candidate must pass Windows Python 3.12 and Ubuntu Python 3.11 and 3.12.",
+    "engineering_disposition": "OPENING remains active and engineering release remains NOT_READY. The 0/76 horizontal population and the two anchorage design jobs retain their recorded dispositions."
+  }
 }

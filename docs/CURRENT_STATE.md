@@ -1,5 +1,57 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · Windows archive verification
+
+The Windows job on `226a333` returned the same verification key after a stage receipt changed at the same length and restored last-write time. The job did not record the native file metadata. Holding the complete Windows identity constant reproduced the stale key for a receipt, an archive pointer and a shared gzip file through both the history and print paths. Windows now hashes the current stored bytes on every verification. The prior persisted print hash still matches the original building's report. All 17 focused Windows tests passed. [Windows CI failure](https://github.com/feridunfc/YENI/actions/runs/46686179754/job/142780647148) · [Verification ledger](VERIFICATION_LEDGER.json)
+
+The baseline integration covers software and audit evidence. OPENING remains active and engineering release remains NOT_READY. The sealed C104 design populations are 0/76 horizontally and 76/76 vertically. The W22/1106 and W23/920 details retain separate acceptance criteria. [Integration PR and CI checks](https://github.com/feridunfc/YENI/pull/12)
+
+## 1 December 2026 · C104 combination diagnosis
+
+The paired-solve handoff was published and verified on GitHub at `226a33311b8d27b0072e2de0f13418ef7a230713` before this diagnosis. D and horizontal selected the same six force cases and the same 11 project design combinations. For member 211 they returned 6,764 and zero native combination rows respectively. Vertical returned 13,528. All 36 combination definitions, references and factors agree. At the four physical faces all three models retain 24/24 signed controls. Assigned coverage is 76/76 for D and vertical and 0/76 for horizontal. The omission precedes face filtering. The horizontal record contains three completed internal cases and the vertical record contains 11. The precise cause inside ETABS remains open.
+
+At 19:30 and 19:32 Istanbul time the owner-session reader reached the sealed horizontal EDB. The first read found it unlocked. The second found it locked. Both reported status 1 (Not Run) for the same 15 physical and three internal cases that were status 4 (Finished) in the archived solution. All 11 live combination definitions and their 88 case factors matched the original source. In the second read ETABS accepted selection of just those 11 combinations. The frame-force response for C104 failed array validation and yielded no usable rowset. Its native row count is unavailable. Both reads preserved output selections. Repeating this check on the same case state cannot supply the missing 76 design steps.
+
+Both authorized analyses are complete. The signed P/V2/V3 tolerance counts remain 7/15/1 of 24 horizontally and 20/0/4 of 24 vertically. The vertical design counts are 69/4/15 of 76.
+
+The original W22/1106 J-end Ø14 detail has 0 of 740.80 mm specified. Its one interior node fails all seven signed cases. The W23/920 I-end Ø12 detail has 0 of 634.97 mm specified. Three of five interior nodes pass all seven, and the other two fail all seven. The queue contains a separate design job and acceptance criteria for each end. At the owner-read checkpoint the integration base was `cae4455`. [Combination evidence and anchorage jobs](supervisor/audit_20261130/C104_COMBINATION_READBACK.md)
+
+## 1 December 2026 · C104 paired force results
+
+Both private analyses finished and their case, frame and shell records were sealed. Each solved 15 physical cases. The horizontal mesh has 206 connected C104 segments and 2,136 frame rows. The vertical mesh has 412 and 23,496. Each has 162,048 W21/W22/W23 shell corner/case rows. Both captured 24 signed case/face steps. The vertical mesh also returned all 76 assigned design steps. The horizontal mesh returned zero, and ETABS reopened that generation unlocked.
+
+| C104 member ordinates within the D-relative tolerance | P | V2 | V3 |
+| --- | ---: | ---: | ---: |
+| Horizontal, signed static | 7/24 | 15/24 | 1/24 |
+| Vertical, signed static | 20/24 | 0/24 | 4/24 |
+| Vertical, assigned design | 69/76 | 4/76 | 15/76 |
+
+At the upper J face (−1.45 m), Duct_SeisX Max V2 fell from 81.669 kN to 71.465 kN in the vertical mesh, a 12.49% difference. At −1.50 m the named axial and V3 design ordinates differed by 0.33% and 1.79%. The six-component vertical design comparison passes for 299/456. The historical A/D result was 61/456. All 18 W22/W23 free-body checks passed in each refinement. The original-building W22/1106 J-end Ø14 bar has 0 mm specified against 740.80 mm required and 0/7 interior balances. The W23/920 I-end Ø12 bar has 0 mm against 634.97 mm and 21/35 interior balances. Each requires a separate anchorage detail.
+
+OPENING remains active. Mesh tolerance was exceeded and horizontal design coverage is incomplete. The local baseline remains at cae4455. Engineering release remains NOT_READY. [Paired native evidence, EV-OPENING-C104-PAIRED-FORCES-20261201](VERIFICATION_LEDGER.json)
+
+## 1 December 2026 · C104 vertical input
+
+The 07:25 owner-session run identified the private vertical file. Its displayed W21/W22 meshes were 206 × 28 and 60 × 16. The editable W21 row confirmed 206 × 28. The archived D inputs are 206 × 14 and 60 × 8. Validation stopped before a vertical analysis request. The vertical EDB on disk still matched D byte for byte. All 2,512 normalized physical input lines agreed between the archived D and the sealed horizontal export.
+
+At 07:37 ETABS exported 244,667 bytes with the same physical inputs as D and the horizontal subdivisions above. At 07:43 the native API reported the private vertical stem with an .e2k extension. At 07:45 the owner reopened the exact vertical EDB. ETABS created an .ebk backup that also matched D byte for byte. The directory check stopped before an analysis request. The revised client accepts this verified backup. All 43 offline tests passed. The target remains W21 at 412 × 14 and W22 at 120 × 8. [Vertical binary and backup evidence, EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201](VERIFICATION_LEDGER.json)
+
+The vertical analysis and paired percentages remain pending. The sealed horizontal results contain 24/24 signed case/face steps and zero of 76 assigned steps. The original-building W22/1106 and W23/920 anchorages both remain held. [Initial mesh evidence, EV-OPENING-C104-VERTICAL-START-MESH-20261201](VERIFICATION_LEDGER.json)
+
+## 1 December 2026 · C104 horizontal force readback
+
+The owner session sealed 2,136 frame rows for six signed static cases and 162,048 shell corner/case rows across W21, W22 and W23. All 206 C104 segments have a matching wall edge. The frame arrays contain 24/24 signed case/face steps, with the ETABS output selection restored. The 11 selected design combinations returned 0/76 required case/face steps. The D-relative assigned comparison remains pending.
+
+The vertical copy matched the archived D EDB byte for byte at the 07:05 owner-session exit. Its initial mesh check stopped before any analysis request. The recovery runner recognizes that untouched copy, checks the native editable mesh if the display differs and checks the combination rows actually returned. The horizontal request is preserved. All 34 recovery and gateway tests passed. A D-only control reproduced 456 assigned and 144 signed section components using separate native arrays. [Recovery verification](VERIFICATION_LEDGER.json) Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201](VERIFICATION_LEDGER.json)
+
+## 1 December 2026 · OPENING
+
+The owner session recovered the completed C104 horizontal solution. Native status 4 covers all 15 physical cases and all three internal cases. W21 has 206 vertical and 28 horizontal subdivisions. W22 has 60 and 16. The drive filled before frame and shell forces were recorded. The vertical copy has no analysis request. Both native force seals are required for the D-relative P, V2 and V3 percentages.
+
+Storage recovery left 5.03 GB free. All 173 compressed reports and the retained source copies of 476 staging files passed SHA-256 verification. Resume C104-baslat.cmd in the Windows session that owns the horizontal model. [Storage recovery record, EV-OPENING-C104-STORAGE-RECOVERY-20261201](VERIFICATION_LEDGER.json)
+
+The sealed D frame supplies 76 ordinates per component at four physical faces. In the original building, W22 joint 1106 (object 437, J end, 14 mm bar) has 0 mm specified against 740.80 mm required and 0/7 interior balances. W23 joint 920 (object 438, I end, 12 mm bar) has 0 mm against 634.97 mm and 21/35 interior balances. Both details require an anchorage layout. Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-CASE-READ-20261201](VERIFICATION_LEDGER.json)
+
 ## 30 November 2026 · OPENING
 
 The original building has 112/154 interior node/case balances across six W21–W23 ends. At W22 seam 1106 and W23 seam 920 the proposed embedment is 0 mm against 740.80 and 634.97 mm required. The separate horizontal C104 refinement solved 15 physical cases. Frame and shell readback and the vertical run remain pending. W24–W26 retain their schedules. See [EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130](VERIFICATION_LEDGER.json). Next queue item: OPENING. Supervisor disposition is pending. Engineering release remains NOT_READY.

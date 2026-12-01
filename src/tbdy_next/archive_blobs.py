@@ -104,8 +104,8 @@ def _identity(path):
         raise ValueError("ARCHIVE_INPUT_MISSING_OR_UNSAFE")
     changed = info.st_ctime_ns
     if os.name == "nt":
-        # Python 3.12 st_ctime on Windows is creation time. NTFS ChangeTime also
-        # detects an in-place edit followed by restoration of the old last-write time.
+        # Python 3.12 st_ctime is creation time on Windows. Keep native ChangeTime
+        # for the before/after check during a read. It can repeat across writes.
         with path.open("rb") as stream:
             basic = _BasicInfo()
             known = _get_basic(msvcrt.get_osfhandle(stream.fileno()),0,ctypes.byref(basic),ctypes.sizeof(basic))
@@ -113,7 +113,6 @@ def _identity(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, changed
 
 
-@lru_cache(maxsize=4096)
 def _stored_digest(path, identity):
     with path.open("rb") as stream:
         prefix = stream.read(160)
@@ -124,15 +123,26 @@ def _stored_digest(path, identity):
     return digest, prefix
 
 
+_cached_stored_digest = lru_cache(maxsize=4096)(_stored_digest)
+
+
+def _reusable_identity(identity):
+    # Windows can report the same complete timestamp tuple for different bytes.
+    return os.name != "nt" and bool(identity[1]) and identity[-1] is not None
+
+
 def _content_key(path, identity):
-    # A filesystem without reliable change times must read the bytes on each check.
-    return (_stored_digest if identity[-1] is not None else _stored_digest.__wrapped__)(path,identity)
+    if _reusable_identity(identity):
+        return _cached_stored_digest(path, identity)
+    return _stored_digest(path, identity)
 
 
 def archive_storage_identity(path):
     """Identify the direct file and, for an archive pointer, its compressed backing file."""
     path = Path(path)
     identity = _identity(path)
+    if not _reusable_identity(identity):
+        return None
     parts = [identity]
     if identity[2] <= 160:
         with path.open("rb") as stream:
@@ -144,12 +154,15 @@ def archive_storage_identity(path):
             if not ref:
                 raise ValueError("INVALID_ARCHIVE_REFERENCE")
             blob = _blob_root(path) / (ref[1].decode("ascii") + ".gz")
-            parts.append(_identity(blob))
-    return parts if all(item[1] and item[-1] is not None for item in parts) else None
+            backing = _identity(blob)
+            if not _reusable_identity(backing):
+                return None
+            parts.append(backing)
+    return parts
 
 
 def archive_file_hash(path):
-    """Cache verified bytes by file identity. Track a referenced gzip independently of its pointer."""
+    """Hash stored bytes, including the compressed backing file of an archive pointer."""
     path = Path(path)
     identity = _identity(path)
     stored, prefix = _content_key(path, identity)
