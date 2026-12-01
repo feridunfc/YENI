@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+  "evidence_id": "EV-OPENING-W23-920-DETAIL-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "REFINEMENT_TOLERANCE_EXCEEDED_HORIZONTAL_DESIGN_INCOMPLETE",
+      "status": "HOLD_DIMENSIONED_ANCHORAGES_AND_LOCAL_TRANSFER",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -114,7 +114,9 @@
       "owner_paths": [
         "src/tbdy_next/engineering/wall_transition.py",
         "src/tbdy_next/engineering/wall_transition_shell.py",
-        "src/tbdy_next/engineering/basement_wall_connection.py"
+        "src/tbdy_next/engineering/basement_wall_connection.py",
+        "src/tbdy_next/engineering/basement_pier_design.py",
+        "src/tbdy_next/engineering/wall_opening_anchorage.py"
       ],
       "assignment": "Use same-case, same-face controls on W21/C104, W22 seam 1106 and W23 seam 920. Resolve member assignments, mesh convergence and local transfer/anchorage before counting a panel.",
       "acceptance": [
@@ -122,7 +124,7 @@
       ],
       "worker_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "For the missing 76 horizontal design steps, use a separately preserved same-generation result set if available and verify the signed controls. A newly solved private copy would require a separate analysis decision and generation identity. Continue OPENING-W22-1106 and OPENING-W23-920 independently, with the lower-opening enclosure and overturning basis outstanding.",
+      "next_action": "Review the two proposed bar schedules separately. At W22 qualify the soffit, remote transition and revised links. At W23 qualify the free-edge collector and mat anchorage. Reconcile the local signed actions with same-generation constraint actions or a closed equilibrium cut. Continue the horizontal C104 combinations only if a matching solved-result backup becomes available.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
       "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
@@ -202,7 +204,7 @@
       "design_jobs": [
         {
           "id": "OPENING-W22-1106",
-          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "status": "HOLD_PROPOSED_DETAIL_AND_LOCAL_TRANSFER",
           "evidence": "EV-OPENING-W22-1106-DESIGN-20261201",
           "member": "437",
           "end": "J",
@@ -222,16 +224,27 @@
               "failed_cases": 7
             }
           ],
-          "next": "Identify and dimension a receiving detail into W23 over the 1.50 m overlap. Reconcile the W22 soffit and the two-sided signed actions at -0.750 m.",
+          "next": "Qualify the Ø14-to-Ø12 transition at column 212, upper link hooks, the soffit collector and local transfer at -0.750 m. Obtain the same-generation constraint actions or an independently closed free body.",
           "acceptance": [
             "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
             "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
             "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
-          ]
+          ],
+          "detail_evidence": "EV-OPENING-W22-1106-DETAIL-20261201",
+          "proposed": {
+            "continuous_upper_levels": 28,
+            "bars_per_level": 2,
+            "bar_mm": 14,
+            "minimum_development_each_side_mm": 745,
+            "receiving_vertical": "W23 outside Ø16 at 100 mm",
+            "dedicated_transfer": "7 levels of 2 Ø25 at 198.27 mm, 1325 mm straight each side",
+            "receiver_checks": 60,
+            "local_paired_signed_strips": 7
+          }
         },
         {
           "id": "OPENING-W23-920",
-          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "status": "HOLD_PROPOSED_DETAIL_AND_LOCAL_TRANSFER",
           "evidence": "EV-OPENING-W23-920-DESIGN-20261201",
           "member": "438",
           "end": "I",
@@ -255,14 +268,37 @@
               "failed_cases": 7
             }
           ],
-          "next": "Detail the lower termination over the 3.65 m without W22 and the upper overlap separately. Reconcile the failing W23 nodes at -1.7167 and -0.8583 m.",
+          "next": "Dimension and verify replacement links at the 74 return levels, collector forces, bend bearing, trimming-bar top anchorage and the actual mat cage. Review the clipped shoulder strip and upper strip with complete same-generation equilibrium terms.",
           "acceptance": [
             "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
             "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
             "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
-          ]
+          ],
+          "detail_evidence": "EV-OPENING-W23-920-DETAIL-20261201",
+          "proposed": {
+            "upper_common_rows": 28,
+            "lower_free_rows": 73,
+            "additional_shoulder_return": 1,
+            "return_bar_mm": 12,
+            "straight_mm_each_from_tangent": 635,
+            "tangent_from_free_edge_mm": 250,
+            "trim_bars": "Two Ø16 at 180 and 240 mm with opposed 455 mm mat hooks",
+            "local_paired_signed_strips": 14
+          }
         }
-      ]
+      ],
+      "anchorage_review": {
+        "report": "docs/supervisor/audit_20261130/OPENING_ANCHORAGE.md",
+        "evidence": [
+          "EV-OPENING-W22-1106-DETAIL-20261201",
+          "EV-OPENING-W23-920-DETAIL-20261201"
+        ],
+        "engineering_release": "NOT_READY",
+        "panel_schedules": "W22 and W23 held; W24 through W26 qualified on their original schedules.",
+        "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
+        "producer": "b39a46f735a0b621677b1158e703a2963743306d",
+        "production_run": "RUN-cec59f8203824bb98185df5cce73aa95"
+      }
     },
     {
       "id": "COUPLED",
@@ -322,6 +358,9 @@
     "base_at_review": "cae4455de4bb39e7d895e115f2875b8539b207cb",
     "software_evidence": "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
     "scope": "Software and sealed audit evidence. The exact integration candidate must pass Windows Python 3.12 and Ubuntu Python 3.11 and 3.12.",
-    "engineering_disposition": "OPENING remains active and engineering release remains NOT_READY. The 0/76 horizontal population and the two anchorage design jobs retain their recorded dispositions."
+    "engineering_disposition": "OPENING remains active and engineering release remains NOT_READY. The 0/76 horizontal population and the two anchorage design jobs retain their recorded dispositions.",
+    "merged_baseline_sha": "685678cfb7efa630fe10dd3e01257923d67983d2",
+    "ci_run": 46710688457,
+    "successful_matrix_jobs": 3
   }
 }

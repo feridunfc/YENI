@@ -12,27 +12,27 @@
     "integration_base_branch": "baseline/local_import",
     "integration_base_role": "LOGICAL_MAIN",
     "work_branch_pattern": "work/<scope>",
-    "active_local_branch": "baseline/local_import",
+    "active_local_branch": "work/opening-w22-w23-anchorage",
     "integration_policy": "Keep baseline/local_import current at each completed, reviewed and verified milestone. New scoped work starts from current baseline; unfinished work remains separate.",
     "publication_policy": "USER_STANDING_REQUEST_TO_KEEP_BASELINE_CURRENT; NORMAL_PUSH_ONLY; VERIFY_REMOTE_HEAD; REPORT_PENDING_PUBLICATION",
     "standing_instruction_date": "2026-11-19",
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "REFINEMENT_TOLERANCE_EXCEEDED_HORIZONTAL_DESIGN_INCOMPLETE",
-    "work_branch": "work/c104-opening-audit",
+    "status": "HOLD_DIMENSIONED_ANCHORAGES_AND_LOCAL_TRANSFER",
+    "work_branch": "work/opening-w22-w23-anchorage",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "288291325140c470b3501ba92719621eb43491cd",
-    "calculation_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+    "inspected_base_commit": "685678cfb7efa630fe10dd3e01257923d67983d2",
+    "calculation_implementation_commit": "b39a46f735a0b621677b1158e703a2963743306d",
     "tested_git_subtrees": {
-      "src": "c310e5be5807fe5e6a6a4a83f9bf6bbe78ec2ae7",
-      "tests": "93addf5b0c5e723c75219dca137dcfc184c4ed2d",
-      "tools": "b0383602bc920e8d9d69dea4be1cff3c95d8dce5"
+      "src": "e62e2b91fe19bf265cb23c1c9c59b136ad6a915b",
+      "tests": "59dec4f10b51b2f78a7cefbf4e2b77e8f33b24cd",
+      "tools": "45b1c640a4b449fe0657473b92f59c504069c869"
     },
-    "production_run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
-    "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
-    "snapshot_sha256": "1e2d3e10bed5d3d45096b3b1d955fbc005f43fcbb8663eb876576d772b00e80e",
-    "scope": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
+    "production_run_id": "RUN-cec59f8203824bb98185df5cce73aa95",
+    "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+    "snapshot_sha256": "951099c52815faa4ed57683a7f7c1b8176385d3c82baac33275971daf7ed65e5",
+    "scope": "Original-building stepped W22 and W23 returns, dedicated transfer steel and signed physical cuts. The proposed dimensions and held equilibrium are projected to the sealed print. The previous G6/C104 checkpoint is retained in checkpoint_history.",
     "verification": [
       "EV-G6-REPLAY-WORKER-20261130",
       "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
@@ -47,12 +47,15 @@
       "EV-OPENING-W22-1106-DESIGN-20261201",
       "EV-OPENING-W23-920-DESIGN-20261201",
       "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
-      "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201"
+      "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
+      "EV-OPENING-W22-1106-DETAIL-20261201",
+      "EV-OPENING-W23-920-DETAIL-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
     "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
-    "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713"
+    "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713",
+    "local_calculation_implementation_commit": "4b9ee58177a1d004835d3afc2c6fa551d1e6a76a"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -18795,6 +18798,215 @@
       ],
       "integration_criterion": "The pull request records final checks on the candidate head. The active engineering scope and held anchorages are independent of this integration.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-W22-1106-DETAIL-20261201",
+      "job": "OPENING-W22-1106",
+      "result": "PROPOSED_UPPER_DETAIL_VERIFIED_LOCAL_TRANSFER_HELD",
+      "observed_at": "2026-12-01T19:18:32.661061+00:00",
+      "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
+      "tested_base": "4b9ee58177a1d004835d3afc2c6fa551d1e6a76a",
+      "published_producer": "b39a46f735a0b621677b1158e703a2963743306d",
+      "identical_producer_git_tree": "0fcaf6f1942bba8b47adfbc5433633b1c29fe340",
+      "report": "docs/supervisor/audit_20261130/OPENING_ANCHORAGE.md",
+      "engineering_release": "NOT_READY",
+      "environment": "Windows-11-10.0.26200-SP0 / CPython 3.12.10",
+      "source_and_report": {
+        "original_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "verified_run": "RUN-cec59f8203824bb98185df5cce73aa95",
+        "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "solution_role": "INPUT_IDENTICAL_PRIVATE_REANALYSIS",
+        "unchanged_original_pier_controls": 11700,
+        "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+        "snapshot_sha256": "951099c52815faa4ed57683a7f7c1b8176385d3c82baac33275971daf7ed65e5",
+        "print_sha256": "3f678842407958949f1a46201f413993e482f620e50308fe3618b3fabab1a0cf",
+        "print_bytes": 8583239,
+        "matching_print_index_key": "343d1f7d53363cb675518d1f59a0f12e76a0c2bb97f1f02e9298be38939c2d45"
+      },
+      "source_method": "Separate same-generation measurements. Native joint forces sum all incident elements at the original node. Signed shell forces integrate both unaveraged outward faces over one physical tributary. All moments reference the audit point. The independent checker reads the raw arrays and applies Simpson integration.",
+      "numerical": {
+        "original_specified_mm": 0,
+        "required_full_yield_mm": 740.7960771881259,
+        "proposed_straight_mm_each_side": 745,
+        "through_bar_mm": 14,
+        "rows": 28,
+        "upper_overlap_m": [
+          -1.5,
+          0.0
+        ],
+        "clear_run_mm": [
+          3000.0,
+          3199.9999999999886
+        ],
+        "clear_side_soffit_top_mm": [
+          63.66666667000001,
+          82.86274509803889,
+          64.78431372549039
+        ],
+        "receiving_steel_max": 0.8323638161658354,
+        "receiving_governing": 0.9539002862714933,
+        "checks": 60,
+        "dedicated_transfer": {
+          "bar_mm": 25,
+          "bars_each_level": 2,
+          "levels": 7,
+          "embed_each_mm": 1325,
+          "governing_case": "Crack_SeisX_Soil",
+          "demand_kn_m": 941.4131227678777,
+          "resistance_kn_m": 1280.5404838001873,
+          "original_link_stem_crossings": 364,
+          "proposed_link_pitch_mm": 99.13725490196079
+        },
+        "native_signed_equilibrium": "0/7",
+        "paired_signed_strips": 7,
+        "soil_ult": {
+          "elevation_m": -0.75,
+          "native_fx_residual_kn": -323.604,
+          "common_fx_kn": [
+            -339.96,
+            308.504,
+            -31.456
+          ]
+        }
+      },
+      "software": {
+        "focused": {
+          "run": 22,
+          "passed": 22
+        },
+        "offline": {
+          "run": 1859,
+          "passed": 1858,
+          "skipped": 1,
+          "skip": "Local Windows account disallows symlink creation."
+        },
+        "installed_wheel": {
+          "run": 544,
+          "passed": 544,
+          "sha256": "2c53d71fadfd1ac15a2c03ea16a7b03634ba838526179b47a6f4dcab1ee4f488"
+        }
+      },
+      "verification_commands": [
+        "python -X utf8 -B -m tbdy_next.cli run-pipeline --whole-building --case Modal --source .receipts/RUN-874ab1d306634dde81a11c3ae1434341/input.source --out .receipts/opening-anchorage-20261201/verified",
+        "python -X utf8 -B docs/supervisor/audit_20261130/verify_opening_anchorage.py .receipts/opening-anchorage-20261201/verified/RUN-cec59f8203824bb98185df5cce73aa95",
+        "python -X utf8 -B -m unittest -v tests.test_wall_opening_anchorage tests.test_basement_pier_design tests.test_wall_pressure_project",
+        "python -X utf8 -B tools/test_offline.py",
+        "python -m pip wheel --no-build-isolation --no-index --no-deps --wheel-dir <private-wheel-dir> <clean-export-of-pyproject.toml-and-src>",
+        "python -X utf8 -B tools/test_installed_wheel.py .receipts/opening-anchorage-20261201/wheel"
+      ],
+      "private_logs_sha256": {
+        ".receipts/opening-anchorage-20261201/verified-run.log": "0565fb818031d8baa16652a6d5dc4f809b0e1ccbcb1cbbae18b2ae419bc7f8bd",
+        ".receipts/opening-anchorage-20261201/verified-audit.json": "f8a7c2abb2edae4d103d9167feba2c9562d11596d6b52c8a4a0080a4b5ddd8f7",
+        ".receipts/opening-anchorage-20261201/print-evidence.json": "2dc39447ae090b9fd678ceb312b167e8763b1e6e4a0907a6dab96094d501ff7c",
+        ".receipts/opening-anchorage-20261201/focused.log": "fda8275781f6af381b25f12113c2083a84923b0de95fcdbc5680ac93af187357",
+        ".receipts/opening-anchorage-20261201/offline-network.log": "cbce095d1fb1fc514eaa4d0980ecd4669922430b9f8315c695d03b79e05867dc",
+        ".receipts/opening-anchorage-20261201/wheel-build.log": "8b2c13f394d2b4b6c279918e9d39cc6bcde6b5307966d381e8066ef388366f43",
+        ".receipts/opening-anchorage-20261201/wheel-network.log": "a1303d1ebcc1f0ceb22ad0d733d23bd1311f9de9ee0697d57c1b1e4dd8bcafa3"
+      },
+      "verifier_git_blob": "ea29cde884d74d9e75cd786a6aecfa07d1925599",
+      "limits": "W22 and W23 share only the top analysis node. Opposite native corners are absent at the failed elevations. The original native tolerance still fails. Transfer dowels, alternate links and the transition at column 212 are proposed. Final hook geometry, tolerances, collector forces and same-generation constraint actions or an independent enclosing free body are outstanding.",
+      "related_evidence": [
+        "EV-OPENING-W22-1106-DESIGN-20261201",
+        "EV-OPENING-W23-920-DETAIL-20261201"
+      ]
+    },
+    {
+      "id": "EV-OPENING-W23-920-DETAIL-20261201",
+      "job": "OPENING-W23-920",
+      "result": "PROPOSED_LOWER_AND_UPPER_DETAILS_VERIFIED_LOCAL_TRANSFER_HELD",
+      "observed_at": "2026-12-01T19:18:32.661061+00:00",
+      "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
+      "tested_base": "4b9ee58177a1d004835d3afc2c6fa551d1e6a76a",
+      "published_producer": "b39a46f735a0b621677b1158e703a2963743306d",
+      "identical_producer_git_tree": "0fcaf6f1942bba8b47adfbc5433633b1c29fe340",
+      "report": "docs/supervisor/audit_20261130/OPENING_ANCHORAGE.md",
+      "engineering_release": "NOT_READY",
+      "environment": "Windows-11-10.0.26200-SP0 / CPython 3.12.10",
+      "source_and_report": {
+        "original_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "verified_run": "RUN-cec59f8203824bb98185df5cce73aa95",
+        "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "solution_role": "INPUT_IDENTICAL_PRIVATE_REANALYSIS",
+        "unchanged_original_pier_controls": 11700,
+        "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+        "snapshot_sha256": "951099c52815faa4ed57683a7f7c1b8176385d3c82baac33275971daf7ed65e5",
+        "print_sha256": "3f678842407958949f1a46201f413993e482f620e50308fe3618b3fabab1a0cf",
+        "print_bytes": 8583239,
+        "matching_print_index_key": "343d1f7d53363cb675518d1f59a0f12e76a0c2bb97f1f02e9298be38939c2d45"
+      },
+      "numerical": {
+        "original_specified_mm": 0,
+        "required_full_yield_mm": 634.9680661612507,
+        "proposed_straight_mm_each_leg": 635,
+        "free_edge_rows": 73,
+        "shoulder_rows": 1,
+        "through_rows": 28,
+        "shoulder_clear_if_crossed_mm": 34.29411764705901,
+        "u_tangent_from_open_edge_mm": 249.99999999999912,
+        "inside_bend_diameter_mm": 248.66666665999998,
+        "nose_cover_mm": 113.66666666999913,
+        "trim_positions_mm": [
+          179.99999999999912,
+          239.99999999999912
+        ],
+        "mat": {
+          "object": "9A",
+          "top_m": -5.15,
+          "bottom_m": -5.75,
+          "straight_overrun_mm": 250.0,
+          "required_hook_mm": 453.5486186866077,
+          "proposed_hook_mm": 455,
+          "tail_mm": 192,
+          "bottom_cover_mm": 145.0
+        },
+        "native_signed_equilibrium": "21/35",
+        "paired_signed_strips": 14,
+        "soil_ult_controls": [
+          {
+            "z_m": -1.71667,
+            "only_overlap_m": [
+              -1.5,
+              -1.2875
+            ],
+            "native_fx_kn": 287.783,
+            "strip_fx_jump_kn": -94.97
+          },
+          {
+            "z_m": -0.85833,
+            "overlap_m": [
+              -1.2875,
+              -0.42917
+            ],
+            "native_fx_kn": 348.68,
+            "strip_fx_jump_kn": -77.469
+          }
+        ]
+      },
+      "independent_audit": {
+        "counts": {
+          "437_native_passed": 0,
+          "node_cases": 42,
+          "point_side_traces": 112,
+          "paired_strips": 21,
+          "438_native_passed": 21
+        },
+        "six_components_per_vector": true,
+        "force_unit": "kN",
+        "moment_unit": "kN m",
+        "all_side_and_sum_vectors_checked": true,
+        "c104_design_record_populations": {
+          "horizontal": "0/76",
+          "vertical": "76/76"
+        }
+      },
+      "verification_ref": "EV-OPENING-W22-1106-DETAIL-20261201",
+      "limits": "Bend and collector demand, 74 interfering straight crossties, the upper trim termination, mat cage and construction allowances remain outstanding. The W22 receiver ends above the lower W23 node. Fourteen native cases exceed tolerance at the two upper controls. W22/W23 remain outside the qualified schedule. W24–W26 retain their schedules.",
+      "related_evidence": [
+        "EV-OPENING-W23-920-DESIGN-20261201",
+        "EV-OPENING-W22-1106-DETAIL-20261201"
+      ]
     }
   ],
   "new_record_template": {
@@ -18819,7 +19031,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T17:01:58.359888+00:00",
+  "updated_at_utc": "2026-12-01T19:18:32.661061+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
@@ -19886,6 +20098,45 @@
         "local_private_checkpoint_preserved": true,
         "unpublished_local_changes": "NOT_INSPECTED",
         "next_action": "Integrate reviewed branch without replacing newer local work; run current original C29 members225/142 and common joint with the actual adopted inputs. Continue C104 coupled work in parallel."
+      }
+    },
+    {
+      "status": "PRIOR_C104_WORK_BRANCH_CHECKPOINT",
+      "checkpoint": {
+        "status": "REFINEMENT_TOLERANCE_EXCEEDED_HORIZONTAL_DESIGN_INCOMPLETE",
+        "work_branch": "work/c104-opening-audit",
+        "integration_base_branch": "baseline/local_import",
+        "inspected_base_commit": "288291325140c470b3501ba92719621eb43491cd",
+        "calculation_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+        "tested_git_subtrees": {
+          "src": "c310e5be5807fe5e6a6a4a83f9bf6bbe78ec2ae7",
+          "tests": "93addf5b0c5e723c75219dca137dcfc184c4ed2d",
+          "tools": "b0383602bc920e8d9d69dea4be1cff3c95d8dce5"
+        },
+        "production_run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
+        "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+        "snapshot_sha256": "1e2d3e10bed5d3d45096b3b1d955fbc005f43fcbb8663eb876576d772b00e80e",
+        "scope": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
+        "verification": [
+          "EV-G6-REPLAY-WORKER-20261130",
+          "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+          "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+          "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+          "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+          "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+          "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+          "EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201",
+          "EV-OPENING-C104-PAIRED-FORCES-20261201",
+          "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+          "EV-OPENING-W22-1106-DESIGN-20261201",
+          "EV-OPENING-W23-920-DESIGN-20261201",
+          "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+          "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201"
+        ],
+        "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
+        "engineering_release": "NOT_READY",
+        "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
+        "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713"
       }
     }
   ],

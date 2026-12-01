@@ -31,6 +31,8 @@ def vector(a, b):
 
 def source_arrays(captured):
     edge = captured["edge_actions"]
+    interface = {n for uid,_,_ in WALLS for segment in edge["boundaries"][uid] for n in segment
+                 if dist(edge["point_bases"][n][0][:2],(77.4,.4)) < 1e-7}
     sections, point_actions = {}, defaultdict(list)
     for uid,side,_ in WALLS:
         item = captured["members"][uid]
@@ -39,17 +41,17 @@ def source_arrays(captured):
         for case in CASES:
             ends = defaultdict(list)
             for (elm,pt), values in zip(item["corners"],item["cases"][case]["Single Value"],strict=True):
-                xyz = edge["point_bases"][pt][0]
-                if dist(xyz[:2],(77.4,.4)) < 1e-7:
+                if pt in interface:
+                    xyz = edge["point_bases"][pt][0]
                     f11,_,f12,m11,_,m12,q13,_ = values
                     ends[elm].append((xyz[2],[sign*v for v in (f11,-q13,f12,m12,0.,-m11)]))
             sections[uid,case] = {elm:sorted(pair) for elm,pair in ends.items() if len(pair)==2}
     for family in ("areas","frames"):
         for uid,item in edge[family].items():
             for i,(elm,pt) in enumerate(item["corners"]):
-                xyz,matrix = edge["point_bases"][pt]
-                if dist(xyz[:2], (77.4,.4)) >= 1e-7:
+                if pt not in interface:
                     continue
+                xyz,matrix = edge["point_bases"][pt]
                 check(matrix==IDENTITY,"Unverified point axes")
                 for case in CASES:
                     steps = item["cases"][case]
@@ -158,6 +160,17 @@ def validate(run):
     u = panels["437"]["opening_anchorage"]["upper_detail"]
     l = panels["438"]["opening_anchorage"]["lower_detail"]
     d = u["dowelling"]; m = l["trim_bars"]["foundation_hook"]
+    web = u["receiving_web_check"]
+    check(u==panels["438"]["opening_anchorage"]["upper_detail"] and web["member"]=="438"
+          and web["checks"]==60 and web["cases"]==15 and web["satisfied"]
+          and web["governing"]["combination"]=="Crack_SeisX_Soil"
+          and close(web["steel_max"],.8323638161658354)
+          and close(web["governing"]["utilization"],.9539002862714933),
+          "Receiving reinforcement or corner population differs")
+    check(d["crossing_steel_geometry_fits"] and d["envelope_fits"]
+          and d["governing_member"]=="438" and d["governing_combination"]=="Crack_SeisX_Soil"
+          and close(d["demand_kn_m"],941.4131227678777) and close(d["shear_kn_m"],520.6773794502103),
+          "Governing transfer or clear crossing differs")
     fyd, fctd = 500/1.15,.35*sqrt(35)/1.5
     lb = lambda diameter: 1.4*max(20*diameter,.12*diameter*fyd/fctd)
     for diameter, actual in ((14,u["required_full_yield_mm"]),(12,l["required_full_yield_mm"]),(25,d["ld_mm"])):

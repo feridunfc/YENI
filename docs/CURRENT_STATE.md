@@ -1,5 +1,15 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · W22 and W23 opening anchorage
+
+The W22/1106 J-end proposal carries one Ø14 bar per face through 28 common rows, with at least 745 mm clear development on each side for 740.80 mm required. Seven pairs of Ø25 transfer dowels provide 1,325 mm each side. Maximum equivalent demand is 941.41 kN/m against 1,280.54 kN/m. On W23/920, 73 free-edge rows and one shallow shoulder row return inside the wall. Each Ø12 U leg requires 634.97 mm and has 635 mm beyond its tangent. The two Ø16 trimming bars have proposed opposing 455 mm hooks in the 600 mm mat. Original specified embedment remains 0 mm at both ends. [Dimensioned details and all seven signed cases](supervisor/audit_20261130/OPENING_ANCHORAGE.md)
+
+The two meshes share only their top node. Independent reconstruction from the original-building shell and joint arrays verified 42 native node/case records, 112 one-sided traces and 21 paired physical strips. The native balance is 0/7 on W22 and 21/35 on W23. Under Soil_Ult, global FX sums on the common strips are −31.46 kN at −0.750 m, −94.97 kN on the overlap part of the −1.7167 m tributary and −77.47 kN at −0.8583 m. The latter two nodes are on W23. There is no W22 material at −1.7167 m itself.
+
+The replay `RUN-cec59f8203824bb98185df5cce73aa95` was sealed against original input `10b2a06e`. The print hash `3f678842` matches the local archive index. Local Windows checks passed for the 22 focused tests, the offline suite (1,859 run, one symlink test skipped) and the clean installed wheel (544). The verified code tree is published as `b39a46f7` on the work branch. [Verification ledger](VERIFICATION_LEDGER.json)
+
+The two design jobs retain HOLD. W22 needs the remote Ø14/Ø12 transition, revised link anchorage and a soffit load path. W23 needs the replacement links, bend and collector verification, trim anchorage and the actual mat cage. Closing local equilibrium requires same-generation constraint actions or an independent complete enclosing free body. W24–W26 retain their qualified schedules. C104 design coverage is 0/76 horizontally and 76/76 vertically. OPENING remains active and engineering release remains NOT_READY. [Work queue](supervisor/WORKER_PLAN.json)
+
 ## 1 December 2026 · Windows archive verification
 
 The Windows job on `226a333` returned the same verification key after a stage receipt changed at the same length and restored last-write time. The job did not record the native file metadata. Holding the complete Windows identity constant reproduced the stale key for a receipt, an archive pointer and a shared gzip file through both the history and print paths. Windows now hashes the current stored bytes on every verification. The prior persisted print hash still matches the original building's report. All 17 focused Windows tests passed. [Windows CI failure](https://github.com/feridunfc/YENI/actions/runs/46686179754/job/142780647148) · [Verification ledger](VERIFICATION_LEDGER.json)
