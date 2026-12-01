@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+  "evidence_id": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -105,7 +105,7 @@
     },
     {
       "id": "OPENING",
-      "status": "HORIZONTAL_SIGNED_CAPTURE_VERIFIED_ASSIGNED_ROWS_MISSING",
+      "status": "HORIZONTAL_SIGNED_SEALED_VERTICAL_PRE_REQUEST",
       "phase": "Faz 4",
       "gaps": [
         "GAP-006",
@@ -120,10 +120,11 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "worker_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "If the solved horizontal copy is active, recover the missing native design rows before switching. Resume the pristine vertical D copy in the ETABS owner session, then compare matching case steps and physical faces.",
-      "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201"
+      "next_action": "Use the existing owner-session launcher. Verify D and its vertical-only refinement on the private copy, seal the first vertical solution, then compare P, V2 and V3 against D by case, step and physical face. Recover any additional horizontal design rows from the completed generation.",
+      "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
+      "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201"
     },
     {
       "id": "COUPLED",

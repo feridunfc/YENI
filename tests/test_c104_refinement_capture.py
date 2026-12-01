@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import run_c104_crossed_meshes as runner
 from run_c104_crossed_meshes import digest, frame_cuts, pristine_refinement, read_assigned_again, verify_editable_start
 from tbdy_next.column_engine.source_bank import FIELDS
 
@@ -31,6 +32,16 @@ def frame_fixture(combos, include_signed=True):
 
 
 class C104RefinementCaptureTests(unittest.TestCase):
+    def test_completed_readback_is_immutable_and_retries_are_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"finished.json"
+            runner.save_readback(path,{"counts":[14,8]})
+            runner.save_readback(path,{"counts":[14,8]})
+            with self.assertRaisesRegex(ValueError,"Recovered numerical result changed"):
+                runner.save_readback(path,{"counts":[28,16]})
+            self.assertEqual(json.loads(path.read_bytes()),{"counts":[14,8]})
+            self.assertEqual(list(path.parent.iterdir()),[path])
+
     def test_only_untouched_single_copy_can_resume_before_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -109,3 +120,110 @@ class C104RefinementCaptureTests(unittest.TestCase):
                 read_assigned_again(None,folder,(),(),needed)
             (folder/"assigned-frame-controls.json").write_text(json.dumps(frame_fixture([])))
             self.assertTrue(read_assigned_again(None,folder,(),(),needed))
+
+
+class VerticalDInputTests(unittest.TestCase):
+    """Exercise the native table read/edit/read sequence before any solver call."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.clone = self.root / "D_vertical" / "C104_D_vertical.EDB"
+        self.clone.parent.mkdir()
+        self.clone.write_bytes(b"archived D EDB")
+        self.d_sha = digest(self.clone)
+        self.d_deck = self.root / "D.$et"
+        self.h_model = self.root / "D_horizontal" / "C104_D_horizontal.EDB"
+        self.h_model.parent.mkdir()
+        self.h_model.write_bytes(b"solved H EDB")
+        self.policies = {"436":[False], "437":[False], "438":[True]}
+        self.rows = {uid:dict(UniqueName=uid,Label=label,Story="+0.00",MeshOption="Mesh Nv x Nh",
+                              Nv=nv,Nh=nh,Restraints="Yes")
+                     for uid,label,nv,nh in (("436","W21","206","14"),("437","W22","60","8"),("438","W23","2","3"))}
+        self.expected = {u:dict(self.rows[u]) for u in runner.WALLS}
+        self.d_deck.write_text(self.deck(),encoding="ascii")
+        self.rows["436"]["Nh"], self.rows["437"]["Nh"] = "28", "16"
+        h_deck = self.h_model.with_suffix(".$et")
+        h_deck.write_text(self.deck(),encoding="ascii")
+        h_mesh, h_policy = (self.h_model.parent/n for n in ("mesh_assignments.json","wall-policies.json"))
+        h_mesh.write_text(json.dumps({u:self.rows[u] for u in runner.WALLS}))
+        h_policy.write_text(json.dumps(self.policies))
+        seal = dict(inputs_match_reference=True,vertical=2,horizontal=4,model_sha_before_final_save=digest(self.h_model),
+                    input_export_sha256=digest(h_deck),mesh_assignment_sha256=digest(h_mesh),wall_policy_sha256=digest(h_policy))
+        (self.h_model.parent/"finished.json").write_text(json.dumps(seal))
+        self.sap = Mock()
+        self.sap.GetModelIsLocked.return_value = False
+        self.sap.AreaObj.GetLabelFromName.side_effect = lambda u,*_: (self.rows[u]["Label"],self.rows[u]["Story"],0)
+        self.sap.AreaObj.GetEdgeConstraint.side_effect = lambda u,*_: (*self.policies[u],0)
+        self.sap.File.ExportFile.side_effect = self.export
+        self.db = self.sap.DatabaseTables
+        self.db.GetTableForDisplayArray.side_effect = lambda *_: ([],*self.table_arrays(True))
+        self.db.GetTableForEditingArray.side_effect = lambda *_: self.table_arrays(False)
+        self.db.SetTableForEditingArray.side_effect = self.edit
+        self.db.ApplyEditedTables.return_value = (0,0,0,0,"",0)
+        self.guard = Mock()
+
+    def deck(self):
+        text = ["$ export", '  STORY "Base" HEIGHT 3']
+        for r in self.rows.values():
+            text.append('  AREAASSIGN  "{Label}"  "{Story}"  MESHVERT {Nv} MESHHORIZ {Nh} ADDRESTRAINT "{Restraints}"'.format(**r))
+        return "\n".join(text)+"\n"
+
+    def export(self, filename, kind):
+        self.assertEqual(kind,1)
+        Path(filename).write_text(self.deck(),encoding="ascii")
+        return 0
+
+    def table_arrays(self, display):
+        keys = list(self.rows["436"]) if display else ["UniqueName","MeshOption","Nv","Nh","Restraints"]
+        return 2,keys,len(self.rows),[r[k] for r in self.rows.values() for k in keys],0
+
+    def edit(self, key, version, fields, count, flat):
+        self.guard.assert_called()
+        self.assertEqual((key,version,count),(runner.MESH,2,len(self.rows)))
+        for index in range(0,len(flat),len(fields)):
+            row = dict(zip(fields,flat[index:index+len(fields)]))
+            self.rows[row["UniqueName"]].update(row)
+        return 0
+
+    def restore(self):
+        return runner.restore_vertical_d_start(self.sap,self.clone,self.d_sha,self.d_deck,self.expected,
+                    runner.read_table(self.db,runner.MESH),self.policies,self.guard)
+
+    def test_resident_horizontal_restores_two_counts_and_seals_both_exports(self):
+        untouched = dict(self.rows["438"])
+        display, receipt = self.restore()
+        self.assertEqual({u:self.rows[u] for u in runner.WALLS},self.expected)
+        self.assertEqual(self.rows["438"],untouched)
+        self.assertEqual(len(display["rows"]),3)
+        proof = self.root/receipt["file"]
+        self.assertEqual(receipt["sha256"],digest(proof))
+        record = json.loads(proof.read_bytes())
+        self.assertEqual(record["changed_fields"],[["436","Nh"],["437","Nh"]])
+        for name,key in (("before","before_e2k_sha256"),("restored-D","restored_D_e2k_sha256")):
+            self.assertEqual(digest(proof.with_name(name+".e2k")),record[key])
+        self.assertGreaterEqual(self.guard.call_count,6)
+        self.sap.Analyze.RunAnalysis.assert_not_called()
+        self.sap.File.Save.assert_not_called()
+
+    def test_changed_unrelated_physical_input_blocks_before_edit(self):
+        self.rows["438"]["Nv"] = "4"
+        with self.assertRaisesRegex(ValueError,"Live physical deck differs"):
+            self.restore()
+        self.db.SetTableForEditingArray.assert_not_called()
+        self.sap.Analyze.RunAnalysis.assert_not_called()
+
+    def test_existing_submission_blocks_before_export_or_edit(self):
+        (self.clone.parent/"analysis-requested.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError,"vertical input"):
+            self.restore()
+        self.sap.File.ExportFile.assert_not_called()
+        self.db.SetTableForEditingArray.assert_not_called()
+
+    def test_horizontal_source_hash_mismatch_blocks_before_export_or_edit(self):
+        self.h_model.write_bytes(b"another model")
+        with self.assertRaisesRegex(ValueError,"sealed horizontal source"):
+            self.restore()
+        self.sap.File.ExportFile.assert_not_called()
+        self.db.SetTableForEditingArray.assert_not_called()

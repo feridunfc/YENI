@@ -19,7 +19,7 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "G6_REPLAY_VERIFIED_C104_HORIZONTAL_SOLVED_READBACK_PENDING",
+    "status": "C104_HORIZONTAL_SIGNED_SEALED_VERTICAL_PRE_REQUEST",
     "work_branch": "work/c104-opening-audit",
     "integration_base_branch": "baseline/local_import",
     "inspected_base_commit": "288291325140c470b3501ba92719621eb43491cd",
@@ -36,7 +36,9 @@
     "verification": [
       "EV-G6-REPLAY-WORKER-20261130",
       "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
-      "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
+      "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+      "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "EV-OPENING-C104-VERTICAL-START-MESH-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY"
@@ -17764,6 +17766,107 @@
       "limits": "The D-only fixture checks agreement of combined and separately selected arrays. The observed horizontal design return remains 0/76 at the 07:05 owner-session checkpoint.",
       "related_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+      "observed_at": "2026-12-01T04:35:17.227750+00:00",
+      "result": "VERTICAL_NOT_SUBMITTED_AT_0725_OWNER_EXIT",
+      "tested_base": "eff0735359b703a69161015d3121a13bfa456e2b",
+      "environment": "ETABS 23.2.0 owner session on Windows, 2026-12-01 at 07:25 Istanbul. Recovery tests used the local Python 3.12 environment.",
+      "scope": "OPENING. The owner API identified the private vertical EDB. Its displayed W21 and W22 subdivisions matched the sealed horizontal source. The editable table independently showed W21 at 206 by 28. Validation stopped on W21 before the editable W22 value was logged.",
+      "counts_order": [
+        "vertical",
+        "horizontal"
+      ],
+      "observed_display": {
+        "W21": [
+          206,
+          28
+        ],
+        "W22": [
+          60,
+          16
+        ]
+      },
+      "expected_D": {
+        "W21": [
+          206,
+          14
+        ],
+        "W22": [
+          60,
+          8
+        ]
+      },
+      "target_vertical": {
+        "W21": [
+          412,
+          14
+        ],
+        "W22": [
+          120,
+          8
+        ]
+      },
+      "physical_inputs": {
+        "normalized_D_H_lines": 2512,
+        "original_EDB_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+        "D_and_unsubmitted_vertical_EDB_sha256": "455ae150ea5aada6bdbb66e97799ca8615690f09c00125927337102ffb54b762",
+        "solved_horizontal_EDB_sha256": "0f70ead252390d7797cb4942a3472e7a07044b6a07c7cfb6c008691d5a5c9ac8",
+        "edge_constraints": {
+          "436": false,
+          "437": false,
+          "438": true
+        }
+      },
+      "source_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "recovery": "The pre-request recovery checks the sealed horizontal assignment and source hashes, full exported physical input, native editable and displayed rows and edge constraints. It restores the two horizontal counts in the private vertical model, verifies D in a second export, then prepares the vertical-only refinement. An existing analysis request prevents a second submission.",
+      "offline_tests": 39,
+      "commands": [
+        [
+          ".venv/Scripts/python.exe",
+          "-X",
+          "utf8",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_c104_refinement_capture",
+          "tests.test_transition_design_trace",
+          "tests.test_etabs_source_gateway"
+        ],
+        [
+          ".venv/Scripts/python.exe",
+          "-X",
+          "utf8",
+          "-B",
+          ".receipts\\g6-worker-20261130\\opening-20261201\\verify_vertical_start.py"
+        ]
+      ],
+      "tested_files_sha256": {
+        "tools/run_c104_crossed_meshes.py": "2b503571291cb1330c28eb779c00c99a4443e188fee5654d7aeddb8a62f72072",
+        "tools/read_c104_design_interface.py": "7c281bd2b2bf1bfc4337ce45dec619fe6e0e6a6abeb23b18d0d9e0948d412a0d",
+        "tests/test_c104_refinement_capture.py": "d2331fe08b522111ddf44db59a04752f78887930ab2b84e10821346e04d2b49c",
+        "tests/test_transition_design_trace.py": "61009f65c69f2fdc50bcf893b3c4704bbb7c7e3f5b6241e0bbdb7be658fef596",
+        "tests/test_etabs_source_gateway.py": "4a61a69d510e42be7bba2e3b2272cd63d13e27ad160f2f48ca12f085a6574018",
+        "src/tbdy_next/etabs_source_gateway_windows.py": "89796b3dd9df351aea492ae3b58dfa988417d4e0b126ac5f397d6fec5673c887",
+        "src/tbdy_next/frame_force_capture.py": "7f08adf5ebe4574d7ee61d1fb5f802f746304a06f06c12975d9e274d9aca7c58",
+        ".receipts/g6-worker-20261130/start_c104_refinement.py": "130f8b00db360fe57aa2424cb8435b656da300440ab175b3bbc6b8b462379964",
+        ".receipts/g6-worker-20261130/opening-20261201/verify_vertical_start.py": "66a1e8f2be200f0c6ad6cdda3aeddf7e375f6d39f33bd8c01d97b76b1331199c"
+      },
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/interactive-20261201-072544.log": "6a1874c61c5de0aa822706be90a109233d5199201294708ae7f28a80e76ac427",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-tested-files.json": "f8b9b89c7902e9590e2210a19fb81474846d8e0da7e769fce9842dbf2472cddf",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-tests.log": "8464742e64cb1ee37a5b3cc0eaf3bde0d40199824ec8f0f9f2b3ec5463c1863e",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-archive.log": "85706ed515cb8f956b4d16587a046cce8eddec71e5b3baed9971ecdb195c847d",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_horizontal/finished.json": "ca774d1db07ff96a243e6351bb458f3056f5c479a9c58ed6efa1014f39199624",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-tested-files-final.json": "3a37ac7d04bdf532b451af4f7b7165f7b4e6173d0e6c01e19725008d70ab3b6d",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-tests-final.log": "1f68c5be5febabcada9ababd044064cb15afc4d8429956c1ad2e7fe105e78ed1",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-start-archive-final.log": "85706ed515cb8f956b4d16587a046cce8eddec71e5b3baed9971ecdb195c847d"
+      },
+      "limits": "No vertical case, frame or shell readback was produced by the 07:25 owner attempt. Horizontal evidence contains 24/24 signed case/face steps and 0/76 assigned design case/face steps. The restored-input test exercised a synthetic ETABS table interface; native recovery still requires an owner-session execution.",
+      "next": "Continue C104-baslat.cmd in the owner session. Verify the vertical request, solved statuses, frame/shell seals and equal physical faces. Read any recoverable horizontal design rows from its solved generation.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17788,7 +17891,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T04:23:45.837190+00:00",
+  "updated_at_utc": "2026-12-01T04:35:17.227750+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

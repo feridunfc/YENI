@@ -6,10 +6,12 @@ from collections import Counter
 from datetime import datetime, timezone
 import json
 from math import isclose
+import os
 from pathlib import Path
 import re
+import stat
 from shutil import copyfile
-from socket import AF_INET, SOCK_STREAM, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, socket
+from socket import AF_INET, SOCK_STREAM, SOL_SOCKET, socket
 
 from prepare_c29_story_balance import checksum as digest, require
 from tbdy_next.column_engine.source_bank import native_frame_force_rows
@@ -20,6 +22,7 @@ from tbdy_next.frame_force_capture import _catalog_names, capture_frame_forces, 
 from tbdy_next.live_etabs import _with_etabs
 
 MESH="Area Assignments - Wall Auto Mesh Options"
+DECK_ENCODING = "mbcs" if os.name == "nt" else "latin-1"
 
 def native(raw,method):
     require(return_code(raw,method)==0,method+" failed")
@@ -34,14 +37,22 @@ def save(path, value):
     with path.open("x",encoding="utf8") as out:
         json.dump(value,out,ensure_ascii=False,allow_nan=False)
 
+def direct_model_path(model):
+    for p in (model,*model.parents):
+        if p.is_symlink():
+            return False
+        if os.name == "nt" and getattr(p.lstat(),"st_reparse_tag",None) == stat.IO_REPARSE_TAG_MOUNT_POINT:
+            return False
+    return True
+
 def guard_model(sap,model,original):
     active=Path(model_file(sap))
     require(model.is_file() and not model.samefile(original) and model.stat().st_nlink==1
-            and not any(p.is_symlink() or p.is_junction() for p in (model,*model.parents))
+            and direct_model_path(model)
             and active in (model,model.with_suffix(".$et")),"Open the exact private C104 model")
 
 def text_shape(path):
-    lines=[line.strip() for line in path.read_text(encoding="mbcs").splitlines()[1:] if line.strip()]
+    lines=[line.strip() for line in path.read_text(encoding=DECK_ENCODING).splitlines()[1:] if line.strip()]
     normalized=[]
     for i,line in enumerate(lines):
         if " File saved as " in line:
@@ -226,7 +237,7 @@ def study(sap, root, model, archive_root, reference_export, original, reproduce_
     def guard(active):
         path=Path(model_file(active))
         require(path in (clone,clone.with_suffix(".$et")) and clone.is_file() and clone.stat().st_nlink==1
-                and not any(p.is_symlink() or p.is_junction() for p in (clone,*clone.parents))
+                and direct_model_path(clone)
                 and not clone.samefile(model) and not clone.samefile(original), "Not the dedicated coarse experiment")
     # The new directory was created exclusively. Never overwrite a saved study.
     require(not clone.exists(), "Private destination already exists")
@@ -287,6 +298,7 @@ def study(sap, root, model, archive_root, reference_export, original, reproduce_
 
 
 def main():
+    from socket import SO_EXCLUSIVEADDRUSE
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--pid",type=int,required=True)
     for arg in ("model","original","original-export","mesh-run","out"):

@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · C104 vertical input
+
+The 07:25 owner-session run identified the private vertical file. Its displayed W21/W22 meshes were 206 × 28 and 60 × 16. The editable W21 row confirmed 206 × 28. The archived D inputs are 206 × 14 and 60 × 8. Validation stopped before a vertical analysis request. The vertical EDB on disk still matched D byte for byte. All 2,512 normalized physical input lines agreed between the archived D and the sealed horizontal export.
+
+The launcher now checks the full live input and restores those two horizontal counts when it encounters this verified state. The vertical target is W21 at 412 × 14 and W22 at 120 × 8. All 39 offline tests passed. The owner-session vertical force record and the paired D-relative percentages remain pending. The horizontal seal contains 24 signed case/face steps and zero of 76 assigned steps. W22/1106 and W23/920 both retain their anchorage holds. [Verification ledger, EV-OPENING-C104-VERTICAL-START-MESH-20261201](VERIFICATION_LEDGER.json)
+
 ## 1 December 2026 · C104 horizontal force readback
 
 The owner session sealed 2,136 frame rows for six signed static cases and 162,048 shell corner/case rows across W21, W22 and W23. All 206 C104 segments have a matching wall edge. The frame arrays contain 24/24 signed case/face steps, with the ETABS output selection restored. The 11 selected design combinations returned 0/76 required case/face steps. The D-relative assigned comparison remains pending.

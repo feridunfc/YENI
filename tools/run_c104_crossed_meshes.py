@@ -6,11 +6,12 @@ from datetime import datetime,timezone
 import json
 import os
 from pathlib import Path
+import re
 from shutil import copyfile
-from socket import AF_INET,SOCK_STREAM,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,socket
+from socket import AF_INET,SOCK_STREAM,SOL_SOCKET,socket
 from tempfile import NamedTemporaryFile
 
-from read_c104_design_interface import (MESH, POINTS, REFERENCE, digest, editing_rows, guard_model, interface_geometry,
+from read_c104_design_interface import (DECK_ENCODING, MESH, POINTS, REFERENCE, digest, direct_model_path, editing_rows, guard_model, interface_geometry,
                                         native, point_matrices, require, save, states, text_shape)
 from tbdy_next.column_engine.source_bank import native_frame_force_rows
 from tbdy_next.etabs_source_gateway_windows import (model_file, read_table, selected_cases, selected_combinations,
@@ -36,9 +37,14 @@ def save_readback(path,value):
             staged.unlink()
             raise
     try:
-        os.link(staged,path)
+        if os.name == "nt":
+            staged.rename(path)  # Windows rename refuses to overwrite an existing capture.
+        else:
+            os.link(staged,path)
+    except FileExistsError:
+        require(staged.read_bytes() == path.read_bytes(), "Concurrent numerical result changed: "+path.name)
     finally:
-        staged.unlink()
+        staged.unlink(missing_ok=True)
 
 
 def selected_shell_data(sap, walls=WALLS):
@@ -104,7 +110,7 @@ def pristine_refinement(clone, template_sha):
     """Recognize a private D copy left before its first analysis request."""
     if not clone.is_file() or clone.stat().st_nlink != 1:
         return False
-    if any(p.is_symlink() or p.is_junction() for p in (clone, *clone.parents)):
+    if not direct_model_path(clone):
         return False
     allowed = {clone.name, clone.name + ".tlog", clone.with_suffix(".ico").name}
     return (all(p.is_file() and not p.is_symlink() and p.name in allowed for p in clone.parent.iterdir())
@@ -120,6 +126,109 @@ def verify_editable_start(sap, rows, expected):
                 f"Initial editable mesh for {uid}: {row!r}, expected {reference!r}")
         identity = native(sap.AreaObj.GetLabelFromName(uid, "", ""), "Identify starting wall " + uid)
         require(identity == [reference["Label"], reference["Story"]], "Initial wall identity differs for " + uid)
+
+
+def mesh_field_changes(before, after):
+    prior = {r["UniqueName"]:r for r in before}
+    require(len(prior) == len(before) and prior.keys() == after.keys(), "Wall mesh identities changed")
+    changes = []
+    for uid, row in prior.items():
+        require(row.keys() == after[uid].keys(), "Wall mesh fields changed for " + uid)
+        changes.extend((uid, field) for field in row if row[field] != after[uid][field])
+    return sorted(changes)
+
+
+def apply_mesh_rows(db, version, fields, rows, edited, guard):
+    require({"UniqueName","Nv","Nh"} <= set(fields), "Missing mesh division fields")
+    mesh_field_changes(rows, edited)
+    flat = [str(row[k]) if row.get(k) not in (None,"None","") else "" for row in edited.values() for k in fields]
+    guard()
+    native(db.SetTableForEditingArray(MESH,version,fields,len(rows),flat), "Edit mesh divisions")
+    errors = native(db.ApplyEditedTables(True,0,0,0,0,""), "Apply mesh divisions")
+    require(errors[:2] == [0,0], "Native import failed")
+
+
+def verify_deck_divisions(deck, expected):
+    lines = deck.read_text(encoding=DECK_ENCODING).splitlines()
+    for row in expected.values():
+        identity = r'^\s*AREAASSIGN\s+"' + re.escape(row["Label"]) + r'"\s+"' + re.escape(row["Story"]) + r'"(?:\s|$)'
+        assignments = [s for s in lines if re.match(identity,s) and "MESHVERT" in s]
+        require(len(assignments) == 1, "Missing or repeated deck mesh for " + row["UniqueName"])
+        counts = re.findall(r'\bMESHVERT\s+(\d+)\s+MESHHORIZ\s+(\d+)\b', assignments[0])
+        require(counts == [(row["Nv"],row["Nh"])], "Exported mesh differs for " + row["UniqueName"])
+
+
+def restore_vertical_d_start(sap, clone, d_sha, d_deck, expected, display, policies, guard):
+    """Restore only the two sealed H counts in an unsubmitted, byte-verified vertical D copy."""
+    horizontal = cross_inputs(expected.values(),2,4)
+    observed = {r["UniqueName"]:r for r in display["rows"] if r["UniqueName"] in expected}
+    if display["status"] != "CAPTURED" or observed != horizontal:
+        return display, None
+    require(clone.parent.name == "D_vertical" and clone.name == "C104_D_vertical.EDB"
+            and pristine_refinement(clone,d_sha) and not sap.GetModelIsLocked(),
+            "Unverified or locked vertical input for D restoration")
+    guard()
+    h_folder = clone.parent.parent/"D_horizontal"
+    seal_file = h_folder/"finished.json"
+    seal = load(seal_file)
+    h_model = h_folder/"C104_D_horizontal.EDB"
+    h_deck = h_model.with_suffix(".$et")
+    h_mesh = h_folder/"mesh_assignments.json"
+    h_policy = h_folder/"wall-policies.json"
+    require(seal["inputs_match_reference"] is True and (seal["vertical"],seal["horizontal"]) == (2,4)
+            and not clone.samefile(h_model) and digest(h_model) == seal["model_sha_before_final_save"]
+            and digest(h_deck) == seal["input_export_sha256"] and digest(h_mesh) == seal["mesh_assignment_sha256"]
+            and load(h_mesh) == observed and digest(h_policy) == seal["wall_policy_sha256"] and load(h_policy) == policies,
+            "Resident mesh does not match the sealed horizontal source")
+    reference = text_shape(d_deck)
+    require(text_shape(h_deck) == reference, "Horizontal physical inputs differ from D")
+    verify_deck_divisions(d_deck,expected)
+    verify_deck_divisions(h_deck,horizontal)
+    actual_policies = {u:native(sap.AreaObj.GetEdgeConstraint(u,False),"Read edge policy "+u) for u in (*WALLS,"438")}
+    require(actual_policies == policies, "Resident edge constraints differ from D")
+    proof = clone.parent.parent/("vertical-input-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
+    proof.mkdir()
+    def export_deck(name, divisions):
+        guard()
+        path = proof/(name+".e2k")
+        native(sap.File.ExportFile(str(path),1),"Export private text input "+name)
+        guard()
+        require(path.is_file() and text_shape(path)==reference,"Live physical deck differs from D at "+name)
+        verify_deck_divisions(path,divisions)
+        return digest(path)
+    before_sha = export_deck("before",horizontal)
+    db = sap.DatabaseTables
+    target = cross_inputs(display["rows"],2,2)
+    required_changes = [("436","Nh"),("437","Nh")]
+    require(mesh_field_changes(display["rows"],target)==required_changes,"Unexpected D restoration fields")
+    try:
+        ver,cols,rows = editing_rows(db)
+        verify_editable_start(sap,rows,horizontal)
+        edited = cross_inputs(rows,2,2)
+        require(mesh_field_changes(rows,edited)==required_changes,"D restoration changed another editable field")
+        apply_mesh_rows(db,ver,cols,rows,edited,guard)
+    finally:
+        db.CancelTableEditing()
+    after = read_table(db,MESH)
+    require(after["status"]=="CAPTURED" and not mesh_field_changes(after["rows"],target),
+            "Restored full display table differs from D")
+    try:
+        _,after_cols,after_rows = editing_rows(db)
+        require(after_cols==cols and not mesh_field_changes(after_rows,edited),"Restored full editable table differs from D")
+        verify_editable_start(sap,after_rows,expected)
+    finally:
+        db.CancelTableEditing()
+    after_sha = export_deck("restored-D",expected)
+    require({u:native(sap.AreaObj.GetEdgeConstraint(u,False),"Check restored edge "+u) for u in (*WALLS,"438")} == policies,
+            "Restored edge constraints differ from D")
+    require(digest(h_model)==seal["model_sha_before_final_save"], "Protected horizontal EDB changed")
+    marker = proof/"restored.json"
+    save_readback(marker,{"vertical_disk_D_sha256":d_sha,"horizontal_seal_sha256":digest(seal_file),
+                          "before_e2k_sha256":before_sha,"restored_D_e2k_sha256":after_sha,
+                          "display_rows":len(after["rows"]),"editable_rows":len(after_rows),
+                          "changed_fields":required_changes,"before":observed,"restored":expected,"edge_policies":policies})
+    print("Verified D input restored in the private vertical copy",marker,flush=True)
+    return after, {"file":marker.relative_to(clone.parent.parent).as_posix(),"sha256":digest(marker)}
 
 
 def set_clone_units(sap):
@@ -320,7 +429,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
             def guard():
                 require(Path(model_file(sap)) in (clone,clone.with_suffix(".$et")) and not clone.samefile(model)
                         and not clone.samefile(original) and clone.stat().st_nlink==1
-                        and not any(p.is_junction() or p.is_symlink() for p in (clone,*clone.parents)),
+                        and direct_model_path(clone),
                         "Operation outside the new private clone")
             if Path(model_file(sap)) not in (clone,clone.with_suffix(".$et")):
                 native(sap.File.OpenFile(str(clone)),"Open "+name)
@@ -340,6 +449,10 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 if sap.GetModelIsLocked():native(sap.SetModelIsLocked(False),"Unlock only "+name)
                 db=sap.DatabaseTables
                 before=read_table(db,MESH)
+                restoration=None
+                if refine_from_d and name=="D_vertical":
+                    before,restoration=restore_vertical_d_start(sap,clone,base["fine_edb_sha256"],
+                        template.with_suffix(".$et"),expected,before,load(pair/"fine/wall-policies.json"),guard)
                 observed={r["UniqueName"]:r for r in before["rows"] if r["UniqueName"] in expected}
                 display_matches=before["status"]=="CAPTURED" and observed==expected
                 if not display_matches:
@@ -351,11 +464,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                     if not display_matches:
                         verify_editable_start(sap,rows,expected)
                     edited=cross_inputs(rows,vscale,hscale)
-                    flat=[str(r[k]) if r.get(k) not in (None,"None","") else "" for r in edited.values() for k in cols]
-                    guard()
-                    native(db.SetTableForEditingArray(MESH,ver,cols,len(rows),flat),"Edit mesh divisions")
-                    errors=native(db.ApplyEditedTables(True,0,0,0,0,""),"Apply mesh divisions")
-                    require(errors[:2]==[0,0],"Native import failed")
+                    apply_mesh_rows(db,ver,cols,rows,edited,guard)
                 finally:
                     db.CancelTableEditing()
                 actual=read_table(db,MESH)
@@ -378,9 +487,12 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 guard()
                 require(text_shape(clone.with_suffix(".$et"))==text_shape(reference_export) and sap.GetPresentUnits()==6,
                         "Physical inputs or units differ")
+                if refine_from_d:
+                    verify_deck_divisions(clone.with_suffix(".$et"),target)
                 print("Solving",name, "vertical subdivision multiplier",vscale,"horizontal",hscale,flush=True)
                 if refine_from_d:
-                    save(directory/"analysis-requested.json",{"level":name,"model_sha256":digest(clone),"cases":physical})
+                    save(directory/"analysis-requested.json",{"level":name,"model_sha256":digest(clone),"cases":physical,
+                         **({"restored_D_input":restoration} if restoration else {})})
                 native(sap.Analyze.RunAnalysis(),"RunAnalysis "+name)
             guard()
             status=states(sap.Analyze.GetCaseStatus(0,[],[]),"Solved status")
@@ -468,6 +580,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
 
 
 def main():
+    from socket import SO_EXCLUSIVEADDRUSE
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--pid",type=int,required=True)
     p.add_argument("--refine-from-d", action="store_true", help="Run separate horizontal and vertical refinements from D")
