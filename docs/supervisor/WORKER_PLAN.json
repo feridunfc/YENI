@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-PAIRED-FORCES-20261201",
+  "evidence_id": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -120,9 +120,9 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201",
+      "worker_evidence": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Obtain the missing horizontal native design rows for a full assigned comparison. Resolve the W22/1106 and W23/920 anchorage details and lower-opening enclosure basis. The measured mesh-tolerance exceedances remain open.",
+      "next_action": "Continue the read-only H inspection in the private owner session if the exact solved generation is available. Retain measured mesh exceedances. Track OPENING-W22-1106 and OPENING-W23-920 separately and resolve the lower-opening enclosure and overturning basis.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
       "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
@@ -167,7 +167,90 @@
           "required_mm": 634.968,
           "balanced_interior": "21/35"
         }
-      }
+      },
+      "paired_force_evidence": "EV-OPENING-C104-PAIRED-FORCES-20261201",
+      "combination_readback": {
+        "handoff_on_github": "226a33311b8d27b0072e2de0f13418ef7a230713",
+        "result": "HORIZONTAL_NATIVE_COMBINATIONS_ABSENT_BEFORE_FACE_FILTER",
+        "model_book_definitions": 36,
+        "selected_project_combinations": 11,
+        "native_combination_rows_C104": {
+          "D": 6764,
+          "horizontal": 0,
+          "vertical": 13528
+        },
+        "matched_design_face_steps": {
+          "D": "76/76",
+          "horizontal": "0/76",
+          "vertical": "76/76"
+        },
+        "read_only": "The owner previously reopened H unlocked. A fresh terminal attachment found no active instance or listening owner service.",
+        "cause": "Matching definitions, verified output flags and four resolved faces. The historical ETABS-internal cause remains unverified."
+      },
+      "design_jobs": [
+        {
+          "id": "OPENING-W22-1106",
+          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "evidence": "EV-OPENING-W22-1106-DESIGN-20261201",
+          "member": "437",
+          "end": "J",
+          "joint": "1106",
+          "bar_mm": 14,
+          "required_development_mm": 740.796,
+          "specified_embedment_mm": 0.0,
+          "original_panel_z_m": [
+            -1.5,
+            0.0
+          ],
+          "checked_interior_node_cases": 7,
+          "balanced_interior_node_cases": 0,
+          "failed_interiors": [
+            {
+              "elevation_m": -0.75,
+              "failed_cases": 7
+            }
+          ],
+          "next": "Identify and dimension a receiving detail into W23 over the 1.50 m overlap. Reconcile the W22 soffit and the two-sided signed actions at -0.750 m.",
+          "acceptance": [
+            "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
+            "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
+            "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
+          ]
+        },
+        {
+          "id": "OPENING-W23-920",
+          "status": "HOLD_DETAIL_AND_LOCAL_TRANSFER",
+          "evidence": "EV-OPENING-W23-920-DESIGN-20261201",
+          "member": "438",
+          "end": "I",
+          "joint": "920",
+          "bar_mm": 12,
+          "required_development_mm": 634.968,
+          "specified_embedment_mm": 0.0,
+          "original_panel_z_m": [
+            -5.15,
+            0.0
+          ],
+          "checked_interior_node_cases": 35,
+          "balanced_interior_node_cases": 21,
+          "failed_interiors": [
+            {
+              "elevation_m": -1.71667,
+              "failed_cases": 7
+            },
+            {
+              "elevation_m": -0.85833,
+              "failed_cases": 7
+            }
+          ],
+          "next": "Detail the lower termination over the 3.65 m without W22 and the upper overlap separately. Reconcile the failing W23 nodes at -1.7167 and -0.8583 m.",
+          "acceptance": [
+            "Dimension the proposed bar path and receiving reinforcement for the applicable elevations.",
+            "Verify the clear development, cover, spacing and construction geometry on the approved design basis.",
+            "Verify all seven signed cases at every interior node on this end using both sides of the same physical interface."
+          ]
+        }
+      ]
     },
     {
       "id": "COUPLED",

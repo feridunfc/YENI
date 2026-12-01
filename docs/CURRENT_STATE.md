@@ -1,5 +1,13 @@
 # Original building calculation and local handoff
 
+## 1 December 2026 · C104 combination diagnosis
+
+The paired-solve handoff was published and verified on GitHub at `226a33311b8d27b0072e2de0f13418ef7a230713` before this diagnosis. D and horizontal selected the same six force cases and the same 11 project design combinations. For member 211 they returned 6,764 and zero native combination rows respectively. Vertical returned 13,528. All 36 combination definitions, references and factors agree. At the four physical faces all three models retain 24/24 signed controls. Assigned coverage is 76/76 for D and vertical and 0/76 for horizontal. The omission precedes face filtering. The horizontal record contains three completed internal cases and the vertical record contains 11. The precise cause inside ETABS remains open.
+
+The last owner-session supplemental attempt found horizontal unlocked. A fresh terminal attempt found no accessible ETABS instance or owner service. A qualified retry requires the private horizontal generation and a matching signed control capture. Both authorized analyses are complete. The signed P/V2/V3 tolerance counts remain 7/15/1 of 24 horizontally and 20/0/4 of 24 vertically. The vertical design counts are 69/4/15 of 76.
+
+The original W22/1106 J-end Ø14 detail has 0 of 740.80 mm specified. Its one interior node fails all seven signed cases. The W23/920 I-end Ø12 detail has 0 of 634.97 mm specified. Three of five interior nodes pass all seven, and the other two fail all seven. The queue contains a separate design job and acceptance criteria for each end. OPENING remains active. Baseline is `cae4455` and release is NOT_READY. [Combination evidence and anchorage jobs](supervisor/audit_20261130/C104_COMBINATION_READBACK.md)
+
 ## 1 December 2026 · C104 paired force results
 
 Both private analyses finished and their case, frame and shell records were sealed. Each solved 15 physical cases. The horizontal mesh has 206 connected C104 segments and 2,136 frame rows. The vertical mesh has 412 and 23,496. Each has 162,048 W21/W22/W23 shell corner/case rows. Both captured 24 signed case/face steps. The vertical mesh also returned all 76 assigned design steps. The horizontal mesh returned zero, and ETABS reopened that generation unlocked.
