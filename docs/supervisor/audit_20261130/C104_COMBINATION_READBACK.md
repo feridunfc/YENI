@@ -30,7 +30,14 @@ The original source freezes the 11 requested names in the upper `YENI_DESIGN_GRO
 
 Each face retains its six signed controls in all three generations. D and vertical return all 19 required design steps per face. The horizontal solver log ends after the initial RSX/RSY stage. The vertical log records a second stage with eight static, eccentricity and torsion helper cases and a repeat of RSX/RSY. Horizontal storage exhaustion and the subsequent unlocked reopen are documented. The records establish the point at which data are missing and differences in the retained generations. They do not identify which internal ETABS event caused the original omission.
 
-The original owner-session supplemental read observed the reopened horizontal model unlocked. The horizontal EDB and EBK have the same SHA-256. A filename search under the local Codex workspaces found no horizontal `.Y*` result files. The present vertical directory retains 11 such files. The current terminal attempted the existing ETABS connection and the local owner server. It found no visible API instance or listening server. The read-only owner command checks the private file hash, lock, case status, native combination definitions, output selections and signed witnesses before crediting any recovery. A new successful owner read can be appended as separate evidence. No additional analysis was submitted for this audit.
+The horizontal EDB and EBK match by SHA-256. A filename search under the local Codex workspaces found no horizontal `.Y*` result files. The vertical directory retains 11 such files. The owner repeated the read twice on the horizontal EDB on 1 December. Both reads used kN/m/C and the file digest from the completed solve.
+
+| Istanbul time | Model lock | Physical / internal cases | Combination-only probe on object 211 |
+| --- | --- | --- | --- |
+| 19:30 | Unlocked | 15 / 3 at status 1 | The reader stopped before calling `Results.FrameForce`. |
+| 19:32 | Locked | 15 / 3 at status 1 | All 11 output flags were verified. Frame-force array validation failed and the capture retained no rowset. |
+
+All 18 case names match the earlier sealed status-4 roster. ETABS uses 1 for Not Run and 4 for Finished. Both reads verified the type and all 88 signed case factors of the 11 combinations against the original native definitions. Each read preserved its initial lock, case statuses and output/display selections. The locked attempt returned `FORCE_ARRAY_LENGTH_MISMATCH` in the acquisition record. That error can describe a nonzero return code, an unusable count or inconsistent arrays. The capture stores the error without the rejected raw response, so its exact row count and native return code are unknown. The earlier valid 2,136-row horizontal capture still establishes zero design rows before filtering. The owner check is complete. A same-generation comparison requires recoverable horizontal results that reproduce the sealed signed controls. [CSI case status definitions](https://docs.csiamerica.com/help-files/etabs-api-2016/html/a24b2f43-be87-e0ff-587b-068339d9a350.htm)
 
 ## Measured mesh tolerance
 

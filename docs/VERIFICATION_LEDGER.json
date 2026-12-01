@@ -45,7 +45,8 @@
       "EV-OPENING-C104-PAIRED-FORCES-20261201",
       "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
       "EV-OPENING-W22-1106-DESIGN-20261201",
-      "EV-OPENING-W23-920-DESIGN-20261201"
+      "EV-OPENING-W23-920-DESIGN-20261201",
+      "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
@@ -18620,6 +18621,99 @@
       ],
       "report": "docs/supervisor/audit_20261130/C104_COMBINATION_READBACK.md",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+      "observed_at": "2026-12-01T16:32:51.553800+00:00",
+      "tested_base": "8ddbc2ec6858198d98170042b92ba54b6d6119fa",
+      "result": "NO_RETAINED_CASE_RESULTS_IN_OPEN_HORIZONTAL_COPY",
+      "environment": "Windows ETABS 23.2.0 owner session, using the existing PID-based attachment. Local source verification and tests used Python 3.12.10.",
+      "scope": "Two read-only probes of the sealed D_horizontal EDB, object 211. Independent comparison of the live combination types, case references and exact factors against the original source. Root cause of the historical omission remains open.",
+      "model_sha256": "0f70ead252390d7797cb4942a3472e7a07044b6a07c7cfb6c008691d5a5c9ac8",
+      "native_seal_sha256": "ca774d1db07ff96a243e6351bb458f3056f5c479a9c58ed6efa1014f39199624",
+      "original_combination_source_sha256": "703e202fc8b08f60043c571d9970945b6307e5cee99e8a45e6377c8446da56fc",
+      "historical_solution": {
+        "physical_finished": 15,
+        "internal_finished": 3,
+        "case_status": 4,
+        "sealed_signed_rows": 2136,
+        "assigned_rows": 0,
+        "assigned_face_steps": "0/76"
+      },
+      "current_owner_reads": [
+        {
+          "istanbul": "19:30",
+          "locked": false,
+          "physical_cases_status_1": 15,
+          "internal_cases_status_1": 3,
+          "units_code": 6,
+          "result": "Reader stopped before Results.FrameForce because the model was unlocked."
+        },
+        {
+          "istanbul": "19:32",
+          "locked": true,
+          "physical_cases_status_1": 15,
+          "internal_cases_status_1": 3,
+          "units_code": 6,
+          "selected_combinations": 11,
+          "selected_individual_force_cases": 0,
+          "result": "Native force-array validation failed for object 211.",
+          "error": "FORCE_ARRAY_LENGTH_MISMATCH",
+          "accepted_rowsets": 0,
+          "raw_row_count": null,
+          "native_return_code": null
+        }
+      ],
+      "both_reads": {
+        "live_definitions_matching_original": 11,
+        "matching_direct_signed_case_terms": 88,
+        "catalog_size": 36,
+        "case_names_match_archived_18": true,
+        "before_and_after_selections_match": true,
+        "before_and_after_case_statuses_match": true,
+        "available_matching_tables": [
+          "Load Combination Definitions"
+        ],
+        "column_force_table_in_available_inventory": false,
+        "new_analysis_requests": 0,
+        "additional_design_steps_recovered": 0
+      },
+      "status_code_reference": "https://docs.csiamerica.com/help-files/etabs-api-2016/html/a24b2f43-be87-e0ff-587b-068339d9a350.htm",
+      "commands": [
+        "Run tools/read_c104_combination_results.py against the current private owner PID and the sealed horizontal and reference folders, as recorded in the two owner logs.",
+        ".venv/Scripts/python.exe -X utf8 -B .receipts/g6-worker-20261130/opening-20261201/verify-owner-reads-1930-1932.py",
+        ".venv/Scripts/python.exe -X utf8 -B -m unittest tests.test_c104_combination_readback tests.test_c104_refinement_capture tests.test_transition_design_trace tests.test_etabs_source_gateway"
+      ],
+      "verification": "Independent verifier passed. All 46 targeted software tests passed. The full offline suite was not repeated for this evidence-only update.",
+      "tested_files_sha256": {
+        "tools/read_c104_combination_results.py": "9aa7624086f408d053f8079cdf31564acd7edd28c0550f8ef1617616941750df",
+        "tools/audit_c104_combination_readback.py": "5c134b1486770f0b03f0ad4576b64eae31a91c6a0249b9e16e6fc304f73a9ade",
+        "src/tbdy_next/frame_force_capture.py": "7f08adf5ebe4574d7ee61d1fb5f802f746304a06f06c12975d9e274d9aca7c58",
+        "src/tbdy_next/column_engine/source_bank.py": "73883c3f53478e4c64d0fa0653f75e07b052cf9fd764985fd9a14dfa06710185",
+        "tests/test_c104_combination_readback.py": "bc15cd074905b77c9b872210ae8b0f5cbfc15b1bba9de903b8433f99008fe0fb",
+        "tests/test_c104_refinement_capture.py": "b67296384614ca3f03c79b50bbb7fc967c4e3a6e02ee231420407cc54a6c9069",
+        "tests/test_transition_design_trace.py": "61009f65c69f2fdc50bcf893b3c4704bbb7c7e3f5b6241e0bbdb7be658fef596",
+        "tests/test_etabs_source_gateway.py": "4a61a69d510e42be7bba2e3b2272cd63d13e27ad160f2f48ca12f085a6574018"
+      },
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/opening-20261201/combination-read-20261201T163009205258Z/receipt.json": "79e0d11b803986d5c015b7375d5f131b326545b98a2fdd9bc5f287d457aa39bb",
+        ".receipts/g6-worker-20261130/opening-20261201/combination-read-20261201T163251553800Z/receipt.json": "607f208395d6e5affcf39b098e25d83b5164e8f69be270018816dc5739f402f0",
+        ".receipts/g6-worker-20261130/opening-20261201/owner-combo-read-20261201-193008236017.log": "062ae47608f2661bbb141c68b972339bf09212571768314859e5e490cdb7d568",
+        ".receipts/g6-worker-20261130/opening-20261201/owner-combo-read-20261201-193250887635.log": "519c70f00adf326c715928b8497e8421bab53e689d29bd8fff7d888a3dad9820",
+        ".receipts/g6-worker-20261130/opening-20261201/combination-read-20261201T163251553800Z/combinations_only.json": "776cea62d4ea02031da8bca68975a9f16835fac3ab29e33effaa97f605227c3f",
+        ".receipts/g6-worker-20261130/opening-20261201/verified-owner-reads-1930-1932.json": "bb2af520c385c71b14decc75bee0a74254b213b2780bc64ef2a565ddc2573530",
+        ".receipts/g6-worker-20261130/opening-20261201/verify-owner-reads-1930-1932.py": "0b99a1eee1001fe5a3e8474f9911e8f2f38a508ce348f518731c8d54fcd29ed8",
+        ".receipts/g6-worker-20261130/opening-20261201/owner-reads-1930-1932-tests.log": "2b1b7fc3737d3fc0e0f8cff8707e84f8558ae513be451244c5315c8914276c63",
+        ".receipts/g6-worker-20261130/opening-20261201/combination-and-anchor-verification.json": "570357f542e35cf9b21200fb0b4cce1c219b88e1373b1df484642f98de366ee9"
+      },
+      "limits": "The native response rejected in the locked probe was not preserved. Its exact count and return code are unavailable. The production capture from the completed solution still proves zero assigned rows before filtering. Neither later probe establishes why the original historical omission occurred.",
+      "next": "For the missing 76 horizontal design steps, use a separately preserved same-generation result set if available and verify the signed controls. A newly solved private copy would require a separate analysis decision and generation identity. Continue OPENING-W22-1106 and OPENING-W23-920 independently, with the lower-opening enclosure and overturning basis outstanding.",
+      "engineering_release": "NOT_READY",
+      "related_evidence": [
+        "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+        "EV-OPENING-C104-PAIRED-FORCES-20261201"
+      ],
+      "report": "docs/supervisor/audit_20261130/C104_COMBINATION_READBACK.md"
     }
   ],
   "new_record_template": {
@@ -18644,7 +18738,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T16:20:25.491589+00:00",
+  "updated_at_utc": "2026-12-01T16:36:27.950301+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

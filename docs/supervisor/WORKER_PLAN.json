@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+  "evidence_id": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -120,9 +120,9 @@
       "acceptance": [
         "Track 61/456 baseline by component. Report convergence, both-side equilibrium, clearance and development by panel. Preserve W24–W26. Reconcile lower-opening enclosure and overturning basis."
       ],
-      "worker_evidence": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+      "worker_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Continue the read-only H inspection in the private owner session if the exact solved generation is available. Retain measured mesh exceedances. Track OPENING-W22-1106 and OPENING-W23-920 separately and resolve the lower-opening enclosure and overturning basis.",
+      "next_action": "For the missing 76 horizontal design steps, use a separately preserved same-generation result set if available and verify the signed controls. A newly solved private copy would require a separate analysis decision and generation identity. Continue OPENING-W22-1106 and OPENING-W23-920 independently, with the lower-opening enclosure and overturning basis outstanding.",
       "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
       "horizontal_force_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "vertical_mesh_evidence": "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
@@ -184,8 +184,20 @@
           "horizontal": "0/76",
           "vertical": "76/76"
         },
-        "read_only": "The owner previously reopened H unlocked. A fresh terminal attachment found no active instance or listening owner service.",
-        "cause": "Matching definitions, verified output flags and four resolved faces. The historical ETABS-internal cause remains unverified."
+        "read_only": "Completed in the owner session at 19:30 (unlocked) and 19:32 (locked), both in kN/m/C. All 15 physical and three internal cases were status 1 on each read. All 11 definitions and 88 signed case factors were verified.",
+        "cause": "Matching definitions, verified output flags and four resolved faces. The historical ETABS-internal cause remains unverified.",
+        "diagnosis_evidence": "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+        "owner_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+        "owner_locked_attempt": {
+          "selected_force_cases": 0,
+          "selected_combinations": 11,
+          "accepted_C104_rowsets": 0,
+          "error": "FORCE_ARRAY_LENGTH_MISMATCH",
+          "raw_return_code": null,
+          "raw_row_count": null,
+          "selections_restored": true
+        },
+        "recovery_status": "NO_RETAINED_CASE_RESULTS_IN_OPEN_HORIZONTAL_COPY"
       },
       "design_jobs": [
         {
