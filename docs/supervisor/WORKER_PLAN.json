@@ -122,7 +122,8 @@
       ],
       "worker_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "storage_evidence": "EV-OPENING-C104-STORAGE-RECOVERY-20261201",
-      "next_action": "Continue the untouched vertical copy in the ETABS owner session. Attempt a read-only recovery of the assigned horizontal rows and verify its signed witnesses."
+      "next_action": "If the solved horizontal copy is active, recover the missing native design rows before switching. Resume the pristine vertical D copy in the ETABS owner session, then compare matching case steps and physical faces.",
+      "recovery_evidence": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201"
     },
     {
       "id": "COUPLED",

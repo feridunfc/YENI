@@ -17732,6 +17732,38 @@
       "limits": "Engineering acceptance remains pending. The six signed static cases supply 24 measured face steps. The three gravity and eight ductile combinations have zero of 76 required face steps in the captured horizontal frame arrays. Two complete numerical records are required for the paired design comparison.",
       "next": "Continue the untouched vertical copy in the ETABS owner session. Attempt a read-only recovery of the assigned horizontal rows and verify its signed witnesses.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-SEPARATE-NATIVE-READ-20261201",
+      "observed_at": "2026-12-01T04:23:45.837190+00:00",
+      "tested_base": "f396456f1d37bff116e76660bd85689ea6b758c1",
+      "scope": "Recovery controls for a solved C104 copy that returns signed cases while all 11 design combinations are selected. If it is still active, its assigned rows are requested before switching models. Separate native selections are bound to the original signed witnesses, EDB and physical faces.",
+      "result": "OFFLINE_RECOVERY_CONTROLS_VERIFIED",
+      "tested_files_sha256": {
+        "tools/run_c104_crossed_meshes.py": "ea478a556e7b2ada40c1b67be5e124757dc8175f21c8e1179aaae61e5ceb53de",
+        "tools/prepare_c104_design_trace.py": "2a11288d2b2f1a8bb3a397fd95fe546252806ab2fe7de3e97bad19d1af63e90a",
+        "tools/verify_c104_refinement.py": "1ce0a4c7039e121a5a442cbac764abd618e0fdc6b16687b1c7d3107560c9d0d3",
+        "tests/test_c104_refinement_capture.py": "e4db56425443659d201ca6ddafd10fff01ece58f8b357dcb66549f962449c872",
+        ".receipts/g6-worker-20261130/start_c104_refinement.py": "130f8b00db360fe57aa2424cb8435b656da300440ab175b3bbc6b8b462379964",
+        ".receipts/g6-worker-20261130/opening-20261201/audit_sealed_refinement_v2.py": "2ba43af16ec98c3262a06ac33173009187e584c3034987d1e3dcd7a1f6f2b095",
+        ".receipts/g6-worker-20261130/opening-20261201/compare_sealed_refinements.py": "1dca681c583b9a65d43694fd7674d6ef7919118a9b56b45c848c29257c493694"
+      },
+      "command": "python -X utf8 -B -m unittest -v tests.test_c104_refinement_capture tests.test_transition_design_trace tests.test_etabs_source_gateway",
+      "outcomes": {
+        "offline_tests": 34,
+        "D_only_fixture": {
+          "assigned_components": 456,
+          "signed_section_components": 144,
+          "split_native_arrays_equal_to_original": true
+        }
+      },
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/opening-20261201/native-split-read-tests.log": "7d6ed98e125b52b57e862ba98070821604203ca80d0a9bd96be1816b13b097bb",
+        ".receipts/g6-worker-20261130/opening-20261201/native-split-read-tested-files.json": "cce8d0be98bc0297d6327a7ee9fe88b4e469f5f8989ee31ec75116445e3a0c49"
+      },
+      "limits": "The D-only fixture checks agreement of combined and separately selected arrays. The observed horizontal design return remains 0/76 at the 07:05 owner-session checkpoint.",
+      "related_evidence": "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17756,7 +17788,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T04:15:50.072652+00:00",
+  "updated_at_utc": "2026-12-01T04:23:45.837190+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

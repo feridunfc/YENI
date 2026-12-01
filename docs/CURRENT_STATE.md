@@ -4,7 +4,7 @@
 
 The owner session sealed 2,136 frame rows for six signed static cases and 162,048 shell corner/case rows across W21, W22 and W23. All 206 C104 segments have a matching wall edge. The frame arrays contain 24/24 signed case/face steps, with the ETABS output selection restored. The 11 selected design combinations returned 0/76 required case/face steps. The D-relative assigned comparison remains pending.
 
-The vertical copy matched the archived D EDB byte for byte at the 07:05 owner-session exit. Its initial mesh check stopped before any analysis request. The recovery runner recognizes that untouched copy, checks the native editable mesh if the display differs and checks the combination rows actually returned. The horizontal request is preserved. Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201](VERIFICATION_LEDGER.json)
+The vertical copy matched the archived D EDB byte for byte at the 07:05 owner-session exit. Its initial mesh check stopped before any analysis request. The recovery runner recognizes that untouched copy, checks the native editable mesh if the display differs and checks the combination rows actually returned. The horizontal request is preserved. All 34 recovery and gateway tests passed. A D-only control reproduced 456 assigned and 144 signed section components using separate native arrays. [Recovery verification](VERIFICATION_LEDGER.json) Engineering release remains NOT_READY. [Verification ledger, EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201](VERIFICATION_LEDGER.json)
 
 ## 1 December 2026 · OPENING
 

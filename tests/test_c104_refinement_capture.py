@@ -17,11 +17,12 @@ MESH = {"C104_segments":[
 ]}
 
 
-def frame_fixture(combos):
+def frame_fixture(combos, include_signed=True):
     rows = []
     for element, ends in (("lower", [-1.55,-1.50]), ("upper", [-1.50,-1.45])):
         for side, z in enumerate(ends):
-            for case, step in [("LC_DL","Single Value"), *combos]:
+            cases = ([("LC_DL","Single Value")] if include_signed else []) + list(combos)
+            for case, step in cases:
                 rows.append(("211",5.15+z,element,.05*side,case,step,0,1.,2.,3.,4.,5.,6.))
     data = dict(zip(FIELDS,zip(*rows)))
     data.update(NumberResults=len(rows),pRetVal=0)
@@ -95,3 +96,16 @@ class C104RefinementCaptureTests(unittest.TestCase):
             self.assertFalse(read_assigned_again(sap,folder,("Duct_SeisX",),("LC_DL",),needed))
             sap.Analyze.RunAnalysis.assert_not_called()
             self.assertFalse((folder/"assigned-frame-forces.json").exists())
+
+    def test_combination_only_native_call_needs_separately_retained_signed_controls(self):
+        steps = [("Duct_SeisX","Max"),("Duct_SeisX","Min")]
+        needed = frame_cuts(frame_fixture(steps),MESH)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name,value in (("analysis_mesh",MESH),("finished",{}),("frame_forces",frame_fixture([])),
+                               ("assigned-frame-forces",frame_fixture(steps,include_signed=False))):
+                (folder/(name+".json")).write_text(json.dumps(value))
+            with self.assertRaises(FileNotFoundError):
+                read_assigned_again(None,folder,(),(),needed)
+            (folder/"assigned-frame-controls.json").write_text(json.dumps(frame_fixture([])))
+            self.assertTrue(read_assigned_again(None,folder,(),(),needed))

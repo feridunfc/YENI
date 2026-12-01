@@ -40,20 +40,24 @@ def signed_native_controls(path):
 
 def vectors(folder, combinations, assigned_file=None):
     mesh=read(folder/"analysis_mesh.json")
-    ff=read(assigned_file or folder/"frame_forces.json")["rowsets"]["211"]
+    ff=read(folder/"frame_forces.json")["rowsets"]["211"]
+    assigned=read(assigned_file)["rowsets"]["211"] if assigned_file else ff
     sf=read(folder/"static_shell_forces.json")
     frames,sections={},{}
     for face,(z,end) in FACES.items():
         cell,=(e for e in mesh["C104_segments"] if abs(e["z_m"][end]-z)<1e-7)
-        ids=[i for i,(el,station) in enumerate(zip(ff["Elm"],ff["ObjSta"],strict=True))
-             if el==cell["element_id"] and abs(station-5.15-z)<2e-6]
-        for i in ids:
-            case,step=ff["LoadCase"][i],ff["StepType"][i]
+        endpoint=cell["z_m"][1]-cell["z_m"][0] if end else 0.
+        def at_cut(raw):
+            return [i for i,(el,station,es) in enumerate(zip(raw["Elm"],raw["ObjSta"],raw["ElmSta"],strict=True))
+                    if el==cell["element_id"] and abs(station-5.15-z)<2e-6 and abs(es-endpoint)<2e-6]
+        ids=at_cut(ff)
+        for i in at_cut(assigned):
+            case,step=assigned["LoadCase"][i],assigned["StepType"][i]
             if case in combinations:
                 for field in FIELDS:
                     key=(face,case,step,field)
-                    require(key not in frames and ff["StepNum"][i]==0,"DUPLICATE_OR_OTHER_ASSIGNED_STEP")
-                    frames[key]=ff[field][i]
+                    require(key not in frames and assigned["StepNum"][i]==0,"DUPLICATE_OR_OTHER_ASSIGNED_STEP")
+                    frames[key]=assigned[field][i]
         corners=set()
         for shell in mesh["area_elements"]:
             points=[(n,mesh["joint_coords"][n][2]) for j in range(1,5) if (n:=shell.get("ElmJt"+str(j))) in mesh["joint_coords"]]
@@ -119,7 +123,10 @@ def verify(run, original_d, refined):
     trace=snap["results"]["r08_local_slenderness"]["per_member"]["211"]["coupled_wall_transition"]["design_trace"]
     study=trace["d_refinement"]
     require(study["study_sha256"]==sha256((refined/"both-complete.json").read_bytes()).hexdigest(),"C104_SOURCE_SEAL")
-    supplements=read(refined/"both-complete.json").get("supplemental_frame_sha256",{})
+    pair=read(refined/"both-complete.json")
+    supplements=pair.get("supplemental_frame_sha256",{})
+    controls=pair.get("supplemental_control_sha256",{})
+    require(controls.keys()<=supplements.keys(),"C104_SUPPLEMENTAL_CONTROL_MODEL")
     old=vectors(original_d,trace["combinations"])
     results={}
     for name in ("D_horizontal","D_vertical"):
@@ -128,7 +135,11 @@ def verify(run, original_d, refined):
         if name in supplements:
             assigned_file=refined/name/"assigned-frame-forces.json"
             require(sha256(assigned_file.read_bytes()).hexdigest()==supplements[name],"C104_SUPPLEMENTAL_FRAME_SEAL")
-            require(signed_native_controls(assigned_file)==signed_native_controls(refined/name/"frame_forces.json"),
+            control_file=assigned_file
+            if name in controls:
+                control_file=refined/name/"assigned-frame-controls.json"
+                require(sha256(control_file.read_bytes()).hexdigest()==controls[name],"C104_SUPPLEMENTAL_CONTROL_SEAL")
+            require(signed_native_controls(control_file)==signed_native_controls(refined/name/"frame_forces.json"),
                     "C104_SUPPLEMENTAL_SIGNED_FRAME_MISMATCH")
         new=vectors(refined/name,trace["combinations"],assigned_file)
         counts={}

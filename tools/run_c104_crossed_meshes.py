@@ -159,18 +159,27 @@ def read_assigned_again(sap, directory, combos, physical, required):
     if required<=frame_cuts(primary,mesh):
         return True
     witness=signed_witnesses(primary)
-    require(bool(witness),"Missing signed source witnesses")
+    required_signed={key for key in required if key[2] in REFERENCE}
+    required_design=required-required_signed
+    require(bool(witness) and required_signed<=frame_cuts(primary,mesh),"Missing signed source witnesses")
+    controls_file=directory/"assigned-frame-controls.json"
     if supplemental.is_file():
         existing=load(supplemental)
-        require(required<=frame_cuts(existing,mesh) and signed_witnesses(existing)==witness,
+        controls=existing if signed_witnesses(existing) else load(controls_file)
+        require(required_design<=frame_cuts(existing,mesh) and required_signed<=frame_cuts(controls,mesh)
+                and signed_witnesses(controls)==witness,
                 "Existing supplemental frame does not reproduce the sealed forces")
         return True
-    status=states(sap.Analyze.GetCaseStatus(0,[],[]),"Read previously solved status")
     locked=sap.GetModelIsLocked()
-    print("Supplemental frame read",directory.name,"locked",locked,"cases",status,flush=True)
-    if not locked or any(status.get(c)!=4 for c in physical):
+    if not locked:
+        print("Read-only supplemental frame unavailable on unlocked",directory.name,flush=True)
         return False
-    require(digest(directory/("C104_"+directory.name+".EDB"))==seal["model_sha_before_final_save"],
+    status=states(sap.Analyze.GetCaseStatus(0,[],[]),"Read previously solved status")
+    print("Supplemental frame read",directory.name,"locked",locked,"cases",status,flush=True)
+    if any(status.get(c)!=4 for c in physical):
+        return False
+    clone=directory/("C104_"+directory.name+".EDB")
+    require(Path(model_file(sap)) in (clone,clone.with_suffix(".$et")) and digest(clone)==seal["model_sha_before_final_save"],
             "Solved EDB generation changed before supplemental read")
     db=sap.DatabaseTables
     case_before,combo_before=selected_cases(db),selected_combinations(db)
@@ -178,6 +187,8 @@ def read_assigned_again(sap, directory, combos, physical, required):
     case_names=tuple(primary["output_selection_before"]["cases"])
     combo_names=tuple(primary["output_selection_before"]["combos"])
     setup_before=get_results_setup_state(setup,cases=case_names,combos=combo_names)
+    only=None
+    controls=None
     try:
         force_cases=tuple(c for c in physical if c!="Modal")
         set_cases(db,force_cases)
@@ -187,6 +198,9 @@ def read_assigned_again(sap, directory, combos, physical, required):
         table=read_table(db,"Element Forces - Columns")
         print("Native column table",table["status"],table.get("row_count"),table.get("fields"),flush=True)
         extra=capture_frame_forces(sap,members=("211",),cases=force_cases,combinations=combos)
+        if extra["errors"] or not required<=frame_cuts(extra,mesh):
+            only=capture_frame_forces(sap,members=("211",),combinations=combos)
+            controls=capture_frame_forces(sap,members=("211",),cases=REFERENCE)
     finally:
         try:
             try:
@@ -200,13 +214,31 @@ def read_assigned_again(sap, directory, combos, physical, required):
                 "Supplemental database selections were not restored")
         require(get_results_setup_state(setup,cases=case_names,combos=combo_names)==setup_before,
                 "Supplemental output selections were not restored")
-    actual=frame_cuts(extra,mesh)
-    require(signed_witnesses(extra)==witness,"Supplemental signed frame witnesses differ")
+    require(sap.GetModelIsLocked() and Path(model_file(sap)) in (clone,clone.with_suffix(".$et"))
+            and digest(clone)==seal["model_sha_before_final_save"],
+            "Solved model changed during supplemental read")
+    if only is not None:
+        require(required_signed<=frame_cuts(controls,mesh) and signed_witnesses(controls)==witness,
+                "Adjacent signed controls differ from the sealed frame")
+        if not only["errors"] and required_design<=frame_cuts(only,mesh):
+            save_readback(controls_file,controls)
+            save_readback(supplemental,only)
+            print("Recovered all assigned cuts from the combination-only native selection",flush=True)
+            return True
+        stamp=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        save_readback(directory/("combination-only-partial-"+stamp+".json"),only)
+        table_rows=[r for r in table.get("rows",[]) if r.get("UniqueName")=="211" or r.get("ObjName")=="211"]
+        save_readback(directory/("column-table-read-"+stamp+".json"),
+                      {**{k:v for k,v in table.items() if k!="rows"},"c104_rows":table_rows})
+    actual=set() if extra["errors"] else frame_cuts(extra,mesh)
+    if actual:
+        require(signed_witnesses(extra)==witness,"Supplemental signed frame witnesses differ")
     missing=required-actual
     print("Supplemental C104 face/steps",len(required)-len(missing),"of",len(required),
           "missing cases",sorted({key[2] for key in missing}),flush=True)
     if missing:
-        save_readback(directory/"supplemental-frame-partial.json",extra)
+        stamp=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        save_readback(directory/("supplemental-frame-partial-"+stamp+".json"),extra)
         return False
     save_readback(supplemental,extra)
     return True
@@ -243,6 +275,8 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
     physical=[n for n,s in load(archive_root/"mesh-2/case_statuses.json")["statuses"].items() if not n.startswith("~") and s==4]
     require(len(physical)==15,"Unexpected existing load population")
     supplemental_hashes={}
+    supplemental_controls={}
+    attempted_before_switch=set()
     if refine_from_d:
         reference_cuts=frame_cuts(reference_frame,load(archive_root/"mesh-2/analysis_mesh.json"))
         require(len(reference_cuts)==100 and {k[2] for k in reference_cuts}==set(REFERENCE)|set(combos),
@@ -264,6 +298,10 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                         and seal["case_statuses_sha256"]==digest(directory/"case_statuses.json")
                         and seal["point_matrices_sha256"]==digest(directory/"point-matrices.json"),
                         "Existing completed refinement changed")
+                if name=="D_horizontal" and Path(model_file(sap)) in (clone,clone.with_suffix(".$et")):
+                    guard_model(sap,clone,original)
+                    if not read_assigned_again(sap,directory,combos,physical,reference_cuts):
+                        attempted_before_switch.add(name)
                 continue
             recovering=refine_from_d and requested.is_file()
             if recovering:
@@ -395,6 +433,9 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 mesh=load(directory/"analysis_mesh.json")
                 if reference_cuts<=frame_cuts(load(directory/"frame_forces.json"),mesh):
                     continue
+                if name in attempted_before_switch:
+                    unavailable.append(name)
+                    continue
                 clone=directory/("C104_"+name+".EDB")
                 if not (directory/"assigned-frame-forces.json").is_file():
                     require(digest(clone)==load(directory/"finished.json")["model_sha_before_final_save"],
@@ -406,6 +447,8 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                     set_clone_units(sap)
                 if read_assigned_again(sap,directory,combos,physical,reference_cuts):
                     supplemental_hashes[name]=digest(directory/"assigned-frame-forces.json")
+                    if (directory/"assigned-frame-controls.json").is_file():
+                        supplemental_controls[name]=digest(directory/"assigned-frame-controls.json")
                 else:
                     unavailable.append(name)
             require(not unavailable,"Native assigned frame population unavailable: "+", ".join(unavailable))
@@ -418,6 +461,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 and digest(original)==base["original_edb_sha256"],"Protected EDB changed")
     save(root/"both-complete.json",{"a_d_capture":digest(pair/"both-complete.json"),"original_sha":base["original_edb_sha256"],
          **({"supplemental_frame_sha256":supplemental_hashes} if supplemental_hashes else {}),
+         **({"supplemental_control_sha256":supplemental_controls} if supplemental_controls else {}),
          "levels":{n:digest(root/n/"finished.json") for n,_,_ in levels}})
     print("Crossed meshes complete:",root,flush=True)
 
