@@ -175,8 +175,16 @@ def vertical_export_file(active, clone):
 def previous_vertical_export(active, clone, template, template_sha):
     """Only identify a private text export for reopening the untouched binary vertical copy."""
     path = vertical_export_file(active,clone)
+    if active == clone.with_suffix(".e2k") and not active.exists() and not active.is_symlink():
+        for folder in sorted(clone.parent.parent.glob("vertical-input-*"),reverse=True):
+            for name in ("restored-D.e2k","before.e2k"):
+                path = vertical_export_file(folder/name,clone)
+                if path is not None:
+                    break
+            if path is not None:
+                break
     if path is None:
-        return False
+        return None
     require(pristine_refinement(clone,template_sha) and digest(template)==template_sha,
             "Vertical binary or archive changed after the private export")
     horizontal = clone.parent.parent/"D_horizontal"
@@ -188,12 +196,16 @@ def previous_vertical_export(active, clone, template, template_sha):
     known = load(mesh)
     verify_deck_divisions(path,known if path.stem=="before" else cross_inputs(known.values(),2,2))
     require(text_shape(path)==text_shape(template.with_suffix(".$et")), "Previous export differs from physical D")
-    return True
+    return path
 
 
 def guard_vertical_preparation(sap, clone, d_sha, exports, strict_guard):
     active = Path(model_file(sap))
     path = vertical_export_file(active,clone)
+    if active == clone.with_suffix(".e2k") and exports and not active.exists() and not active.is_symlink():
+        # ETABS 23.2 can report the vertical binary stem with a text extension
+        # even though it wrote the deck under the explicit export filename.
+        path = vertical_export_file(next(reversed(exports)),clone)
     if path is None or path not in exports:
         strict_guard()
         return
@@ -406,20 +418,28 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
     active=Path(model_file(sap))
     base=load(pair/"both-complete.json")
     template=model if template is None else template
+    initial_exports = {}
     if refine_from_d:
         vertical = root/"D_vertical"/"C104_D_vertical.EDB"
-        if previous_vertical_export(active,vertical,template,base["fine_edb_sha256"]):
+        prior_export = previous_vertical_export(active,vertical,template,base["fine_edb_sha256"])
+        if prior_export is not None:
             print("Reopening the private vertical EDB from its verified text export",active,flush=True)
             native(sap.File.OpenFile(str(vertical)),"Return to private vertical binary")
-            guard_model(sap,vertical,original)
             active=Path(model_file(sap))
+            print("Native filename after private binary reopen",active,flush=True)
+            if active == vertical.with_suffix(".e2k"):
+                initial_exports[prior_export] = digest(prior_export)
+            guard_vertical_preparation(sap,vertical,base["fine_edb_sha256"],initial_exports,
+                                       lambda:guard_model(sap,vertical,original))
     recoverable=[]
     if refine_from_d:
         for n,_,_ in levels:
             copy=root/n/("C104_"+n+".EDB")
             if (copy.parent/"analysis-requested.json").is_file() or pristine_refinement(copy,base["fine_edb_sha256"]):
                 recoverable.append(copy)
-    if any(active in (c,c.with_suffix(".$et")) for c in recoverable):
+    if initial_exports:
+        require(vertical in recoverable,"Vertical copy is no longer pristine after the private reopen")
+    elif any(active in (c,c.with_suffix(".$et")) for c in recoverable):
         guard_model(sap,next(c for c in recoverable if active in (c,c.with_suffix(".$et"))),original)
     else:
         exact_copy(sap)
@@ -485,10 +505,16 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                         and not clone.samefile(original) and clone.stat().st_nlink==1
                         and direct_model_path(clone),
                         "Operation outside the new private clone: "+str(current))
-            if Path(model_file(sap)) not in (clone,clone.with_suffix(".$et")):
+            preparing=guard
+            exports={}
+            if refine_from_d and name=="D_vertical" and not recovering:
+                exports.update(initial_exports)
+                def preparing():
+                    guard_vertical_preparation(sap,clone,base["fine_edb_sha256"],exports,guard)
+            if not exports and Path(model_file(sap)) not in (clone,clone.with_suffix(".$et")):
                 native(sap.File.OpenFile(str(clone)),"Open "+name)
             switched=True
-            guard()
+            preparing()
             set_clone_units(sap)
             if recovering:
                 print("Reading completed solve without resubmission",name,flush=True)
@@ -504,11 +530,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 db=sap.DatabaseTables
                 before=read_table(db,MESH)
                 restoration=None
-                preparing=guard
                 if refine_from_d and name=="D_vertical":
-                    exports={}
-                    def preparing():
-                        guard_vertical_preparation(sap,clone,base["fine_edb_sha256"],exports,guard)
                     before,restoration=restore_vertical_d_start(sap,clone,base["fine_edb_sha256"],
                         template.with_suffix(".$et"),expected,before,load(pair/"fine/wall-policies.json"),preparing,exports)
                 observed={r["UniqueName"]:r for r in before["rows"] if r["UniqueName"] in expected}
@@ -543,6 +565,18 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 for case in physical:native(sap.Analyze.SetRunCaseFlag(case,True,False),"Arm "+case)
                 preparing()
                 native(sap.File.Save(str(clone)),"Save "+name+" private input")
+                if refine_from_d and name=="D_vertical" and Path(model_file(sap))==clone.with_suffix(".e2k"):
+                    require(not clone.with_suffix(".e2k").exists() and direct_model_path(clone)
+                            and text_shape(clone.with_suffix(".$et"))==text_shape(reference_export),
+                            "Cannot identify the saved private vertical input")
+                    verify_deck_divisions(clone.with_suffix(".$et"),target)
+                    native(sap.File.OpenFile(str(clone)),"Open saved private vertical binary before analysis")
+                    guard()
+                    set_clone_units(sap)
+                    reopened=read_table(db,MESH)
+                    require(reopened["status"]=="CAPTURED" and
+                            {r["UniqueName"]:r for r in reopened["rows"] if r["UniqueName"] in target}==target,
+                            "Saved vertical mesh changed on reopen")
                 guard()
                 require(text_shape(clone.with_suffix(".$et"))==text_shape(reference_export) and sap.GetPresentUnits()==6,
                         "Physical inputs or units differ")

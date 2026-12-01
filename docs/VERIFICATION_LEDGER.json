@@ -39,7 +39,8 @@
       "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
       "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
       "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
-      "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201"
+      "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+      "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY"
@@ -17928,6 +17929,57 @@
       "limits": "The 07:37 attempt stopped before editing or requesting the vertical analysis. The native text file confirms the resident horizontal mesh and physical inputs. Paired P, V2 and V3 percentages await the vertical force seal. The synthetic filename-transition test supplies no structural forces.",
       "next": "Use the existing C104-baslat.cmd in the owner session, inspect the logged native filename at each export, seal the vertical solution, and compare each matching case, step and physical face.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+      "observed_at": "2026-12-01T04:45:16.114513+00:00",
+      "result": "NATIVE_VERTICAL_TEXT_NAME_IDENTIFIED_PRE_REQUEST",
+      "tested_base": "ca998dc47d680a6770945a07bcb3c0b93d5f9462",
+      "prior_evidence": "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+      "scope": "At 07:43 Istanbul the owner logged the exact private model string after the previous export. ETABS used the D_vertical binary basename with an .e2k suffix, although its actual 244,667-byte text export was written under vertical-input-20261201T043757190375Z. There was no physical file at the reported .e2k path or vertical submission from that attempt.",
+      "owner_reported_model": ".receipts/g6-worker-20261130/mesh-results/D-refinement/D_vertical/C104_D_vertical.e2k",
+      "native_export": ".receipts/g6-worker-20261130/mesh-results/D-refinement/vertical-input-20261201T043757190375Z/before.e2k",
+      "normalized_physical_input_lines": 2512,
+      "recovery": "The temporary native name is accepted only for the specified private vertical copy, with the untouched D binary and a hash-verified native deck from the study's private export directory. Reopening and saving target the dedicated vertical EDB. The preparation guard checks the most recent verified export. The binary identity and saved vertical inputs are checked before solver submission.",
+      "commands": [
+        [
+          ".venv/Scripts/python.exe",
+          "-X",
+          "utf8",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_c104_refinement_capture",
+          "tests.test_transition_design_trace",
+          "tests.test_etabs_source_gateway"
+        ],
+        [
+          "C104-baslat.cmd"
+        ]
+      ],
+      "environment": "Windows ETABS 23.2.0 owner session and local Python 3.12.",
+      "offline_tests": 42,
+      "tested_files_sha256": {
+        "tools/run_c104_crossed_meshes.py": "a107c83c3723b24e07df227d135d3813a9ca369386b852a5c60aea3d8b90e540",
+        "tools/read_c104_design_interface.py": "7c281bd2b2bf1bfc4337ce45dec619fe6e0e6a6abeb23b18d0d9e0948d412a0d",
+        "tests/test_c104_refinement_capture.py": "f83f8ee9bee11b5a61493fc5a40ec7495d0f41aea7dc271a4e12662181f78bf9",
+        "tests/test_transition_design_trace.py": "61009f65c69f2fdc50bcf893b3c4704bbb7c7e3f5b6241e0bbdb7be658fef596",
+        "tests/test_etabs_source_gateway.py": "4a61a69d510e42be7bba2e3b2272cd63d13e27ad160f2f48ca12f085a6574018",
+        "src/tbdy_next/etabs_source_gateway_windows.py": "89796b3dd9df351aea492ae3b58dfa988417d4e0b126ac5f397d6fec5673c887",
+        "src/tbdy_next/frame_force_capture.py": "7f08adf5ebe4574d7ee61d1fb5f802f746304a06f06c12975d9e274d9aca7c58",
+        ".receipts/g6-worker-20261130/start_c104_refinement.py": "215b5aca70f4cfdf64725ea70f3d6a3f0bc2db3365bc7892494763c45c77730a",
+        ".receipts/g6-worker-20261130/opening-20261201/verify_vertical_start.py": "66a1e8f2be200f0c6ad6cdda3aeddf7e375f6d39f33bd8c01d97b76b1331199c"
+      },
+      "private_artifacts_sha256": {
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-stem-tests.log": "f55ddc477490f20edb7de69a6d158d1361a56e3d4f9f89a9133e4b8f390ef5a9",
+        ".receipts/g6-worker-20261130/interactive-20261201-074303.log": "9970191a241034bb78f017f16771612d770a9ae76c1b0bd9c9c51d6a14bbe459",
+        ".receipts/g6-worker-20261130/mesh-results/D-refinement/vertical-input-20261201T043757190375Z/before.e2k": "fb30b1166f1f746c93ce9603efb34e3049bf640a4861ca6e7b03d264990fbd50",
+        ".receipts/g6-worker-20261130/opening-20261201/vertical-stem-tested-files.json": "c2f5fb2585b4ece1681d1e564d81d5f683d96924101ae48c78930de4dc461af9"
+      },
+      "limits": "No vertical forces were produced in the 07:43 attempt. The horizontal seal contains 24/24 signed and 0/76 assigned case/face steps. The original W22/1106 and W23/920 anchorage holds continue.",
+      "next": "Read the first vertical request and both force seals. Compare D-relative component values for matching cases, steps and element faces.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -17952,7 +18004,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T04:42:33.882290+00:00",
+  "updated_at_utc": "2026-12-01T04:45:16.114513+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

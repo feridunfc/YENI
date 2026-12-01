@@ -249,6 +249,25 @@ class VerticalDInputTests(unittest.TestCase):
         self.db.SetTableForEditingArray.assert_not_called()
         self.sap.Analyze.RunAnalysis.assert_not_called()
 
+    def test_native_vertical_stem_alias_requires_a_verified_export(self):
+        alias = self.clone.with_suffix(".e2k")
+        self.assertFalse(runner.previous_vertical_export(alias,self.clone,self.template,self.d_sha))
+        def export_using_binary_stem(filename,kind):
+            result = self.export(filename,kind)
+            self.active = alias
+            return result
+        self.sap.File.ExportFile.side_effect = export_using_binary_stem
+        self.restore()
+        self.assertEqual(self.active,alias)
+        self.assertTrue(runner.previous_vertical_export(alias,self.clone,self.template,self.d_sha))
+        self.assertEqual({u:self.rows[u] for u in runner.WALLS},self.expected)
+        self.sap.File.Save.assert_not_called()
+        self.sap.Analyze.RunAnalysis.assert_not_called()
+        alias.write_text("unrelated physical file",encoding="ascii")
+        self.assertFalse(runner.previous_vertical_export(alias,self.clone,self.template,self.d_sha))
+        with self.assertRaisesRegex(AssertionError,"foreign model"):
+            self.guard()
+
     def test_matching_filename_requires_verified_input_bytes_in_its_private_folder(self):
         self.restore()
         accepted = self.active
