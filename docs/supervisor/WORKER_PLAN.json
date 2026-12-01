@@ -300,7 +300,8 @@
         "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
         "producer": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
         "production_run": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
-        "pull_request": "https://github.com/feridunfc/YENI/pull/13"
+        "pull_request": "https://github.com/feridunfc/YENI/pull/13",
+        "software_integration_evidence": "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201"
       }
     },
     {

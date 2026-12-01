@@ -50,7 +50,8 @@
       "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
       "EV-OPENING-W22-1106-DETAIL-20261201",
       "EV-OPENING-W23-920-DETAIL-20261201",
-      "EV-OPENING-W23-920-MAT-CORNERS-20261201"
+      "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+      "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
@@ -19109,6 +19110,106 @@
           "Ubuntu Python 3.12"
         ]
       }
+    },
+    {
+      "id": "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201",
+      "observed_at": "2026-12-01T20:30:15.515595+00:00",
+      "tested_base": "8a29831d2699f31de14fd29d9bd485d0efcece8a",
+      "result": "P0_REPORT_HTTP_PROJECTION_TIMEOUT_AND_FIXTURE_LIFETIME_REPRODUCED",
+      "environment": "Local Windows and CPython 3.12.10. The historical failed job used Windows and Python 3.12.10.",
+      "job": "Software verification of PR #13",
+      "failed_check": {
+        "workflow_run": 46735709655,
+        "windows_job": 142958863439,
+        "test": "test_p0_handoff_f01_f13.P0HandoffClosureTests.test_p0_gate_report_is_projected_as_json_and_html",
+        "assertion_path": "/report/column-127",
+        "exception": "TimeoutError while waiting for HTTP response headers with a five-second socket timeout. The handler logged OWNED_PMM_REPLAY_DIVERGED followed by a disconnected-client WinError 10053.",
+        "offline_tests_run": 1860,
+        "errors": 1,
+        "previous_archive_key_regression": "passed in this job",
+        "same_commit_pr_matrix": {
+          "run": 46735724512,
+          "passed": 3
+        }
+      },
+      "cause": "The test issued sequential JSON and HTML requests that each replay the receipt. Its five-second client deadline was also applied to the calculation. On timeout the daemon HTTP worker could outlive the test's temporary files and solver fixture. Releasing that fixture while the handler was inside the replay caused the real solver to be used against the test receipt.",
+      "historical_limit": "The job did not capture the cause of the original scheduling or processing delay. The controlled delay reproduces the exception sequence.",
+      "controlled_probes": {
+        "before-normal": {
+          "read_completed": true,
+          "review": "completed",
+          "review_seconds": 0.0,
+          "delay": 0.0,
+          "success": true,
+          "html_handler_finished": true,
+          "test_errors": []
+        },
+        "before-delayed": {
+          "read_completed": true,
+          "review": "OWNED_PMM_REPLAY_DIVERGED",
+          "review_seconds": 6.5,
+          "delay": 6.5,
+          "success": false,
+          "html_handler_finished": true,
+          "test_errors": [
+            "TimeoutError: timed out"
+          ]
+        },
+        "after-normal": {
+          "read_completed": true,
+          "review": "completed",
+          "review_seconds": 0.0,
+          "delay": 0.0,
+          "success": true,
+          "html_handler_finished": true,
+          "test_errors": []
+        },
+        "after-delayed": {
+          "read_completed": true,
+          "review": "completed",
+          "review_seconds": 6.5,
+          "delay": 6.5,
+          "success": true,
+          "html_handler_finished": true,
+          "test_errors": []
+        },
+        "after-forced-timeout": {
+          "read_completed": true,
+          "review": "completed",
+          "review_seconds": 1.25,
+          "delay": 1.25,
+          "success": false,
+          "html_handler_finished": true,
+          "test_errors": [
+            "TimeoutError: timed out"
+          ]
+        }
+      },
+      "change": "Use one serial HTTP server thread for these two sequential real requests. Shutdown and join it before leaving the solver and receipt fixture. Use the project's 30-second engineering-report HTTP allowance. Existing JSON equality, HTML member and result hash, and engineering hold assertions remain in force.",
+      "tested_file_git_blob": "9beafcf0af09a238cd460374eb1eef2f36a6876c",
+      "commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p test_p0_handoff_f01_f13.py -v",
+        "python -X utf8 -B .receipts/opening-anchorage-20261201/ci-p0-windows/slow_projection_probe.py 6.5 after-delayed",
+        "python -X utf8 -B .receipts/opening-anchorage-20261201/ci-p0-windows/slow_projection_probe.py 1.25 after-forced-timeout .4"
+      ],
+      "private_log_root": ".receipts/opening-anchorage-20261201/ci-p0-windows",
+      "private_logs_sha256": {
+        "github-job-142958863439-excerpt.log": "d9a0d35e1eacaf91fba789ac0a11d6c2d68e4ecd1553b0a2e35a3e79fc41a3fb",
+        "slow_projection_probe.py": "9ce4c1734f44ffe4ba43306ed9db83c63b648cff31b825f3b4df3de688831dd5",
+        "p0-module.log": "1231d1a098006ef1025fb4c975ba03ba7fbccae5b7d2321a7b43cb0b6c7e0c83",
+        "before-normal.json": "8b8343be4236e40f786cf8a287da6e986febe237891e9819ac6397734e08c5e7",
+        "before-delayed.json": "faec78b1b5f2a70c9309c823e50f112911e89201c2cf1b2552a01aec3e230343",
+        "after-normal.json": "8b8343be4236e40f786cf8a287da6e986febe237891e9819ac6397734e08c5e7",
+        "after-delayed.json": "e29bb3915a0e0b3f342b0de30f0f075de52ce8170608f82ba38aa7915033ef15",
+        "after-forced-timeout.json": "a6b572dda7aa49e58a2e6aaf0532ec9394d6a70895f6e5cac52339778c2395aa"
+      },
+      "module_tests": {
+        "ran": 12,
+        "passed": 12
+      },
+      "production_tree": "d75600e462d98a1b72625dfda173a018916417f0",
+      "calculation_evidence": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -19133,7 +19234,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T20:14:13.108507+00:00",
+  "updated_at_utc": "2026-12-01T20:30:15.515595+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
