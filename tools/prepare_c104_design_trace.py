@@ -99,6 +99,8 @@ def cross_levels(folder, control, original_sha, assigned, *, refinement=False):
     levels={}
     expected = (("D_horizontal",2,4),("D_vertical",4,2)) if refinement else (("B",2,1),("C",1,2))
     require(set(seal["levels"])=={name for name,_,_ in expected},"Incomplete or unexpected mesh study")
+    supplements=seal.get("supplemental_frame_sha256",{})
+    require(set(supplements)<=set(seal["levels"]) and (refinement or not supplements),"Unexpected supplemental frame levels")
     for name,vertical,horizontal in expected:
         path=folder/name
         completed=read(path/"finished.json")
@@ -113,7 +115,11 @@ def cross_levels(folder, control, original_sha, assigned, *, refinement=False):
         level=native_slice(path,.05/vertical)
         forces=read(path/"static_shell_forces.json")
         interface=read(path/"interface-mesh.json")
-        levels[name]={"level":level,"assigned_frame_rows":assigned_rows(read(path/"frame_forces.json"),level,assigned),
+        assigned_file=path/"frame_forces.json"
+        if name in supplements:
+            assigned_file=path/"assigned-frame-forces.json"
+            require(checksum(assigned_file)==supplements[name],"Supplemental assigned frame hash differs")
+        levels[name]={"level":level,"assigned_frame_rows":assigned_rows(read(assigned_file),level,assigned),
                       "base_reactions":forces["base_react"],
                       "w23_mesh":w23_mesh(interface),"policies":read(path/"wall-policies.json"),
                       "vertical":vertical,"horizontal":horizontal,"capture_sha256":seal["levels"][name],

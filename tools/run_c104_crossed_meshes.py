@@ -12,7 +12,9 @@ from tempfile import NamedTemporaryFile
 
 from read_c104_design_interface import (MESH, POINTS, REFERENCE, digest, editing_rows, guard_model, interface_geometry,
                                         native, point_matrices, require, save, states, text_shape)
-from tbdy_next.etabs_source_gateway_windows import model_file, read_table
+from tbdy_next.column_engine.source_bank import native_frame_force_rows
+from tbdy_next.etabs_source_gateway_windows import (model_file, read_table, selected_cases, selected_combinations,
+                                                    set_cases, set_combinations)
 from tbdy_next.frame_force_capture import capture_frame_forces, get_results_setup_state, restore_results_setup_state
 from tbdy_next.live_etabs import _with_etabs
 
@@ -97,32 +99,154 @@ def cross_inputs(rows,vscale,hscale):
         out[uid].update(Nv=str(nv*vscale),Nh=str(nh*hscale))
     return out
 
+
+def pristine_refinement(clone, template_sha):
+    """Recognize a private D copy left before its first analysis request."""
+    if not clone.is_file() or clone.stat().st_nlink != 1:
+        return False
+    if any(p.is_symlink() or p.is_junction() for p in (clone, *clone.parents)):
+        return False
+    allowed = {clone.name, clone.name + ".tlog", clone.with_suffix(".ico").name}
+    return (all(p.is_file() and not p.is_symlink() and p.name in allowed for p in clone.parent.iterdir())
+            and digest(clone) == template_sha)
+
+
+def verify_editable_start(sap, rows, expected):
+    by_id = {str(row["UniqueName"]):row for row in rows}
+    require(len(by_id) == len(rows), "Duplicate editable wall identity")
+    for uid, reference in expected.items():
+        row = by_id.get(uid, {})
+        require(all(str(row.get(k)) == reference[k] for k in ("MeshOption", "Nv", "Nh", "Restraints")),
+                f"Initial editable mesh for {uid}: {row!r}, expected {reference!r}")
+        identity = native(sap.AreaObj.GetLabelFromName(uid, "", ""), "Identify starting wall " + uid)
+        require(identity == [reference["Label"], reference["Story"]], "Initial wall identity differs for " + uid)
+
+
+def set_clone_units(sap):
+    if sap.GetPresentUnits() != 6:
+        native(sap.SetPresentUnits(6), "Set kN, m, C on private model")
+    require(sap.GetPresentUnits() == 6, "Private model units must be kN, m, C")
+
+
+def frame_cuts(capture, mesh):
+    require(not capture["errors"] and capture["units_code"]==6 and
+            capture["output_selection_before"]==capture["output_selection_after"], "Invalid frame capture or restoration")
+    ends={}
+    for z,side in ((-1.55,0),(-1.50,1),(-1.50,0),(-1.45,1)):
+        segment,=(s for s in mesh["C104_segments"] if abs(s["z_m"][side]-z)<1e-7)
+        ends.setdefault(segment["element_id"],[]).append((z,side,segment["z_m"][1]-segment["z_m"][0] if side else 0.))
+    cuts=set()
+    for _,station,element,es,case,step,num,*_ in native_frame_force_rows(capture["rowsets"]["211"],"211"):
+        for z,side,pos in ends.get(element,()):
+            if abs(es-pos)<2e-6 and abs(station-5.15-z)<2e-6:
+                key=(z,side,case,step,num)
+                require(key not in cuts,"Duplicate C104 face/case/step")
+                cuts.add(key)
+    return cuts
+
+
+def signed_witnesses(capture):
+    return {row[:7]:row[7:] for row in native_frame_force_rows(capture["rowsets"]["211"],"211")
+            if row[4] in REFERENCE}
+
+
+def read_assigned_again(sap, directory, combos, physical, required):
+    """Supplement a sealed capture using only the same solved private generation."""
+    seal=load(directory/"finished.json")
+    primary=load(directory/"frame_forces.json")
+    mesh=load(directory/"analysis_mesh.json")
+    supplemental=directory/"assigned-frame-forces.json"
+    if required<=frame_cuts(primary,mesh):
+        return True
+    witness=signed_witnesses(primary)
+    require(bool(witness),"Missing signed source witnesses")
+    if supplemental.is_file():
+        existing=load(supplemental)
+        require(required<=frame_cuts(existing,mesh) and signed_witnesses(existing)==witness,
+                "Existing supplemental frame does not reproduce the sealed forces")
+        return True
+    status=states(sap.Analyze.GetCaseStatus(0,[],[]),"Read previously solved status")
+    locked=sap.GetModelIsLocked()
+    print("Supplemental frame read",directory.name,"locked",locked,"cases",status,flush=True)
+    if not locked or any(status.get(c)!=4 for c in physical):
+        return False
+    require(digest(directory/("C104_"+directory.name+".EDB"))==seal["model_sha_before_final_save"],
+            "Solved EDB generation changed before supplemental read")
+    db=sap.DatabaseTables
+    case_before,combo_before=selected_cases(db),selected_combinations(db)
+    setup=sap.Results.Setup
+    case_names=tuple(primary["output_selection_before"]["cases"])
+    combo_names=tuple(primary["output_selection_before"]["combos"])
+    setup_before=get_results_setup_state(setup,cases=case_names,combos=combo_names)
+    try:
+        force_cases=tuple(c for c in physical if c!="Modal")
+        set_cases(db,force_cases)
+        set_combinations(db,combos)
+        require(set(selected_cases(db))==set(force_cases) and set(selected_combinations(db))==set(combos),
+                "Supplemental database selection differs")
+        table=read_table(db,"Element Forces - Columns")
+        print("Native column table",table["status"],table.get("row_count"),table.get("fields"),flush=True)
+        extra=capture_frame_forces(sap,members=("211",),cases=force_cases,combinations=combos)
+    finally:
+        try:
+            try:
+                set_cases(db,case_before)
+            finally:
+                set_combinations(db,combo_before)
+        finally:
+            if get_results_setup_state(setup,cases=case_names,combos=combo_names)!=setup_before:
+                restore_results_setup_state(setup,setup_before)
+        require(set(selected_cases(db))==set(case_before) and set(selected_combinations(db))==set(combo_before),
+                "Supplemental database selections were not restored")
+        require(get_results_setup_state(setup,cases=case_names,combos=combo_names)==setup_before,
+                "Supplemental output selections were not restored")
+    actual=frame_cuts(extra,mesh)
+    require(signed_witnesses(extra)==witness,"Supplemental signed frame witnesses differ")
+    missing=required-actual
+    print("Supplemental C104 face/steps",len(required)-len(missing),"of",len(required),
+          "missing cases",sorted({key[2] for key in missing}),flush=True)
+    if missing:
+        save_readback(directory/"supplemental-frame-partial.json",extra)
+        return False
+    save_readback(supplemental,extra)
+    return True
+
+
 def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_from_d=False,template=None):
     def exact_copy(active):
         guard_model(active,model,original)
     levels = (("D_horizontal",2,4),("D_vertical",4,2)) if refine_from_d else (("B",2,1),("C",1,2))
     active=Path(model_file(sap))
-    recoverable=[root/n/("C104_"+n+".EDB") for n,_,_ in levels if refine_from_d and (root/n/"analysis-requested.json").is_file()]
+    base=load(pair/"both-complete.json")
+    recoverable=[]
+    if refine_from_d:
+        for n,_,_ in levels:
+            copy=root/n/("C104_"+n+".EDB")
+            if (copy.parent/"analysis-requested.json").is_file() or pristine_refinement(copy,base["fine_edb_sha256"]):
+                recoverable.append(copy)
     if any(active in (c,c.with_suffix(".$et")) for c in recoverable):
         guard_model(sap,next(c for c in recoverable if active in (c,c.with_suffix(".$et"))),original)
     else:
         exact_copy(sap)
-    if sap.GetPresentUnits() != 6:
-        native(sap.SetPresentUnits(6),"Set kN, m, C on private seed")
-    require(sap.GetPresentUnits()==6,"Private seed units must be kN, m, C")
-    base=load(pair/"both-complete.json")
+    set_clone_units(sap)
     fine=load(pair/"fine/complete.json")
     template=model if template is None else template
     active_hash=digest(model)
     require(not template.samefile(original) and digest(template)==base["fine_edb_sha256"] and digest(original)==base["original_edb_sha256"]
             and digest(pair/"fine/complete.json")==base["fine_capture"] and fine["archived_controls_match"],
             "Original or approved D generation changed")
-    combos=load(pair/"fine/design-frame-forces.json")["output_selection_during"]["combos"]
+    reference_frame=load(pair/"fine/design-frame-forces.json")
+    combos=reference_frame["output_selection_during"]["combos"]
     combos=tuple(n for n,on in combos.items() if on)
     require(len(combos)==11,"Unexpected assigned design population")
     expected=load(archive_root/"mesh-2/mesh_assignments.json")
     physical=[n for n,s in load(archive_root/"mesh-2/case_statuses.json")["statuses"].items() if not n.startswith("~") and s==4]
     require(len(physical)==15,"Unexpected existing load population")
+    supplemental_hashes={}
+    if refine_from_d:
+        reference_cuts=frame_cuts(reference_frame,load(archive_root/"mesh-2/analysis_mesh.json"))
+        require(len(reference_cuts)==100 and {k[2] for k in reference_cuts}==set(REFERENCE)|set(combos),
+                "Unexpected D reference face/case population")
     switched=False
     finished=False
     try:
@@ -147,6 +271,10 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 require(mark["level"]==name and mark["cases"]==physical and
                         "A N A L Y S I S   C O M P L E T E" in clone.with_suffix(".LOG").read_text(errors="replace"),
                         "Existing analysis is incomplete; no second submission")
+            elif refine_from_d and directory.exists():
+                require(pristine_refinement(clone,base["fine_edb_sha256"]),
+                        "Unsubmitted refinement is not a pristine private D copy")
+                print("Resuming verified D copy before its first request",name,flush=True)
             else:
                 directory.mkdir(exist_ok=False)
                 copyfile(template,clone)
@@ -160,9 +288,10 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 native(sap.File.OpenFile(str(clone)),"Open "+name)
             switched=True
             guard()
-            db=sap.DatabaseTables
+            set_clone_units(sap)
             if recovering:
                 print("Reading completed solve without resubmission",name,flush=True)
+                db=sap.DatabaseTables
                 actual=read_table(db,MESH)
                 target=cross_inputs(list(expected.values()),vscale,hscale)
                 require(actual["status"]=="CAPTURED" and {r["UniqueName"]:r for r in actual["rows"] if r["UniqueName"] in target}==target
@@ -171,13 +300,18 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 require(policies==load(pair/"fine/wall-policies.json"),"Recovered constraint policy differs")
             else:
                 if sap.GetModelIsLocked():native(sap.SetModelIsLocked(False),"Unlock only "+name)
+                db=sap.DatabaseTables
                 before=read_table(db,MESH)
-                require(before["status"]=="CAPTURED" and {r["UniqueName"]:r for r in before["rows"] if r["UniqueName"] in expected}==expected,
-                        "Initial mesh differs from D")
-                target=cross_inputs(before["rows"],vscale,hscale)
+                observed={r["UniqueName"]:r for r in before["rows"] if r["UniqueName"] in expected}
+                display_matches=before["status"]=="CAPTURED" and observed==expected
+                if not display_matches:
+                    print("Initial mesh display",before["status"],observed,before.get("error",""),flush=True)
+                target=cross_inputs(expected.values(),vscale,hscale)
                 try:
                     ver,cols,rows=editing_rows(db)
                     require({"UniqueName","Nv","Nh"}<=set(cols),"Missing mesh division fields")
+                    if not display_matches:
+                        verify_editable_start(sap,rows,expected)
                     edited=cross_inputs(rows,vscale,hscale)
                     flat=[str(r[k]) if r.get(k) not in (None,"None","") else "" for r in edited.values() for k in cols]
                     guard()
@@ -187,7 +321,17 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                 finally:
                     db.CancelTableEditing()
                 actual=read_table(db,MESH)
-                require(actual["status"]=="CAPTURED" and {r["UniqueName"]:r for r in actual["rows"]}==target,"Mesh readback differs")
+                if display_matches:
+                    require(actual["status"]=="CAPTURED" and {r["UniqueName"]:r for r in actual["rows"]}==
+                            cross_inputs(before["rows"],vscale,hscale),"Mesh readback differs")
+                else:
+                    try:
+                        _,after_cols,after_rows=editing_rows(db)
+                        require(after_cols==cols and {r["UniqueName"]:r for r in after_rows}==edited,
+                                "Editable mesh readback differs")
+                        verify_editable_start(sap,after_rows,target)
+                    finally:
+                        db.CancelTableEditing()
                 policies={u:native(sap.AreaObj.GetEdgeConstraint(u,False),"Read "+u) for u in ("436","437","438")}
                 require(policies==load(pair/"fine/wall-policies.json"),"W23 or adjoining edge policy differs")
                 guard()
@@ -209,9 +353,18 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
             parts=mesh["C104_segments"]
             require(len(parts)==103*vscale and all(c["exact_common_edge_walls"] for c in parts),"Disconnected C104 mesh")
             save_readback(directory/"analysis_mesh.json",mesh)
-            fs=capture_frame_forces(sap,members=("211",),cases=REFERENCE,combinations=combos)
+            frame_cases=tuple(c for c in physical if c!="Modal") if refine_from_d else REFERENCE
+            fs=capture_frame_forces(sap,members=("211",),cases=frame_cases,combinations=combos)
             require(not fs["errors"] and fs["units_code"]==6,"Frame forces incomplete")
-            save_readback(directory/"frame_forces.json",fs)
+            primary_path=directory/"frame_forces.json"
+            if refine_from_d and primary_path.exists():
+                earlier=load(primary_path)
+                require(bool(signed_witnesses(earlier)) and signed_witnesses(fs)==signed_witnesses(earlier),
+                        "Resumed C104 signed frame rows differ")
+                if not reference_cuts<=frame_cuts(earlier,mesh) and reference_cuts<=frame_cuts(fs,mesh):
+                    save_readback(directory/"assigned-frame-forces.json",fs)
+            else:
+                save_readback(primary_path,fs)
             save_readback(directory/"static_shell_forces.json",selected_shell_data(sap,(*WALLS,"438") if refine_from_d else WALLS))
             dims=[read_table(db,"Objects and Elements - "+k) for k in ("Areas","Joints","Frames")]
             require(all(t["status"]=="CAPTURED" for t in dims),"Missing W23 analysis geometry")
@@ -235,6 +388,27 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
                  "edge_mesh_sha256":digest(directory/"interface-mesh.json"),"wall_policy_sha256":digest(directory/"wall-policies.json"),
                  "mesh_assignment_sha256":digest(directory/"mesh_assignments.json"),"input_export_sha256":digest(clone.with_suffix(".$et"))})
             print("Recorded",name,len(parts),"connected C104 segments.",flush=True)
+        if refine_from_d:
+            unavailable=[]
+            for name,_,_ in reversed(levels):
+                directory=root/name
+                mesh=load(directory/"analysis_mesh.json")
+                if reference_cuts<=frame_cuts(load(directory/"frame_forces.json"),mesh):
+                    continue
+                clone=directory/("C104_"+name+".EDB")
+                if not (directory/"assigned-frame-forces.json").is_file():
+                    require(digest(clone)==load(directory/"finished.json")["model_sha_before_final_save"],
+                            "Solved EDB differs before read-only reopen")
+                    if Path(model_file(sap)) not in (clone,clone.with_suffix(".$et")):
+                        native(sap.File.OpenFile(str(clone)),"Reopen solved "+name+" for reading")
+                    guard_model(sap,clone,original)
+                    switched=True
+                    set_clone_units(sap)
+                if read_assigned_again(sap,directory,combos,physical,reference_cuts):
+                    supplemental_hashes[name]=digest(directory/"assigned-frame-forces.json")
+                else:
+                    unavailable.append(name)
+            require(not unavailable,"Native assigned frame population unavailable: "+", ".join(unavailable))
         finished=True
     finally:
         if switched and (finished or not refine_from_d):
@@ -243,6 +417,7 @@ def solve(sap,root,model,original,reference_export,archive_root,pair, *, refine_
         require(digest(model)==active_hash and digest(template)==base["fine_edb_sha256"]
                 and digest(original)==base["original_edb_sha256"],"Protected EDB changed")
     save(root/"both-complete.json",{"a_d_capture":digest(pair/"both-complete.json"),"original_sha":base["original_edb_sha256"],
+         **({"supplemental_frame_sha256":supplemental_hashes} if supplemental_hashes else {}),
          "levels":{n:digest(root/n/"finished.json") for n,_,_ in levels}})
     print("Crossed meshes complete:",root,flush=True)
 
