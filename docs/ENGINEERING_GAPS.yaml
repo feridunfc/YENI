@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-01T20:14:13.108507+00:00",
+  "updated_at_utc": "2026-12-01T21:27:55.514156+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
@@ -393,7 +393,8 @@
         "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
         "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
         "EV-OPENING-W22-1106-DETAIL-20261201",
-        "EV-OPENING-W23-920-DETAIL-20261201"
+        "EV-OPENING-W23-920-DETAIL-20261201",
+        "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -455,7 +456,7 @@
         "status_changed": false
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+        "latest_worker_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
         "opening_evidence": [
           "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
           "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201"
@@ -463,7 +464,8 @@
         "opening_detail_evidence": [
           "EV-OPENING-W22-1106-DETAIL-20261201",
           "EV-OPENING-W23-920-DETAIL-20261201"
-        ]
+        ],
+        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
       }
     },
     {
@@ -1368,7 +1370,8 @@
         "EV-OPENING-W23-920-DESIGN-20261201",
         "EV-OPENING-W22-1106-DETAIL-20261201",
         "EV-OPENING-W23-920-DETAIL-20261201",
-        "EV-OPENING-W23-920-MAT-CORNERS-20261201"
+        "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+        "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1608,7 +1611,7 @@
         "project_approved_wall_panels": 0
       },
       "current_review": {
-        "latest_worker_evidence": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+        "latest_worker_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
         "opening_evidence": [
           "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
           "EV-OPENING-W22-1106-DESIGN-20261201",
@@ -1618,7 +1621,8 @@
           "EV-OPENING-W22-1106-DETAIL-20261201",
           "EV-OPENING-W23-920-DETAIL-20261201",
           "EV-OPENING-W23-920-MAT-CORNERS-20261201"
-        ]
+        ],
+        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
       }
     },
     {

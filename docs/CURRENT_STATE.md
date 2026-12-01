@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · W22 local equilibrium at −0.750 m
+
+For the signed `Soil_Ult` step, four native shell ends at the two interior seam joints sum to (+25.076, −38.129, −23.293) kN and (+3.415, −17.837, −55.351) kN·m about (77.400, 0.400, −0.750) m. The independent perimeter covers the full 0.750 m W22 tributary. Four generated shell lines cross its bottom and two cross its top. Their connectivity is archived, with 0/6 signed crossing-end actions in the sealed results. The complete residual is unknown. Pressure, self-weight and the native corner forces close all six components on each of two complete W22 cells. [Free bodies, force tables and six missing line ends](supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md)
+
+A private whole-building EBK matches the solved SHA byte for byte. The next source check is a read-only extraction of the six crossing-end actions and the internal actions needed to distinguish the two joints. Expansion to the other cases and elevations awaits primary closure. W22/1106 and W23/920 each retain HOLD, the original balance counts are 0/7 and 21/35, and OPENING remains active with release NOT_READY.
+
 ## 1 December 2026 · W22 and W23 opening anchorage
 
 The W22/1106 J-end proposal carries one Ø14 bar per face through 28 common rows, with at least 745 mm clear development on each side for 740.80 mm required. Seven pairs of Ø25 transfer dowels provide 1,325 mm each side. Maximum equivalent demand is 941.41 kN/m against 1,280.54 kN/m. On W23/920, 73 free-edge rows and one shallow shoulder row return inside the wall. Each Ø12 U leg requires 634.97 mm and has 635 mm beyond its tangent. The two Ø16 trimming bars have proposed opposing 455 mm hooks in the 600 mm mat. Original specified embedment remains 0 mm at both ends. [Dimensioned details and all seven signed cases](supervisor/audit_20261130/OPENING_ANCHORAGE.md)
