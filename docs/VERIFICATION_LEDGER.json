@@ -23,15 +23,15 @@
     "work_branch": "work/opening-w22-w23-anchorage",
     "integration_base_branch": "baseline/local_import",
     "inspected_base_commit": "685678cfb7efa630fe10dd3e01257923d67983d2",
-    "calculation_implementation_commit": "b39a46f735a0b621677b1158e703a2963743306d",
+    "calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
     "tested_git_subtrees": {
-      "src": "e62e2b91fe19bf265cb23c1c9c59b136ad6a915b",
-      "tests": "59dec4f10b51b2f78a7cefbf4e2b77e8f33b24cd",
-      "tools": "45b1c640a4b449fe0657473b92f59c504069c869"
+      "src": "d75600e462d98a1b72625dfda173a018916417f0",
+      "tools": "45b1c640a4b449fe0657473b92f59c504069c869",
+      "tests": "6f60b8944937ad288bf377a1aa7006d31ce11a61"
     },
-    "production_run_id": "RUN-cec59f8203824bb98185df5cce73aa95",
+    "production_run_id": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
     "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
-    "snapshot_sha256": "951099c52815faa4ed57683a7f7c1b8176385d3c82baac33275971daf7ed65e5",
+    "snapshot_sha256": "f2c81756aa27c186bd70346a2f0dacdd03e52ed57a569f8e180404ff5eaf5c31",
     "scope": "Original-building stepped W22 and W23 returns, dedicated transfer steel and signed physical cuts. The proposed dimensions and held equilibrium are projected to the sealed print. The previous G6/C104 checkpoint is retained in checkpoint_history.",
     "verification": [
       "EV-G6-REPLAY-WORKER-20261130",
@@ -49,13 +49,14 @@
       "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
       "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
       "EV-OPENING-W22-1106-DETAIL-20261201",
-      "EV-OPENING-W23-920-DETAIL-20261201"
+      "EV-OPENING-W23-920-DETAIL-20261201",
+      "EV-OPENING-W23-920-MAT-CORNERS-20261201"
     ],
     "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
     "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
     "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713",
-    "local_calculation_implementation_commit": "4b9ee58177a1d004835d3afc2c6fa551d1e6a76a"
+    "local_calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -19007,6 +19008,107 @@
         "EV-OPENING-W23-920-DESIGN-20261201",
         "EV-OPENING-W22-1106-DETAIL-20261201"
       ]
+    },
+    {
+      "id": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+      "observed_at": "2026-12-01T20:14:13.108507+00:00",
+      "tested_base": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+      "git_tree": "835ec10213b96be663b2cd50db7111592fe1a328",
+      "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
+      "result": "MAT_INSERTION_SOURCE_AND_DETERMINISTIC_OPENING_REPLAY_VERIFIED",
+      "job": "OPENING-W23-920",
+      "source_and_report": {
+        "production_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+        "verified_run": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
+        "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+        "snapshot_sha256": "f2c81756aa27c186bd70346a2f0dacdd03e52ed57a569f8e180404ff5eaf5c31",
+        "print_sha256": "785689d730946c55f6ca9d8decc91e2d5ef39541acbc98046f3664f17c7759ae",
+        "print_index_key": "a0ff11fbc363e035a5f2ff7b2d36d167dc185b97a0d3fa5fe6fe66148c319654"
+      },
+      "scope": "Original 600 mm mat 9A at the terminal Ø16 hooks. Known sparse geometry and a corner-by-corner explicit native table are supported. Partial offset groups, coverage mismatches and nonzero offsets hold the physical mat face.",
+      "source_controls": {
+        "native_table_version": 2,
+        "native_offset_units": "m",
+        "native_unused_offset_group": "suppressed by the seven-argument unfiltered native table read",
+        "explicit_four_zero_corner_probe": "identical hook result",
+        "explicit_20mm_vertical_corner_probe": "OPENING_MAT_TOP_FACE_UNVERIFIED",
+        "case_result": "455 mm projection and 145 mm bottom cover"
+      },
+      "replay_agreement": {
+        "original_input": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "first_run": "RUN-cec59f8203824bb98185df5cce73aa95",
+        "second_run": "RUN-532432689db74c4faf9994a23c65d5e7",
+        "corner_table_review_run": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
+        "equal_results_in_all_three_runs": true,
+        "matching_snapshot_in_first_two_runs": true,
+        "final_snapshot_changed_only_in_method_package_sha256": [
+          "be66f04935c48050d5068c14600cf6964cb63c3b1dc26ab5116568c910d8620b",
+          "e0648c6fdb77bfe261985d6b56e7ae7576b730ac0d169d7bf1d5df4b7b918838"
+        ],
+        "independent_native_check": {
+          "437_native_passed": 0,
+          "node_cases": 42,
+          "point_side_traces": 112,
+          "paired_strips": 21,
+          "438_native_passed": 21
+        }
+      },
+      "environment": "Windows 11, CPython 3.12.10",
+      "software": {
+        "focused": {
+          "run": 23,
+          "passed": 23
+        },
+        "offline": {
+          "run": 1860,
+          "passed": 1859,
+          "skipped": 1,
+          "reason": "OS disallows creating symlinks"
+        },
+        "installed_wheel": {
+          "run": 545,
+          "passed": 545,
+          "sha256": "1154358c83332eb33adcaf9733a54a13280ddc09720350ed020e5ca4e77234a0"
+        }
+      },
+      "verification_commands": [
+        "python -X utf8 -B -m tbdy_next.cli run-pipeline --whole-building --case Modal --source .receipts/RUN-874ab1d306634dde81a11c3ae1434341/input.source --out .receipts/opening-anchorage-20261201/mat-offset-review/building",
+        "python -X utf8 -B docs/supervisor/audit_20261130/verify_opening_anchorage.py .receipts/opening-anchorage-20261201/mat-offset-review/building/RUN-622bb526b6ba4472ba50e1c2130c2b1e",
+        "python -X utf8 -B -m unittest -v tests.test_wall_opening_anchorage tests.test_basement_pier_design tests.test_wall_pressure_project",
+        "python -X utf8 -B tools/test_offline.py",
+        "git archive --format=zip <producer> -- src pyproject.toml",
+        "python -m pip wheel --no-index --no-build-isolation --no-deps --wheel-dir <private-wheel-dir> <extracted-source>",
+        "python -X utf8 -B tools/test_installed_wheel.py .receipts/opening-anchorage-20261201/mat-offset-review/wheel"
+      ],
+      "private_log_root": ".receipts/opening-anchorage-20261201/mat-offset-review",
+      "private_logs_sha256": {
+        "replay.log": "8928858041adbde2901c6fd9ba7b968669c2078d5cb4b532a57c8d9aa9af6392",
+        "verified-audit.json": "89026e06c8a8994e7930b7639ed7a9d63d3472319073692009646a11d4d61c92",
+        "original-mat-offset-proof.json": "f792bc16f45162b837ed031a1f3831de38d8bb60f4c4a9c0617d2b24714d66a3",
+        "focused.log": "e55dcd5c189f8f4d6d79d06790d76c8c00c6ba2513b1430054dd33234f537ece",
+        "offline.log": "b81b5fbf3f839475c3c38ed56cb2a392bc69342ac7b0567974ec6e008a88e7ac",
+        "installed-wheel.log": "29d669cd48fab3574d1d068093f31cba36e78679db195245300665611d8cf74e",
+        "wheel-build.log": "c2c3487d8cddd710799a28d5c1e807d17bfda1b21aa4ced0db5dd2ebe58df00e"
+      },
+      "report": "docs/supervisor/audit_20261130/OPENING_ANCHORAGE.md",
+      "related_evidence": [
+        "EV-OPENING-W22-1106-DETAIL-20261201",
+        "EV-OPENING-W23-920-DETAIL-20261201"
+      ],
+      "limits": "The geometry of the hook envelope does not supply mat steel, local force transfer, bearing or tolerances. The W22 and W23 nodal balances remain 0/7 and 21/35. Both jobs retain HOLD.",
+      "engineering_release": "NOT_READY",
+      "producer_ci": {
+        "commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+        "push_run": 46731190995,
+        "pull_request_run": 46731203806,
+        "successful_jobs_each": 3,
+        "matrix": [
+          "Windows Python 3.12",
+          "Ubuntu Python 3.11",
+          "Ubuntu Python 3.12"
+        ]
+      }
     }
   ],
   "new_record_template": {
@@ -19031,7 +19133,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T19:18:32.661061+00:00",
+  "updated_at_utc": "2026-12-01T20:14:13.108507+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

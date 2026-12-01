@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "OPENING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-W23-920-DETAIL-20261201",
+  "evidence_id": "EV-OPENING-W23-920-MAT-CORNERS-20261201",
   "tasks": [
     {
       "id": "G6-A1",
@@ -284,20 +284,23 @@
             "tangent_from_free_edge_mm": 250,
             "trim_bars": "Two Ø16 at 180 and 240 mm with opposed 455 mm mat hooks",
             "local_paired_signed_strips": 14
-          }
+          },
+          "mat_insertion_evidence": "EV-OPENING-W23-920-MAT-CORNERS-20261201"
         }
       ],
       "anchorage_review": {
         "report": "docs/supervisor/audit_20261130/OPENING_ANCHORAGE.md",
         "evidence": [
           "EV-OPENING-W22-1106-DETAIL-20261201",
-          "EV-OPENING-W23-920-DETAIL-20261201"
+          "EV-OPENING-W23-920-DETAIL-20261201",
+          "EV-OPENING-W23-920-MAT-CORNERS-20261201"
         ],
         "engineering_release": "NOT_READY",
-        "panel_schedules": "W22 and W23 held; W24 through W26 qualified on their original schedules.",
+        "panel_schedules": "W22 and W23 are held. W24 through W26 retain their qualified schedules.",
         "integration_base": "685678cfb7efa630fe10dd3e01257923d67983d2",
-        "producer": "b39a46f735a0b621677b1158e703a2963743306d",
-        "production_run": "RUN-cec59f8203824bb98185df5cce73aa95"
+        "producer": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+        "production_run": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
+        "pull_request": "https://github.com/feridunfc/YENI/pull/13"
       }
     },
     {
