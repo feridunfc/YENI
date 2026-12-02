@@ -27,7 +27,7 @@
       ['1.7', 'Cracked-section stiffness', 'CHK-002', 'TBDY 2018 §4.5.8 and Table 4.2 · Effective section stiffness', 3]]],
     ['Seismic hazard and periods', [
       ['2.1', 'AFAD response spectrum', '§2.3', 'TBDY 2018 §§2.3–2.4 · Site coefficients and elastic design spectra', 6],
-      ['2.2', 'Modal mass and periods', '§4.8', 'TBDY 2018 §4.8.1.2 · Modal participation and effective mass', 7],
+      ['2.2', 'Modal mass and periods', '§§4.7–4.8', 'TBDY 2018 §§4.7.3, 4.8.1.2 · Directional period and effective modal mass', 7],
       ['2.3', 'Base shear and β scaling', '§4.8.4', [
         'TBDY 2018 §4.7.1.1 · Eq. (4.19) · Equivalent base-shear lower bound',
         'TBDY 2018 §4.8.4.1 · Modal base-shear scaling',

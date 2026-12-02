@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-2.2-PERIOD",
+  "active_task": "REPORT-2.2-MODAL-MASS",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [

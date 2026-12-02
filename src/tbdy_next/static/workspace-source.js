@@ -483,6 +483,12 @@
       [[modal.case, decimals(modal.sum_ux), decimals(modal.sum_uy), decimals(modal.required_ratio), modal.governing_mode_count, modal.status]],
       modal.status, 'The calculation checks the effective modal mass ratio. Formal compliance is NOT_PROVEN.',
       [['Modal source rows', report.modal_source_table?.row_count]]);
+    const periods = report.equivalent_period_table;
+    if (periods?.rows?.length) {
+      const participation = tables['2.2'];
+      tables['2.2'] = table(periods.headers, periods.rows, periods.title, periods.note);
+      if (participation) tables['2.2'].supplement = {...participation, title: 'Effective modal mass'};
+    }
     if (baseShear?.conditional_eq_4_19_minimum_term_kn != null) {
       const reactions = baseShear.source_case_base_reaction_components_kn ?? {};
       tables['2.3'] = table(['Source quantity', 'Value (kN)'], [

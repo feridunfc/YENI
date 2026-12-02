@@ -11,7 +11,9 @@
 | **4.3 · TBDY kolon basıncı** | C29 / 225, Duct_SeisY, I ucu 0,000 m, Min. 2.539,014 / 8.960,000 kN, kullanım %28,34. | [Sekiz deprem birleşimi, üç kesit, 48/48 kayıt.](../supervisor/report_sprints/02.md#v03-delivery) |
 | **1.5 · Kat deprem ağırlığı** | Beş yük durumunun toplamı üç katta ve tabanda WGHT ile örtüşüyor. | [Bileşenleri ve taban tepkisini aç.](../supervisor/report_sprints/03.md#v04-project) |
 
-V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. Sıradaki bağımsız kart V05, yönsel periyot seçimi. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass) · [V05](../supervisor/report_sprints/03.md#v05).
+V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass).
+
+**2.2 · Yönsel periyot.** User Defined periyot girerken aktif modelin 1. mod periyodunu kullanın. İlk mod X veya Y yönünde olabilir. Kompakt modelin 1. mod periyodu 0,470 s, ana modelinki 0,557 s. Proje sahibi çözümü hızlandırmak için ana modelden bir kat ve bazı elemanların çıkarıldığını bildirdi. 2 Aralık güncel ETABS çözümünde LC_EQX ve LC_EQY için 0,470 s doğrulandı. Sırada V06, yönsel etkin kütle yeterliliği var. [Güncel V05 kaydı](../supervisor/report_sprints/03.md#v05-project) · [V06](../supervisor/report_sprints/03.md#v06).
 
 ## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 

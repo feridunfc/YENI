@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Next independent card is V05, directional period selection.** V04 retains the verified storey and base weights. The Group All split gives −0.0153 t from self mass and +11.5699 t from the specified loads. The physical cause remains open pending separate assembled mass contributions. [V04 component table](../supervisor/report_sprints/03.md#v04-group-mass) · [V05 work order](../supervisor/report_sprints/03.md#v05) · [Operator brief](YENI-Yol-Haritasi.md).
+**Next card is V06, directional effective modal mass.** Both static patterns in the 2 December compact-model solution use 0.470 s, its mode 1 period. The input note follows the first mode regardless of direction. The owner reports 0.557 s for the full model’s mode 1. The 0.714979 s ceiling binds in neither direction. [V05 current readback](../supervisor/report_sprints/03.md#v05-project) · [V06 card](../supervisor/report_sprints/03.md#v06) · [Operator brief](YENI-Yol-Haritasi.md).
 
 ## Read only what the assignment needs
 
