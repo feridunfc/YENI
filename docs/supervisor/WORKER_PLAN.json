@@ -1,13 +1,29 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+  "inspected_base": "dce642b397ee162282a138dee4088d24ff71e815",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "OPENING",
+  "active_task": "REPORT-3.1",
   "formal_release": "NOT_READY",
   "evidence_id": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
   "tasks": [
+    {
+      "id": "REPORT-3.1",
+      "status": "ACTIVE",
+      "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
+      "acceptance": [
+        "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
+      ]
+    },
+    {
+      "id": "REPORT-4.3",
+      "status": "NEXT",
+      "assignment": "Workbench 4.3, TS 500 Eq. (7.7) on assigned strength combinations.",
+      "acceptance": [
+        "Reproduce each column/combination governing compression from the original native rows. Identify the governing case, cut, demand, limit and utilization in both workbench and report."
+      ]
+    },
     {
       "id": "G6-A1",
       "status": "VERIFIED_OFFLINE",

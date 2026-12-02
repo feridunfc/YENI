@@ -1,12 +1,10 @@
-# YENI master handoff · 30 November 2026
+# YENI master handoff · 2 December 2026
 
-**Assignment.** One Codex worker, GPT-6.2 Astra with max reasoning. Start on the current local integration base `baseline/local_import`. The first engineering delivery is the repair and independent verification of the Faz 3 / G6 beam and C29 checks. The registered status is 12 CLOSED, 6 PARTIAL. The current audit disposition for GAP-011 and GAP-012 is **CHANGES_REQUIRED**. Supervisor approval is pending. Engineering release is **NOT_READY**.
-
-The four repairs and the same-source building replay are complete. The repaired G6 packet holds three C29 joints and 12 incident beam ends. Both private C104 refinements have been solved and read. Their design populations are 0/76 horizontally and 76/76 vertically. The active opening work is the separate W22/1106 and W23/920 detailing and local transfer review. See the [dimensioned trials and signed cuts](../supervisor/audit_20261130/OPENING_ANCHORAGE.md). Resume at [the current queue](../supervisor/WORKER_PLAN.json), [the G6 comparison](../supervisor/audit_20261130/G6_REPLAY.md) and [the opening evidence](../supervisor/audit_20261130/REMAINING_SCOPES.md).
+One worker follows the [engineering delivery roadmap](../supervisor/ROADMAP.md) and [worker queue](../supervisor/WORKER_PLAN.json). Start at workbench 3.1 with the two published drift tables, then 4.3 with assigned strength combinations. G6-A1–A4 and the building replay have recorded deliveries. Project-specific OPENING and the two anchorage holds remain open. Engineering release is NOT_READY.
 
 ## Establish the working source
 
-The first same-solution W22 local free body identifies six missing generated-line end actions at −0.750 m for `Soil_Ult`. The next source target and the two independent detailing holds are recorded in the [local equilibrium audit](../supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md).
+The first same-solution W22 local free body identifies six missing generated-line end actions at −0.750 m for `Soil_Ult`. The source target for this project exception and its two independent detailing holds are recorded in the [local equilibrium audit](../supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md).
 
 Read [AGENTS](../../AGENTS.md), [current state](../CURRENT_STATE.md), the [active queue](../supervisor/WORKER_PLAN.json) and the [roadmap](../supervisor/ROADMAP.md). Check the local branch, HEAD, staged/unstaged and untracked changes before selecting a worktree. Inspect anything newer on the actual Windows machine. Preserve private evidence and unfinished work. Start a scoped work branch from the reconciled base.
 

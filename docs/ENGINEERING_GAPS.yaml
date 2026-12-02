@@ -30,7 +30,19 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "OPENING",
+  "active_task": "REPORT-3.1",
+  "product_acceptance": {
+    "checklist": "docs/supervisor/ROADMAP.md",
+    "open_evidence": [
+      "3.1: storey, direction and signed eccentricity comparison on published examples; same-member project displacement pair and project drift factors",
+      "4.3: all assigned strength combinations traced to native governing axial rows and an independently recomputed limit",
+      "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
+      "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
+      "Slabs, service loads, diaphragm and mat: complete strip, transfer cut, contact and punching populations with project inputs",
+      "Generality: repeat the supported workflow on an unrelated project with an independent comparison"
+    ],
+    "project_exception": "OPENING"
+  },
   "gaps": [
     {
       "id": "GAP-001",
