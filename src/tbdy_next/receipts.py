@@ -38,6 +38,7 @@ class ReceiptRun:
         self.listing_steps = []
         self.modal_timestamp = None
         self.stage_graph = None
+        self.drift_reference_comparison: dict | None = None
 
     def archive_input(self, payload: bytes, *, expected_sha256: str) -> Path:
         """Keep original uploaded input locally; never commit it to the public repo."""

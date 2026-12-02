@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · Report-led product delivery
+
+The [roadmap](supervisor/ROADMAP.md) maps each delivery to an example page, project inputs and an observable engineering result. The first two workbench checks are effective drift (3.1) and column compression (4.3). The solved original-building archive is available. The owner-session gateway reached the single open ETABS model and rejected results because it was unlocked. OPENING remains a separate held project detail.
+
+**Delivered numbers.** Workbench 3.1 has 8/8 and 39/40 drift reference agreements on reports 6 and 1. In report 1 p20 the published 1.92 mm and R = 6.98 give 13.4016 mm for P531, fifth storey Y −5%; the PDF displays 13.36 mm. The printed drift ratio is consistent and below 0.008. The archived project has zero verified concurrent spectral displacement pairs. Workbench 4.3 reproduces all 957 assigned column/combination results from 7,638 ETABS force rows. C29 / 225, +0.00, Grav_Ult, Single Value, object and element station zero, governs at 3,240.4658 / 13,440 kN (24.1106%). This is a scalar TS 500 Eq. (7.7) result on the preserved source. Release remains NOT_READY.
+
 ## 2 December 2026 · W22 local equilibrium at −0.750 m
 
 For the signed `Soil_Ult` step, four native shell ends at the two interior seam joints sum to (+25.076, −38.129, −23.293) kN and (+3.415, −17.837, −55.351) kN·m about (77.400, 0.400, −0.750) m. The independent perimeter covers the full 0.750 m W22 tributary. Four generated shell lines cross its bottom and two cross its top. Their connectivity is archived, with 0/6 signed crossing-end actions in the sealed results. The complete residual is unknown. Pressure, self-weight and the native corner forces close all six components on each of two complete W22 cells. [Free bodies, force tables and six missing line ends](supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md)

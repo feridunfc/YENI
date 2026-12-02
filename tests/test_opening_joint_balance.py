@@ -148,6 +148,7 @@ class OpeningJointBalanceTests(unittest.TestCase):
         key = ("left","@LC-in","q")
         raw = [1,*[[v] for v in ("","@LC-in","q",reader.CASE,STEP,0,*self.actions[key])],0]
         self.assertEqual(reader.signed_rows(raw,{key:self.plan[key]},"FrameJointForce"),(1,{key:self.actions[key]}))
+        self.assertEqual(reader.signed_rows([0,*([None]*12),0],{key:self.plan[key]},"FrameJointForce"),(0,{}))
         raw[5] = ["Max"]
         with self.assertRaisesRegex(ValueError,"identity"):
             reader.signed_rows(raw,{key:self.plan[key]},"FrameJointForce")

@@ -19320,6 +19320,79 @@
         "tools": "45b1c640a4b449fe0657473b92f59c504069c869"
       },
       "scope_verification": "Independent archived audit and source controls passed. Product code and packaged calculation methods have the listed baseline subtree identities. Software integration is checked on the published commit."
+    },
+    {
+      "id": "EV-REPORT-DRIFT-AXIAL-20261202",
+      "observed_at": "2026-12-02",
+      "tested_base": "dce642b397ee162282a138dee4088d24ff71e815",
+      "scope": "Published example drift arithmetic and TS 500 Eq. (7.7) on the archived original-building assigned strength combinations.",
+      "run_id": "RUN-3cb77c502c774243a3d72dee03de8ae0",
+      "environment": "Local Windows, CPython 3.12; one worker. The owner-session live getter rejected the unlocked model.",
+      "commands": [
+        "tbdy-next run-pipeline --case Modal --source <original-run>/input.source --whole-building --drift-reference <private>/drift-reference.json --out <private>/confirmed",
+        "python -B <private>/verify-axial.py <new-run> <private>/axial-crosscheck.json"
+      ],
+      "private_root": ".receipts/report-acceptance-20261202",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "reference_pdf_sha256": {
+        "Example 6, p1/p18": "f63e5de2b80fbee33eec9d5cf957820b592aa7821fc854d325c8699047ef87b9",
+        "Example 1, p1/p20": "2722e7198e308dd817d50f31d4fb690702c7d568d26afa94d3a09925b586f2e6"
+      },
+      "drift": {
+        "transcribed_from_physical_pages": 48,
+        "expected": 48,
+        "calculated": 48,
+        "agreed_at_printed_precision": 47,
+        "largest_reference_ratio": 0.006014496,
+        "open_comparison": "Example 1 p20, fifth storey, P531 Y -5%, reduced 1.92 mm; printed R=6.98, I=1, h=2.78 m, lambda=0.4298. Computed 13.4016 mm vs 13.36 mm; the printed ratio agrees. Rounded intermediate R before printing remains unknown.",
+        "original_building": "Zero proven concurrent spectral displacement pairs. No project effective drift verdict."
+      },
+      "axial": {
+        "selection_role": "ASSIGNED_DESIGN",
+        "force_getter": "Results.FrameForce / ObjectElm",
+        "units": "kN, m, C (6)",
+        "native_rows": 7638,
+        "columns": 87,
+        "combinations": 11,
+        "expected_pairs": 957,
+        "independently_matched_pairs": 957,
+        "exceedances": 0,
+        "governing": {
+          "label": "C29",
+          "uid": "225",
+          "story": "+0.00",
+          "case": "Grav_Ult",
+          "step": "Single Value",
+          "step_num": 0,
+          "object_station_m": 0,
+          "analysis_element": "225",
+          "element_station_m": 0,
+          "P_kn": -3240.4657836269826,
+          "Ac_mm2": 640000,
+          "fck_mpa": 35,
+          "gamma_c": 1.5,
+          "limit_kn": 13440,
+          "ratio": 0.24110608509129336
+        }
+      },
+      "independence": "PDF rows were checked against both physical PDFs. The independent axial cross-check reads native P and cut arrays, column assignments, section Area, material Fc and GammaC; it calls no engineering calculation owner.",
+      "tested_files_lf_sha256": {
+        "src/tbdy_next/cli.py": "8502651642902e164de3c6cdb6c942ef3c771919c9b3806141f588527c3c43d6",
+        "src/tbdy_next/engineering/cli_adapter.py": "78e72190f18dbd6ce3f28b64417bf74989d714f3ce752267d8284e01b3c67691",
+        "src/tbdy_next/normative_basis.py": "b07d692ee7b356791b5a1274766feb2ba2d9d84e891fcad965336475712ea5b7",
+        "src/tbdy_next/reporting.py": "40b65dbb31ff5aa263b70b6590f191f9a320b95470cf522d169ae1270944f3a0",
+        "src/tbdy_next/static/workspace-source.js": "14f8220c3860b0086a8696238072ad6297d2722bd6658f5c73c31a0b7abd1a07",
+        "src/tbdy_next/static/workspace.js": "31ff6c8fc9264c250feeafcdcfba22b01453fbacc5f3464b47519043f190833f",
+        "src/tbdy_next/verification/drift_report.py": "11fc3fcf2acae27d3bf05b2185fc6231f9b7fd70f175e610fc0757d1461d3f90",
+        "tests/test_drift_report.py": "539c150df97fe7906f4686bfce1358b3193ddb2837876a8ed2be92a37506a92e",
+        "src/tbdy_next/receipts.py": "024167ef3efcbf4da3c9a2b859feef455e13d488163124b36ee8aa1e09da0cbe",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "1ceac7227f507c1b3ba10933adccab06640a7f488f7d27147f32586958c2347e"
+      },
+      "engineering_release": "NOT_READY",
+      "references": [
+        "docs/supervisor/ROADMAP.md",
+        "docs/supervisor/WORKER_PLAN.json"
+      ]
     }
   ],
   "new_record_template": {

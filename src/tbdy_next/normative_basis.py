@@ -45,14 +45,14 @@ class UnqualifiedEngineeringInput(ValueError):
     pass
 
 
-def _positive(value: Any, name: str) -> Decimal:
+def _positive(value: Any, name: str, *, allow_zero: bool = False) -> Decimal:
     if type(value) not in (Decimal, int, float, str):
         raise UnqualifiedEngineeringInput(f"{name}: INVALID_VALUE_TYPE")
     try:
         number = Decimal(str(value).strip())
     except (InvalidOperation, ValueError):
         raise UnqualifiedEngineeringInput(f"{name}: NONNUMERIC") from None
-    if not number.is_finite() or number <= 0:
+    if not number.is_finite() or number < 0 or (number == 0 and not allow_zero):
         raise UnqualifiedEngineeringInput(f"{name}: NONPOSITIVE_OR_NONFINITE")
     return number
 
@@ -117,7 +117,7 @@ def eq_4_34_effective_drift(
 
     No blind use of ETABS 'Drift' / 'Drift/' display fields.
     """
-    delta = _positive(reduced_relative_displacement_m, "reduced_delta_m")
+    delta = _positive(reduced_relative_displacement_m, "reduced_delta_m", allow_zero=True)
     h = _positive(story_height_m, "story_height_m")
     Rv = _positive(R, "R")
     Iv = _positive(importance_factor, "I")

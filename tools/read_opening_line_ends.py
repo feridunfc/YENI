@@ -31,8 +31,10 @@ def save(path, value):
 
 def signed_rows(raw, roster, method):
     count,*cols = _native(raw, method)
-    required(type(count) is int and count >= 0 and len(cols) == 12 and all(
-        c is not None and len(c) == count for c in cols), "Invalid result arrays: " + method)
+    required(type(count) is int and count >= 0 and len(cols) == 12, "Invalid result arrays: " + method)
+    if count == 0 and all(c is None or c == () or c == [] for c in cols):
+        return 0, {}
+    required(all(isinstance(c,(tuple,list)) and len(c) == count for c in cols), "Invalid result arrays: " + method)
     expected = {(r["element"],r["point"]):k for k,r in roster.items()}
     found = {}
     for obj,elm,node,case,step,number,*v in zip(*cols, strict=True):
@@ -127,11 +129,13 @@ def capture(sap, model, source, out, pid):
     units = sap.GetPresentUnits()
     rows = []
     try:
+        guard()
         if units != 6:
             _native(sap.SetPresentUnits(6), "Set kN/m/C")
         required(sap.GetPresentUnits() == 6, "Unverified capture units")
         edge = pressure["edge_actions"]
         roster = same_mesh(sap,source,edge)
+        guard()
         set_cases(db,())
         set_combinations(db,(CASE,))
         _native(setup.DeselectAllCasesAndCombosForOutput(),"Clear output")
@@ -153,7 +157,9 @@ def capture(sap, model, source, out, pid):
             measured.update({k:("AreaJointForceShell",v) for k,v in generated.items()})
         required(set(witness) == set(shells) and all(k in archived and all(isclose(x,y,abs_tol=1e-7,rel_tol=1e-10)
                  for x,y in zip(archived[k],v,strict=True)) for k,v in witness.items()), "Archived shell forces differ")
-        save(out/"shell-witness.json",[{"id":k,"local_kn_knm":v} for k,v in sorted(witness.items())])
+        witnesses = [{"owner":k[0],"element":k[1],"point":k[2],"case":CASE,"step":STEP,"step_number":0,
+                      "local_kn_knm":v} for k,v in sorted(witness.items())]
+        save(out/"shell-witness.json",witnesses)
         api,diagnostics = {},{}
         for elm in sorted({k[1] for k in lines}):
             part = {k:r for k,r in lines.items() if k[1] == elm}
@@ -186,6 +192,8 @@ def capture(sap, model, source, out, pid):
         for k,(method,v) in sorted(measured.items()):
             rows.append({**lines[k],"case":CASE,"step":STEP,"step_number":0,"local_kn_knm":v,"method":method})
     finally:
+        # In a single window the operator can switch models. Never restore the old filters onto another file.
+        guard()
         try:
             try:
                 set_cases(db,display)
@@ -203,6 +211,8 @@ def capture(sap, model, source, out, pid):
     required(sap.GetModelIsLocked() is True,"Lock changed while reading")
     return seal({"schema":"tbdy.next.opening-line-ends.v1","units":6,"components":COMPONENTS,
                  "solved_sha256":solved,"pressure_payload_sha256":pressure["payload_sha256"],
+                 "point_bases":{n:edge["point_bases"][n] for n in OWNERS},
+                 "shell_witness":witnesses,"expected_line_ends":list(lines.values()),
                  "shell_witness_verified":True,"selection_restored":True,"rows":rows})
 
 

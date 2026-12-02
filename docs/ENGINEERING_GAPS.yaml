@@ -30,7 +30,19 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "OPENING",
+  "active_task": "REPORT-3.1",
+  "product_acceptance": {
+    "checklist": "docs/supervisor/ROADMAP.md",
+    "open_evidence": [
+      "3.1: one of 48 published rows differs with printed R; the project still needs same-member concurrent displacement pairs, matching eccentricity and approved drift basis",
+      "4.3: 957/957 archived assigned pairs independently reproduced for TS 500 Eq. (7.7); independent generation confirmation and the seismic demand criterion have their own open evidence",
+      "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
+      "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
+      "Slabs, service loads, diaphragm and mat: complete strip, transfer cut, contact and punching populations with project inputs",
+      "Generality: repeat the supported workflow on an unrelated project with an independent comparison"
+    ],
+    "project_exception": "OPENING"
+  },
   "gaps": [
     {
       "id": "GAP-001",
