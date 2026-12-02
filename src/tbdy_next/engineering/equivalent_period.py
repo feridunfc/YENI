@@ -79,6 +79,7 @@ def equivalent_periods(source, profile, reconciliation):
     height = _positive(hn["value"]) if hn["origin"] in {"DERIVED", "PROJECT_INPUT", "ETABS_PROJECT"} else None
     empirical, cap = period_limit(height, ct) if height and ct else (None, None)
     rows = []
+    first_modes = {}
     for axis in ("X", "Y"):
         assigned = [a for a in profile["assignments"] if a["axis"] == axis and a["horizontal_tsc"]]
         parents = {order["spectrum_modal_parents"].get(a["case"]) for a in assigned}
@@ -93,6 +94,10 @@ def equivalent_periods(source, profile, reconciliation):
               {str(row.get("Mode")) for row in modes} != {str(n) for n in range(1, count + 1)}):
             issue = "Modal participation does not cover the solved modes"
         else:
+            first = next(row for row in modes if str(row["Mode"]) == "1")
+            first_period = _positive(first.get("Period"))
+            if first_period:
+                first_modes[parent] = str(first_period)
             try:
                 mode, modal, _ = dominant_mode(modes, parent, axis)
             except ValueError as exc:
@@ -111,4 +116,4 @@ def equivalent_periods(source, profile, reconciliation):
     return {"height_m": str(height) if height else None, "system": system,
             "ct": str(ct) if ct else None, "empirical_s": str(empirical) if empirical else None,
             "cap_s": str(cap) if cap else None, "model_export_sha256": order["model_export_sha256"],
-            "observed_edb_sha256": order["observed_edb_sha256"], "rows": rows}
+            "observed_edb_sha256": order["observed_edb_sha256"], "first_modes_s": first_modes, "rows": rows}

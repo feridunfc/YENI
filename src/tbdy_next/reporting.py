@@ -873,7 +873,7 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
-def _equivalent_period_table(periods):
+def _equivalent_period_table(periods, model_note=None):
     def seconds(value, places=3):
         if value is None:
             return "—"
@@ -889,16 +889,19 @@ def _equivalent_period_table(periods):
                      seconds(row["comparison_s"], 6), row["static_case"] or "—", row["pattern"] or "—",
                      row["period_type"] or "—", seconds(row["used_s"]), row["cap_position"] or "Unresolved"])
     issues = [f"{r['direction']}: {r['modal_issue']}" for r in periods["rows"] if r.get("modal_issue")]
+    first_modes = " ".join(f"{case} mode 1 = {seconds(period)} s."
+                           for case, period in (periods.get("first_modes_s") or {}).items())
     return {
         "title": "2.2 · Directional periods for equivalent static loads",
         "headers": ["Direction", "Modal case", "Mode", "Modal T (s)", "HN (m)", "Ct (s/m^0.75)",
                     "TpA (s)", "1.4 TpA (s)", "min(modal T, cap) (s)", "Static case", "Load pattern",
                     "ETABS period setting", "T used for static load (s)", "Used T vs cap"],
         "rows": rows,
-        "note": (f"TBDY 4.7.3.2–4.7.3.4. Adopted structural system: {periods['system']}. "
+        "note": ("User Defined period: use the active model’s first-mode period, regardless of direction. "
+                 + (first_modes + " " if first_modes else "") + (model_note + " " if model_note else "")
+                 + f"TBDY 4.7.3.2–4.7.3.4. Adopted structural system: {periods['system']}. "
                  "TpA = Ct × HN^0.75. The comparison uses the directional modal T. "
-                 "USER gives the period specified in the solved load pattern. Its design rationale requires "
-                 "a separate calculation. The drift check retains the modal periods."
+                 "USER gives the period specified in the solved load pattern. The drift check retains the modal periods."
                  + (" " + ". ".join(issues) + "." if issues else "")),
     }
 
@@ -1210,7 +1213,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
-        **({"equivalent_period_table": _equivalent_period_table(evidence["equivalent_periods"])}
+        **({"equivalent_period_table": _equivalent_period_table(
+            evidence["equivalent_periods"], (evidence.get("period_report_edition") or {}).get("model_note"))}
            if evidence.get("equivalent_periods") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
            if evidence.get("project_seismic_axial") else {}),

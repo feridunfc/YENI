@@ -63,7 +63,7 @@
       "assignment": "Follow the existing directional period selection card.",
       "work_order": "docs/supervisor/report_sprints/03.md#v05-project",
       "worker_evidence": "EV-REPORT-V05-PERIOD-20261202",
-      "result": "X mode 1 at 0.470 s and Y mode 2 at 0.441 s. Both solved static cases specify USER 0.557 s. The adopted cap is 0.714979 s. The override rationale remains open."
+      "result": "Compact mode 1 has 0.470 s. The User Defined input note uses mode 1 of the active model regardless of direction. The full model has 0.557 s per the owner. Both archived compact static cases use 0.557 s. The adopted cap is 0.714979 s."
     },
     {
       "id": "REPORT-2.2-MODAL-MASS",

@@ -40,6 +40,20 @@ class EquivalentPeriodTests(unittest.TestCase):
                          ("1.24879", result["cap_s"], "0.90", "Above cap"))
         self.assertEqual((y["comparison_s"], y["used_s"], y["cap_position"]), ("0.70", "0.70", "Below cap"))
         self.assertEqual(_equivalent_period_table(result)["rows"][0][1:4], ["modes", "1", "1.24879"])
+        note = "Use the active model's first-mode period for this User Defined input."
+        annotated = _equivalent_period_table(result, note)
+        self.assertIn(note, annotated["note"])
+        self.assertEqual(annotated["rows"], _equivalent_period_table(result)["rows"])
+
+    def test_first_mode_note_follows_mode_number_even_if_both_axes_peak_elsewhere(self):
+        self.project()
+        modes = self.source["table"]["rows"]
+        modes[0]["UX"], modes[1]["UX"] = ".01", ".9"
+        modes.reverse()
+        result = equivalent_periods(self.source, self.profile, self.rec)
+        self.assertEqual([r["mode"] for r in result["rows"]], ["2", "2"])
+        self.assertEqual(result["first_modes_s"], {"modes": "1.24879"})
+        self.assertIn("modes mode 1 = 1.24879 s.", _equivalent_period_table(result)["note"])
 
     def test_unavailable_period_keeps_both_directions_and_modal_value(self):
         for options in ({"x_setting": "PROGRAM"}, {"repeated": True}, {"solved": False}):
