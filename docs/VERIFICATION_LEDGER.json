@@ -19565,6 +19565,29 @@
       "capture_sha256": "d4f9c0956a142223616541d5416d5aca86a2b8818316b5ed19eb78125b0a7570",
       "replay": "Run the existing pipeline on the Nov 14 RUN-70c75b56f4b94b09a3fef284fcff4e90/input.source. Open workbench 1.5 and print.",
       "limits": "4380.4916 t assembled including Base. C35/45 unit weight divided by unit mass from a separate Nov 21 reading implies approximately 9.80664 m/s2. WGHT/g differs by 11.5546 t. The physical cause remains open."
+    },
+    {
+      "id": "EV-REPORT-V04-GROUP-MASS-20261202",
+      "observed_at": "2026-12-02",
+      "tested_base": "6cf8b85847ac82dd882451a7de1a02d93cd8b22e",
+      "parent_evidence": "EV-REPORT-V04-WEIGHT-20261202",
+      "scope": "Original-building Group All horizontal mass split and signed base reaction comparison. The previously verified storey weights are reused.",
+      "source_sha256": "63326a7adbb0573de987c4bae43ce3980fca3d1698b1d8a01003905dde61d2d6",
+      "material_source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "original_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "original_model_text_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "private_evidence": ".receipts/report-v04-mass-20261202/group-mass-balance.json",
+      "private_evidence_sha256": "af914c2f9be95ba008dd309141e851d633a68c9f2296502078de0dc3b496939c",
+      "inventory_sha256": "a0983d9585ee77de381710852b52d2b1ed7263ce280e01a1b1b204a9d55efbf3",
+      "verification_commands": [
+        "python -B .receipts/report-v04-mass-20261202/v04-group-audit.py",
+        "python -B .receipts/report-v04-mass-20261202/v04-mass-inventory.py <private-output.json>"
+      ],
+      "verification": "Windows Python 3.12.10, signed Decimal arithmetic cross-checked in force units with exact fractions. Verified Group All X/Y equality, native units, Mass Source Definition, case-to-pattern factors and model-text object loads. No new storey calculation.",
+      "result": "Group All self 3042.7809 t versus 3042.7962343 t. Specified loads 1337.7107 t versus 1326.1407973 t. Total 4380.4916 t versus 4368.9370265 t. Signed differences -0.0153 t, +11.5699 t and +11.5546 t respectively.",
+      "limits": "The 0.0000051 t arithmetic bridge is due to printed FZ rounding. The physical origin of the 11.5546 t net is unresolved. The same-model archived basis captures with Group All report one combined source configuration and no assembled mass per individual pattern.",
+      "local_offline_suite": "NOT_RUN_DOCUMENTATION_ONLY",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

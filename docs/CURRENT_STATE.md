@@ -4,7 +4,7 @@
 
 Workbench 4.3 and the project report identify C29/225 at +0.00 m, Duct_SeisY, I end 0.000 m, Min step 0. Compression is 2,539.014 kN against 8,960.000 kN, or 28.34%. All 48 expected native values are present. V02 retains its 957 TS 500 comparisons. [V03 source and calculation](supervisor/report_sprints/02.md#v03-delivery)
 
-Active card [V04](supervisor/report_sprints/03.md#v04-project). Five signed load-case base reactions sum to 42,844.60175 kN with the assigned factors. WGHT is 42,844.6017 kN. The three storey differences agree within 0.00008 kN. Workbench 1.5 shows the individual components. The remaining question is the 11.55 t difference between the assembled mass and weight divided by the gravity acceleration inferred from printed material densities. Engineering release remains `NOT_READY`.
+V04 retains the verified storey weights and WGHT base reaction. Relative to FZ/g, Group All element self mass contributes −0.0153 t and the specified loads contribute +11.5699 t. Their net +11.5546 t remains physically unexplained. The available mass summaries combine the load patterns. The next independent card is V05, directional period selection. Engineering release remains `NOT_READY`. [V04 component table](supervisor/report_sprints/03.md#v04-group-mass) · [V05 work order](supervisor/report_sprints/03.md#v05).
 
 ## 2 December 2026 · 3.1 project storey drift
 

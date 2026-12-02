@@ -11,7 +11,7 @@
 | **4.3 · TBDY kolon basıncı** | C29 / 225, Duct_SeisY, I ucu 0,000 m, Min. 2.539,014 / 8.960,000 kN, kullanım %28,34. | [Sekiz deprem birleşimi, üç kesit, 48/48 kayıt.](../supervisor/report_sprints/02.md#v03-delivery) |
 | **1.5 · Kat deprem ağırlığı** | Beş yük durumunun toplamı üç katta ve tabanda WGHT ile örtüşüyor. | [Bileşenleri ve taban tepkisini aç.](../supervisor/report_sprints/03.md#v04-project) |
 
-**Aktif kart V04.** Toplam ağırlık 42.844,6017 kN. ETABS’ın topladığı kütleyle ağırlıktan hesaplanan kütle arasındaki yaklaşık 11,55 t farkın kaynağını belirle.
+V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. Sıradaki bağımsız kart V05, yönsel periyot seçimi. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass) · [V05](../supervisor/report_sprints/03.md#v05).
 
 ## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 
