@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Next card is V06, directional effective modal mass.** V05 shows the compact model’s mode 1 at 0.470 s. For User Defined period entry the project uses mode 1 of the active model, regardless of direction. The owner reports 0.557 s for the full model’s mode 1. Both existing compact-model static patterns record 0.557 s. The 0.714979 s ceiling binds in neither direction. [V05 project rows](../supervisor/report_sprints/03.md#v05-project) · [V06 card](../supervisor/report_sprints/03.md#v06) · [Operator brief](YENI-Yol-Haritasi.md).
+**Next card is V06, directional effective modal mass.** Both static patterns in the 2 December compact-model solution use 0.470 s, its mode 1 period. The input note follows the first mode regardless of direction. The owner reports 0.557 s for the full model’s mode 1. The 0.714979 s ceiling binds in neither direction. [V05 current readback](../supervisor/report_sprints/03.md#v05-project) · [V06 card](../supervisor/report_sprints/03.md#v06) · [Operator brief](YENI-Yol-Haritasi.md).
 
 ## Read only what the assignment needs
 

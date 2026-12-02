@@ -41,9 +41,22 @@ class EquivalentPeriodTests(unittest.TestCase):
         self.assertEqual((y["comparison_s"], y["used_s"], y["cap_position"]), ("0.70", "0.70", "Below cap"))
         self.assertEqual(_equivalent_period_table(result)["rows"][0][1:4], ["modes", "1", "1.24879"])
         note = "Use the active model's first-mode period for this User Defined input."
-        annotated = _equivalent_period_table(result, note)
+        annotated = _equivalent_period_table(result, {"model_note": note})
         self.assertIn(note, annotated["note"])
         self.assertEqual(annotated["rows"], _equivalent_period_table(result)["rows"])
+
+    def test_new_static_readback_is_bound_to_the_compared_export_and_exact_case(self):
+        result = self.project()
+        reading = {"prior_export_sha256": result["model_export_sha256"], "rows": [
+            {"direction": "X", "case": "static e", "pattern": "east", "period_type": "USER",
+             "used_s": ".7", "cap_position": "Below cap"}]}
+        edition = {"current_native_readback": reading}
+        x, y = _equivalent_period_table(result, edition)["rows"]
+        self.assertEqual(x[-2:], ["0.700", "Below cap"])
+        self.assertEqual(y[-2:], ["—", "Unresolved"])
+        self.assertEqual(result["rows"][0]["used_s"], "0.90")
+        reading["prior_export_sha256"] = "a" * 64
+        self.assertEqual(_equivalent_period_table(result, edition)["rows"][0][-2:], ["0.900", "Above cap"])
 
     def test_first_mode_note_follows_mode_number_even_if_both_axes_peak_elsewhere(self):
         self.project()

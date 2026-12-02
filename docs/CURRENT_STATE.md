@@ -2,7 +2,7 @@
 
 ## 2 December 2026 · V05 equivalent-static periods delivered
 
-Workbench 2.2 and the sealed report identify the compact model’s first-mode period as 0.470 s. The User Defined input note follows mode number, regardless of direction. The owner reports 0.557 s for mode 1 of the full model and explains that one storey and several members were removed to shorten solution time. Both compact-model static cases were solved with a user input of 0.557 s. The next card is V06, modal mass participation. [Two source-bound rows and reference check](supervisor/report_sprints/03.md#v05-project)
+Both compact-model static patterns in the 2 December ETABS solution read USER 0.470 s. The first-mode entry note in workbench 2.2 and the sealed report applies regardless of direction. The owner reports 0.557 s for mode 1 of the full model and explains that one storey and several members were removed to shorten solution time. The next card is V06, modal mass participation. [Two current settings and reference check](supervisor/report_sprints/03.md#v05-project)
 
 ## 2 December 2026 · Column 225 delivered and storey weights reconciled to the base reaction
 

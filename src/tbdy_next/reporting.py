@@ -873,7 +873,7 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
-def _equivalent_period_table(periods, model_note=None):
+def _equivalent_period_table(periods, edition=None):
     def seconds(value, places=3):
         if value is None:
             return "—"
@@ -881,13 +881,20 @@ def _equivalent_period_table(periods, model_note=None):
         precision = max(places, -number.as_tuple().exponent) if places == 3 else places
         return f"{number:.{precision}f}"
 
+    edition = edition or {}
+    model_note = edition.get("model_note")
+    readback = edition.get("current_native_readback") or {}
+    current = {}
+    if readback.get("prior_export_sha256") and readback["prior_export_sha256"] == periods["model_export_sha256"]:
+        current = {(r["direction"], r["case"], r["pattern"]): r for r in readback["rows"]}
     rows = []
     for row in periods["rows"]:
+        native = current.get((row["direction"], row["static_case"], row["pattern"]), {}) if current else row
         rows.append([row["direction"], row["modal_case"] or "—", row["mode"] or "—",
                      seconds(row["modal_s"]), periods["height_m"] or "—", periods["ct"] or "—",
                      seconds(periods["empirical_s"], 6), seconds(periods["cap_s"], 6),
                      seconds(row["comparison_s"], 6), row["static_case"] or "—", row["pattern"] or "—",
-                     row["period_type"] or "—", seconds(row["used_s"]), row["cap_position"] or "Unresolved"])
+                     native.get("period_type") or "—", seconds(native.get("used_s")), native.get("cap_position") or "Unresolved"])
     issues = [f"{r['direction']}: {r['modal_issue']}" for r in periods["rows"] if r.get("modal_issue")]
     first_modes = " ".join(f"{case} mode 1 = {seconds(period)} s."
                            for case, period in (periods.get("first_modes_s") or {}).items())
@@ -1214,7 +1221,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
         **({"equivalent_period_table": _equivalent_period_table(
-            evidence["equivalent_periods"], (evidence.get("period_report_edition") or {}).get("model_note"))}
+            evidence["equivalent_periods"], evidence.get("period_report_edition"))}
            if evidence.get("equivalent_periods") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
            if evidence.get("project_seismic_axial") else {}),
