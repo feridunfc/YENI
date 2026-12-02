@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Active card [V04, storey seismic weight](../supervisor/report_sprints/03.md#v04-project).** The five load cases reproduce WGHT at every physical storey and at the base. Trace the remaining 11.55 t assembled-mass difference. [V03](../supervisor/report_sprints/02.md#v03-delivery) delivers the seismic compression of column 225. [V01](../supervisor/report_sprints/01.md#project-storeys) and V02 retain their delivered scopes. [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
+**Next independent card is V05, directional period selection.** V04 retains the verified storey and base weights. The Group All split gives −0.0153 t from self mass and +11.5699 t from the specified loads. The physical cause remains open pending separate assembled mass contributions. [V04 component table](../supervisor/report_sprints/03.md#v04-group-mass) · [V05 work order](../supervisor/report_sprints/03.md#v05) · [Operator brief](YENI-Yol-Haritasi.md).
 
 ## Read only what the assignment needs
 

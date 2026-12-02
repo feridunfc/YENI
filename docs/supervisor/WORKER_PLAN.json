@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "fa50aa0ea80b8a7fa7e6c444d29f7bbc43549d01",
+  "inspected_base": "6cf8b85847ac82dd882451a7de1a02d93cd8b22e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-1.5-WEIGHT",
+  "active_task": "REPORT-2.2-PERIOD",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V04-WEIGHT-20261202",
+  "evidence_id": "EV-REPORT-V04-GROUP-MASS-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -42,7 +42,7 @@
     },
     {
       "id": "REPORT-1.5-WEIGHT",
-      "status": "ACTIVE",
+      "status": "COMPONENT_SPLIT_DELIVERED_CAUSE_OPEN",
       "card": "V04",
       "check": "CHK-101",
       "assignment": "Attribute the 11.5546 t difference between assembled mass and weight-derived mass using mass-source inputs from the same model. Start with ETABS group All self mass and the load-derived component.",
@@ -50,7 +50,18 @@
       "acceptance": [
         "Keep each native load factor and sign. Trace any remaining assembled mass difference to identifiable quantities. Record the gravity basis and precision."
       ],
-      "worker_evidence": "EV-REPORT-V04-WEIGHT-20261202"
+      "worker_evidence": "EV-REPORT-V04-WEIGHT-20261202",
+      "mass_comparison": "Signed assembled minus FZ/g in tonnes: self -0.0153, specified loads +11.5699, observed WGHT total +11.5546. The physical cause is unresolved.",
+      "resume_condition": "A matching pattern-resolved assembled mass contribution or equivalent independently traceable loading-to-mass evidence.",
+      "mass_evidence": "EV-REPORT-V04-GROUP-MASS-20261202"
+    },
+    {
+      "id": "REPORT-2.2-PERIOD",
+      "status": "ACTIVE",
+      "card": "V05",
+      "check": "CHK-102",
+      "assignment": "Follow the existing directional period selection card.",
+      "work_order": "docs/supervisor/report_sprints/03.md#v05"
     },
     {
       "id": "G6-A1",
@@ -443,8 +454,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "fa50aa0ea80b8a7fa7e6c444d29f7bbc43549d01",
-    "active_card": "V04",
+    "basis_commit": "6cf8b85847ac82dd882451a7de1a02d93cd8b22e",
+    "active_card": "V05",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -476,15 +487,16 @@
         "check": "CHK-101",
         "title": "Kat deprem ağırlığı",
         "card": "docs/supervisor/report_sprints/03.md#v04",
-        "entry_status": "ACTIVE_MASS_RECONCILIATION",
-        "evidence_id": "EV-REPORT-V04-WEIGHT-20261202"
+        "entry_status": "COMPONENT_SPLIT_DELIVERED_CAUSE_OPEN",
+        "evidence_id": "EV-REPORT-V04-WEIGHT-20261202",
+        "mass_evidence": "EV-REPORT-V04-GROUP-MASS-20261202"
       },
       {
         "id": "V05",
         "check": "CHK-102",
         "title": "Yönsel periyot seçimi",
         "card": "docs/supervisor/report_sprints/03.md#v05",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE"
       },
       {
         "id": "V06",

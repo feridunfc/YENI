@@ -4,7 +4,7 @@
 
 ## Start with one result
 
-V01 delivers six project drift maxima and retains 48 reference comparisons. V02 delivers 957 TS 500 axial pairs. [V03](report_sprints/02.md#v03-delivery) delivers the governing seismic combination and cut for column 225. [V04](report_sprints/03.md#v04-project) is active. The storey and base reactions reconcile. The assembled mass comparison remains open. [Operator brief](../context/YENI-Yol-Haritasi.md).
+V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V03 delivers the seismic combination and cut for column 225. V04 delivers the reconciled storey weights and the split between element self mass and specified loads. The physical cause of the mass difference remains open. The next independent card is V05. [V03](report_sprints/02.md#v03-delivery) · [V04 component table](report_sprints/03.md#v04-group-mass) · [V05](report_sprints/03.md#v05).
 
 | Delivery group | One-check work orders | First observable result |
 | --- | --- | --- |
