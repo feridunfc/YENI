@@ -1899,7 +1899,8 @@
         "EV-C104-W22-W23-FOUR-MESH-20261122",
         "EV-ORIGINAL-WHOLE-BUILDING-ENGINE-20261122",
         "EV-SPECTRUM-WORKER-20261130",
-        "EV-REPORT-V01-MEMBER-20261202"
+        "EV-REPORT-V01-MEMBER-20261202",
+        "EV-REPORT-V01-STOREYS-20261202"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -2096,7 +2097,8 @@
       "whole_building_engine_update": "The 42 conditionally closed columns carry 1,008 assigned seismic case-cut envelope bounds. The 16 upper-storey additions contribute 384. Simultaneity and the existing source/method limits remain open.",
       "current_review": {
         "latest_worker_evidence": "EV-SPECTRUM-WORKER-20261130",
-        "drift_member_evidence": "EV-REPORT-V01-MEMBER-20261202"
+        "drift_member_evidence": "EV-REPORT-V01-MEMBER-20261202",
+        "storey_drift_evidence": "EV-REPORT-V01-STOREYS-20261202"
       }
     }
   ],

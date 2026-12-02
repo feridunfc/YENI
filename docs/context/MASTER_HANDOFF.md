@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Deliver one inspectable calculation at a time.** The engineer selects a check, reads its governing member, action, demand, limit and decision, then opens the same row in the sealed report. The active card is [V03, seismic axial compression for column 225](../supervisor/report_sprints/02.md#v03). [V01](../supervisor/report_sprints/01.md#v01) records the project drift source hold. V02 already covers the archived TS 500 combinations. The supplied plan starts from `58097b9b31d7dcb7946848fdc29af3c0bd3fd999`. [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
+**Deliver one inspectable calculation at a time.** [V01](../supervisor/report_sprints/01.md#project-storeys) displays six original-building RSX/RSY storey maxima. The governing RSY point at +9.00 m uses 26.17% of the adopted limit. V02 covers the archived TS 500 combinations. The active card is [V03, seismic axial compression for column 225](../supervisor/report_sprints/02.md#v03). [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
 
 ## Read only what the assignment needs
 
@@ -8,7 +8,7 @@ Read [AGENTS](../../AGENTS.md), the first checkpoint in [CURRENT_STATE](../CURRE
 
 | Capability on the inspected baseline | Evidence and limit |
 | --- | --- |
-| Drift in workbench 3.1 | Example 6 p18 and example 1 p20 have 48/48 compared, 47 agree. Preserve the P531 exception. Project concurrent spectral pairs verified: zero. |
+| Drift in workbench 3.1 | Project storey maxima 6/6 within 0.008. Example 6 p18 and example 1 p20 have 48/48 compared, 47 agree. C1/72’s signed +5% member response remains unavailable. |
 | Column axial compression in 4.3 | 957/957 original-building member/combination pairs from 7,638 native rows. TS 500 scalar compression only. Governing 225 / Grav_Ult / 3,240.4658 kN / 13,440 kN. Independent generation certification and the separate seismic demand remain open. |
 | Opening transfer in 7.21 | Four shell witnesses, 0/6 crossing ends, 0/4 internal ends. Signed shell subtotal FX +25.076 kN. Complete residual unknown. W22 and W23 retain separate holds. |
 | Whole building | Prior same-source replay covers 93,841 assigned beam force rows on 180 beams. C29 clashes at joints 40, 6 and 25 affect 12 ends. 27/30 wall panels scheduled. 14 wall-coupled columns and four C21–C24 confinement failures retain their recorded scopes. G6 repairs, A/B/C/D and the building replay have existing evidence. |

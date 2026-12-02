@@ -499,7 +499,12 @@
       if (tables['3.1']) tables['3.1'].supplement = referenceDrift;
       else tables['3.1'] = table(referenceDrift.headers, referenceDrift.rows, referenceDrift.title, referenceDrift.note);
     }
-    const memberDrift = report.project_member_drift_table;
+    const storeyDrift = report.project_storey_drift_table;
+    if (storeyDrift?.rows?.length) {
+      tables['3.1'] = table(storeyDrift.headers, storeyDrift.rows, storeyDrift.title, storeyDrift.note);
+      if (referenceDrift?.rows?.length) tables['3.1'].supplement = referenceDrift;
+    }
+    const memberDrift = storeyDrift ? null : report.project_member_drift_table;
     if (memberDrift?.rows?.length) {
       if (tables['3.1']) tables['3.1'].memberDrift = memberDrift;
       else tables['3.1'] = table(memberDrift.headers, memberDrift.rows, memberDrift.title, memberDrift.note);
@@ -784,7 +789,13 @@
         !/^[a-f0-9]{64}$/.test(report.source_provenance?.input_sha256)) {
       throw new Error('The report failed the workspace source contract.');
     }
+    const site = report.vs06_drift_scenario?.site_spectra;
+    const driftInputs = site ? Object.fromEntries(
+      ['dd3_ss','dd3_s1','latitude','longitude','wall_type','material']
+        .map(k => [k,report.vs06_drift_scenario.scenario_input[k]]).filter(([,v]) => v !== undefined)) : {};
+    const driftQuery = site ? '&' + new URLSearchParams(driftInputs).toString() : '';
     return {
+      driftInputs, driftSite: site,
       modelName: report.model || 'Archived ETABS source', runId,
       modelKey: report.source_snapshot?.source_identity && report.physical_story_scope?.geometry_fingerprint
         ? report.source_snapshot.source_identity + ':' + report.physical_story_scope.geometry_fingerprint
@@ -792,7 +803,7 @@
       sourceSha: report.source_provenance.input_sha256,
       resultSha: report.design_stage_provenance?.snapshot_results_sha256,
       sourceLabel: fullCase(report.modal_case, report.source_mode === 'LIVE_ETABS' ? 'Saved live capture' : 'Saved source run'),
-      reportUrl: sourceUrl('/report/print', runId), jsonUrl: sourceUrl('/api/export-checks', runId),
+      reportUrl: sourceUrl('/report/print', runId) + driftQuery, jsonUrl: sourceUrl('/api/export-checks', runId) + driftQuery,
       maximumAggregate: report.source_snapshot?.building_design?.maximum_aggregate_mm ?? 20,
       analysisSetup: report.analysis_setup,
       analysisSetupReconciliation: report.analysis_setup_reconciliation,
@@ -901,7 +912,15 @@
   async function fetchSource(id) {
     if (id === archivedColumn) return presentColumn(await json('/api/column-127-workspace'));
     if (!runIdPattern.test(id)) throw new Error('Select a verified source run.');
-    return presentRun(await json(sourceUrl('/api/export-checks', id)), id);
+    let inputs = {};
+    try { inputs = JSON.parse(localStorage.getItem('tbdy.drift-site.' + id)) ?? {}; } catch {}
+    const url = sourceUrl('/api/export-checks', id);
+    try {
+      return presentRun(await json(url + '&' + new URLSearchParams({drift_basis: 'project', ...inputs})), id);
+    } catch (error) {
+      const bundle = presentRun(await json(url), id);
+      return {...bundle, driftInputs: inputs, driftInputError: error.message};
+    }
   }
 
   function setRunStatus(message, error = false) {
@@ -991,6 +1010,21 @@
     }
   });
   selector.addEventListener('change', () => activateSource(selector.value));
+
+  window.addEventListener('tbdy:drift-inputs', async event => {
+    const {runId, inputs, feedback, button} = event.detail;
+    const version = ++requestVersion;
+    button.disabled = true;
+    try {
+      const data = await json(sourceUrl('/api/export-checks', runId) + '&' + new URLSearchParams(inputs));
+      if (version !== requestVersion || selector.value !== runId) return;
+      const result = presentRun(data, runId);
+      try { localStorage.setItem('tbdy.drift-site.' + runId, JSON.stringify(inputs)); } catch {}
+      workspace.setData(result);
+      setRunStatus('Updated project spectra and storey drift in check 3.1.');
+    } catch (error) { feedback.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
 
   probe.addEventListener('click', async () => {
     if (busy) return;

@@ -44,6 +44,55 @@ def scenario_report(pair=None):
 
 
 class Vs06C2Numerics(unittest.TestCase):
+    def test_project_spectra_use_each_direction_and_only_the_assigned_modal_case(self):
+        report = scenario_report()
+        profile = report["seismic_project_profile"]
+        profile["fields"].update({k: {"value": v} for k, v in
+                                  {"DD": "DD-2", "SiteClass": "ZD", "SDS": ".5",
+                                   "SD1": ".25", "TL": "6"}.items()})
+        profile["assignments"] = [{"case": case, "axis": axis, "horizontal_tsc": True}
+                                  for case, axis in (("RSX", "X"), ("RSY", "Y"))]
+        source = report["source_snapshot"]
+        source["vs04_basis_probe"] = {"table_reads": {"Load Case Definitions - Response Spectrum": {
+            "rows": [{"Name": "RSX", "ModalCase": "M"}, {"Name": "RSY", "ModalCase": "M"}]}}}
+        source["table"] = {"rows": [
+            {"Case": "Other", "Mode": "1", "Period": "2", "UX": ".99", "UY": ".99"},
+            {"Case": "M", "Mode": "1", "Period": ".4", "UX": ".8", "UY": ".05"},
+            {"Case": "M", "Mode": "2", "Period": ".8", "UX": ".05", "UY": ".7"}]}
+        inputs = {"dd3_ss": ".125", "dd3_s1": ".05"}
+        result = evaluate_drift_scenario(report, inputs)
+        axes = result["site_spectra"]["directions"]
+        self.assertEqual(Decimal(axes["X"]["lambda"]), Decimal(".2") / Decimal(".5"))
+        self.assertEqual(Decimal(axes["Y"]["lambda"]), Decimal(".12") / Decimal(".25"))
+        self.assertNotIn("lambda", result["scenario_input"])
+        row = next(r for r in result["rows"] if r["effective_delta_mm"] is not None)
+        ratio = Decimal(row["effective_delta_mm"]) / (1000 * Decimal(row["story_height_m"]))
+        self.assertAlmostEqual(Decimal(row["lambda_effective_ratio"]), ratio * Decimal(axes[row["direction"]]["lambda"]))
+        for changes in ({"dd3_ss": "0"}, {"dd3_s1": "1e999999"}, {"latitude": "39"},
+                        {"longitude": "5", "latitude": "91"}, {"r": "8"}, {"lambda": ".5"}):
+            with self.subTest(changes=changes), self.assertRaises(DriftScenarioError):
+                evaluate_drift_scenario(report, {**inputs, **changes})
+        profile["assignments"][1]["axis"] = "X"
+        with self.assertRaisesRegex(DriftScenarioError, "horizontal Y"):
+            evaluate_drift_scenario(report, inputs)
+
+    def test_saved_project_inputs_follow_the_verified_source(self):
+        from tbdy_next.drift_site import saved_inputs
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            digest = "a" * 64
+            self.assertEqual(saved_inputs(root, digest), {})
+            directory = root / ".drift-inputs"
+            directory.mkdir()
+            path = directory / (digest + ".json")
+            inputs = {"dd3_ss": ".125", "dd3_s1": ".05"}
+            path.write_text(json.dumps({"source_sha256": "b" * 64, "inputs": inputs}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "match"):
+                saved_inputs(root, digest)
+            path.write_text(json.dumps({"source_sha256": digest, "inputs": inputs}), encoding="utf-8")
+            self.assertEqual(saved_inputs(root, digest), inputs)
+            self.assertEqual(saved_inputs(root, "b" * 64), {})
+
     def test_default_is_brittle_and_numeric_is_computed(self):
         data = evaluate_drift_scenario(scenario_report())
         self.assertEqual(data["scenario_input"]["wall_type"], "BRITTLE")

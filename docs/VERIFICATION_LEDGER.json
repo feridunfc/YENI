@@ -19495,6 +19495,33 @@
         "docs/supervisor/report_sprints/01.md#v01",
         "docs/supervisor/WORKER_PLAN.json"
       ]
+    },
+    {
+      "id": "EV-REPORT-V01-STOREYS-20261202",
+      "observed_at": "2026-12-02",
+      "tested_base": "a105054b3078402a927f91ad05a77b70ed335842",
+      "scope": "Original-building ETABS Story Drifts / Max in RSX and RSY with project DD-2/DD-3 spectra, concrete and the default brittle infill.",
+      "related_evidence": "EV-REPORT-V01-MEMBER-20261202",
+      "run_id": "RUN-663975fe27814e669f9a2b44ddcc0069",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "scenario_sha256": "4d3d631bb5c90d5cf0f340197e270a755ad8ede12b44a073ac4ebe8f9f418f56",
+      "project_inputs_file_sha256": "62d36ab3546ff5b035680818b415e6572e2e2b72a25d23325dcdc9c68cc27ef1",
+      "tested_file_manifest_sha256": "35cb634e4930e8245f4ddecc6bdf15c4828c2fd2b2769215e1cbbea5074f87fd",
+      "private_evidence": ".receipts/report-v01-20261202/project-drift-4d3d631bb5c9/",
+      "verification_sha256": "9c29d0617f1606ab8f174a67332f9907deddaeb9ea4707496147b1a8797a13f2",
+      "project_print_section_sha256": "9f2a93249e103fa59132bff6ecfac2e331a00836a0a02fb64342c41e137afbd2",
+      "software_checks": {
+        "python -B tools/test_offline.py": "1877 tests, one skipped, offline software regressions PASS",
+        "python -B tools/test_installed_wheel.py <final-wheel-dir>": "554 tests passed against the final wheel",
+        "offline_log_sha256": "88490d57eba20c53094c3005dd7a09607f589227392c91c778116110dbbbec9a",
+        "wheel_log_sha256": "69f80501d28546a2ac892304f2732af295527008f42cdd6e1c10f17fe9be0f07"
+      },
+      "acceptance": "Recovered six raw drift ratios, three physical heights and six governing ETABS labels. Independent decimal arithmetic agrees on six demands. The served workbench and print agree on 66 data cells and 11 headers. The bare print still matches the parent receipt.",
+      "result": "6/6 within the adopted limit. Governing +9.00 m RSY / label 60, 5.382 mm reduced, 25.116 mm effective, 0.00209349 / 0.008 = 26.17%.",
+      "method": "Coordinate interpolation in the 2018/11275 map annex pp. 73–74. Confirm DD-2 at three decimals. Apply ZD factors and the formula in TBDY 4.9.1 at the assigned dominant directional periods.",
+      "replay": "Open check 2.1 with the stored run and private source-bound inputs, then 3.1. GET /api/export-checks?run_id=<run>&drift_basis=project and follow the workbench print link.",
+      "limits": "The +14.50 m datum has zero structural elements. The recorded Max step does not identify signed eccentricity branches. The C1/72 endpoint demand and independent analysis-generation certification remain open.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

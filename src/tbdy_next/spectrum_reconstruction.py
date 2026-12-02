@@ -67,12 +67,11 @@ def spectral_corner_periods(*, sds: Decimal, sd1: Decimal) -> tuple[Decimal, Dec
     return Decimal("0.2") * sd1 / sds, sd1 / sds
 
 
-def _spectrum(T: Decimal, *, sds: Decimal, sd1: Decimal,
-              R: Decimal, D: Decimal, I: Decimal, TL: Decimal) -> Decimal:
+def elastic_spectrum(T: Decimal, *, sds: Decimal, sd1: Decimal, TL: Decimal) -> Decimal:
     if T < 0:
         raise ValueError("NEGATIVE_PERIOD")
     ta, tb = spectral_corner_periods(sds=sds, sd1=sd1)
-    if not (0 < ta < tb < TL) or R / I < D:
+    if not (0 < ta < tb < TL):
         raise ValueError("INVALID_SPECTRUM_PARAMETERS")
     if T <= ta:
         sae = (Decimal("0.4") + Decimal("0.6") * T / ta) * sds
@@ -82,6 +81,15 @@ def _spectrum(T: Decimal, *, sds: Decimal, sd1: Decimal,
         sae = sd1 / T
     else:
         sae = sd1 * TL / (T * T)
+    return sae
+
+
+def _spectrum(T: Decimal, *, sds: Decimal, sd1: Decimal,
+              R: Decimal, D: Decimal, I: Decimal, TL: Decimal) -> Decimal:
+    sae = elastic_spectrum(T, sds=sds, sd1=sd1, TL=TL)
+    if R / I < D:
+        raise ValueError("INVALID_SPECTRUM_PARAMETERS")
+    tb = sd1 / sds
     ra = D + (R / I - D) * T / tb if T <= tb else R / I
     return sae / ra
 

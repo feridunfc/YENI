@@ -435,22 +435,41 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 try:
                     # C2: optional read-only numerical scenario over a sealed
                     # archived run. Does not start ETABS or edit a receipt.
-                    from .vs06_drift_scenario import ALLOWED, evaluate_drift_scenario
+                    from .vs06_drift_scenario import ALLOWED, DriftScenarioError, evaluate_drift_scenario
                     offered = {k: v for k, v in query.items() if k != "run_id"}
+                    project_site = offered.pop("drift_basis", None)
+                    if project_site is not None and project_site != ["project"]:
+                        self.reply(400, {"error": "Unknown drift input source"})
+                        return
                     if set(offered) - ALLOWED or any(len(v) != 1 for v in offered.values()):
                         self.reply(400, {"error": "VS06_SCENARIO_QUERY_INVALID"})
                         return
-                    plain_export = url.path == "/api/export-checks" and not offered
-                    plain_print = url.path == "/report/print" and not offered
+                    use_saved = project_site and not offered and (output_root / ".drift-inputs").is_dir()
+                    plain_export = url.path == "/api/export-checks" and not (offered or use_saved)
+                    plain_print = url.path == "/report/print" and not (offered or use_saved)
                     if not (plain_export or plain_print):
                         report = build_complete_report(output_root, ids[0])
-                    if url.path == "/api/vs06-drift-scenario" or offered:
-                        params = {k: v[0] for k, v in offered.items()}
+                    params = {k: v[0] for k, v in offered.items()}
+                    if use_saved:
+                        from .drift_site import saved_inputs
+                        try:
+                            params = saved_inputs(output_root, report["source_provenance"]["input_sha256"])
+                        except (OSError, ValueError) as exc:
+                            raise DriftScenarioError(str(exc)) from exc
+                        if not params:
+                            plain_export = url.path == "/api/export-checks"
+                            plain_print = url.path == "/report/print"
+                    if project_site and (params or url.path == "/api/vs06-drift-scenario") and not {"dd3_ss", "dd3_s1"} <= params.keys():
+                        raise DriftScenarioError("Enter both DD-3 map ordinates for the project drift calculation")
+                    if url.path == "/api/vs06-drift-scenario" or params:
                         scenario = evaluate_drift_scenario(report, params)
                         if url.path == "/api/vs06-drift-scenario":
                             self.reply(200, scenario)
                             return
                         report["vs06_drift_scenario"] = scenario
+                        if scenario.get("site_spectra"):
+                            from .reporting import project_storey_drift_table
+                            report["project_storey_drift_table"] = project_storey_drift_table(scenario)
                     if url.path == "/api/export-checks":
                         data = (verified_export(ids[0], verification_key(output_root / ids[0])) if plain_export
                                 else (json.dumps(report, ensure_ascii=False, separators=(",",":")) + "\n").encode("utf-8"))

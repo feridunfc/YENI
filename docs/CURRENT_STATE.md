@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · 3.1 project storey drift
+
+All six primary RSX/RSY maxima on the three physical storeys satisfy the adopted 0.008 brittle-infill limit. The governing point is ETABS label 60 at +9.00 m, RSY. Its reduced displacement is 5.382 mm, effective displacement 25.116 mm and λδ/h 0.00209349 (26.17%). Workbench 2.1 supplies the DD-3 and infill inputs. Workbench 3.1 and print agree on all 66 data cells. The archived Max rows do not separate the eccentricity signs. The selected C1/72 endpoint comparison remains a separate measurement. [Inputs and six checked rows](supervisor/report_sprints/01.md#project-storeys). Next card: V03. Engineering release: `NOT_READY`.
+
 ## 2 December 2026 · V01 source hold and next V03 assignment
 
 Workbench 3.1 and the sealed report identify the same C1/72 row at +9.00 m, RSX, requested +5%. Both physical joints (486 → 292) are mapped over 4.50 m. Only 12 of 100 modes have signed responses at both ends. The separately enveloped 6.126 mm and 9.545 mm joint displacements leave the project relative displacement and limit decision open. The two other original-building archives carry the same displacement capture. [Member row, worked example and resume condition](supervisor/report_sprints/01.md#v01).
