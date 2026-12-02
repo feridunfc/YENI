@@ -76,17 +76,27 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     if run.drift_reference_comparison is not None:
         evidence = {**results["report_evidence"], "drift_report_comparison": run.drift_reference_comparison}
         results = {**results, "report_evidence": evidence}
-    if run.drift_member_request is not None:
+    axial = results.get("column_axial") or {}
+    plan = axial.get("combination_plan") or {}
+    assigned = plan.get("source") == "ASSIGNED_DESIGN" and (plan.get("design_assignment") or {}).get("groups", {}).get("ductile")
+    if run.drift_member_request is not None or assigned:
         from ..column_engine.native_archive import decode
-        from ..effective_drift_readiness import inspect_member_drift
 
         raw = archive_bytes(run.root / "input.source")
         if sha256(raw).hexdigest() != input_sha:
             raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
-        evidence = results["report_evidence"]
-        row = inspect_member_drift(decode(raw), run.drift_member_request, evidence.get("vs06_physical_source_review"),
-                                   evidence.get("seismic_project_profile"), input_sha)
-        results = {**results, "report_evidence": {**evidence, "project_member_drift": row}}
+        source = decode(raw)
+        evidence = dict(results["report_evidence"])
+        if run.drift_member_request is not None:
+            from ..effective_drift_readiness import inspect_member_drift
+            evidence["project_member_drift"] = inspect_member_drift(
+                source, run.drift_member_request, evidence.get("vs06_physical_source_review"),
+                evidence.get("seismic_project_profile"), input_sha)
+        if assigned:
+            from .column_live_gates import project_seismic_axial
+            evidence["project_seismic_axial"] = project_seismic_axial(
+                source, axial, evidence.get("column_pmm_expected_instances"))
+        results = {**results, "report_evidence": evidence}
     receipts = read_receipts(run.root, input_sha=input_sha)
     if not receipts or STAGE in receipts or TERMINAL in receipts:
         raise ValueError("PIPELINE_UNEXPECTED_STAGE_INVENTORY")

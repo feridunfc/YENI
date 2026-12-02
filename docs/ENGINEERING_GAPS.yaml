@@ -30,12 +30,13 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-4.3-SEISMIC",
+  "active_task": "REPORT-1.5-WEIGHT",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [
       "3.1: the 486/292 pair for C1/72 has 12/100 modes; requested RSX +5% relative response, directional spectrum ratio and infill basis remain open. One of 48 example rows differs with printed R.",
-      "4.3: 957/957 archived assigned pairs independently reproduced for TS 500 Eq. (7.7); independent generation confirmation and the seismic demand criterion have their own open evidence",
+      "4.3: V02 covers 957/957 TS 500 pairs. V03 covers 48/48 seismic values for column 225. Independent generation confirmation remains open",
+      "1.5: all five component reactions reproduce WGHT at three storeys and the base. The assembled mass difference is about 11.55 t",
       "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
       "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
       "Slabs, service loads, diaphragm and mat: complete strip, transfer cut, contact and punching populations with project inputs",

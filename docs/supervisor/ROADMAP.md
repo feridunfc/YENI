@@ -4,7 +4,7 @@
 
 ## Start with one result
 
-The 48 example drift comparisons and 957 archived TS 500 axial pairs are recorded. The first project drift row identifies C1/72 at +9.00 m and holds the decision pending a branch-qualified relative response. The next independent card is [V03, seismic axial compression for 225](report_sprints/02.md#v03). [Project drift evidence](report_sprints/01.md#v01) · [Operator brief](../context/YENI-Yol-Haritasi.md).
+V01 delivers six project drift maxima and retains 48 reference comparisons. V02 delivers 957 TS 500 axial pairs. [V03](report_sprints/02.md#v03-delivery) delivers the governing seismic combination and cut for column 225. [V04](report_sprints/03.md#v04-project) is active. The storey and base reactions reconcile. The assembled mass comparison remains open. [Operator brief](../context/YENI-Yol-Haritasi.md).
 
 | Delivery group | One-check work orders | First observable result |
 | --- | --- | --- |

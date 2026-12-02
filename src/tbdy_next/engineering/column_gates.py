@@ -238,6 +238,11 @@ def verify_single_owner_contract() -> dict[str, Any]:
 # F01: Normative Axial Compression Ceiling Gates (CHK-004 & CHK-005)
 # ---------------------------------------------------------------------------
 
+def compare_axial_cap(compression_kn: float, limit_kn: float) -> tuple[float, bool]:
+    """Utilization and strict exceedance of a positive axial compression ceiling."""
+    return max(0.0, compression_kn) / limit_kn, compression_kn > limit_kn
+
+
 def evaluate_axial_caps(
     *,
     nd_kn: float,
@@ -268,10 +273,8 @@ def evaluate_axial_caps(
     tbdy_cap = caps["tbdy_7_3_1_2_max_ndm_kn"]
     n0_kn = caps["raw_plastic_n0_kn"]
 
-    ts500_ratio = max(0.0, nd) / ts500_cap
-    tbdy_ratio = max(0.0, nd) / tbdy_cap
-    ts500_exceeded = nd > ts500_cap
-    tbdy_exceeded = nd > tbdy_cap
+    ts500_ratio, ts500_exceeded = compare_axial_cap(nd, ts500_cap)
+    tbdy_ratio, tbdy_exceeded = compare_axial_cap(nd, tbdy_cap)
 
     reasons: list[str] = []
     if ts500_exceeded:

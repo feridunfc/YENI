@@ -2,14 +2,16 @@
 
 **Ürün:** Mühendis bir bina seçer, bir kontrolü açar ve “hangi katta, hangi elemanda, hangi yükte, hangi sınır ne kadar sağlandı veya aşıldı?” sorusunun cevabını görür. Aynı satır, girdisi ve hesabıyla yazdırılabilir rapora geçer. Bir veri eksikse eleman ve eksik alan raporda görünür.
 
-**2 Aralık 2026 · İncelenen baseline `58097b9` · tek worker · GPT-6.2 Astra Max.** Birleştirilen #15 ile 7.21 ekranı iki düğümün serbest cismini basılı raporla aynı tablodan gösteriyor. Çalışan örneklerden ikisi aşağıda. Bu bina için mühendislik kararı **NOT_READY**.
+**2 Aralık 2026 · Başlangıç kaydı `fa50aa0e` · tek worker.** Bu bina için mühendislik kararı **NOT_READY**.
 
 | Ekran | Bugün kullanıcı ne görebilir? | Bir sonraki işlem |
 |---|---|---|
 | **3.1 · Göreli kat ötelemesi** | Üç kat ve iki yönde 6/6 ETABS maksimumu 0,008 sınırını sağlıyor. Kritik +9,00 m, RSY, nokta etiketi 60, etkin öteleme 25,116 mm, kullanım %26,17. | 2.1’de DD-3 ve dolgu girdilerini, 3.1’de [altı sonucu](../supervisor/report_sprints/01.md#project-storeys) aç. Örneklerde 47/48 sayısal uyum var. |
-| **4.3 · TS 500 kolon basıncı** | 87 kolon × 11 atanmış birleşim. 7.638 kaynak kuvvet satırından 957/957 çift eşleştirilmiş. C29 / 225, +0,00, Grav_Ult, kesit 0: 3.240,4658 / 13.440 kN = %24,1106. | Arşivdeki bu kapsam teslim edildi. Yalnız regresyon olarak koru. Ayrı TBDY deprem basıncı kontrolü için depremli birleşim listesini kendi kaynağından bağla. |
+| **4.3 · TS 500 kolon basıncı** | 87 kolon × 11 atanmış birleşim. 7.638 kaynak kuvvet satırından 957/957 çift eşleştirilmiş. C29 / 225, +0,00, Grav_Ult, kesit 0: 3.240,4658 / 13.440 kN = %24,1106. | [V02](../supervisor/report_sprints/02.md#v02) |
+| **4.3 · TBDY kolon basıncı** | C29 / 225, Duct_SeisY, I ucu 0,000 m, Min. 2.539,014 / 8.960,000 kN, kullanım %28,34. | [Sekiz deprem birleşimi, üç kesit, 48/48 kayıt.](../supervisor/report_sprints/02.md#v03-delivery) |
+| **1.5 · Kat deprem ağırlığı** | Beş yük durumunun toplamı üç katta ve tabanda WGHT ile örtüşüyor. | [Bileşenleri ve taban tepkisini aç.](../supervisor/report_sprints/03.md#v04-project) |
 
-**Sıradaki kart [V03 · TBDY kolon eksenel basıncı](../supervisor/report_sprints/02.md#v03).** Kolon 225 için atanmış deprem birleşimlerinden belirleyici basıncı bul. Birleşimi, kesiti, analiz adımını, Ndm ve 0,40 Ac fck sınırını aynı satırda göster.
+**Aktif kart V04.** Toplam ağırlık 42.844,6017 kN. ETABS’ın topladığı kütleyle ağırlıktan hesaplanan kütle arasındaki yaklaşık 11,55 t farkın kaynağını belirle.
 
 ## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 

@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Deliver one inspectable calculation at a time.** [V01](../supervisor/report_sprints/01.md#project-storeys) displays six original-building RSX/RSY storey maxima. The governing RSY point at +9.00 m uses 26.17% of the adopted limit. V02 covers the archived TS 500 combinations. The active card is [V03, seismic axial compression for column 225](../supervisor/report_sprints/02.md#v03). [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
+**Active card [V04, storey seismic weight](../supervisor/report_sprints/03.md#v04-project).** The five load cases reproduce WGHT at every physical storey and at the base. Trace the remaining 11.55 t assembled-mass difference. [V03](../supervisor/report_sprints/02.md#v03-delivery) delivers the seismic compression of column 225. [V01](../supervisor/report_sprints/01.md#project-storeys) and V02 retain their delivered scopes. [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
 
 ## Read only what the assignment needs
 
@@ -9,7 +9,7 @@ Read [AGENTS](../../AGENTS.md), the first checkpoint in [CURRENT_STATE](../CURRE
 | Capability on the inspected baseline | Evidence and limit |
 | --- | --- |
 | Drift in workbench 3.1 | Project storey maxima 6/6 within 0.008. Example 6 p18 and example 1 p20 have 48/48 compared, 47 agree. C1/72’s signed +5% member response remains unavailable. |
-| Column axial compression in 4.3 | 957/957 original-building member/combination pairs from 7,638 native rows. TS 500 scalar compression only. Governing 225 / Grav_Ult / 3,240.4658 kN / 13,440 kN. Independent generation certification and the separate seismic demand remain open. |
+| Column axial compression in 4.3 | TS 500 covers 957/957 pairs, governed by 225 / Grav_Ult at 24.11%. For column 225 the separate TBDY 7.3.1.2 check covers 48/48 seismic values, governed by Duct_SeisY at 28.34%. |
 | Opening transfer in 7.21 | Four shell witnesses, 0/6 crossing ends, 0/4 internal ends. Signed shell subtotal FX +25.076 kN. Complete residual unknown. W22 and W23 retain separate holds. |
 | Whole building | Prior same-source replay covers 93,841 assigned beam force rows on 180 beams. C29 clashes at joints 40, 6 and 25 affect 12 ends. 27/30 wall panels scheduled. 14 wall-coupled columns and four C21–C24 confinement failures retain their recorded scopes. G6 repairs, A/B/C/D and the building replay have existing evidence. |
 | Release | 12 scoped GAP closures, six partial. Local opening details, simultaneous demands, building family coverage and engineering dispositions remain open. A 112-row report and a 94-node catalogue measure different things. Engineering release is NOT_READY. |

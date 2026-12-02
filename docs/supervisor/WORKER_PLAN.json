@@ -1,18 +1,18 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
+  "inspected_base": "fa50aa0ea80b8a7fa7e6c444d29f7bbc43549d01",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-4.3-SEISMIC",
+  "active_task": "REPORT-1.5-WEIGHT",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V01-STOREYS-20261202",
+  "evidence_id": "EV-REPORT-V04-WEIGHT-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
       "status": "DELIVERED_PROJECT_STOREY_MAXIMA",
       "result": "6/6 ETABS storey maxima satisfy the 0.008 concrete/brittle limit with project DD-3/DD-2 spectra. Governing +9.00 m RSY, point label 60, effective drift 25.116 mm, ratio 0.00209349, utilization 26.17%. Example reports agree on 47/48 rows.",
-      "next": "Proceed to V03. Revisit the separate C1/72 +5% member response only if the corresponding branch response or complete modal evidence becomes available.",
+      "next": "Revisit the separate C1/72 +5% member response if the corresponding branch response or complete modal evidence becomes available.",
       "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
       "acceptance": [
         "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
@@ -29,14 +29,28 @@
     },
     {
       "id": "REPORT-4.3-SEISMIC",
-      "status": "ACTIVE",
+      "status": "DELIVERED_COLUMN_225",
       "card": "V03",
       "check": "CHK-004",
       "assignment": "Start with column 225. Bind the assigned earthquake design combinations, signed native P at each applicable cut and step, gross area and fck.",
       "acceptance": [
         "Reproduce the example in GE-CHK-004 and the governing project demand, 0.40 Ac fck limit and ratio in workbench 4.3 and the sealed report.",
         "Reconcile the expected seismic combination and cut population. Check the equality boundary and an exceedance. Exclude tension and the gravity-only Grav_Ult control from seismic compression."
-      ]
+      ],
+      "result": "Duct_SeisY, I end 0.000 m, Min/0. Ndm 2539.013614 kN, limit 8960 kN, use 28.34%. Eight assigned earthquake combinations, three cuts and both steps give 48/48 native values.",
+      "worker_evidence": "EV-REPORT-V03-SEISMIC-AXIAL-20261202"
+    },
+    {
+      "id": "REPORT-1.5-WEIGHT",
+      "status": "ACTIVE",
+      "card": "V04",
+      "check": "CHK-101",
+      "assignment": "Attribute the 11.5546 t difference between assembled mass and weight-derived mass using mass-source inputs from the same model. Start with ETABS group All self mass and the load-derived component.",
+      "result": "Five signed case reactions sum to 42844.60175 kN. The same capture reports WGHT FZ 42844.6017 kN. All three storey differences agree to printed precision.",
+      "acceptance": [
+        "Keep each native load factor and sign. Trace any remaining assembled mass difference to identifiable quantities. Record the gravity basis and precision."
+      ],
+      "worker_evidence": "EV-REPORT-V04-WEIGHT-20261202"
     },
     {
       "id": "G6-A1",
@@ -429,8 +443,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
-    "active_card": "V03",
+    "basis_commit": "fa50aa0ea80b8a7fa7e6c444d29f7bbc43549d01",
+    "active_card": "V04",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -454,14 +468,16 @@
         "check": "CHK-004",
         "title": "Kolon eksenel basıncı · TBDY",
         "card": "docs/supervisor/report_sprints/02.md#v03",
-        "entry_status": "ACTIVE"
+        "entry_status": "DELIVERED_COLUMN_225",
+        "evidence_id": "EV-REPORT-V03-SEISMIC-AXIAL-20261202"
       },
       {
         "id": "V04",
         "check": "CHK-101",
         "title": "Kat deprem ağırlığı",
         "card": "docs/supervisor/report_sprints/03.md#v04",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE_MASS_RECONCILIATION",
+        "evidence_id": "EV-REPORT-V04-WEIGHT-20261202"
       },
       {
         "id": "V05",

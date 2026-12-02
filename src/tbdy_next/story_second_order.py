@@ -12,6 +12,7 @@ import json
 import math
 from typing import Any, Mapping
 
+from .basis_linkage import _rounding_bound
 from .physical_story_scope import verified_excluded_stories
 from .story_delta import dec, tbl, DeltaSourceError
 from .story_geometry import STORIES, read_source_table, read_story_levels
@@ -125,6 +126,50 @@ def _combo_terms(source: Mapping) -> dict[str, Decimal]:
     if terms != expected:
         raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
     return terms
+
+
+def _weight_component_reactions(terms, story_rows, base_rows, stories, combination):
+    """Compare signed static case results with WGHT inside one verified native table capture."""
+    factors = {**terms, combination: Decimal(1)}
+    def readings(rows, field):
+        values = {}
+        for name in factors:
+            selected = [r for r in rows if r["OutputCase"] == name]
+            kind = "Combination" if name == combination else "LinStatic"
+            if (len(selected) == 1 and selected[0]["CaseType"] == kind
+                    and selected[0].get("StepType") in (None, "", "None", "Single Value")
+                    and selected[0].get("StepNumber") in (None, "", "None", "0", "0.0")):
+                try:
+                    values[name] = dec(selected[0][field], field)
+                except DeltaSourceError:
+                    continue
+        return values
+
+    def compare(label, values, previous=None):
+        deltas, bound = {}, Decimal(0)
+        for name, value in values.items():
+            if previous is not None and name not in previous:
+                continue
+            delta = value if previous is None else value - previous[name]
+            deltas[name] = delta
+            bound += abs(factors[name]) * (_rounding_bound(str(value)) +
+                     (_rounding_bound(str(previous[name])) if previous is not None else 0))
+        total = sum(terms[n] * deltas[n] for n in terms) if terms.keys() <= deltas.keys() else None
+        native = deltas.get(combination)
+        difference = total - native if total is not None and native is not None else None
+        return {"location": label, "components_kn": {k: str(v) for k, v in deltas.items() if k in terms},
+                "sum_kn": str(total) if total is not None else None, "wght_kn": str(native) if native is not None else None,
+                "difference_kn": str(difference) if difference is not None else None,
+                "rounding_bound_kn": str(bound) if difference is not None else None,
+                "status": ("INCOMPLETE" if difference is None else "AGREES" if abs(difference) <= bound else "DIFFERS")}
+
+    base = compare("Base Reactions FZ", readings(base_rows, "FZ"))
+    checked, previous = [], None
+    for story in stories:
+        current = readings([r for r in story_rows if r["Story"] == story and r["Location"] == "Bottom"], "P")
+        checked.append(compare(story, current, previous))
+        previous = current
+    return {"factors": {k: str(v) for k, v in terms.items()}, "base": base, "storeys": checked}
 
 
 def _declared_story_names(source: Mapping) -> list[str]:
@@ -336,6 +381,9 @@ def bind_story_second_order(capture: Mapping | None, *,
             **({"project_design_parameters": parameters} if project_profile is not None else {}),
             "weight_components": {k: str(v) for k, v in terms.items()},
             "weight_base_reaction_kn": str(base_fz),
+            **({"weight_component_reactions": _weight_component_reactions(
+                terms, raw_w, base_w, [row["story"] for row in rows], cfg["weight_combo"])}
+               if any(r["OutputCase"] in terms for r in (*base_w, *raw_w)) else {}),
             "mass_source_comparison": {
                 "status": "NOT_PROVEN",
                 "reason": "WGHT_CUMULATIVE_REACTION_NOT_SEISMIC_MASS_PROOF",
