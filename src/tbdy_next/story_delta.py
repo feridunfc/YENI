@@ -169,7 +169,7 @@ def response_spectrum_story_deltas(source: Mapping[str, Any], heights: dict[str,
     }
 
 
-def modal_column_shape_differences(source: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def modal_column_shape_differences(source: Mapping[str, Any], *, modal_case: str = "Modal") -> tuple[list[dict[str, Any]], dict[str, Any]]:
     points = tbl(source, "Point Object Connectivity", {"UniqueName", "X", "Y", "Z", "Story"}, {"X": "m", "Y": "m", "Z": "m"})
     columns = tbl(source, "Column Object Connectivity", {"UniqueName", "UniquePtI", "UniquePtJ", "Story", "Length"}, {"Length": "m"})
     displacements = tbl(source, "Joint Displacements", {"UniqueName", "Story", "OutputCase", "CaseType", "StepType", "StepNumber", "Ux", "Uy"}, {"Ux": "m", "Uy": "m"})
@@ -185,7 +185,7 @@ def modal_column_shape_differences(source: Mapping[str, Any]) -> tuple[list[dict
         if r["OutputCase"] in PRIMARY:
             spectrum_points_ignored += 1
             continue  # Never subtract independent RSX/RSY max values.
-        if r["OutputCase"] != "Modal":
+        if r["OutputCase"] != modal_case:
             continue
         if r["CaseType"] != "LinModRitz" or r["StepType"] != "Mode":
             raise DeltaSourceError("UNSUPPORTED_MODAL_DISPLACEMENT_PROJECTION")

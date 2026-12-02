@@ -59,4 +59,12 @@ assert.equal(jointViews['4.8'].rows[0].at(-1), 'SCWB_EQ_7_3_EXEMPT_LOW_AXIAL');
 assert.equal(jointViews['4.8'].rows[0].at(-2), '—');
 assert.equal(window.projectTables({})['7.8'], undefined, 'Historical captures must not acquire conditional designs');
 assert.equal(window.projectTables({building_design: {wall_sections: {piers: []}}})['7.9'], undefined);
+const heldMember = {title: 'Selected member', note: 'Relative response pending',
+  headers: ['Member', 'Decision'], rows: [['72', 'HOLD']]};
+const published = {title: 'Example', note: '', headers: ['Member'], rows: [['SB207']]};
+assert.equal(window.projectTables({project_member_drift_table: heldMember})['3.1'].rows[0][1], 'HOLD');
+const withExample = window.projectTables({project_member_drift_table: heldMember, drift_reference_table: published})['3.1'];
+assert.equal(withExample.rows[0][0], 'SB207');
+assert.equal(withExample.memberDrift.rows[0][0], '72');
+assert.equal(window.projectTables({})['3.1'], undefined);
 console.log('Workspace selected-candidate coverage, precision and unresolved-state contracts: PASS');

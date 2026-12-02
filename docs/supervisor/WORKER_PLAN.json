@@ -1,18 +1,18 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "dce642b397ee162282a138dee4088d24ff71e815",
+  "inspected_base": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.1",
+  "active_task": "REPORT-4.3-SEISMIC",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-DRIFT-AXIAL-20261202",
+  "evidence_id": "EV-REPORT-V01-MEMBER-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
-      "status": "REFERENCE_ROWS_COMPARED_PROJECT_INPUT_OPEN",
-      "result": "48/48 compared, 47 agree at printed precision. Example 1 P531 Y -5% has a 0.0416 mm effective displacement difference with the displayed R. The original building has zero proven concurrent spectral displacement pairs.",
-      "next": "For the selected project bind the signed relative displacement at both ends of the same member for each applicable eccentricity and direction. Bind R/I, directional DD3/DD2 at Tp and wall connection before stating the building drift decision.",
+      "status": "HOLD_PROJECT_RELATIVE_RESPONSE",
+      "result": "Workbench 3.1 identifies C1/72 at +9.00 m, RSX X requested +5%, joints 486 and 292, height 4.50 m. Both joints supply modes 1-12 of 100. Independent RSX maxima 6.126 and 9.545 mm. Project drift qualified 0/1. Example reports 47/48 agree.",
+      "next": "Resume when the same solution supplies the selected relative response and eccentricity branch, or complete paired modal data and signed branch reconstruction. Bind directional DD3/DD2 at Tp and infill connection before a limit decision.",
       "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
       "acceptance": [
         "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
@@ -25,6 +25,17 @@
       "assignment": "Workbench 4.3, TS 500 Eq. (7.7) on assigned strength combinations.",
       "acceptance": [
         "Reproduce each column/combination governing compression from the original native rows. Identify the governing case, cut, demand, limit and utilization in both workbench and report."
+      ]
+    },
+    {
+      "id": "REPORT-4.3-SEISMIC",
+      "status": "ACTIVE",
+      "card": "V03",
+      "check": "CHK-004",
+      "assignment": "Start with column 225. Bind the assigned earthquake design combinations, signed native P at each applicable cut and step, gross area and fck.",
+      "acceptance": [
+        "Reproduce the example in GE-CHK-004 and the governing project demand, 0.40 Ac fck limit and ratio in workbench 4.3 and the sealed report.",
+        "Reconcile the expected seismic combination and cut population. Check the equality boundary and an exceedance. Exclude tension and the gravity-only Grav_Ult control from seismic compression."
       ]
     },
     {
@@ -416,5 +427,273 @@
     "merged_baseline_sha": "685678cfb7efa630fe10dd3e01257923d67983d2",
     "ci_run": 46710688457,
     "successful_matrix_jobs": 3
+  },
+  "report_delivery": {
+    "basis_commit": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
+    "active_card": "V03",
+    "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
+    "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
+    "cards": [
+      {
+        "id": "V01",
+        "check": "CHK-105",
+        "title": "Göreli kat ötelemesi",
+        "card": "docs/supervisor/report_sprints/01.md#v01",
+        "entry_status": "HOLD_PROJECT_RELATIVE_RESPONSE",
+        "evidence_id": "EV-REPORT-V01-MEMBER-20261202"
+      },
+      {
+        "id": "V02",
+        "check": "CHK-005",
+        "title": "Kolon eksenel basıncı · TS 500",
+        "card": "docs/supervisor/report_sprints/02.md#v02",
+        "entry_status": "DELIVERED_SCALAR_SCOPE"
+      },
+      {
+        "id": "V03",
+        "check": "CHK-004",
+        "title": "Kolon eksenel basıncı · TBDY",
+        "card": "docs/supervisor/report_sprints/02.md#v03",
+        "entry_status": "ACTIVE"
+      },
+      {
+        "id": "V04",
+        "check": "CHK-101",
+        "title": "Kat deprem ağırlığı",
+        "card": "docs/supervisor/report_sprints/03.md#v04",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V05",
+        "check": "CHK-102",
+        "title": "Yönsel periyot seçimi",
+        "card": "docs/supervisor/report_sprints/03.md#v05",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V06",
+        "check": "CHK-006",
+        "title": "Modal etkin kütle yeterliliği",
+        "card": "docs/supervisor/report_sprints/03.md#v06",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V07",
+        "check": "CHK-103",
+        "title": "Eşdeğer yatay yükün katlara dağılımı",
+        "card": "docs/supervisor/report_sprints/03.md#v07",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V08",
+        "check": "CHK-104",
+        "title": "Modal taban kesmesi ölçeklemesi",
+        "card": "docs/supervisor/report_sprints/03.md#v08",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V09",
+        "check": "CHK-106",
+        "title": "A1 burulma düzensizliği",
+        "card": "docs/supervisor/report_sprints/03.md#v09",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V10",
+        "check": "CHK-107",
+        "title": "A2 döşeme süreksizliği · açıklık oranı",
+        "card": "docs/supervisor/report_sprints/03.md#v10",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V11",
+        "check": "CHK-108",
+        "title": "A3 planda çıkıntı",
+        "card": "docs/supervisor/report_sprints/03.md#v11",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V12",
+        "check": "CHK-109",
+        "title": "B1 zayıf kat",
+        "card": "docs/supervisor/report_sprints/03.md#v12",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V13",
+        "check": "CHK-110",
+        "title": "B2 yumuşak kat",
+        "card": "docs/supervisor/report_sprints/03.md#v13",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V14",
+        "check": "CHK-111",
+        "title": "B3 düşey taşıyıcı süreksizliği",
+        "card": "docs/supervisor/report_sprints/03.md#v14",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V15",
+        "check": "CHK-113",
+        "title": "Kat ikinci mertebe göstergesi",
+        "card": "docs/supervisor/report_sprints/03.md#v15",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V16",
+        "check": "CHK-119",
+        "title": "Kolonda moment büyütmesi",
+        "card": "docs/supervisor/report_sprints/03.md#v16",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V17",
+        "check": "CHK-120",
+        "title": "Kolonda N–M2–M3 kesit kapasitesi",
+        "card": "docs/supervisor/report_sprints/03.md#v17",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V18",
+        "check": "CHK-131",
+        "title": "Kiriş açıklık eğilme donatısı",
+        "card": "docs/supervisor/report_sprints/04.md#v18",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V19",
+        "check": "CHK-135",
+        "title": "Kiriş uç kesmesi",
+        "card": "docs/supervisor/report_sprints/04.md#v19",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V20",
+        "check": "CHK-137",
+        "title": "Kiriş burulması",
+        "card": "docs/supervisor/report_sprints/04.md#v20",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V21",
+        "check": "CHK-125",
+        "title": "Güçlü kolon–zayıf kiriş",
+        "card": "docs/supervisor/report_sprints/04.md#v21",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V22",
+        "check": "CHK-128",
+        "title": "Birleşim bölgesi kesmesi",
+        "card": "docs/supervisor/report_sprints/04.md#v22",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V23",
+        "check": "CHK-141",
+        "title": "Perde eksenel kuvvet–eğilme kapasitesi",
+        "card": "docs/supervisor/report_sprints/05.md#v23",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V24",
+        "check": "CHK-143",
+        "title": "Perde gövde donatısı",
+        "card": "docs/supervisor/report_sprints/05.md#v24",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V25",
+        "check": "CHK-144",
+        "title": "Perde kesme güvenliği",
+        "card": "docs/supervisor/report_sprints/05.md#v25",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V26",
+        "check": "CHK-145",
+        "title": "Bağ kirişi donatı seçimi",
+        "card": "docs/supervisor/report_sprints/05.md#v26",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V27",
+        "check": "CHK-150",
+        "title": "Döşeme şerit donatısı",
+        "card": "docs/supervisor/report_sprints/06.md#v27",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V28",
+        "check": "CHK-152",
+        "title": "Döşeme servis sehimi",
+        "card": "docs/supervisor/report_sprints/06.md#v28",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V29",
+        "check": "CHK-138",
+        "title": "Kiriş servis sehimi",
+        "card": "docs/supervisor/report_sprints/06.md#v29",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V30",
+        "check": "CHK-138",
+        "title": "Kiriş servis çatlak genişliği",
+        "card": "docs/supervisor/report_sprints/06.md#v30",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V31",
+        "check": "CHK-152",
+        "title": "Döşeme servis çatlak genişliği",
+        "card": "docs/supervisor/report_sprints/06.md#v31",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V32",
+        "check": "CHK-153",
+        "title": "Diyaframdan perdeye kuvvet aktarımı",
+        "card": "docs/supervisor/report_sprints/06.md#v32",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V33",
+        "check": "CHK-158",
+        "title": "Kolon ve perde yükünün temele aktarımı",
+        "card": "docs/supervisor/report_sprints/07.md#v33",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V34",
+        "check": "CHK-155",
+        "title": "Radye temas basıncı",
+        "card": "docs/supervisor/report_sprints/07.md#v34",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V35",
+        "check": "CHK-151",
+        "title": "Moment aktaran radyede zımbalama",
+        "card": "docs/supervisor/report_sprints/07.md#v35",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V36",
+        "check": "CHK-156",
+        "title": "Temelde zımbalama net talebi",
+        "card": "docs/supervisor/report_sprints/07.md#v36",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V37",
+        "check": "CHK-157",
+        "title": "Radye eğilme donatısı",
+        "card": "docs/supervisor/report_sprints/07.md#v37",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      }
+    ]
   }
 }

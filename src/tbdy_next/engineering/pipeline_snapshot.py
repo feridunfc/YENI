@@ -76,6 +76,17 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     if run.drift_reference_comparison is not None:
         evidence = {**results["report_evidence"], "drift_report_comparison": run.drift_reference_comparison}
         results = {**results, "report_evidence": evidence}
+    if run.drift_member_request is not None:
+        from ..column_engine.native_archive import decode
+        from ..effective_drift_readiness import inspect_member_drift
+
+        raw = archive_bytes(run.root / "input.source")
+        if sha256(raw).hexdigest() != input_sha:
+            raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
+        evidence = results["report_evidence"]
+        row = inspect_member_drift(decode(raw), run.drift_member_request, evidence.get("vs06_physical_source_review"),
+                                   evidence.get("seismic_project_profile"), input_sha)
+        results = {**results, "report_evidence": {**evidence, "project_member_drift": row}}
     receipts = read_receipts(run.root, input_sha=input_sha)
     if not receipts or STAGE in receipts or TERMINAL in receipts:
         raise ValueError("PIPELINE_UNEXPECTED_STAGE_INVENTORY")

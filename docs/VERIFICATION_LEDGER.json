@@ -19393,6 +19393,108 @@
         "docs/supervisor/ROADMAP.md",
         "docs/supervisor/WORKER_PLAN.json"
       ]
+    },
+    {
+      "id": "EV-REPORT-V01-MEMBER-20261202",
+      "observed_at": "2026-12-02",
+      "tested_base": "ea7fe802c7478f47462b50a49a0fdb3b049a04f7",
+      "scope": "V01 / CHK-105, workbench 3.1 and printable report for C1/72 at +9.00 m, RSX requested +5%.",
+      "run_id": "RUN-663975fe27814e669f9a2b44ddcc0069",
+      "environment": "Windows, CPython 3.12.10, archived original-building input and one worker.",
+      "private_root": ".receipts/report-v01-20261202",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "observed_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "joint_displacement_capture_sha256": "289c91be581dcc2ae4201afd85d1d8e45474485fa349a4973c2f895eeffaea4a",
+      "capture_analysis_generation_proven": false,
+      "report_sha256": "179a2fc8cdb84cf9ca318f85c7a947f55e88f94d499851ffb2c1cce6486c3f5e",
+      "source_retry": {
+        "archives": [
+          "RUN-3cb77c502c774243a3d72dee03de8ae0",
+          "RUN-3f2613593e1245f8ac2630621c6c2e14",
+          "RUN-6e64c68a9638430aa5d9a1235adee5e5"
+        ],
+        "distinct_displacement_captures": 1
+      },
+      "geometry": {
+        "column": "72",
+        "label": "C1",
+        "story": "+9.00",
+        "lower_joint": "486",
+        "upper_joint": "292",
+        "height_m": 4.5
+      },
+      "spectrum": {
+        "case": "RSX",
+        "observed_step": "Max",
+        "requested_eccentricity": "+5%",
+        "modal_case": "Modal",
+        "method": "CQC",
+        "expected_modes": 100,
+        "paired_modes": "1-12",
+        "missing_paired_modes": "13-100",
+        "independent_endpoint_max_mm": [
+          6.126,
+          9.545
+        ],
+        "mode_1_signed_shape_difference_m": -0.009112,
+        "qualified_design_rows": 0,
+        "requested_design_rows": 1,
+        "reduced_delta_mm": null,
+        "limit_decision": "HOLD"
+      },
+      "reference": {
+        "compared": 48,
+        "agrees": 47,
+        "example6_SB207_ratio_from_printed_effective": "0.003991002",
+        "example6_SB214_ratio_from_printed_effective": "0.00601183",
+        "SB207_ratio_from_printed_reduced": "0.003988336",
+        "100_mm_adverse_ratio": "0.008886666666666666666666666666666666666667"
+      },
+      "verification": {
+        "matching_workbench_and_print_cells": 13,
+        "negative_cases": [
+          "wrong endpoint",
+          "wrong capture",
+          "wrong case/direction",
+          "invalid sign",
+          "unlabelled maxima for either sign"
+        ],
+        "offline_tests": 1875,
+        "installed_wheel_tests": 554,
+        "logs_sha256": {
+          "offline.log": "241c62ddddd3e8275bc4ddc9d376fbebc6c562dfd46301881af95f38775c12d5",
+          "wheel-test.log": "75e1f1665395e5094bd6576883af1f3e7bf00b1df778e91d9367ba1f86fc4627",
+          "source-check.json": "49625fa9268be9e8f9c7163e4fdec330cf22d1c7a6108b4678610955eab90dfa",
+          "surface-check.json": "4781cf8403b1eb161c019e3d063cf5afb07ad098cdd2d6bccf1081710b6910f7"
+        },
+        "frame_regression": "The initial placement in the frame solver invalidated its frozen implementation identity. Recording the optional drift evidence while sealing the report preserves the frame solver and its original reference."
+      },
+      "commands": [
+        "tbdy-next run-pipeline --whole-building --case Modal --source <confirmed-run>/input.source --drift-reference <published-rows>.json --drift-member <member-selection>.json --out <private-root>/checked",
+        "python -I -B <private-root>/verify-source.py",
+        "python -I -B <private-root>/verify-views.py <HTML excerpt> checked",
+        "python tools/test_offline.py",
+        "python -m pip wheel --no-index --no-deps --no-build-isolation -w <private-root>/final-wheels .",
+        "python tools/test_installed_wheel.py <private-root>/final-wheels"
+      ],
+      "tested_files_lf_sha256": {
+        "src/tbdy_next/cli.py": "0456fe0db3f7ecf1c1ab6cfd348e60c79a67bd7d65cd5a572010eced258a4f6e",
+        "src/tbdy_next/effective_drift_readiness.py": "ecb8261626be6a9b7f1dabcfaf7887088e413014e03687d82100dd4596aa2809",
+        "src/tbdy_next/engineering/cli_adapter.py": "0298be342a5dd8a4f2014d3eaa525cc8611a1c792f2d7789fa18f73f751480f7",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "4fc94164dd6117a1be34aa0bb26a143a3906a355297972b51f9b7e4ac7b8de6c",
+        "src/tbdy_next/receipts.py": "4c2c99a9465ea20777057013f68d9323edf91051d3c7086855bcf67ceb13b731",
+        "src/tbdy_next/reporting.py": "17d3700e128327018c428584858efce5e9c1dfc8d7b26f0b607e20f420301729",
+        "src/tbdy_next/static/workspace-source.js": "a1431c826d70cc1a2d1c8ba28b7b07e9c0da4cb62754a1af4f7068b6900232c4",
+        "src/tbdy_next/static/workspace.js": "c1fd909b8c6c6e5d30c9eba3d4908f9268fcebef041687ba9875a4c79ae175f9",
+        "src/tbdy_next/story_delta.py": "5ee7926758051870422a464288691a6fdccea191ba668fc2a2cfb2975bcd5156",
+        "tests/test_vs06_effective_drift_readiness.py": "7c02707e4c4dcd9a89c26b15e70bfd36cab1e287e110b58c89b7dc51963a1409",
+        "tests/test_workspace_candidates.cjs": "4337830236942a1ae1fbfbcf1c6ca6741ac1633374b0762b0a0c44dfbafabfce"
+      },
+      "engineering_release": "NOT_READY",
+      "references": [
+        "docs/supervisor/report_sprints/01.md#v01",
+        "docs/supervisor/WORKER_PLAN.json"
+      ]
     }
   ],
   "new_record_template": {

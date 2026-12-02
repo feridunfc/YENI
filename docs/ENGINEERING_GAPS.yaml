@@ -30,11 +30,11 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-3.1",
+  "active_task": "REPORT-4.3-SEISMIC",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [
-      "3.1: one of 48 published rows differs with printed R; the project still needs same-member concurrent displacement pairs, matching eccentricity and approved drift basis",
+      "3.1: the 486/292 pair for C1/72 has 12/100 modes; requested RSX +5% relative response, directional spectrum ratio and infill basis remain open. One of 48 example rows differs with printed R.",
       "4.3: 957/957 archived assigned pairs independently reproduced for TS 500 Eq. (7.7); independent generation confirmation and the seismic demand criterion have their own open evidence",
       "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
       "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
@@ -1898,7 +1898,8 @@
         "EV-LC-EQX-DESIGN-ROLE-CORRECTION-20261122",
         "EV-C104-W22-W23-FOUR-MESH-20261122",
         "EV-ORIGINAL-WHOLE-BUILDING-ENGINE-20261122",
-        "EV-SPECTRUM-WORKER-20261130"
+        "EV-SPECTRUM-WORKER-20261130",
+        "EV-REPORT-V01-MEMBER-20261202"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -2094,7 +2095,8 @@
       },
       "whole_building_engine_update": "The 42 conditionally closed columns carry 1,008 assigned seismic case-cut envelope bounds. The 16 upper-storey additions contribute 384. Simultaneity and the existing source/method limits remain open.",
       "current_review": {
-        "latest_worker_evidence": "EV-SPECTRUM-WORKER-20261130"
+        "latest_worker_evidence": "EV-SPECTRUM-WORKER-20261130",
+        "drift_member_evidence": "EV-REPORT-V01-MEMBER-20261202"
       }
     }
   ],

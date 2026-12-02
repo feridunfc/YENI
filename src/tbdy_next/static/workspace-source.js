@@ -499,6 +499,11 @@
       if (tables['3.1']) tables['3.1'].supplement = referenceDrift;
       else tables['3.1'] = table(referenceDrift.headers, referenceDrift.rows, referenceDrift.title, referenceDrift.note);
     }
+    const memberDrift = report.project_member_drift_table;
+    if (memberDrift?.rows?.length) {
+      if (tables['3.1']) tables['3.1'].memberDrift = memberDrift;
+      else tables['3.1'] = table(memberDrift.headers, memberDrift.rows, memberDrift.title, memberDrift.note);
+    }
     if (r08?.results?.length) tables['3.2'] = table(
       ['Story', 'Case', 'Direction', 'Average Δ (m)', 'Reduced V (kN)', 'Candidate θII', 'Status'],
       r08.results.map(row => [row.story, row.case, row.direction, decimals(row.etabs_avg_drift_m_candidate, 6),

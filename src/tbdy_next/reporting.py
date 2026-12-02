@@ -873,6 +873,26 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
+def _project_member_drift_table(member):
+    def shown(value):
+        return "—" if value is None else str(value)
+
+    expected = len(member["expected_modes"]) or None
+    return {
+        "title": "Selected project member · effective drift",
+        "note": (f'{member["reason"]} Recorded R / I = {shown(member["R"])} / {shown(member["I"])}. '
+                 f'Joint Displacements capture {member["capture_sha256"]}.'),
+        "headers": ["Storey / column ID", "Lower → upper joint", "Case / observed step", "Requested direction / eccentricity",
+                    "h (m)", "Independent Max lower / upper (mm)", "Paired modes / expected", "Reduced Δ (mm)",
+                    "Effective δ (mm)", "λ", "λδ/h", "Limit", "Decision"],
+        "rows": [[f'{member["story"]} / {member["column"]}', f'{member["lower_point"]} → {member["upper_point"]}',
+                  f'{member["case"]} / {shown(member["observed_step"])}', f'{member["direction"]} / {member["eccentricity"]}',
+                  member["height_m"], f'{shown(member["lower_max_mm"])} / {shown(member["upper_max_mm"])}',
+                  f'{len(member["paired_modes"])} / {shown(expected)}',
+                  *(shown(member[k]) for k in ("reduced_mm", "effective_mm", "lambda", "ratio", "limit")), member["status"]]],
+    }
+
+
 def _drift_reference_table(comparison):
     headers = ["Report / page", "Storey / member", "Axis / eccentricity", "h (m)", "Reduced Δ (mm)",
                "R / I / λ", "Effective δ (mm) · YENI / PDF", "λδ/h · YENI / PDF", "Ratio difference",
@@ -1078,6 +1098,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
+        **({"project_member_drift_table": _project_member_drift_table(evidence["project_member_drift"])}
+           if evidence.get("project_member_drift") else {}),
         **({"drift_reference_table": _drift_reference_table(evidence["drift_report_comparison"])}
            if evidence.get("drift_report_comparison") else {}),
         **({"building_design": building} if building is not None else {}),
@@ -2285,11 +2307,13 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             _table((("column", "Column"), ("story", "Story"), ("reason", "Open evidence")),
                    physical.get("unresolved_columns", [])) + '</section>')
 
-    drift_table = report.get("drift_reference_table")
-    if drift_table:
+    for section_id, key in (("project-member-drift", "project_member_drift_table"), ("drift-reference", "drift_reference_table")):
+        drift_table = report.get(key)
+        if not drift_table:
+            continue
         headers = [(str(i), label) for i, label in enumerate(drift_table["headers"])]
         rows = [{str(i): cell for i, cell in enumerate(row)} for row in drift_table["rows"]]
-        vs04_sections.append('<section class="percheck" id="drift-reference"><h2>' + _val(drift_table["title"])
+        vs04_sections.append(f'<section class="percheck" id="{section_id}"><h2>' + _val(drift_table["title"])
                              + '</h2><p>' + _val(drift_table["note"]) + '</p>' + _table(headers, rows) + '</section>')
 
     readiness = report.get("vs06_effective_drift_readiness")

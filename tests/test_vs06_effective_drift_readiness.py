@@ -6,11 +6,14 @@ import unittest
 
 from tbdy_next.compiled_dag import CANDIDATE_CATALOG_PATH, CompilationRejected, read_candidate_catalog
 from tbdy_next.effective_drift_readiness import (
-    EffectiveDriftReadinessError, review_effective_drift_readiness,
+    EffectiveDriftReadinessError, inspect_member_drift, review_effective_drift_readiness,
 )
 from tbdy_next.story_physical_source import review_story_physical_source
 from tbdy_next.story_slot_ledger import build_story_slot_ledger
 from test_vs06_story_slot_ledger import source_record, synthetic_12_of_16
+from test_vs05_story_delta import fixture, table
+from test_vs05_story_drift_binding import seal
+from tbdy_next.story_drift_binding import bind_story_drift
 
 
 def inputs(source_record_pair=None):
@@ -26,6 +29,34 @@ def run(args):
 
 
 class Vs06EffectiveDriftReadinessTests(unittest.TestCase):
+    def test_two_endpoint_spectral_maxima_cannot_supply_a_member_or_eccentricity_decision(self):
+        capture = fixture()
+        periods = "Modal Periods And Frequencies"
+        capture["table_reads"][periods] = table(periods, ["Case", "Mode"], [
+            {"Case": "Modal", "Mode": "1"}, {"Case": "Modal", "Mode": "2"}], {})
+        capture = seal(capture)
+        _, _, _, physical, _ = inputs((capture, bind_story_drift(capture)))
+        definitions = "Load Case Definitions - Response Spectrum"
+        case = {"Name": "RSX", "ModalCase": "Modal", "ModalCombo": "CQC", "EccenRatio": "0.05"}
+        source = {"vs05_delta_source": capture, "vs04_basis_probe": {
+            "table_reads": {definitions: table(definitions, list(case), [case], {})}}}
+        request = {"capture_sha256": capture["payload_sha256"], "column": "72", "story": "+9.00",
+                   "lower_point": "486", "upper_point": "292", "case": "RSX", "direction": "X",
+                   "eccentricity": "+5%"}
+        for sign in ("+5%", "-5%"):
+            with self.subTest(sign=sign):
+                row = inspect_member_drift(source, dict(request, eccentricity=sign), physical, {}, "source-id")
+                self.assertEqual((row["lower_max_mm"], row["upper_max_mm"]), ("6.126000", "9.545000"))
+                self.assertEqual((row["expected_modes"], row["paired_modes"]), ([1, 2], [1]))
+                self.assertEqual(row["modal_shape_differences_m"], {"1": "-0.009112"})
+                self.assertEqual(row["status"], "HOLD")
+                for key in ("reduced_mm", "effective_mm", "lambda", "ratio", "limit"):
+                    self.assertIsNone(row[key])
+        for change in ({"lower_point": "292"}, {"capture_sha256": "other"},
+                       {"direction": "Y"}, {"eccentricity": "unsigned"}):
+            with self.subTest(change=change), self.assertRaises(EffectiveDriftReadinessError):
+                inspect_member_drift(source, {**request, **change}, physical, {}, "source-id")
+
     def test_two_stories_four_primary_candidates_and_no_pass(self):
         r = run(inputs())
         self.assertEqual(r["expected_story_direction_instances"], 4)
