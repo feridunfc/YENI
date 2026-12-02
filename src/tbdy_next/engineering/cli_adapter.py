@@ -92,7 +92,12 @@ def _run_pipeline_replay(args) -> int:
     raw, payload = prepared.raw, prepared.payload
     scenario = validate_design_scenario(payload)
     input_sha = sha256(raw).hexdigest()
+    reference = getattr(args, "drift_reference", None)
+    if reference is not None:
+        from ..verification.drift_report import compare_drift_reports
+        reference = compare_drift_reports(_read(reference))
     run = ReceiptRun(args.out)
+    run.drift_reference_comparison = reference
     run.archive_input(raw, expected_sha256=input_sha)
     prepared.archive_parent(run.root)
     suite = "geometry_capture" in payload or "analysis_sources" in payload

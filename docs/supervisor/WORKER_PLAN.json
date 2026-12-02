@@ -1,13 +1,32 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+  "inspected_base": "dce642b397ee162282a138dee4088d24ff71e815",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "OPENING",
+  "active_task": "REPORT-3.1",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+  "evidence_id": "EV-REPORT-DRIFT-AXIAL-20261202",
   "tasks": [
+    {
+      "id": "REPORT-3.1",
+      "status": "REFERENCE_ROWS_COMPARED_PROJECT_INPUT_OPEN",
+      "result": "48/48 compared, 47 agree at printed precision. Example 1 P531 Y -5% has a 0.0416 mm effective displacement difference with the displayed R. The original building has zero proven concurrent spectral displacement pairs.",
+      "next": "For the selected project bind the signed relative displacement at both ends of the same member for each applicable eccentricity and direction. Bind R/I, directional DD3/DD2 at Tp and wall connection before stating the building drift decision.",
+      "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
+      "acceptance": [
+        "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
+      ]
+    },
+    {
+      "id": "REPORT-4.3",
+      "status": "ARCHIVED_SCALAR_CHECK_REPRODUCED",
+      "result": "87 columns, 11 assigned combinations, 957 independently matched governing rows. Member 225, Grav_Ult: Nd 3240.4658 kN / 13440 kN = 0.2411061. Independent generation certification and seismic interaction remain open.",
+      "assignment": "Workbench 4.3, TS 500 Eq. (7.7) on assigned strength combinations.",
+      "acceptance": [
+        "Reproduce each column/combination governing compression from the original native rows. Identify the governing case, cut, demand, limit and utilization in both workbench and report."
+      ]
+    },
     {
       "id": "G6-A1",
       "status": "VERIFIED_OFFLINE",

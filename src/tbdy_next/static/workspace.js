@@ -852,6 +852,11 @@
       renderIrregularities(host);
     } else if (table?.rows?.length) {
       drawTable(host, table);
+      if (table.supplement) {
+        const extra = node('div');
+        host.append(node('h3', table.supplement.title), node('p', table.supplement.note), extra);
+        drawTable(extra, table.supplement);
+      }
     } else {
       const box = node('div', undefined, 'desk-empty');
       if (current.id === '4.2' || slendernessResults) {

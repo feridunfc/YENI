@@ -494,6 +494,11 @@
         ['Evaluated rows', drift.evaluated_story_case_direction_count], ['Expected rows', drift.expected_story_case_direction_count],
         ['Excluded verified empty stories', (drift.excluded_stories ?? []).map(row => row.story).join(', ') || 'None'],
       ]);
+    const referenceDrift = report.drift_reference_table;
+    if (referenceDrift?.rows?.length) {
+      if (tables['3.1']) tables['3.1'].supplement = referenceDrift;
+      else tables['3.1'] = table(referenceDrift.headers, referenceDrift.rows, referenceDrift.title, referenceDrift.note);
+    }
     if (r08?.results?.length) tables['3.2'] = table(
       ['Story', 'Case', 'Direction', 'Average Δ (m)', 'Reduced V (kN)', 'Candidate θII', 'Status'],
       r08.results.map(row => [row.story, row.case, row.direction, decimals(row.etabs_avg_drift_m_candidate, 6),
