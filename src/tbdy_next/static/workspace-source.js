@@ -455,6 +455,12 @@
     if (mass.length) tables['1.5'] = table(['Mass source', 'Default', 'Load pattern', 'Multiplier', 'Self mass'],
       sections(mass, ['Name', 'IsDefault', 'LoadPattern', 'Multiplier', 'SourceSelf']), observed,
       'Mass source factors are observed. Project load roles and seismic mass scope require separate approval.');
+    const weight = report.project_storey_weight_table;
+    if (weight?.rows?.length) {
+      const massSource = tables['1.5'];
+      tables['1.5'] = table(weight.headers, weight.rows, weight.title, weight.note);
+      if (massSource) tables['1.5'].supplement = {...massSource, title: 'ETABS mass source definition'};
+    }
     if (report.analysis_setup) {
       tables['1.6'] = analysisTable(report.analysis_setup);
       const rec = report.analysis_setup_reconciliation;
@@ -549,7 +555,7 @@
             decimals(governing?.ratio), row.status, row.reason || blocked.map(item => item.combination + ' · ' + item.reason).join('\n')];
         }),
         axial.status, (scope?.dependency_blockers ?? axial.combination_plan.blockers).join(' · ') ||
-          'TS 500 Eq. (7.7) numerical results for the captured combinations and stations. TBDY seismic applicability and project approval remain open.',
+          'TS 500 Eq. (7.7) numerical results for the captured combinations and stations.',
         [['Run combination source', sources[axial.combination_plan.source]],
           ['ETABS combinations in this run', axial.combination_plan.combinations.map(item => item.name).join(', ')],
           ['Completed columns', axial.completed_column_count + ' / ' + axial.expected_column_count],
@@ -559,6 +565,12 @@
           ...(scope ? [['Unresolved expected pairs', scope.not_proven_count]] : []),
           ['Native rows', axial.native_force_row_count], ['Columns with observed exceedance', axial.observed_exceedance_count],
           ['Concrete factor γc', decimals(axial.gamma_c)]]);
+      const seismic = report.project_seismic_axial_table;
+      if (seismic?.rows?.length) {
+        const ts500 = tables['4.3'];
+        tables['4.3'] = table(seismic.headers, seismic.rows, seismic.title, seismic.note, ts500.inputs);
+        tables['4.3'].supplement = {...ts500, title: 'TS 500 Eq. (7.7) · Column compression'};
+      }
     }
     const pmm = report.column_pmm;
     const pmmScope = report.column_pmm_expected_instances;

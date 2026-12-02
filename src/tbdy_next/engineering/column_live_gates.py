@@ -12,10 +12,13 @@ never folded into NOT_PROVEN.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any, Mapping
 
 from ..column_engine.native_archive import BankError
-from .column_gates import evaluate_axial_caps, evaluate_reinforcement_state
+from ..column_engine.source_bank import native_frame_force_rows
+from .column_gates import compare_axial_cap, evaluate_axial_caps, evaluate_reinforcement_state
+from .mixed_demands import verify_combined_seismic_axial_cases
 
 SCHEMA = "tbdy.next.column-live-gates.v1"
 SEISMIC_GROUP = "ductile"
@@ -43,11 +46,12 @@ def _axial_gates(axial: Mapping[str, Any], seismic: set[str], basis: str) -> dic
                 continue
             nd, name = check["nd_kn"], check["combination"]
             applicable = None if basis != "ASSIGNED_DESIGN_GROUP" else name in seismic
+            ratio, exceeded = compare_axial_cap(nd, tbdy_limit)
             record = {
                 "element_id": column["element_id"], "combination": name, "nd_kn": nd,
                 "chk005_limit_kn": ts500_limit, "chk005_exceeded": nd > ts500_limit,
-                "chk004_limit_kn": tbdy_limit, "chk004_ratio": nd / tbdy_limit,
-                "chk004_exceeds_reference": nd > tbdy_limit,
+                "chk004_limit_kn": tbdy_limit, "chk004_ratio": ratio,
+                "chk004_exceeds_reference": exceeded,
                 "chk004_applicable": applicable,
             }
             if record["chk005_exceeded"]:
@@ -68,6 +72,86 @@ def _axial_gates(axial: Mapping[str, Any], seismic: set[str], basis: str) -> dic
         "chk004_proven_exceedances": tbdy_exceed,
         "chk005_exceedances": ts500_exceed,
     }
+
+
+def project_seismic_axial(source, axial, scope):
+    """Join sealed axial extrema to their assigned seismic roles, configured cuts and native steps."""
+    plan = axial["combination_plan"]
+    names, _ = _seismic_names(plan)
+    if not names or plan.get("blockers"):
+        return None
+    semantics = {c["name"]: c.get("force_semantics") for c in plan["combinations"]}
+    role_errors = {}
+    for name in sorted(names):
+        try:
+            verify_combined_seismic_axial_cases(source, [name], semantics)
+        except (KeyError, ValueError, TypeError, ArithmeticError) as exc:
+            role_errors[name] = str(exc)
+    scope = scope or {}
+    slots = {(s["element_id"], s["combination"]): s for s in scope.get("instances", ())}
+    rowsets = (source["column_axial"].get("force_source") or {}).get("rowsets", {})
+    steps_per_cut = {"STATIC_SIGNED_VECTOR": 1, "SCALAR_COMPONENT_ENVELOPE": 2}
+    expected_steps = [steps_per_cut.get(semantics.get(n)) for n in names]
+    results = []
+    for column in axial["columns"]:
+        if column["status"] == "NOT_APPLICABLE":
+            continue
+        uid = column["element_id"]
+        grid = (scope.get("configured_output_cuts") or {}).get(uid) or {}
+        cuts = grid.get("cuts") if grid.get("status") == "REQUIRED_SUBSET_BOUND" else None
+        checks = {c["combination"]: c for c in column.get("combination_checks", ())}
+        by_case = defaultdict(list)
+        if uid in rowsets and column.get("combination_checks"):
+            for native in native_frame_force_rows(rowsets[uid], uid):
+                by_case[native[4]].append(native)
+        pending, candidates = {}, []
+        returned = 0
+        limit = column.get("tbdy_seismic_reference_limit_kn")
+        for name in sorted(names):
+            check = checks.get(name, {})
+            native = by_case[name]
+            returned += len(native)
+            force_type = semantics.get(name)
+            if name in role_errors or force_type not in steps_per_cut:
+                pending[name] = role_errors.get(name, "Unresolved force semantics")
+                continue
+            case_scope = slots.get((uid, name), {})
+            coverage = case_scope.get("configured_cut_coverage") or {}
+            if (not cuts or not coverage.get("exact_cut_census") or coverage.get("required_count") != len(cuts)
+                    or len(native) != len(cuts) * steps_per_cut[force_type]):
+                pending[name] = "Configured cut census incomplete"
+            if check.get("status") in {"WITHIN_LIMIT", "OUTSIDE_LIMIT"}:
+                # The existing axial stage has already checked step uniqueness,
+                # envelope order and the signed P minimum. Keep that exact identity.
+                matched = [r for r in native if r[6] == 0 and (r[1], r[2], r[3], r[5], r[7]) == (
+                    check["object_station_m"], check["analysis_element"], check["element_station_m"],
+                    check["step_type"], check["axial_force_kn"])]
+                if len(matched) == 1 and limit:
+                    candidates.append((check["nd_kn"], matched[0]))
+                    continue
+            pending[name] = check.get("reason") or "Incomplete native axial steps or section evidence"
+            # A missing cut cannot cancel a measured exceedance elsewhere.
+            steps = {"Min"} if force_type == "SCALAR_COMPONENT_ENVELOPE" else {"", "Single Value"}
+            observed = [r for r in native if r[5] in steps and r[6] == 0]
+            if observed and limit:
+                row = min(observed, key=lambda r: (r[7], r[:4]))
+                candidates.append((max(0.0, -row[7]), row))
+        record = {"member_id": uid, "story": column.get("story"), "section": column.get("section"),
+                  "area_mm2": column.get("gross_area_mm2"), "fck_mpa": column.get("fck_mpa"),
+                  "limit_kn": limit, "expected_cases": len(names), "complete_cases": len(names) - len(pending),
+                  "configured_cuts": cuts, "expected_rows": len(cuts) * sum(expected_steps) if cuts and all(expected_steps) else None,
+                  "returned_rows": returned, "unresolved_cases": pending, "status": "INCOMPLETE"}
+        if candidates:
+            nd, row = max(candidates, key=lambda entry: entry[0])
+            ratio, exceeded = compare_axial_cap(nd, limit)
+            record.update(combination=row[4], object_station_m=row[1], element=row[2], element_station_m=row[3],
+                          step=row[5], step_number=row[6], p_kn=row[7], ndm_kn=nd, ratio=ratio)
+            if exceeded or not pending:
+                record["status"] = "OUTSIDE_LIMIT" if exceeded else "WITHIN_LIMIT"
+        results.append(record)
+    return {"assigned_cases": sorted(names), "excluded_cases": sorted(set(semantics) - names),
+            "role_errors": role_errors, "columns": results,
+            "combination_graph_sha256": plan["combination_graph_sha256"]}
 
 
 def _reinforcement_gate(pmm: Mapping[str, Any]) -> dict | None:

@@ -4,10 +4,12 @@ No Windows/COM and no parallel exploratory calculation implementation.
 """
 from __future__ import annotations
 import copy
+from decimal import Decimal
 import unittest
 
 from tbdy_next.physical_story_scope import review_physical_story_scope
 from tbdy_next.story_second_order import bind_story_second_order, scope_story_second_order, CAPTURE_SCHEMA
+from tbdy_next.story_second_order import _weight_component_reactions
 from test_vs07_physical_story_scope import with_inventory
 from test_vs07_soft_story_b2 import reseal
 from tools.etabs_source_gateway_windows import seal
@@ -244,6 +246,24 @@ class StorySecondOrderEngineTests(unittest.TestCase):
         result = bind_story_second_order(data)
         self.assertEqual(result["status"], "BLOCKED_SOURCE_INVALID")
         self.assertIn("R08_WGHT_BASE_STORY_BALANCE_MISMATCH", result["reason_codes"][0])
+
+    def test_storey_and_base_component_reactions_keep_sign_missing_rows_and_factors(self):
+        cases = {"G": Decimal(1), "Q": Decimal("0.3")}
+        rows = [{"Story": story, "Location": "Bottom", "OutputCase": name, "P": value,
+                 "CaseType": "Combination" if name == "W" else "LinStatic"}
+                for story, values in [("Roof", ("100.00", "-10.00", "97.00")), ("Lower", ("200.00", "10.00", "203.00"))]
+                for name, value in zip(("G", "Q", "W"), values)]
+        base = [{**r, "FZ": r["P"]} for r in rows if r["Story"] == "Lower"]
+        def check():
+            return _weight_component_reactions(cases, rows, base, ["Roof", "Lower"], "W")
+        self.assertEqual([r["sum_kn"] for r in check()["storeys"]], ["97.000", "106.000"])
+        self.assertEqual(check()["base"]["status"], "AGREES")
+        base[0]["FZ"] = "400.00"  # double-counted dead load
+        self.assertEqual(check()["base"]["status"], "DIFFERS")
+        rows[:] = [r for r in rows if (r["Story"], r["OutputCase"]) != ("Roof", "Q")]
+        self.assertEqual([r["sum_kn"] for r in check()["storeys"]], [None, None])
+        base.append(base[0])
+        self.assertIsNone(check()["base"]["sum_kn"])
 
 
 if __name__ == "__main__":

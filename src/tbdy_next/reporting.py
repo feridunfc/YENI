@@ -873,6 +873,58 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
+def _storey_weight_table(r08):
+    # Both horizontal directions share the same sealed gravity result.
+    levels = [r for r in r08["results"] if r["direction"] == "X"]
+    rows = [[r["story"], r["weight_combo"], format(Decimal(r["individual_seismic_weight_kn_candidate"]), ".4f"),
+             format(Decimal(r["cumulative_seismic_weight_kn_candidate"]), ".4f")] for r in levels]
+    terms = ", ".join(f'{name} × {factor}' for name, factor in r08["weight_components"].items())
+    note = (f'Base Reactions FZ = {r08["weight_base_reaction_kn"]} kN. Load case factors: {terms}. '
+            'Individual weights are differences of successive Story Forces bottom cuts.')
+    comparison = r08.get("weight_component_reactions")
+    if comparison and (comparison["base"]["components_kn"] or any(r["components_kn"] for r in comparison["storeys"])):
+        names = list(comparison["factors"])
+        checks = [*comparison["storeys"], comparison["base"]]
+        return {"title": "Storey weights and base reaction · component comparison",
+                "headers": ["Storey / base", *(f'{n} (kN) × {comparison["factors"][n]}' for n in names),
+                            "Factored sum (kN)", "ETABS WGHT (kN)", "Sum − WGHT (kN)", "Rounding bound (kN)", "Comparison"],
+                "rows": [[r["location"], *(r["components_kn"].get(n, "—") for n in names),
+                          *(r[k] if r[k] is not None else "—" for k in ("sum_kn", "wght_kn", "difference_kn", "rounding_bound_kn")),
+                          r["status"]] for r in checks],
+                "note": note + ' Component columns show unscaled forces. The bound allows half a printed unit for each contributing term.'}
+    return {"title": "Storey weights from the ETABS gravity combination",
+            "headers": ["Storey", "Combination", "Individual weight (kN)", "Cumulative bottom-cut P (kN)"],
+            "rows": rows, "note": note + ' This record has no separate component reactions.'}
+
+
+def _project_seismic_axial_table(seismic):
+    def fixed(value, places):
+        return "—" if value is None else f"{value:.{places}f}"
+
+    decisions = {"WITHIN_LIMIT": "Within limit", "OUTSIDE_LIMIT": "Exceeds limit", "INCOMPLETE": "Incomplete"}
+    rows = []
+    for c in sorted(seismic["columns"], key=lambda row: row.get("ratio", -1), reverse=True):
+        ratio = c.get("ratio")
+        rows.append([c["story"], c["member_id"], c["section"], fixed(c["area_mm2"], 0), fixed(c["fck_mpa"], 2),
+                     c.get("combination", "—"), fixed(c.get("object_station_m"), 3), c.get("element", "—"),
+                     fixed(c.get("element_station_m"), 3),
+                     f'{c["step"] or "Single Value"} / {c["step_number"]:g}' if "step" in c else "—",
+                     fixed(c.get("p_kn"), 3), fixed(c.get("ndm_kn"), 3), fixed(c.get("limit_kn"), 3),
+                     fixed(100 * ratio if ratio is not None else None, 2),
+                     f'{c["complete_cases"]}/{c["expected_cases"]}', f'{c["returned_rows"]}/{c["expected_rows"] or "?"}',
+                     decisions[c["status"]], ", ".join(c["unresolved_cases"]) or "—"])
+    return {
+        "title": "TBDY 7.3.1.2 · Column compression under assigned earthquake combinations",
+        "note": ("Signed ETABS P is negative in compression. The largest observed Ndm = max(0, −P) is compared with "
+                 "0.40 Ac fck. Coverage counts configured cuts and required steps. Assigned seismic combinations: "
+                 + ", ".join(seismic["assigned_cases"]) + ". Excluded: " + (", ".join(seismic["excluded_cases"]) or "none") + "."),
+        "headers": ["Storey", "Column ID", "Section", "Ac (mm²)", "fck (MPa)", "Seismic combination", "ObjSta (m)",
+                    "Element ID", "ElmSta (m)", "Step / no.", "P (kN)", "Ndm (kN)", "0.40 Ac fck (kN)", "Use (%)",
+                    "Cases", "Native rows", "Decision", "Unresolved cases"],
+        "rows": rows,
+    }
+
+
 def _project_member_drift_table(member):
     def shown(value):
         return "—" if value is None else str(value)
@@ -1128,6 +1180,10 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
+        **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
+           if evidence.get("project_seismic_axial") else {}),
+        **({"project_storey_weight_table": _storey_weight_table(r08_second_order)}
+           if r08_second_order and r08_second_order.get("weight_base_reaction_kn") and r08_second_order.get("results") else {}),
         **({"project_member_drift_table": _project_member_drift_table(evidence["project_member_drift"])}
            if evidence.get("project_member_drift") else {}),
         **({"drift_reference_table": _drift_reference_table(evidence["drift_report_comparison"])}
@@ -2339,14 +2395,16 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
 
     project_table = ("project-storey-drift", "project_storey_drift_table") if report.get("project_storey_drift_table") else (
         "project-member-drift", "project_member_drift_table")
-    for section_id, key in (project_table, ("drift-reference", "drift_reference_table")):
-        drift_table = report.get(key)
-        if not drift_table:
+    for section_id, key in (project_table, ("drift-reference", "drift_reference_table"),
+                            ("project-seismic-axial", "project_seismic_axial_table"),
+                            ("project-storey-weights", "project_storey_weight_table")):
+        data = report.get(key)
+        if not data:
             continue
-        headers = [(str(i), label) for i, label in enumerate(drift_table["headers"])]
-        rows = [{str(i): cell for i, cell in enumerate(row)} for row in drift_table["rows"]]
-        vs04_sections.append(f'<section class="percheck" id="{section_id}"><h2>' + _val(drift_table["title"])
-                             + '</h2><p>' + _val(drift_table["note"]) + '</p>' + _table(headers, rows) + '</section>')
+        headers = [(str(i), label) for i, label in enumerate(data["headers"])]
+        rows = [{str(i): cell for i, cell in enumerate(row)} for row in data["rows"]]
+        vs04_sections.append(f'<section class="percheck" id="{section_id}"><h2>' + _val(data["title"])
+                             + '</h2><p>' + _val(data["note"]) + '</p>' + _table(headers, rows) + '</section>')
 
     readiness = report.get("vs06_effective_drift_readiness")
     if isinstance(readiness, Mapping):
@@ -2700,8 +2758,7 @@ def _column_axial_html(result: Mapping[str, Any], receipt_sha: str,
         f'{_val(result["evaluated_member_combination_count"])}/{_val(result["expected_member_combination_count"])} '
         f'column–combination pairs · {_val(result["native_force_row_count"])} native rows.</p>'
         f'<p>ETABS concrete factor γc {_val(result["gamma_c"])}. The selected combinations and native output '
-        'stations define this numerical comparison. TBDY seismic combination applicability '
-        'and structural design approval remain open. Full native force arrays are in the JSON export.</p>'
+        'stations define the TS 500 numerical comparison. The JSON export includes the signed native force arrays.</p>'
         + (_table((("group", "Design group"), ("names", "Assigned ETABS combinations")),
                   [{"group": group, "names": ", ".join(names)} for group, names in assignment["groups"].items()])
            if assignment else '')

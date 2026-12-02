@@ -14,6 +14,8 @@ from test_r10_live import _rowset
 from tbdy_next.column_engine.source_bank import native_frame_force_rows
 from tbdy_next.column_engine.spectral_envelope import observed_component_interval
 from tbdy_next.engineering.alpha_iteration import qualify_story_alpha, build_demand_revision, revised_force_rows
+from tbdy_next.engineering.column_axial import _member_result
+from tbdy_next.engineering.column_live_gates import project_seismic_axial
 from tbdy_next.engineering.mixed_demands import (
     native_graph, linear_coefficients, represent_linear_effect, earthquake_partition,
     earthquake_row, spectral_component_evidence, _number,
@@ -77,6 +79,49 @@ def spectral_fixture():
         source["column_axial"]["force_source"]["rowsets"][uid] = _rowset(rows)
         scope["instances"].append({"element_id": uid, "combination": "S", "analysis_element_coverage": {}, "configured_cut_coverage": {}})
     return source, axial, scope
+
+
+class SeismicColumnReport(unittest.TestCase):
+    def project(self, compression, *, missing=None, misassign_gravity=False):
+        source, axial, scope = spectral_fixture()
+        plan = axial["combination_plan"]
+        names = ["S", "G"] if misassign_gravity else ["S"]
+        plan.update(source="ASSIGNED_DESIGN", design_assignment={"groups": {"ductile": names}},
+                    blockers=[], combination_graph_sha256="fixture")
+        uid = "C1"
+        native = source["column_axial"]["force_source"]["rowsets"]
+        rows = []
+        for r in native_frame_force_rows(native[uid], uid):
+            if missing == "cut" and r[1] == 1.5 or missing == "step" and (r[1], r[4], r[5]) == (1.5, "S", "Max"):
+                continue
+            p = -9999. if r[4] == "G" else -compression + (10. if r[5] == "Max" else 0.)
+            rows.append((*r[:7], p, *r[8:]))
+        native[uid] = _rowset(rows)
+        member = dict(element_id=uid, status="APPLICABLE", section="300x300", analysis_section="300x300",
+                      material_classification="RESOLVED_CONCRETE_USAGE", width_mm=300, depth_mm=300)
+        axial["columns"] = [_member_result(member, plan, native[uid], fck=30, gamma_c=1.5, source_error=None)]
+        cuts = [{"object_station_m": s, "analysis_element_id": "C1-1", "element_station_m": s} for s in (0., 1.5, 3.)]
+        scope["configured_output_cuts"] = {uid: {"status": "REQUIRED_SUBSET_BOUND", "cuts": cuts}}
+        scope["instances"] = [{"element_id": uid, "combination": n, "configured_cut_coverage": {
+            "exact_cut_census": missing != "cut", "required_count": 3}} for n in names]
+        return project_seismic_axial(source, axial, scope)
+
+    def test_governing_seismic_cut_example_equality_exceedance_and_tension(self):
+        for demand, status in [(848.33, "WITHIN_LIMIT"), (1080., "WITHIN_LIMIT"), (1080.1, "OUTSIDE_LIMIT"), (-200., "WITHIN_LIMIT")]:
+            with self.subTest(demand=demand):
+                row = self.project(demand)["columns"][0]
+                self.assertEqual((row["combination"], row["step"], row["returned_rows"], row["expected_rows"]), ("S", "Min", 6, 6))
+                self.assertEqual((row["limit_kn"], row["ndm_kn"], row["status"]), (1080., max(0, demand), status))
+                self.assertAlmostEqual(row["ratio"], max(0, demand) / 1080)
+
+    def test_missing_cut_step_and_false_seismic_assignment(self):
+        for missing, count in (("cut", 4), ("step", 5)):
+            row = self.project(848.33, missing=missing)["columns"][0]
+            self.assertEqual((row["returned_rows"], row["expected_rows"], row["status"]), (count, 6, "INCOMPLETE"))
+            self.assertEqual(self.project(1080.1, missing=missing)["columns"][0]["status"], "OUTSIDE_LIMIT")
+        result = self.project(848.33, misassign_gravity=True)
+        self.assertIn("G", result["role_errors"])
+        self.assertEqual((result["columns"][0]["combination"], result["columns"][0]["complete_cases"]), ("S", 1))
 
 
 class CoefficientAlgebraContracts(unittest.TestCase):

@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · Column 225 delivered and storey weights reconciled to the base reaction
+
+Workbench 4.3 and the project report identify C29/225 at +0.00 m, Duct_SeisY, I end 0.000 m, Min step 0. Compression is 2,539.014 kN against 8,960.000 kN, or 28.34%. All 48 expected native values are present. V02 retains its 957 TS 500 comparisons. [V03 source and calculation](supervisor/report_sprints/02.md#v03-delivery)
+
+Active card [V04](supervisor/report_sprints/03.md#v04-project). Five signed load-case base reactions sum to 42,844.60175 kN with the assigned factors. WGHT is 42,844.6017 kN. The three storey differences agree within 0.00008 kN. Workbench 1.5 shows the individual components. The remaining question is the 11.55 t difference between the assembled mass and weight divided by the gravity acceleration inferred from printed material densities. Engineering release remains `NOT_READY`.
+
 ## 2 December 2026 · 3.1 project storey drift
 
 All six primary RSX/RSY maxima on the three physical storeys satisfy the adopted 0.008 brittle-infill limit. The governing point is ETABS label 60 at +9.00 m, RSY. Its reduced displacement is 5.382 mm, effective displacement 25.116 mm and λδ/h 0.00209349 (26.17%). Workbench 2.1 supplies the DD-3 and infill inputs. Workbench 3.1 and print agree on all 66 data cells. The archived Max rows do not separate the eccentricity signs. The selected C1/72 endpoint comparison remains a separate measurement. [Inputs and six checked rows](supervisor/report_sprints/01.md#project-storeys). Next card: V03. Engineering release: `NOT_READY`.
