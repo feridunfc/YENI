@@ -893,6 +893,36 @@ def _project_member_drift_table(member):
     }
 
 
+def project_storey_drift_table(scenario):
+    site = scenario["site_spectra"]
+    inputs = scenario["scenario_input"]
+
+    def fixed(value, places):
+        return "—" if value is None else format(Decimal(str(value)), f".{places}f")
+
+    periods = ", ".join(f'{axis} {values["period_s"]} s (λ {fixed(values["lambda"], 6)})'
+                        for axis, values in site["directions"].items())
+    decisions = {"CONDITIONAL_WITHIN_LIMIT": "Within limit", "CONDITIONAL_EXCEEDS_LIMIT": "Exceeds limit"}
+    return {
+        "title": "Effective storey drift · ETABS governing points",
+        "note": (f'TBDY 2018 §4.9.1. DD-2 SDS / SD1 {site["dd2_sds"]} / {site["dd2_sd1"]}. DD-3 Ss / S1 '
+                 f'{site["dd3_ss"]} / {site["dd3_s1"]}, soil {site["site_class"]}. '
+                 f'DD-3 SDS / SD1 {site["dd3_sds"]} / {site["dd3_sd1"]}. '
+                 f'Rx / Ry / I {inputs["rx"]} / {inputs["ry"]} / {inputs["i"]}. {periods}. '
+                 f'System {inputs["material"]}, infill {inputs["wall_type"]}. '
+                 'Each RS case reports its maximum relative storey response. Individual eccentricity signs are unavailable.'
+                 + (' Flexible connection capacity requires test evidence.' if scenario["flexible_capacity_warning"] else '')),
+        "headers": ["Storey", "Case / axis", "ETABS point label", "h (m)", "Reduced Δ (mm)",
+                    "Effective δ (mm)", "λ", "λδ/h", "Limit", "Demand / limit (%)", "Result"],
+        "rows": [[r["story"], f'{r["case"]} / {r["direction"]}', r.get("governing_joint_label") or "—",
+                  fixed(r["story_height_m"], 2), fixed(r["source_delta_mm"], 4), fixed(r["effective_delta_mm"], 4),
+                  fixed(site["directions"][r["direction"]]["lambda"], 6), fixed(r["lambda_effective_ratio"], 6),
+                  r["limit"], fixed(100 * Decimal(r["utilization_ratio"]), 2) if r["utilization_ratio"] else "—",
+                  decisions.get(r["conditional_numeric_condition"], "No storey value")]
+                 for r in scenario["rows"]],
+    }
+
+
 def _drift_reference_table(comparison):
     headers = ["Report / page", "Storey / member", "Axis / eccentricity", "h (m)", "Reduced Δ (mm)",
                "R / I / λ", "Effective δ (mm) · YENI / PDF", "λδ/h · YENI / PDF", "Ratio difference",
@@ -2307,7 +2337,9 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             _table((("column", "Column"), ("story", "Story"), ("reason", "Open evidence")),
                    physical.get("unresolved_columns", [])) + '</section>')
 
-    for section_id, key in (("project-member-drift", "project_member_drift_table"), ("drift-reference", "drift_reference_table")):
+    project_table = ("project-storey-drift", "project_storey_drift_table") if report.get("project_storey_drift_table") else (
+        "project-member-drift", "project_member_drift_table")
+    for section_id, key in (project_table, ("drift-reference", "drift_reference_table")):
         drift_table = report.get(key)
         if not drift_table:
             continue
@@ -2345,7 +2377,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             '</section>')
 
     scenario = report.get("vs06_drift_scenario")
-    if isinstance(scenario, Mapping):
+    if isinstance(scenario, Mapping) and not scenario.get("site_spectra"):
         wall = scenario.get("wall_candidate_inventory") or {}
         options = scenario.get("scenario_input") or {}
         vs04_sections.append(

@@ -6,13 +6,13 @@
   "reasoning_effort": "max",
   "active_task": "REPORT-4.3-SEISMIC",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V01-MEMBER-20261202",
+  "evidence_id": "EV-REPORT-V01-STOREYS-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
-      "status": "HOLD_PROJECT_RELATIVE_RESPONSE",
-      "result": "Workbench 3.1 identifies C1/72 at +9.00 m, RSX X requested +5%, joints 486 and 292, height 4.50 m. Both joints supply modes 1-12 of 100. Independent RSX maxima 6.126 and 9.545 mm. Project drift qualified 0/1. Example reports 47/48 agree.",
-      "next": "Resume when the same solution supplies the selected relative response and eccentricity branch, or complete paired modal data and signed branch reconstruction. Bind directional DD3/DD2 at Tp and infill connection before a limit decision.",
+      "status": "DELIVERED_PROJECT_STOREY_MAXIMA",
+      "result": "6/6 ETABS storey maxima satisfy the 0.008 concrete/brittle limit with project DD-3/DD-2 spectra. Governing +9.00 m RSY, point label 60, effective drift 25.116 mm, ratio 0.00209349, utilization 26.17%. Example reports agree on 47/48 rows.",
+      "next": "Proceed to V03. Revisit the separate C1/72 +5% member response only if the corresponding branch response or complete modal evidence becomes available.",
       "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
       "acceptance": [
         "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
@@ -439,8 +439,8 @@
         "check": "CHK-105",
         "title": "Göreli kat ötelemesi",
         "card": "docs/supervisor/report_sprints/01.md#v01",
-        "entry_status": "HOLD_PROJECT_RELATIVE_RESPONSE",
-        "evidence_id": "EV-REPORT-V01-MEMBER-20261202"
+        "entry_status": "DELIVERED_PROJECT_STOREY_MAXIMA",
+        "evidence_id": "EV-REPORT-V01-STOREYS-20261202"
       },
       {
         "id": "V02",

@@ -66,5 +66,12 @@ assert.equal(window.projectTables({project_member_drift_table: heldMember})['3.1
 const withExample = window.projectTables({project_member_drift_table: heldMember, drift_reference_table: published})['3.1'];
 assert.equal(withExample.rows[0][0], 'SB207');
 assert.equal(withExample.memberDrift.rows[0][0], '72');
+const governing = {title: 'ETABS storeys', note: 'Project spectrum', headers: ['Case', 'Decision'],
+  rows: [['RSY', 'Exceeds limit']]};
+const project = window.projectTables({project_member_drift_table: heldMember, project_storey_drift_table: governing,
+  drift_reference_table: published})['3.1'];
+assert.deepEqual(project.rows, governing.rows);
+assert.equal(project.supplement.rows[0][0], 'SB207');
+assert.equal(project.memberDrift, undefined);
 assert.equal(window.projectTables({})['3.1'], undefined);
 console.log('Workspace selected-candidate coverage, precision and unresolved-state contracts: PASS');

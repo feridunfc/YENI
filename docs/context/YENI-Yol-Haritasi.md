@@ -6,12 +6,12 @@
 
 | Ekran | Bugün kullanıcı ne görebilir? | Bir sonraki işlem |
 |---|---|---|
-| **3.1 · Göreli kat ötelemesi** | Örnek 6 s.18’de 8/8, Örnek 1 s.20’de 39/40 satır basılı hassasiyette uyuşuyor. P531, 5. kat, Y −%5 için fark +0,0416 mm. Kendi binamızda C1/72’nin 486 ve 292 uçlarında 100 modun 12’si eşleşti. | **HOLD.** +9,00 m, RSX, +%5 satırı ekranda ve raporda eksik kaynağı gösterir. Yeniden başlama koşulu [V01 kartında](../supervisor/report_sprints/01.md#v01). |
+| **3.1 · Göreli kat ötelemesi** | Üç kat ve iki yönde 6/6 ETABS maksimumu 0,008 sınırını sağlıyor. Kritik +9,00 m, RSY, nokta etiketi 60, etkin öteleme 25,116 mm, kullanım %26,17. | 2.1’de DD-3 ve dolgu girdilerini, 3.1’de [altı sonucu](../supervisor/report_sprints/01.md#project-storeys) aç. Örneklerde 47/48 sayısal uyum var. |
 | **4.3 · TS 500 kolon basıncı** | 87 kolon × 11 atanmış birleşim. 7.638 kaynak kuvvet satırından 957/957 çift eşleştirilmiş. C29 / 225, +0,00, Grav_Ult, kesit 0: 3.240,4658 / 13.440 kN = %24,1106. | Arşivdeki bu kapsam teslim edildi. Yalnız regresyon olarak koru. Ayrı TBDY deprem basıncı kontrolü için depremli birleşim listesini kendi kaynağından bağla. |
 
 **Sıradaki kart [V03 · TBDY kolon eksenel basıncı](../supervisor/report_sprints/02.md#v03).** Kolon 225 için atanmış deprem birleşimlerinden belirleyici basıncı bul. Birleşimi, kesiti, analiz adımını, Ndm ve 0,40 Ac fck sınırını aynı satırda göster.
 
-## V01 için proje kaynağı geldiğinde
+## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 
 1. Reçeteden **CHK-105** ve §5.4’ü aç. Örnek 6 s.18’de SB207 satırını oku. Kaynakta h = 4,50 m, azaltılmış fark 5,61 mm, etkin fark 44,91 mm, λ = 0,3999. Basılı etkin farkla 0,3999 × 44,91 / 4500 = 0,003991. Basılı azaltılmış farkla 5,61 × 8 = 44,88 mm. İki hesabın başlangıç değerini ve basım hassasiyetini göster.
 2. Kendi binamızda kayıtlı geometriden bir gerçek düşey eleman, kat, yön ve dışmerkezlik dalı seç. Kaynak aramadan önce beklenen iki uç kimliğini ve kat yüksekliğini yaz. Aynı çözümde uygun analiz adımını doğrula. Spektral çözümde göreli hareketi mod bazında uyumlu iki uçtan elde edip geçerli birleştirme yöntemini belgele veya doğrudan aynı fiziksel göreli cevabın doğrulanmış kaydını kullan. Bağımsız üst ve alt Max/Min değerlerini çıkararak çift üretme.

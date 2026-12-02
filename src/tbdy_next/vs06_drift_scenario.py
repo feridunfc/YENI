@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 from .normative_basis import eq_4_34_effective_drift
 from .story_drift_binding import _verify_generic_capture
+from .drift_site import PROJECT_INPUTS, SITE_FIELDS, site_spectra
 
 SCHEMA = "tbdy.next.vs06.c2.drift-scenario.v1"
 DEFAULTS = {
@@ -25,7 +26,7 @@ DEFAULTS = {
     "opening_pct": "0", "thickness_m": "0.19",
     "manual_wall_length_m": "0",
 }
-ALLOWED = frozenset(DEFAULTS)
+ALLOWED = frozenset(DEFAULTS) | SITE_FIELDS
 CASES = {"X": "RSX", "Y": "RSY"}
 
 
@@ -263,8 +264,19 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
         if key in index:
             raise DriftScenarioError("DUPLICATE_SOURCE_DRIFT_SLOT")
         index[key] = row
-    lam = _positive(opt["lambda"], "LAMBDA")
-    fields = (report.get("seismic_project_profile") or {}).get("fields", {})
+    profile = report.get("seismic_project_profile") or {}
+    fields = profile.get("fields", {})
+    site = None
+    if SITE_FIELDS.intersection(opt):
+        if set(inputs) - PROJECT_INPUTS:
+            raise DriftScenarioError("Project spectra use the archived R and I and calculate directional lambda")
+        try:
+            site = site_spectra(report["source_snapshot"], profile, opt)
+        except (ValueError, KeyError) as exc:
+            raise DriftScenarioError(str(exc)) from exc
+        opt.pop("lambda")
+    else:
+        lam = _positive(opt["lambda"], "LAMBDA")
     for key, name in (("rx", "Rx"), ("ry", "Ry"), ("i", "I")):
         value = opt[key] or (opt["r"] if key in ("rx", "ry") else None) or (fields.get(name) or {}).get("value")
         if value is None:
@@ -281,6 +293,8 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
         if CASES[direction] != case:
             raise DriftScenarioError("NOT_PRIMARY_DIRECTION")
         raw = index.get((story, case, direction))
+        if site:
+            lam = Decimal(site["directions"][direction]["lambda"])
         base = {"story": story, "case": case, "direction": direction,
                 "check_instance_id": instance["check_instance_id"],
                 "source_delta_mm": raw.get("etabs_derived_delta_mm") if raw else None,
@@ -290,6 +304,8 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
                 "conditional_numeric_condition": "SOURCE_DRIFT_MISSING" if not raw else "NOT_EVALUATED",
                 "formal_compliance": "NOT_PROVEN"}
         if raw:
+            if site:
+                base.update(governing_joint_label=raw.get("governing_joint_label_etabs"), directional_lambda=str(lam))
             h = _positive(raw["height_m"], "STORY_HEIGHT")
             delta = _positive(raw["etabs_derived_delta_m"], "ETABS_DELTA", zero=True)
             if delta:
@@ -347,6 +363,11 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
                  "Results are not an authorized TBDY Pass/Fail; no independent spectrum/analysis generation and "
                  "physical member-end design displacements are proven."),
     }
+    if site:
+        result.update(site_spectra=site, result_kind="PROJECT_ETABS_STOREY_DRIFT",
+                      scenario_assumptions=["DD-3 map inputs", "material", "wall_type"],
+                      note="The project DD-2 spectrum and the entered DD-3 map values determine directional lambda. "
+                           "The drift comparison covers the ETABS governing point reported for each physical storey and direction.")
     if excluded:
         result.update(physical_scope_sha256=scope["scope_sha256"],
                       excluded_stories=[r for r in scope["stories"] if r["story"] in excluded],

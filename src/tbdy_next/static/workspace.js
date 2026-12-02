@@ -658,18 +658,66 @@
     }
   }
 
+  function renderDriftInputs(host) {
+    const bundle = state.bundle;
+    if (!bundle?.runId || !bundle.seismicProfile?.fields || !bundle.seismicProfile.assignments?.length) return;
+    const card = referenceCard(host, 'DD-3 project inputs for storey drift');
+    card.append(node('p', 'Enter the DD-3 map values at the project site. Check 3.1 uses the DD-2 project spectrum and the dominant period in each direction.'));
+    const form = node('form'), grid = node('div', undefined, 'desk-fields');
+    const inputs = bundle.driftInputs ?? {};
+    const fields = {};
+    for (const [key, name] of [['latitude', 'Latitude (°)'], ['longitude', 'Longitude (°)'],
+        ['dd3_ss', 'DD-3 map Ss (g)'], ['dd3_s1', 'DD-3 map S1 (g)']]) {
+      const label = node('label', undefined, 'desk-field'), field = node('input');
+      field.type = 'number'; field.step = 'any'; field.name = key;
+      field.required = key.startsWith('dd3_');
+      if (field.required) field.min = '0';
+      field.value = inputs[key] ?? '';
+      label.append(node('span', name), field); grid.append(label); fields[key] = field;
+    }
+    for (const [key, title, choices] of [
+      ['wall_type', 'Infill connection', [['BRITTLE', 'Adhered / brittle (default)'], ['FLEXIBLE', 'Flexible connection']]],
+      ['material', 'Structural material', [['RC', 'Reinforced concrete'], ['STEEL', 'Steel']]]]) {
+      const label = node('label', undefined, 'desk-field'), field = node('select');
+      field.name = key;
+      for (const [id, text] of choices) {
+        const option = node('option', text); option.value = id; field.append(option);
+      }
+      field.value = inputs[key] ?? choices[0][0];
+      label.append(node('span', title), field); grid.append(label); fields[key] = field;
+    }
+    const button = node('button', 'Calculate storey drift', 'desk-button');
+    button.type = 'submit';
+    const feedback = node('p', bundle.driftInputError ?? '', 'desk-result-note');
+    feedback.setAttribute('role', 'status');
+    button.disabled = state.pending || state.liveBusy;
+    form.append(grid, button, feedback);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = Object.fromEntries(Object.entries(fields).filter(([, field]) => field.value !== '')
+        .map(([key, field]) => [key, field.value]));
+      feedback.textContent = 'Calculating from the selected source…';
+      window.dispatchEvent(new CustomEvent('tbdy:drift-inputs', {detail: {runId: bundle.runId, inputs: values, feedback, button}}));
+    });
+    card.append(form);
+  }
+
   function renderSeismicInformation() {
     const side = byId('deskReferenceFields'), content = byId('deskReferenceContent');
     const seismic = state.bundle?.seismic;
     const series = seismic?.functions ?? [];
     const item = series.find(functionData => functionData.name === state.spectrumName) ?? series[0];
     const params = item?.parameters ?? {};
+    const site = state.bundle?.driftSite;
     const corners = seismic?.cornerPeriods;
     const fieldNumber = value => Number.isFinite(Number(value)) && value != null
       ? Number(value).toLocaleString('en-GB', {maximumFractionDigits: 5, useGrouping: false}) : value;
     fieldGroups(side, [
-      ['Site and hazard', [['Latitude (°)', null], ['Longitude (°)', null], ['Site class', params.SiteClass],
+      ['Site and hazard', [['Latitude (°)', site?.latitude], ['Longitude (°)', site?.longitude], ['Site class', params.SiteClass],
         ['Ground-motion level', state.bundle?.seismicProfile?.fields.DD.value], ['PGA (g)', null], ['PGV (cm/s)', null]]],
+      ...(site ? [['DD-3 drift spectrum', [['Ss', site.dd3_ss], ['S1', site.dd3_s1],
+        ['SDS', site.dd3_sds], ['SD1', site.dd3_sd1], ['λ X', fieldNumber(site.directions.X.lambda)],
+        ['λ Y', fieldNumber(site.directions.Y.lambda)]]]] : []),
       ['ETABS function parameters', [['Function', item?.name], ['Direction', params.Direction],
         ['R', params.R], ['D', params.D], ['Importance factor I', params.I],
         ['Live load mass factor n', null], ['Ss', params.Ss], ['S1', params.S1],
@@ -679,6 +727,7 @@
     ]);
     content.replaceChildren();
     renderProjectParameters(content);
+    renderDriftInputs(content);
     const card = referenceCard(content, 'Captured response spectrum');
     if (!item) {
       card.append(node('p', 'The verified source has no captured response spectrum function.'));
