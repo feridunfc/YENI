@@ -416,5 +416,272 @@
     "merged_baseline_sha": "685678cfb7efa630fe10dd3e01257923d67983d2",
     "ci_run": 46710688457,
     "successful_matrix_jobs": 3
+  },
+  "report_delivery": {
+    "basis_commit": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
+    "active_card": "V01",
+    "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
+    "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
+    "cards": [
+      {
+        "id": "V01",
+        "check": "CHK-105",
+        "title": "Göreli kat ötelemesi",
+        "card": "docs/supervisor/report_sprints/01.md#v01",
+        "entry_status": "ACTIVE"
+      },
+      {
+        "id": "V02",
+        "check": "CHK-005",
+        "title": "Kolon eksenel basıncı · TS 500",
+        "card": "docs/supervisor/report_sprints/02.md#v02",
+        "entry_status": "DELIVERED_SCALAR_SCOPE"
+      },
+      {
+        "id": "V03",
+        "check": "CHK-004",
+        "title": "Kolon eksenel basıncı · TBDY",
+        "card": "docs/supervisor/report_sprints/02.md#v03",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V04",
+        "check": "CHK-101",
+        "title": "Kat deprem ağırlığı",
+        "card": "docs/supervisor/report_sprints/03.md#v04",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V05",
+        "check": "CHK-102",
+        "title": "Yönsel periyot seçimi",
+        "card": "docs/supervisor/report_sprints/03.md#v05",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V06",
+        "check": "CHK-006",
+        "title": "Modal etkin kütle yeterliliği",
+        "card": "docs/supervisor/report_sprints/03.md#v06",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V07",
+        "check": "CHK-103",
+        "title": "Eşdeğer yatay yükün katlara dağılımı",
+        "card": "docs/supervisor/report_sprints/03.md#v07",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V08",
+        "check": "CHK-104",
+        "title": "Modal taban kesmesi ölçeklemesi",
+        "card": "docs/supervisor/report_sprints/03.md#v08",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V09",
+        "check": "CHK-106",
+        "title": "A1 burulma düzensizliği",
+        "card": "docs/supervisor/report_sprints/03.md#v09",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V10",
+        "check": "CHK-107",
+        "title": "A2 döşeme süreksizliği · açıklık oranı",
+        "card": "docs/supervisor/report_sprints/03.md#v10",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V11",
+        "check": "CHK-108",
+        "title": "A3 planda çıkıntı",
+        "card": "docs/supervisor/report_sprints/03.md#v11",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V12",
+        "check": "CHK-109",
+        "title": "B1 zayıf kat",
+        "card": "docs/supervisor/report_sprints/03.md#v12",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V13",
+        "check": "CHK-110",
+        "title": "B2 yumuşak kat",
+        "card": "docs/supervisor/report_sprints/03.md#v13",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V14",
+        "check": "CHK-111",
+        "title": "B3 düşey taşıyıcı süreksizliği",
+        "card": "docs/supervisor/report_sprints/03.md#v14",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V15",
+        "check": "CHK-113",
+        "title": "Kat ikinci mertebe göstergesi",
+        "card": "docs/supervisor/report_sprints/03.md#v15",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V16",
+        "check": "CHK-119",
+        "title": "Kolonda moment büyütmesi",
+        "card": "docs/supervisor/report_sprints/03.md#v16",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V17",
+        "check": "CHK-120",
+        "title": "Kolonda N–M2–M3 kesit kapasitesi",
+        "card": "docs/supervisor/report_sprints/03.md#v17",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V18",
+        "check": "CHK-131",
+        "title": "Kiriş açıklık eğilme donatısı",
+        "card": "docs/supervisor/report_sprints/04.md#v18",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V19",
+        "check": "CHK-135",
+        "title": "Kiriş uç kesmesi",
+        "card": "docs/supervisor/report_sprints/04.md#v19",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V20",
+        "check": "CHK-137",
+        "title": "Kiriş burulması",
+        "card": "docs/supervisor/report_sprints/04.md#v20",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V21",
+        "check": "CHK-125",
+        "title": "Güçlü kolon–zayıf kiriş",
+        "card": "docs/supervisor/report_sprints/04.md#v21",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V22",
+        "check": "CHK-128",
+        "title": "Birleşim bölgesi kesmesi",
+        "card": "docs/supervisor/report_sprints/04.md#v22",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V23",
+        "check": "CHK-141",
+        "title": "Perde eksenel kuvvet–eğilme kapasitesi",
+        "card": "docs/supervisor/report_sprints/05.md#v23",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V24",
+        "check": "CHK-143",
+        "title": "Perde gövde donatısı",
+        "card": "docs/supervisor/report_sprints/05.md#v24",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V25",
+        "check": "CHK-144",
+        "title": "Perde kesme güvenliği",
+        "card": "docs/supervisor/report_sprints/05.md#v25",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V26",
+        "check": "CHK-145",
+        "title": "Bağ kirişi donatı seçimi",
+        "card": "docs/supervisor/report_sprints/05.md#v26",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V27",
+        "check": "CHK-150",
+        "title": "Döşeme şerit donatısı",
+        "card": "docs/supervisor/report_sprints/06.md#v27",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V28",
+        "check": "CHK-152",
+        "title": "Döşeme servis sehimi",
+        "card": "docs/supervisor/report_sprints/06.md#v28",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V29",
+        "check": "CHK-138",
+        "title": "Kiriş servis sehimi",
+        "card": "docs/supervisor/report_sprints/06.md#v29",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V30",
+        "check": "CHK-138",
+        "title": "Kiriş servis çatlak genişliği",
+        "card": "docs/supervisor/report_sprints/06.md#v30",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V31",
+        "check": "CHK-152",
+        "title": "Döşeme servis çatlak genişliği",
+        "card": "docs/supervisor/report_sprints/06.md#v31",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V32",
+        "check": "CHK-153",
+        "title": "Diyaframdan perdeye kuvvet aktarımı",
+        "card": "docs/supervisor/report_sprints/06.md#v32",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V33",
+        "check": "CHK-158",
+        "title": "Kolon ve perde yükünün temele aktarımı",
+        "card": "docs/supervisor/report_sprints/07.md#v33",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V34",
+        "check": "CHK-155",
+        "title": "Radye temas basıncı",
+        "card": "docs/supervisor/report_sprints/07.md#v34",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V35",
+        "check": "CHK-151",
+        "title": "Moment aktaran radyede zımbalama",
+        "card": "docs/supervisor/report_sprints/07.md#v35",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V36",
+        "check": "CHK-156",
+        "title": "Temelde zımbalama net talebi",
+        "card": "docs/supervisor/report_sprints/07.md#v36",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      },
+      {
+        "id": "V37",
+        "check": "CHK-157",
+        "title": "Radye eğilme donatısı",
+        "card": "docs/supervisor/report_sprints/07.md#v37",
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+      }
+    ]
   }
 }

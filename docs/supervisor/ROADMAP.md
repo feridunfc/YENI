@@ -2,6 +2,22 @@
 
 **First delivery:** open check 3.1 in the existing workbench and reproduce the example drift tables. **First strength delivery:** open check 4.3 and trace the governing axial compression back to an assigned ETABS design combination. Both checks use the existing calculation owners and sealed report. One worker takes them in order.
 
+## Start with one result
+
+The active baseline already delivers the 48 example drift comparisons and all 957 archived TS 500 axial rows. The first new result is one qualified project drift row. [Operator brief](../context/YENI-Yol-Haritasi.md) · [Architecture and handoff](../context/MASTER_HANDOFF.md).
+
+| Delivery group | One-check work orders | First observable result |
+| --- | --- | --- |
+| 1 · Öteleme | [V01–V01](report_sprints/01.md) | Göreli kat ötelemesi |
+| 2 · Kolon eksenel basıncı | [V02–V03](report_sprints/02.md) | Kolon eksenel basıncı · TS 500 |
+| 3 · Bina davranışı ve kolon | [V04–V17](report_sprints/03.md) | Kat deprem ağırlığı |
+| 4 · Kiriş ve düğüm | [V18–V22](report_sprints/04.md) | Kiriş açıklık eğilme donatısı |
+| 5 · Perde ve bağ kirişi | [V23–V26](report_sprints/05.md) | Perde eksenel kuvvet–eğilme kapasitesi |
+| 6 · Döşeme, servis ve diyafram | [V27–V32](report_sprints/06.md) | Döşeme şerit donatısı |
+| 7 · Temel | [V33–V37](report_sprints/07.md) | Kolon ve perde yükünün temele aktarımı |
+
+The ordered cards implement the seven requested report families. Supporting cards in the 73-card recipe remain available as prerequisites or later extensions. No blanket coverage claim applies to those cards. Remaining identifiers: CHK-001, CHK-002, CHK-003, CHK-007, CHK-009, CHK-010, CHK-011, CHK-112, CHK-114, CHK-115, CHK-116, CHK-117, CHK-118, CHK-121, CHK-122, CHK-123, CHK-124, CHK-126, CHK-127, CHK-129, CHK-130, CHK-132, CHK-133, CHK-134, CHK-136, CHK-139, CHK-140, CHK-142, CHK-146, CHK-147, CHK-148, CHK-149, CHK-154, SRC-001, SRC-002, SRC-003, SRC-004, SRC-005. The 12 adapter cases are verification aids. Service deflection and crack width have separate deliverables under their shared recipe IDs.
+
 Use the physical PDF page numbers below. The examples describe their own buildings. Their results are comparison targets only for their own inputs. For each project freeze the applicable population from geometry and assignments before reading successful results. Keep a missing row in that population. Publish the worst passing and every failing or unavailable result with its cause. A failed structural check can be a correctly delivered calculation.
 
 | Order and workbench result | Reference and required input | Evidence that completes the delivery |

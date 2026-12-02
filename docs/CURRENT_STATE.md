@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · Single-worker handoff after PR #15
+
+Inspected baseline `58097b9`. Workbench 7.21 displays the measured shell subtotal and the unknown local residual. Its missing 6 crossing and 4 internal end records remain a project exception. The active product card is V01 / REPORT-3.1: one qualified original-building drift row, then the applicable roster. Preserve the completed 48 reference comparisons and the 957 archived TS 500 axial rows. [Operator brief](context/YENI-Yol-Haritasi.md) · [One-check work orders](supervisor/ROADMAP.md). This planning revision adds no engineering acceptance.
+
 ## 2 December 2026 · Report-led product delivery
 
 The [roadmap](supervisor/ROADMAP.md) maps each delivery to an example page, project inputs and an observable engineering result. The first two workbench checks are effective drift (3.1) and column compression (4.3). The solved original-building archive is available. The owner-session gateway reached the single open ETABS model and rejected results because it was unlocked. OPENING remains a separate held project detail.
