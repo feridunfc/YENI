@@ -1,7 +1,46 @@
 """Project the same sealed wall-transition values into the workspace and the printable report."""
 
 
-def transition_tables(walls):
+def _opening_joint_rows(piers):
+    rows, notes, states = [], [], []
+    for pier in piers:
+        for panel in (pier.get("geometry") or {}).get("panels", ()):
+            item = (panel.get("opening_anchorage") or {}).get("local_equilibrium")
+            if not item:
+                continue
+            panels = " / ".join(item["panels"])
+            states.append(f"{panels} local balance · {item['status']}")
+            origin = item.get("origin_m")
+            base = [pier["pier"], pier["story"], origin[2] if origin else None, panels, item["case"]]
+            def add(label, vector=None, balanced=None, finding=None):
+                rows.append(base + [label,None,None] + list(vector if vector is not None else [None]*6)
+                            + [balanced,finding])
+            if not origin:
+                add("Two-joint body", finding="HOLD · " + item["reason"])
+                notes.append(panels + " local equilibrium HOLD.")
+                continue
+            counts = item["coverage"]
+            coverage = ", ".join(f"{got}/{total} {kind} ends" for kind,(got,total) in counts.items())
+            datum = ", ".join(f"{v:.3f}" for v in origin)
+            notes.append(f"{panels} · {item['case']} / {item['step']} · {item['status']}. {coverage}. "
+                         f"Global moments about O = ({datum}) m. Component tolerance is the greater of 0.020 "
+                         "and one millionth of the sum of absolute incident actions in kN or kN·m.")
+            body = item["body"]
+            add("Two-joint body residual", body["residual_kn_knm"], body["balanced"], item["status"] + " · " + coverage)
+            add("Known shell subtotal", item["shell_subtotal_kn_knm"], finding="Native shell corners at O")
+            if body["limits_kn_knm"] is not None:
+                add("Two-joint component limits",body["limits_kn_knm"])
+            for group, results in (("Joint", item["nodes"]), ("Internal line", item["internal_lines"])):
+                for key,result in results.items():
+                    add(f"{group} {key} residual",result["residual_kn_knm"],result["balanced"],
+                        "Incomplete end actions" if result["balanced"] is None else None)
+            for t in item["terms"]:
+                add(f"{t['group'].capitalize()} · {t['owner']} / {t['element']} · {t['end']} at {t['point']}",
+                    t["global_kn_knm"], finding="Signed at O" if t["global_kn_knm"] is not None else "Missing signed action")
+    return rows, notes, states
+
+
+def transition_tables(walls, basement_piers=()):
     location = ["Pier", "Storey", "Opening z (m)"]
     global_axes = ["FX (kN)", "FY (kN)", "FZ (kN)", "MX (kN·m)", "MY (kN·m)", "MZ (kN·m)"]
     local_axes = ["P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)"]
@@ -139,7 +178,8 @@ def transition_tables(walls):
                                 v["balanced"],
                             ]
                         )
-    if not sections and not frames and not loads:
+    joint_rows, joint_notes, joint_states = _opening_joint_rows(basement_piers)
+    if not sections and not frames and not loads and not joint_rows:
         return {}
     return {
         "7.19": {
@@ -171,11 +211,12 @@ def transition_tables(walls):
         },
         "7.21": {
             "title": "Opening panel loads and transfer",
+            **({"status": " · ".join(joint_states)} if joint_states else {}),
             "columns": location
             + ["Panel", "Combination", "Load or joint zone", "Normal load (kN)", "Downward weight (kN)"]
             + global_axes
-            + ["Balanced"],
-            "rows": loads,
-            "note": "Loads act on the changed panel. Native zones assign each element corner once, with corner nodes listed separately from edge interiors. Global moments use the midpoint of the changed panel ends at the opening elevation.",
+            + ["Balanced"] + (["Source / finding"] if joint_rows else []),
+            "rows": joint_rows + [r + [None] for r in loads] if joint_rows else loads,
+            "note": " ".join(joint_notes + ["Loads act on the changed panel. Native zones assign each element corner once, with corner nodes listed separately from edge interiors. Global moments use the midpoint of the changed panel ends at the opening elevation for panel-zone rows."]),
         },
     }

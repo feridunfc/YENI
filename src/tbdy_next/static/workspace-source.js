@@ -171,7 +171,7 @@
       const counts = batch.counts;
       for (const [id, view] of Object.entries(batch.transition_tables || {})) {
         const rows = view.rows.map(row => row.map(v => typeof v === 'number' ? decimals(v, 4) : v));
-        tables[id] = table(view.columns, rows, view.title, view.note);
+        tables[id] = table(view.columns, rows, view.status || view.title, view.note);
       }
       const overview = [], moments = [], combinations = [];
       const cause = r => r.reason || r.area_reason || r.material_reason || r.design.reason;
