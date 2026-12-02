@@ -1,5 +1,7 @@
 # TBDY Next Engine
 
+Use **`baseline/local_import`** for development and as the base of every new pull request. Start work branches from `origin/baseline/local_import`. The repository retains `main` as a historical reference.
+
 For the active integration baseline, start at the [master handoff](docs/context/MASTER_HANDOFF.md), [worker tasks](docs/supervisor/WORKER_PLAN.json) and [phase roadmap](docs/supervisor/ROADMAP.md).
 
 [Read AGENTS.md first](AGENTS.md) for every assignment. It links the current

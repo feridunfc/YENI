@@ -6,6 +6,7 @@ import re
 from .basement_pier_geometry import required
 from .basement_wall_connection import tension_development
 from .basement_wall_pressure import clear_limit
+from .opening_joint_balance import primary_joint_balance
 from .wall_shell_section import _traction, integrate_line_actions
 
 EPS = 1e-7
@@ -362,6 +363,12 @@ def opening_anchorage(geometry, designs, corner_fields, captured, combos, materi
             for out,p,side in zip(outputs,owners,("J","I"),strict=True):
                 out.update(solved_sha256=captured["solved_sha256"],solution_role=captured["solution_role"],
                            signed_cases=cases,local_controls=_control_rows(p,side,points,edges,cases,xy,bounds))
+            try:
+                outputs[0]["local_equilibrium"] = primary_joint_balance(
+                    source, captured, short, full, outputs[0]["local_controls"], deck)
+            except (ValueError, KeyError, TypeError, ArithmeticError) as exc:
+                outputs[0]["local_equilibrium"] = {"status":"HOLD", "case":"Soil_Ult", "reason":str(exc),
+                                                  "panels":[short["wall"],full["wall"]]}
             upper = _upper(short,full,designs,material,aggregate,bounds)
             receiver = designs[full["member"]]
             trial = dict(receiver["horizontal"], diameter_mm=upper["bar_mm"],

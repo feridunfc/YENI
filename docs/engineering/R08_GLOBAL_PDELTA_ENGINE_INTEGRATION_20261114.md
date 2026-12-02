@@ -49,6 +49,12 @@ theta limit approximately 0.0857143; displayed θmax X≈0.007, Y≈0.010,
 beta II 1.0. These numbers are NOT hardcoded in engine.
 ETABS Base Reactions tonf: WGHT FZ 4368.9334, RSX FX 356.2572, RSY FY 348.3959.
 
+### Gravity conversion in the archived building
+
+For the `kompakt_b` run `RUN-3cb77c502c774243a3d72dee03de8ae0`, the ETABS **Base Reactions** table gives `WGHT / FZ = 42,844.6017 kN`. Dividing by the recorded 4,368.9334 tf above gives 9.80665022 kN/tf. In **Material Properties - Basic Mechanical Properties**, the reinforcing steel has unit weight 77 kN/m³ and unit mass 7.851815 kN·s²/m⁴. Their ratio is 9.80664980 m/s². Both readings support **9.80665 m/s²** at the displayed precision. The **Load Case Definitions - Response Spectrum** rows separately assign `TransAccSF = 10 m/s²` to RSX and RSY.
+
+The archived **Base Reactions** for `LC_DL + LC_SDL + LC_WDL + 0.3 × LC_LL + LC_DDL` sum to 42,844.60175 kN from the displayed case rows in `RUN-70c75b56f4b94b09a3fef284fcff4e90`. This agrees with the reported WGHT to 0.00005 kN. **Mass Summary by Group** gives 4,380.4916 t for `All / MassX`. At the observed gravity conversion this gives 42,957.94795 kN, which exceeds WGHT by 113.34625 kN. The reaction sum and the mass comparison therefore have separate outcomes.
+
 ## How to use the permanent product path
 
 On Windows with analyzed, locked kompakt_b.EDB and the existing WGHT

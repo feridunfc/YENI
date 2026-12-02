@@ -270,7 +270,7 @@ def wall_batch(source, stages, boundaries, sections, bound, scope):
                   transition_panel_balances=sum(p.get("balanced") is True for t in transitions for p in t["shell_actions"]["panel_zones"]),
                   transition_native_panel_transfers=sum(len(t["shell_actions"]["panel_zones"]) for t in transitions))
     return {"schema": "tbdy.next.wall-batch.v1", "counts": counts, "rows": rows, "overturning_storeys": references,
-            "modal_base": modal, "transition_tables": transition_tables(rows),
+            "modal_base": modal, "transition_tables": transition_tables(rows, sections["basement_piers"]),
             "combinations": combos, "reference_web": {"curtains": 2, "horizontal_diameter_mm": 12, "pitch_mm": 200},
             "reference_joint": {"vertical_steel_ratio": .0075, "mu": 1.,
              "assumptions": "Anchored perpendicular bars, roughness at least 5 mm, zero compression credit, net direct tension reserved."},

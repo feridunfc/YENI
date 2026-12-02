@@ -52,16 +52,16 @@ milestones and before handoff; do not wait until the context is nearly full.
 
 - Local code and local evidence are primary. GitHub is the sharing/backup
   checkpoint. No background or scheduled sync is configured.
-- `baseline/local_import` is the active integration base (the project's logical
-  main), per the user's 2026-11-17 instruction. Start scoped `work/<scope>` branches
-  from the current local baseline. Per the user's 2026-11-19 standing instruction,
+- `baseline/local_import` is the integration branch and the base for new pull
+  requests. Start scoped `work/<scope>` branches from the current baseline.
+  Per the user's 2026-11-19 standing instruction,
   keep baseline current: integrate each completed, reviewed and verified milestone
   locally and synchronize this branch to GitHub when access is available. Verify
   the remote ref after a normal push; report any pending publication explicitly.
   Keep unfinished work on its work branch. A handoff must not leave a completed
   milestone only on an old work branch or describe a pending push as successful.
-  The old `main` and audit branches are historical references unless the user changes
-  this policy. Do not publish unrelated branches or change the default branch.
+  Keep the GitHub default and local `origin/HEAD` pointed at `baseline/local_import`.
+  Preserve `main` and audit branches as historical references.
 - Select files explicitly for commits. Preserve unrelated files. No `git add .`,
   reset/clean, force-push or unsolicited main merge. Use the requested branch.
 - Keep stable GAP IDs. Append new verification IDs; retain historical records and
