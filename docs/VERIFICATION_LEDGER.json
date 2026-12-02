@@ -19588,6 +19588,26 @@
       "limits": "The 0.0000051 t arithmetic bridge is due to printed FZ rounding. The physical origin of the 11.5546 t net is unresolved. The same-model archived basis captures with Group All report one combined source configuration and no assembled mass per individual pattern.",
       "local_offline_suite": "NOT_RUN_DOCUMENTATION_ONLY",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V05-PERIOD-20261202",
+      "observed_at": "2026-12-02",
+      "tested_base": "5e6df24b379bcab6b7ad1a51fc9a1b6fa3bdca58",
+      "scope": "Two directional modal periods, adopted empirical limit and solved equivalent-static pattern settings for the compact model.",
+      "card": "docs/supervisor/report_sprints/03.md#v05-project",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "model_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "source_run": "RUN-0685370a48764852aa9cf3e900196a41",
+      "report_run": "RUN-8c928641103e42099d1753b8d5e5f0b7",
+      "snapshot_sha256": "745651824dd4e5e883fecee957b283fa3e53101dbb6dab148b0394e634d52b8d",
+      "print_sha256": "5c379870057c2658498a9f7e2f9d5f429840441f29c387c3c68f60168b3afea7",
+      "print_section_sha256": "ce4bedbc4412b7886a08af7506f0d1b770356a95ce7de04371e63db7c7cae4d8",
+      "independent": "Read both TSC-2018 USER definitions, LOADPAT factors, solver case names and 100 modal participation rows from the archived source. Recalculate the cap by taking two square roots of HN cubed. GE-S02 pp. 20–22 give a binding cap of 0.79 s for the reference building.",
+      "result": "X mode 1 at 0.470 s, Y mode 2 at 0.441 s. LC_EQX and LC_EQY both use 0.557 s. Adopted HN=14.15 m, Ct=0.07, TpA=0.510699 s, cap=0.714979 s.",
+      "verification": "Workbench 2.2 and sealed /report/print agree on 28 data cells and 14 headers. Original stage payload inventory and all pre-existing engineering results agree by digest. No ETABS solve.",
+      "limits": "The archive does not identify the derivation of USER 0.557 s. Structural system and seismic height are adopted calculation inputs.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

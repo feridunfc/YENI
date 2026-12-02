@@ -873,6 +873,36 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
+def _equivalent_period_table(periods):
+    def seconds(value, places=3):
+        if value is None:
+            return "—"
+        number = Decimal(value)
+        precision = max(places, -number.as_tuple().exponent) if places == 3 else places
+        return f"{number:.{precision}f}"
+
+    rows = []
+    for row in periods["rows"]:
+        rows.append([row["direction"], row["modal_case"] or "—", row["mode"] or "—",
+                     seconds(row["modal_s"]), periods["height_m"] or "—", periods["ct"] or "—",
+                     seconds(periods["empirical_s"], 6), seconds(periods["cap_s"], 6),
+                     seconds(row["comparison_s"], 6), row["static_case"] or "—", row["pattern"] or "—",
+                     row["period_type"] or "—", seconds(row["used_s"]), row["cap_position"] or "Unresolved"])
+    issues = [f"{r['direction']}: {r['modal_issue']}" for r in periods["rows"] if r.get("modal_issue")]
+    return {
+        "title": "2.2 · Directional periods for equivalent static loads",
+        "headers": ["Direction", "Modal case", "Mode", "Modal T (s)", "HN (m)", "Ct (s/m^0.75)",
+                    "TpA (s)", "1.4 TpA (s)", "min(modal T, cap) (s)", "Static case", "Load pattern",
+                    "ETABS period setting", "T used for static load (s)", "Used T vs cap"],
+        "rows": rows,
+        "note": (f"TBDY 4.7.3.2–4.7.3.4. Adopted structural system: {periods['system']}. "
+                 "TpA = Ct × HN^0.75. The comparison uses the directional modal T. "
+                 "USER gives the period specified in the solved load pattern. Its design rationale requires "
+                 "a separate calculation. The drift check retains the modal periods."
+                 + (" " + ". ".join(issues) + "." if issues else "")),
+    }
+
+
 def _storey_weight_table(r08):
     # Both horizontal directions share the same sealed gravity result.
     levels = [r for r in r08["results"] if r["direction"] == "X"]
@@ -1180,6 +1210,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
+        **({"equivalent_period_table": _equivalent_period_table(evidence["equivalent_periods"])}
+           if evidence.get("equivalent_periods") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
            if evidence.get("project_seismic_axial") else {}),
         **({"project_storey_weight_table": _storey_weight_table(r08_second_order)}
@@ -2397,7 +2429,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
         "project-member-drift", "project_member_drift_table")
     for section_id, key in (project_table, ("drift-reference", "drift_reference_table"),
                             ("project-seismic-axial", "project_seismic_axial_table"),
-                            ("project-storey-weights", "project_storey_weight_table")):
+                            ("project-storey-weights", "project_storey_weight_table"),
+                            ("equivalent-periods", "equivalent_period_table")):
         data = report.get(key)
         if not data:
             continue

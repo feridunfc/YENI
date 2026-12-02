@@ -30,10 +30,11 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-2.2-PERIOD",
+  "active_task": "REPORT-2.2-MODAL-MASS",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [
+      "2.2: both static cases use 0.557 s. The compact model records the override but no independent basis for selecting it.",
       "3.1: the 486/292 pair for C1/72 has 12/100 modes; requested RSX +5% relative response, directional spectrum ratio and infill basis remain open. One of 48 example rows differs with printed R.",
       "4.3: V02 covers 957/957 TS 500 pairs. V03 covers 48/48 seismic values for column 225. Independent generation confirmation remains open",
       "1.5: the assembled-minus-weight difference is -0.0153 t for self mass and +11.5699 t for the specified loads. The physical origin of the net +11.5546 t requires further source evidence.",

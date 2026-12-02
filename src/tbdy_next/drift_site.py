@@ -44,6 +44,25 @@ def _number(value, field):
     return number
 
 
+def dominant_mode(modes, modal_case, direction):
+    """Select the unique maximum directional participation in one modal case."""
+    rows = [r for r in modes if r.get("Case") == modal_case]
+    mode_ids = {r.get("Mode") for r in rows}
+    if not rows or not all(mode_ids) or len(mode_ids) != len(rows):
+        raise ValueError(f"Missing or repeated modal participation for {modal_case}")
+    masses = [_number(r.get("U" + direction), "modal mass ratio") for r in rows]
+    if min(masses) < 0 or max(masses) > 1:
+        raise ValueError(f"Invalid directional modal mass ratio for {modal_case}")
+    largest = max(masses)
+    if largest <= 0 or masses.count(largest) != 1:
+        raise ValueError(f"No unique dominant translational mode for {modal_case}")
+    row = rows[masses.index(largest)]
+    period = _number(row.get("Period"), "modal period")
+    if period <= 0:
+        raise ValueError("A positive directional period is required")
+    return row["Mode"], period, largest
+
+
 def site_spectra(source, profile, inputs):
     def field(name):
         return (profile.get("fields", {}).get(name) or {}).get("value")
@@ -78,24 +97,10 @@ def site_spectra(source, profile, inputs):
         cases = {r.get("ModalCase") for r in definitions if r.get("Name") == case}
         if len(cases) != 1 or not all(cases):
             raise ValueError(f"Missing modal case for {case}")
-        modal_case = cases.pop()
-        rows = [r for r in modes if r.get("Case") == modal_case]
-        mode_ids = {r.get("Mode") for r in rows}
-        if not rows or not all(mode_ids) or len(mode_ids) != len(rows):
-            raise ValueError(f"Missing or repeated modal participation for {case}")
-        masses = [_number(r.get("U" + direction), "modal mass ratio") for r in rows]
-        if min(masses) < 0 or max(masses) > 1:
-            raise ValueError(f"Invalid directional modal mass ratio for {case}")
-        largest = max(masses)
-        if largest <= 0 or masses.count(largest) != 1:
-            raise ValueError(f"No unique dominant translational mode for {case}")
-        row = rows[masses.index(largest)]
-        period = _number(row.get("Period"), "modal period")
-        if period <= 0:
-            raise ValueError("A positive directional period is required")
+        mode, period, largest = dominant_mode(modes, cases.pop(), direction)
         a2 = elastic_spectrum(period, **dd2, TL=tl)
         a3 = elastic_spectrum(period, **dd3, TL=tl)
-        directions[direction] = {"mode": row["Mode"], "case": case, "period_s": str(period),
+        directions[direction] = {"mode": mode, "case": case, "period_s": str(period),
                                  "mass_ratio": str(largest), "dd2_sae_g": str(a2),
                                  "dd3_sae_g": str(a3), "lambda": str(a3 / a2)}
     return {**coords, "site_class": site, "dd3_ss": str(ss), "dd3_s1": str(s1),

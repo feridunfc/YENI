@@ -79,7 +79,8 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     axial = results.get("column_axial") or {}
     plan = axial.get("combination_plan") or {}
     assigned = plan.get("source") == "ASSIGNED_DESIGN" and (plan.get("design_assignment") or {}).get("groups", {}).get("ductile")
-    if run.drift_member_request is not None or assigned:
+    reconciliation = results.get("analysis_setup_reconciliation") or {}
+    if run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order"):
         from ..column_engine.native_archive import decode
 
         raw = archive_bytes(run.root / "input.source")
@@ -87,6 +88,11 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
         source = decode(raw)
         evidence = dict(results["report_evidence"])
+        if reconciliation.get("archived_analysis_order") and evidence.get("seismic_project_profile"):
+            from .equivalent_period import equivalent_periods
+            periods = equivalent_periods(source, evidence["seismic_project_profile"], reconciliation)
+            if periods is not None:
+                evidence["equivalent_periods"] = periods
         if run.drift_member_request is not None:
             from ..effective_drift_readiness import inspect_member_drift
             evidence["project_member_drift"] = inspect_member_drift(

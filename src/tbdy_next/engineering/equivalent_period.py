@@ -1,0 +1,114 @@
+"""Directional modal, empirical and as-configured equivalent-static periods (TBDY 4.7.3)."""
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
+from shlex import split
+
+from ..drift_site import dominant_mode
+from .analysis_archive import _archive_bytes
+
+
+def _positive(value):
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() and number > 0 else None
+
+
+def period_limit(height, ct):
+    empirical = ct * height ** Decimal("0.75")
+    return empirical, Decimal("1.4") * empirical
+
+
+def _period_patterns(deck, cases):
+    patterns = defaultdict(list)
+    loads = defaultdict(list)
+    for line in deck.splitlines():
+        tag = line.split(None, 1)[:1]
+        if tag not in (["SEISMIC"], ["LOADCASE"]):
+            continue
+        tokens = split(line)
+        if len(tokens) < 3:
+            continue
+        record, name, kind = tokens[:3]
+        if record == "SEISMIC" and kind == "TSC-2018":
+            keys, values = tokens[3::2], tokens[4::2]
+            if len(keys) == len(values) and len(set(keys)) == len(keys):
+                patterns[name].append(dict(zip(keys, values)))
+        elif record == "LOADCASE" and name in cases and kind != "TYPE":
+            loads[name].append(tokens[2:])
+
+    result = defaultdict(list)
+    for case in sorted(cases):
+        terms = loads[case]
+        for term in terms:
+            if len(term) < 2 or term[0] != "LOADPAT":
+                continue
+            pattern = term[1]
+            for settings in patterns[pattern]:
+                axis = settings.get("DIR")
+                method = settings.get("PERIODTYPE")
+                single = len(terms) == len(patterns[pattern]) == 1
+                valid = single and len(term) == 4 and term[2] == "SF" and _positive(term[3]) is not None
+                used = _positive(settings.get("USERT")) if valid and method == "USER" else None
+                result[axis].append((case, pattern, method, used))
+    return result
+
+
+def equivalent_periods(source, profile, reconciliation):
+    """Read only settings linked to static cases in the reconciled solved export."""
+    archive = source.get("analysis_archive") or {}
+    order = reconciliation.get("archived_analysis_order") or {}
+    basis = reconciliation.get("calculation_basis") or {}
+    if not (archive and order and basis):
+        return None
+    deck = _archive_bytes(archive.get("model_export_base64"), 2_000_000)
+    if (sha256(deck).hexdigest() != order.get("model_export_sha256")
+            or archive["observed_edb_sha256"] != order.get("observed_edb_sha256")
+            or archive["source_data_sha256"] != basis.get("source_data_sha256")):
+        return None
+    cases = {name for name, role in basis["case_roles"].items() if role == "STATIC_SEISMIC"
+             and name in order["solved_case_guids"] and name in order["configured_static_initial_conditions"]}
+    settings = _period_patterns(deck.decode("latin-1"), cases)
+    system = basis["model_profile"]["structural_system"]
+    # Never apply the mixed-system coefficient to an unknown or all-wall system (Eq. 4.28).
+    ct = {"RC_FRAME_AND_WALL": Decimal("0.07"), "RC_FRAME_ONLY": Decimal("0.1"),
+          "STEEL_FRAME": Decimal("0.08"), "BRACED_STEEL_FRAME": Decimal("0.08")}.get(system)
+    hn = profile["fields"]["HN"]
+    height = _positive(hn["value"]) if hn["origin"] in {"DERIVED", "PROJECT_INPUT", "ETABS_PROJECT"} else None
+    empirical, cap = period_limit(height, ct) if height and ct else (None, None)
+    rows = []
+    for axis in ("X", "Y"):
+        assigned = [a for a in profile["assignments"] if a["axis"] == axis and a["horizontal_tsc"]]
+        parents = {order["spectrum_modal_parents"].get(a["case"]) for a in assigned}
+        parent = next(iter(parents)) if len(parents) == 1 else None
+        mode = modal = None
+        issue = None
+        count = order["modal_mode_counts"].get(parent)
+        modes = [row for row in source["table"]["rows"] if row.get("Case") == parent]
+        if not parent:
+            issue = "No unique assigned modal case"
+        elif (not isinstance(count, int) or count <= 0 or len(modes) != count or
+              {str(row.get("Mode")) for row in modes} != {str(n) for n in range(1, count + 1)}):
+            issue = "Modal participation does not cover the solved modes"
+        else:
+            try:
+                mode, modal, _ = dominant_mode(modes, parent, axis)
+            except ValueError as exc:
+                issue = str(exc)
+        links = settings[axis]
+        case, pattern, method, used = links[0] if len(links) == 1 else (None, None, None, None)
+        comparison = min(modal, cap) if modal and cap else None
+        position = None
+        if used and cap:
+            position = "Above cap" if used > cap else ("At cap" if used == cap else "Below cap")
+        rows.append({"direction": axis, "modal_case": parent, "mode": mode, "modal_issue": issue,
+                     "modal_s": str(modal) if modal else None,
+                     "comparison_s": str(comparison) if comparison else None,
+                     "static_case": case, "pattern": pattern, "period_type": method,
+                     "used_s": str(used) if used else None, "cap_position": position})
+    return {"height_m": str(height) if height else None, "system": system,
+            "ct": str(ct) if ct else None, "empirical_s": str(empirical) if empirical else None,
+            "cap_s": str(cap) if cap else None, "model_export_sha256": order["model_export_sha256"],
+            "observed_edb_sha256": order["observed_edb_sha256"], "rows": rows}

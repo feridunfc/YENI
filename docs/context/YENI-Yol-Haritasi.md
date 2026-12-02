@@ -11,7 +11,9 @@
 | **4.3 · TBDY kolon basıncı** | C29 / 225, Duct_SeisY, I ucu 0,000 m, Min. 2.539,014 / 8.960,000 kN, kullanım %28,34. | [Sekiz deprem birleşimi, üç kesit, 48/48 kayıt.](../supervisor/report_sprints/02.md#v03-delivery) |
 | **1.5 · Kat deprem ağırlığı** | Beş yük durumunun toplamı üç katta ve tabanda WGHT ile örtüşüyor. | [Bileşenleri ve taban tepkisini aç.](../supervisor/report_sprints/03.md#v04-project) |
 
-V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. Sıradaki bağımsız kart V05, yönsel periyot seçimi. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass) · [V05](../supervisor/report_sprints/03.md#v05).
+V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass).
+
+**2.2 · Yönsel periyot.** Kompakt modelde X mod 1 için 0,470 s, Y mod 2 için 0,441 s. İki eşdeğer yük vakasında kullanıcı girdisi 0,557 s. Benimsenen sistem için üst sınır 0,714979 s. Girdinin seçilme gerekçesi açık. Sırada V06, aynı modal tablodan yönsel etkin kütle yeterliliği var. [V05 hesabı](../supervisor/report_sprints/03.md#v05-project) · [V06](../supervisor/report_sprints/03.md#v06).
 
 ## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 

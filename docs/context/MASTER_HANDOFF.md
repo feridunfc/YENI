@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Next independent card is V05, directional period selection.** V04 retains the verified storey and base weights. The Group All split gives −0.0153 t from self mass and +11.5699 t from the specified loads. The physical cause remains open pending separate assembled mass contributions. [V04 component table](../supervisor/report_sprints/03.md#v04-group-mass) · [V05 work order](../supervisor/report_sprints/03.md#v05) · [Operator brief](YENI-Yol-Haritasi.md).
+**Next card is V06, directional effective modal mass.** In V05 the compact model uses a user-specified 0.557 s for both static cases. X mode 1 has 0.470 s and Y mode 2 has 0.441 s. The 0.714979 s cap binds in neither direction. The reason for the override remains open. V06 starts with the existing participation table and accumulated results. [V05 project rows](../supervisor/report_sprints/03.md#v05-project) · [V06 card](../supervisor/report_sprints/03.md#v06) · [Operator brief](YENI-Yol-Haritasi.md).
 
 ## Read only what the assignment needs
 

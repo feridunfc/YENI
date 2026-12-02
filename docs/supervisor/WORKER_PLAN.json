@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "6cf8b85847ac82dd882451a7de1a02d93cd8b22e",
+  "inspected_base": "5e6df24b379bcab6b7ad1a51fc9a1b6fa3bdca58",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-2.2-PERIOD",
+  "active_task": "REPORT-2.2-MODAL-MASS",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V04-GROUP-MASS-20261202",
+  "evidence_id": "EV-REPORT-V05-PERIOD-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -57,11 +57,21 @@
     },
     {
       "id": "REPORT-2.2-PERIOD",
-      "status": "ACTIVE",
+      "status": "DELIVERED_PROJECT_DIRECTIONS",
       "card": "V05",
       "check": "CHK-102",
       "assignment": "Follow the existing directional period selection card.",
-      "work_order": "docs/supervisor/report_sprints/03.md#v05"
+      "work_order": "docs/supervisor/report_sprints/03.md#v05-project",
+      "worker_evidence": "EV-REPORT-V05-PERIOD-20261202",
+      "result": "X mode 1 at 0.470 s and Y mode 2 at 0.441 s. Both solved static cases specify USER 0.557 s. The adopted cap is 0.714979 s. The override rationale remains open."
+    },
+    {
+      "id": "REPORT-2.2-MODAL-MASS",
+      "status": "ACTIVE",
+      "card": "V06",
+      "check": "CHK-006",
+      "assignment": "Use the existing modal case and participation result. Show the incremental and cumulative X/Y mass ratios, first sufficient mode count and significant individual modes on 2.2 and in the report.",
+      "work_order": "docs/supervisor/report_sprints/03.md#v06"
     },
     {
       "id": "G6-A1",
@@ -454,8 +464,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "6cf8b85847ac82dd882451a7de1a02d93cd8b22e",
-    "active_card": "V05",
+    "basis_commit": "5e6df24b379bcab6b7ad1a51fc9a1b6fa3bdca58",
+    "active_card": "V06",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -496,14 +506,15 @@
         "check": "CHK-102",
         "title": "Yönsel periyot seçimi",
         "card": "docs/supervisor/report_sprints/03.md#v05",
-        "entry_status": "ACTIVE"
+        "entry_status": "DELIVERED_PROJECT_DIRECTIONS",
+        "evidence_id": "EV-REPORT-V05-PERIOD-20261202"
       },
       {
         "id": "V06",
         "check": "CHK-006",
         "title": "Modal etkin kütle yeterliliği",
         "card": "docs/supervisor/report_sprints/03.md#v06",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE"
       },
       {
         "id": "V07",

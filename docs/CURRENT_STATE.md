@@ -1,10 +1,14 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · V05 equivalent-static periods delivered
+
+Workbench 2.2 and the sealed report show the compact model's two solved static cases. Each uses 0.557 s, above the X/Y modal periods 0.470/0.441 s and below the 0.714979 s cap for the adopted structural system. The design basis of the override is open. The next card is V06, modal mass participation. [Two source-bound rows and reference check](supervisor/report_sprints/03.md#v05-project)
+
 ## 2 December 2026 · Column 225 delivered and storey weights reconciled to the base reaction
 
 Workbench 4.3 and the project report identify C29/225 at +0.00 m, Duct_SeisY, I end 0.000 m, Min step 0. Compression is 2,539.014 kN against 8,960.000 kN, or 28.34%. All 48 expected native values are present. V02 retains its 957 TS 500 comparisons. [V03 source and calculation](supervisor/report_sprints/02.md#v03-delivery)
 
-V04 retains the verified storey weights and WGHT base reaction. Relative to FZ/g, Group All element self mass contributes −0.0153 t and the specified loads contribute +11.5699 t. Their net +11.5546 t remains physically unexplained. The available mass summaries combine the load patterns. The next independent card is V05, directional period selection. Engineering release remains `NOT_READY`. [V04 component table](supervisor/report_sprints/03.md#v04-group-mass) · [V05 work order](supervisor/report_sprints/03.md#v05).
+V04 retains the verified storey weights and WGHT base reaction. Relative to FZ/g, Group All element self mass contributes −0.0153 t and the specified loads contribute +11.5699 t. Their net +11.5546 t remains physically unexplained. The available mass summaries combine the load patterns. Engineering release remains `NOT_READY`. [V04 component table](supervisor/report_sprints/03.md#v04-group-mass).
 
 ## 2 December 2026 · 3.1 project storey drift
 
