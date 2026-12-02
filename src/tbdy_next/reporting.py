@@ -873,6 +873,32 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
+def _drift_reference_table(comparison):
+    headers = ["Report / page", "Storey / member", "Axis / eccentricity", "h (m)", "Reduced Δ (mm)",
+               "R / I / λ", "Effective δ (mm) · YENI / PDF", "λδ/h · YENI / PDF", "Ratio difference",
+               "Limit", "Within limit", "Source comparison"]
+    labels = {"AGREES_AT_PRINTED_PRECISION": "Agrees", "DISAGREES": "Difference",
+              "MISSING_SOURCE_ROW": "Missing source row"}
+    rows = []
+    for row in comparison["rows"]:
+        cells = [f'{row["report"]} p{row["page"]}', row["story"] + " / " + row.get("member", "—"),
+                 row["direction"] + " " + row["eccentricity"]]
+        if "ratio" in row:
+            cells.extend([row["height_m"], row["reduced_mm"],
+                          " / ".join(row[k] for k in ("R", "I", "lambda_factor")),
+                          f'{Decimal(row["effective_mm"]):.4f} / {row["pdf_effective_mm"]}',
+                          f'{Decimal(row["ratio"]):.8f} / {row["pdf_ratio"]}',
+                          f'{Decimal(row["difference"]):+.8f}', row["limit"],
+                          "Yes" if row["within_limit"] else "No"])
+        else:
+            cells.extend(["—"] * 8)
+        rows.append(cells + [labels[row["status"]]])
+    return {"headers": headers, "rows": rows, "title": "Published effective drift · TBDY 4.9.1",
+            "note": (f'{comparison["compared"]}/{comparison["expected"]} reference rows calculated. '
+                     f'{comparison["agreed"]} agree at printed precision with the published R, I, λ and height. '
+                     'Each row uses the project and eccentricity of the cited report.')}
+
+
 def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
                               receipts: Mapping[str, Mapping[str, Any]], stages: Mapping[str, Any],
                               evidence: Mapping[str, Any], snapshot: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -1052,6 +1078,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
         **{key: value for key, value in evidence.items() if value is not None},
+        **({"drift_reference_table": _drift_reference_table(evidence["drift_report_comparison"])}
+           if evidence.get("drift_report_comparison") else {}),
         **({"building_design": building} if building is not None else {}),
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
@@ -2256,6 +2284,13 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             '<h3>Unresolved column end connections</h3>' +
             _table((("column", "Column"), ("story", "Story"), ("reason", "Open evidence")),
                    physical.get("unresolved_columns", [])) + '</section>')
+
+    drift_table = report.get("drift_reference_table")
+    if drift_table:
+        headers = [(str(i), label) for i, label in enumerate(drift_table["headers"])]
+        rows = [{str(i): cell for i, cell in enumerate(row)} for row in drift_table["rows"]]
+        vs04_sections.append('<section class="percheck" id="drift-reference"><h2>' + _val(drift_table["title"])
+                             + '</h2><p>' + _val(drift_table["note"]) + '</p>' + _table(headers, rows) + '</section>')
 
     readiness = report.get("vs06_effective_drift_readiness")
     if isinstance(readiness, Mapping):

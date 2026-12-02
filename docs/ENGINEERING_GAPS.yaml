@@ -34,8 +34,8 @@
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [
-      "3.1: storey, direction and signed eccentricity comparison on published examples; same-member project displacement pair and project drift factors",
-      "4.3: all assigned strength combinations traced to native governing axial rows and an independently recomputed limit",
+      "3.1: one of 48 published rows differs with printed R; the project still needs same-member concurrent displacement pairs, matching eccentricity and approved drift basis",
+      "4.3: 957/957 archived assigned pairs independently reproduced for TS 500 Eq. (7.7); independent generation confirmation and the seismic demand criterion have their own open evidence",
       "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
       "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
       "Slabs, service loads, diaphragm and mat: complete strip, transfer cut, contact and punching populations with project inputs",

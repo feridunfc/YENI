@@ -73,6 +73,9 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
                     registry: list[dict[str, Any]]) -> dict[str, str]:
     if set(results) != REQUIRED_KEYS or not isinstance(results["report_evidence"], Mapping):
         raise ValueError("PIPELINE_SNAPSHOT_RESULT_KEYS_INCOMPLETE")
+    if run.drift_reference_comparison is not None:
+        evidence = {**results["report_evidence"], "drift_report_comparison": run.drift_reference_comparison}
+        results = {**results, "report_evidence": evidence}
     receipts = read_receipts(run.root, input_sha=input_sha)
     if not receipts or STAGE in receipts or TERMINAL in receipts:
         raise ValueError("PIPELINE_UNEXPECTED_STAGE_INVENTORY")
