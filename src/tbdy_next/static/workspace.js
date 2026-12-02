@@ -852,10 +852,10 @@
       renderIrregularities(host);
     } else if (table?.rows?.length) {
       drawTable(host, table);
-      if (table.supplement) {
+      for (const supplement of [table.memberDrift, table.supplement].filter(Boolean)) {
         const extra = node('div');
-        host.append(node('h3', table.supplement.title), node('p', table.supplement.note), extra);
-        drawTable(extra, table.supplement);
+        host.append(node('h3', supplement.title), node('p', supplement.note), extra);
+        drawTable(extra, supplement);
       }
     } else {
       const box = node('div', undefined, 'desk-empty');

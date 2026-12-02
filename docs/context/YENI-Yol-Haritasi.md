@@ -6,18 +6,18 @@
 
 | Ekran | Bugün kullanıcı ne görebilir? | Bir sonraki işlem |
 |---|---|---|
-| **3.1 · Göreli kat ötelemesi** | Örnek 6 s.18’de 8/8, Örnek 1 s.20’de 39/40 satır basılı hassasiyette uyuşuyor. P531, 5. kat, Y −%5 için 1,92 × 6,98 = 13,4016 mm. Sayfada 13,36 mm ve oran 0,00207. Fark +0,0416 mm olarak görünür. | **Şimdi bu işi al.** Kendi binamızda aynı elemanın uyumlu üst ve alt deplasman çiftleri doğrulanmış değil. İlk gerçek satırı aşağıdaki tarifle üret. |
+| **3.1 · Göreli kat ötelemesi** | Örnek 6 s.18’de 8/8, Örnek 1 s.20’de 39/40 satır basılı hassasiyette uyuşuyor. P531, 5. kat, Y −%5 için fark +0,0416 mm. Kendi binamızda C1/72’nin 486 ve 292 uçlarında 100 modun 12’si eşleşti. | **HOLD.** +9,00 m, RSX, +%5 satırı ekranda ve raporda eksik kaynağı gösterir. Yeniden başlama koşulu [V01 kartında](../supervisor/report_sprints/01.md#v01). |
 | **4.3 · TS 500 kolon basıncı** | 87 kolon × 11 atanmış birleşim. 7.638 kaynak kuvvet satırından 957/957 çift eşleştirilmiş. C29 / 225, +0,00, Grav_Ult, kesit 0: 3.240,4658 / 13.440 kN = %24,1106. | Arşivdeki bu kapsam teslim edildi. Yalnız regresyon olarak koru. Ayrı TBDY deprem basıncı kontrolü için depremli birleşim listesini kendi kaynağından bağla. |
 
-## İlk görev — 3.1'de bir gerçek bina satırı
+**Sıradaki kart [V03 · TBDY kolon eksenel basıncı](../supervisor/report_sprints/02.md#v03).** Kolon 225 için atanmış deprem birleşimlerinden belirleyici basıncı bul. Birleşimi, kesiti, analiz adımını, Ndm ve 0,40 Ac fck sınırını aynı satırda göster.
+
+## V01 için proje kaynağı geldiğinde
 
 1. Reçeteden **CHK-105** ve §5.4’ü aç. Örnek 6 s.18’de SB207 satırını oku. Kaynakta h = 4,50 m, azaltılmış fark 5,61 mm, etkin fark 44,91 mm, λ = 0,3999. Basılı etkin farkla 0,3999 × 44,91 / 4500 = 0,003991. Basılı azaltılmış farkla 5,61 × 8 = 44,88 mm. İki hesabın başlangıç değerini ve basım hassasiyetini göster.
 2. Kendi binamızda kayıtlı geometriden bir gerçek düşey eleman, kat, yön ve dışmerkezlik dalı seç. Kaynak aramadan önce beklenen iki uç kimliğini ve kat yüksekliğini yaz. Aynı çözümde uygun analiz adımını doğrula. Spektral çözümde göreli hareketi mod bazında uyumlu iki uçtan elde edip geçerli birleştirme yöntemini belgele veya doğrudan aynı fiziksel göreli cevabın doğrulanmış kaydını kullan. Bağımsız üst ve alt Max/Min değerlerini çıkararak çift üretme.
 3. Aynı yön için R, I, dönem ve DD3/DD2 oranı ile dolgu bağlantısını kaynağa bağla. Birimleri bir kez dönüştür. Mevcut öteleme hesabıyla Δ, δ = (R/I)Δ ve λδ/h üret. İlk çıktıda şu sütunlar yer alsın: kat, eleman, üst/alt nokta, yön, dışmerkezlik, vaka/adım, h, Δ, δ, λ, oran, sınır, sonuç ve kaynak.
 4. Çıkış kanıtı bir mühürlü satırdır. Satırı bağımsız elle hesapla ve 3.1 ekranı ile yazdırılan raporda aynı anahtar, birim, değer ve kararı göster. Yanlış alt uç veya başka dışmerkezlik verildiğinde sonucun reddedildiğini dene. Sonra aynı kontrolü geometriden beklenen kat/yön/dal listesine genişlet. Tek satır geçtiğinde bina geneli açık kalır.
 5. Uyumlu kayıt bulunamazsa denenen kaynak, eksik iki uç/modal alan, beklenen ve ölçülen sayı ile yeniden başlama koşulunu bir kez kaydet. Satırı eksik bırak. Bir sonraki bağımsız karta geç. Defalarca aynı kaynağı açmak yeni teslim sayılmaz.
-
-**Worker’ın tek cümlelik işi:** “Seçtiğim elemanın iki ucundan kat ötelemesini hesaplayacağım. Sen raporda o elemanı, iki deplasmanı, oranı ve sınırı aynı satırda göreceksin.”
 
 ## Sonraki teslimler
 

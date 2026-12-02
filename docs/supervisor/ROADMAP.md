@@ -4,7 +4,7 @@
 
 ## Start with one result
 
-The active baseline already delivers the 48 example drift comparisons and all 957 archived TS 500 axial rows. The first new result is one qualified project drift row. [Operator brief](../context/YENI-Yol-Haritasi.md) · [Architecture and handoff](../context/MASTER_HANDOFF.md).
+The 48 example drift comparisons and 957 archived TS 500 axial pairs are recorded. The first project drift row identifies C1/72 at +9.00 m and holds the decision pending a branch-qualified relative response. The next independent card is [V03, seismic axial compression for 225](report_sprints/02.md#v03). [Project drift evidence](report_sprints/01.md#v01) · [Operator brief](../context/YENI-Yol-Haritasi.md).
 
 | Delivery group | One-check work orders | First observable result |
 | --- | --- | --- |

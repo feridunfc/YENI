@@ -1,18 +1,18 @@
 {
   "as_of": "2026-12-02",
-  "inspected_base": "dce642b397ee162282a138dee4088d24ff71e815",
+  "inspected_base": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.1",
+  "active_task": "REPORT-4.3-SEISMIC",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-DRIFT-AXIAL-20261202",
+  "evidence_id": "EV-REPORT-V01-MEMBER-20261202",
   "tasks": [
     {
       "id": "REPORT-3.1",
-      "status": "REFERENCE_ROWS_COMPARED_PROJECT_INPUT_OPEN",
-      "result": "48/48 compared, 47 agree at printed precision. Example 1 P531 Y -5% has a 0.0416 mm effective displacement difference with the displayed R. The original building has zero proven concurrent spectral displacement pairs.",
-      "next": "For the selected project bind the signed relative displacement at both ends of the same member for each applicable eccentricity and direction. Bind R/I, directional DD3/DD2 at Tp and wall connection before stating the building drift decision.",
+      "status": "HOLD_PROJECT_RELATIVE_RESPONSE",
+      "result": "Workbench 3.1 identifies C1/72 at +9.00 m, RSX X requested +5%, joints 486 and 292, height 4.50 m. Both joints supply modes 1-12 of 100. Independent RSX maxima 6.126 and 9.545 mm. Project drift qualified 0/1. Example reports 47/48 agree.",
+      "next": "Resume when the same solution supplies the selected relative response and eccentricity branch, or complete paired modal data and signed branch reconstruction. Bind directional DD3/DD2 at Tp and infill connection before a limit decision.",
       "assignment": "Workbench 3.1, effective drift. Compare report 6 p18 and report 1 p20 on their own inputs; qualify project demands separately.",
       "acceptance": [
         "Account for all 8 + 40 published storey/direction/eccentricity rows at printed precision. Show discrepancies, missing rows and the project input still required in the workbench and report."
@@ -25,6 +25,17 @@
       "assignment": "Workbench 4.3, TS 500 Eq. (7.7) on assigned strength combinations.",
       "acceptance": [
         "Reproduce each column/combination governing compression from the original native rows. Identify the governing case, cut, demand, limit and utilization in both workbench and report."
+      ]
+    },
+    {
+      "id": "REPORT-4.3-SEISMIC",
+      "status": "ACTIVE",
+      "card": "V03",
+      "check": "CHK-004",
+      "assignment": "Start with column 225. Bind the assigned earthquake design combinations, signed native P at each applicable cut and step, gross area and fck.",
+      "acceptance": [
+        "Reproduce the example in GE-CHK-004 and the governing project demand, 0.40 Ac fck limit and ratio in workbench 4.3 and the sealed report.",
+        "Reconcile the expected seismic combination and cut population. Check the equality boundary and an exceedance. Exclude tension and the gravity-only Grav_Ult control from seismic compression."
       ]
     },
     {
@@ -419,7 +430,7 @@
   },
   "report_delivery": {
     "basis_commit": "58097b9b31d7dcb7946848fdc29af3c0bd3fd999",
-    "active_card": "V01",
+    "active_card": "V03",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -428,7 +439,8 @@
         "check": "CHK-105",
         "title": "Göreli kat ötelemesi",
         "card": "docs/supervisor/report_sprints/01.md#v01",
-        "entry_status": "ACTIVE"
+        "entry_status": "HOLD_PROJECT_RELATIVE_RESPONSE",
+        "evidence_id": "EV-REPORT-V01-MEMBER-20261202"
       },
       {
         "id": "V02",
@@ -442,7 +454,7 @@
         "check": "CHK-004",
         "title": "Kolon eksenel basıncı · TBDY",
         "card": "docs/supervisor/report_sprints/02.md#v03",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE"
       },
       {
         "id": "V04",

@@ -1,5 +1,11 @@
 # Original building calculation and local handoff
 
+## 2 December 2026 · V01 source hold and next V03 assignment
+
+Workbench 3.1 and the sealed report identify the same C1/72 row at +9.00 m, RSX, requested +5%. Both physical joints (486 → 292) are mapped over 4.50 m. Only 12 of 100 modes have signed responses at both ends. The separately enveloped 6.126 mm and 9.545 mm joint displacements leave the project relative displacement and limit decision open. The two other original-building archives carry the same displacement capture. [Member row, worked example and resume condition](supervisor/report_sprints/01.md#v01).
+
+The 48 example rows retain 47 agreements. V02 retains its delivered 957/957 TS 500 pairs. **Active: V03 / REPORT-4.3-SEISMIC** for column 225 and its assigned seismic design combinations. Engineering release stays `NOT_READY`. [V03 work order](supervisor/report_sprints/02.md#v03) · [Queue](supervisor/WORKER_PLAN.json).
+
 ## 2 December 2026 · Single-worker handoff after PR #15
 
 Inspected baseline `58097b9`. Workbench 7.21 displays the measured shell subtotal and the unknown local residual. Its missing 6 crossing and 4 internal end records remain a project exception. The active product card is V01 / REPORT-3.1: one qualified original-building drift row, then the applicable roster. Preserve the completed 48 reference comparisons and the 957 archived TS 500 axial rows. [Operator brief](context/YENI-Yol-Haritasi.md) · [One-check work orders](supervisor/ROADMAP.md). This planning revision adds no engineering acceptance.

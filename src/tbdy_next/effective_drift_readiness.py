@@ -16,6 +16,7 @@ from .compiled_dag import RegulatoryCompiler, assess_candidate_plan, canonical_j
 from .normative_checks import directional_effective_drift_check
 from .story_slot_ledger import build_story_slot_ledger
 from .story_physical_source import review_story_physical_source
+from .story_delta import dec, modal_column_shape_differences, story_heights, tbl
 
 SCHEMA = "tbdy.next.vs06.effective-drift-readiness.v1"
 PRIMARY_CASE = {"X": "RSX", "Y": "RSY"}
@@ -24,6 +25,83 @@ DAG_PARENTS = frozenset(("ANALYSIS_BASIS_GATE", "SEISMIC_DESIGN_BASIS"))
 
 class EffectiveDriftReadinessError(ValueError):
     """Invalid or contradictory source/DAG/readiness evidence."""
+
+
+def inspect_member_drift(source, request, physical_review, profile, input_sha):
+    """Record which data the archived joint outputs supply for one requested physical row."""
+    keys = {"capture_sha256", "column", "story", "lower_point", "upper_point", "case", "direction", "eccentricity"}
+    if (not isinstance(request, dict) or set(request) != keys
+            or not all(isinstance(v, str) and v for v in request.values())
+            or PRIMARY_CASE.get(request["direction"]) != request["case"]
+            or request["eccentricity"] not in ("+5%", "-5%")):
+        raise EffectiveDriftReadinessError("Invalid drift member or eccentricity request")
+    capture = source.get("vs05_delta_source") or {}
+    if (not physical_review or physical_review["source_payload_sha256"] != request["capture_sha256"]
+            or capture.get("payload_sha256") != request["capture_sha256"]):
+        raise EffectiveDriftReadinessError("Drift request and verified displacement capture differ")
+    connections = [c for c in physical_review["observed_columns"] if c["column"] == request["column"]]
+    if len(connections) != 1:
+        raise EffectiveDriftReadinessError("Drift member not uniquely bound in the project geometry")
+    member = connections[0]
+    low, high = request["lower_point"], request["upper_point"]
+    height = story_heights(capture).get(request["story"])
+    if (member["assigned_story"] != request["story"] or (low, high) != (member["lower_point"], member["upper_point"])
+            or height != dec(member["upper_z_m"], "UPPER_Z") - dec(member["lower_z_m"], "LOWER_Z")):
+        raise EffectiveDriftReadinessError("Drift member endpoints or storey height differ from geometry")
+
+    basis = source.get("vs04_basis_probe") or {}
+    table = "Load Case Definitions - Response Spectrum"
+    definitions = []
+    if (basis.get("table_reads") or {}).get(table, {}).get("status") == "CAPTURED":
+        definitions = [r for r in tbl(basis, table, {"Name", "ModalCase", "ModalCombo", "EccenRatio"})
+                       if r["Name"] == request["case"]]
+    if len(definitions) > 1:
+        raise EffectiveDriftReadinessError("Ambiguous spectrum case for drift member")
+    definition = definitions[0] if definitions else {}
+    modal_case = definition.get("ModalCase")
+    expected = set()
+    periods = "Modal Periods And Frequencies"
+    if modal_case and capture.get("table_reads", {}).get(periods, {}).get("status") == "CAPTURED":
+        for row in tbl(capture, periods, {"Case", "Mode"}):
+            if row["Case"] == modal_case:
+                mode = int(row["Mode"])
+                if mode < 1 or mode in expected:
+                    raise EffectiveDriftReadinessError("Invalid mode census for drift member")
+                expected.add(mode)
+
+    component = "U" + request["direction"].lower()
+    fields = {"UniqueName", "OutputCase", "CaseType", "StepType", "StepNumber", component}
+    differences = {}
+    if modal_case:
+        records, _ = modal_column_shape_differences(capture, modal_case=modal_case)
+        differences = {r["mode"]: r["signed_modal_shape_delta_" + component.lower() + "_m"] for r in records
+                       if (r["column"], r["lower_point"], r["upper_point"]) == (request["column"], low, high)}
+        if expected and not differences.keys() <= expected:
+            raise EffectiveDriftReadinessError("Unexpected drift endpoint mode")
+    maxima = {}
+    for row in tbl(capture, "Joint Displacements", fields, {component: "m"}):
+        point = row["UniqueName"]
+        if point not in (low, high):
+            continue
+        if row["OutputCase"] == request["case"] and row["CaseType"] == "LinRespSpec" and row["StepType"] == "Max":
+            if point in maxima:
+                raise EffectiveDriftReadinessError("Ambiguous spectral maximum at drift endpoint")
+            maxima[point] = str(dec(row[component], component) * 1000)
+    project_fields = (profile or {}).get("fields", {})
+    return {
+        **request, "input_sha256": input_sha, "height_m": str(height), "observed_step": "Max" if maxima else None,
+        "lower_max_mm": maxima.get(low), "upper_max_mm": maxima.get(high),
+        "modal_case": modal_case, "modal_combination": definition.get("ModalCombo"),
+        "defined_eccentricity_ratio": definition.get("EccenRatio"), "expected_modes": sorted(expected),
+        "paired_modes": sorted(differences), "modal_shape_differences_m": {
+            str(i): differences[i] for i in sorted(differences)},
+        "R": project_fields.get("R" + request["direction"].lower(), {}).get("value"),
+        "I": project_fields.get("I", {}).get("value"),
+        "reduced_mm": None, "effective_mm": None, "lambda": None, "ratio": None, "limit": None,
+        "status": "HOLD", "reason": "A relative displacement for the specified eccentricity branch is missing. "
+        "The endpoint maxima are separate envelopes. Effective drift also needs the directional DD3/DD2 ratio "
+        "and the infill connection class.",
+    }
 
 
 def review_effective_drift_readiness(

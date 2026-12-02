@@ -1,6 +1,6 @@
 # YENI master handoff · 2 December 2026
 
-**Deliver one inspectable calculation at a time.** The engineer selects a check, reads its governing member, action, demand, limit and decision, then opens the same row in the sealed report. The active product task is **REPORT-3.1, project drift**. Start with [the one-page operator brief](YENI-Yol-Haritasi.md), then take one card from the [roadmap](../supervisor/ROADMAP.md). The frozen integration baseline for this handoff is `58097b9b31d7dcb7946848fdc29af3c0bd3fd999`. [Integration PR #15](https://github.com/feridunfc/YENI/pull/15).
+**Deliver one inspectable calculation at a time.** The engineer selects a check, reads its governing member, action, demand, limit and decision, then opens the same row in the sealed report. The active card is [V03, seismic axial compression for column 225](../supervisor/report_sprints/02.md#v03). [V01](../supervisor/report_sprints/01.md#v01) records the project drift source hold. V02 already covers the archived TS 500 combinations. The supplied plan starts from `58097b9b31d7dcb7946848fdc29af3c0bd3fd999`. [Operator brief](YENI-Yol-Haritasi.md) · [Roadmap](../supervisor/ROADMAP.md).
 
 ## Read only what the assignment needs
 
