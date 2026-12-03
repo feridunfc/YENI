@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**One active worker.** V33 qualifies the existing foundation-transfer inputs. V19 delivered the signed B53 J-end shear in 5.4. V20, V21, V23, V24 and V26 have scoped deliveries. V22 and V25 await their named inputs. The remaining cards keep their evidence, inputs and acceptance criteria in the [worker plan](WORKER_PLAN.json). [V19 end shear](report_sprints/04.md#v19-project).
+**One worker.** V33 traced W23/438 and all four F186 shell ends at joint 920. The six signed actions at the raft reference are recorded. Complete nodal balance awaits the same-state joint reaction in the matching native package. V19, V20, V21, V23, V24 and V26 have scoped deliveries. V22 and V25 await their named inputs. [V33 table and next read](report_sprints/07.md#v33-project) · [Worker plan](WORKER_PLAN.json).
 
 ## Start with one result
 
