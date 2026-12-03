@@ -20496,6 +20496,33 @@
       },
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-V19-V26-EXISTING-EVIDENCE-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "a8211a4526158c13feda514b254290ca0cd000cd",
+      "scope": "One read-only comparison of V19–V26 against existing project receipts, printed tables and recipe examples. The eight card rows in WORKER_PLAN.json hold the acceptance decisions.",
+      "status": "FIVE_SCOPED_DELIVERIES_THREE_OPEN_FIELDS",
+      "report_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+      "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "print_sha256": "92c2ccf1189a98e145a69b750042743909f6a3efa2a753afc4a8ec2f8e046685",
+      "prior_evidence": [
+        "EV-RECIPE18-ARITHMETIC",
+        "EV-G6-REPLAY-WORKER-20261130",
+        "EV-R10-LIVE-INTERVAL-20261120",
+        "EV-BUILDING-PIER-SECTIONS-20261122",
+        "EV-BUILDING-SEISMIC-WALL-DESIGN-20261122",
+        "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128"
+      ],
+      "compared_artifacts_sha256": {
+        "docs/engineering/reference/recipe_20261118/delivery/evidence/GOLDEN_ARITHMETIC.json": "9ef3cae3eef9724bc3f7ff79427399359a65cd11659136976874be4835b5c2d7",
+        ".receipts/g6-worker-20261130/impact.final.json": "96faef2fd828da1e8f571ed23f98bea803f1a3312ace8ed02984bd885643c087",
+        ".receipts/verification/pier-section-design-20261122/verification.json": "7df9280caa5a43e5e2c1b6ad48d2506fdf5cc4f144c9e4c5c0ad6445923e07c4"
+      },
+      "verification": "8/8 project evidence paths. 36/36 pre-existing example assertions. Compared signed native J-face and steel areas, SCWB bounds, joint geometry flags, identical P5 governing cut and cage operands, the two P2 shear bounds, four beam roles and the corresponding archived print tables.",
+      "new_engineering_run": "NOT_RUN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
