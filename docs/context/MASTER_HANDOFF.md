@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**V18 is active for beam span flexural reinforcement.** Reuse the existing G6 span result. V17 on the signed C29/142 gravity cut used 17.647303% of radial capacity with the selected 32Ø16 cage. [V17 section point](../supervisor/report_sprints/03.md#v17-project) · [V18 card](../supervisor/report_sprints/04.md#v18).
+**V19 is active for beam end capacity shear.** V18 traced B53/349 at the native station nearest midspan. Its bottom face needs 938.506 mm² and 2Ø14 + 2Ø22 provide 1068.142 mm². [V18 span cut](../supervisor/report_sprints/04.md#v18-project) · [V19 card](../supervisor/report_sprints/04.md#v19).
 
 ## Read only what the assignment needs
 

@@ -19,6 +19,15 @@ from .design_scenario import _digest
 SCHEMA = "tbdy.next.beam-independent-design.v1"
 
 
+def _assigned_case_steps(source, stages):
+    groups = (source.get("analysis_basis") or {}).get("design_groups") or {}
+    cases = set(groups.get("gravity", ())) | set(groups.get("ductile", ()))
+    plan = (stages.get("column_axial") or {}).get("combination_plan") or {}
+    semantics = {case["name"]: case.get("force_semantics") for case in plan.get("combinations", ())}
+    step_types = {"STATIC_SIGNED_VECTOR": ("Single Value",), "SCALAR_COMPONENT_ENVELOPE": ("Max", "Min")}
+    return semantics, {case: step_types.get(semantics.get(case), ()) for case in sorted(cases)}
+
+
 def _expected_beam_cuts(source, members):
     """Bind design-table station multiplicity to oriented analysis-element sides before reading forces."""
     r10 = source.get("column_axial", {}).get("r10_source") or {}
@@ -290,12 +299,7 @@ def evaluate_beam_independent_design(
     pt_rows = pt_tbl.get("rows") or []
     points = {r["UniqueName"]: (float(r["X"]), float(r["Y"]), float(r["Z"])) for r in pt_rows}
     walls = _wall_geometries(source, points)
-    design_groups = ((source.get("analysis_basis") or {}).get("design_groups") or {})
-    all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
-    plan = (stages.get("column_axial") or {}).get("combination_plan") or {}
-    semantics = {c["name"]: c.get("force_semantics") for c in plan.get("combinations", ())}
-    step_types = {"STATIC_SIGNED_VECTOR": ("Single Value",), "SCALAR_COMPONENT_ENVELOPE": ("Max", "Min")}
-    steps = {case: step_types.get(semantics.get(case), ()) for case in sorted(all_cases)}
+    semantics, steps = _assigned_case_steps(source, stages)
     grids = _expected_beam_cuts(source, physical)
     stage_counts = Counter(b.get("member_id") for b in beam_r10)
     stage_members = {b["member_id"]: b for b in beam_r10}

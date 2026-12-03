@@ -20431,6 +20431,71 @@
       },
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "a3783f13627cb4972ac719eacdade393de96470c",
+      "card": "docs/supervisor/report_sprints/04.md#v18-project",
+      "result": "B53/349 at +9.00 m, 349-11, ObjSta 3.978182 m, ElmSta 0.341818 m. Grav_Ult Single Value 0 gives M3 = +252.754465 kN·m and bottom As = 938.506 mm². Selected 2Ø14 + 2Ø22 provide 1068.142 mm².",
+      "scope": "One ordinary beam, one physical span station, both tension faces and 19/19 case/step rows from 11 assigned combinations. Workbench 5.2 and sealed print agree on 28/28 data cells.",
+      "limits": "Rectangular, singly reinforced M3 flexure on the selected span cage. The cage selection target on the bottom face is 1008 mm². The section control excludes torsion, shear, serviceability and construction reinforcement approval.",
+      "report_run": "RUN-40da70f6f5364565b2510f1e3b623190",
+      "prior_run": "RUN-f7b05d18c020414c889151c9ffc6355e",
+      "prior_print_sha256": "da7f3271de85fa00fcf92390a6d91beae6537a4c0ef3bbe52bbb303da703e3ac",
+      "prior_results_sha256": "aead43d6f937fe760df7688a1f360380a85bb4ce598c57d9266519de9c740f74",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "g6_sha256": "5d0f19cb440d58821f67fb8d130c442d107c9527ddd2e5887842ecde0af9296c",
+      "original_g6_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+      "original_g6_results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+      "span_cage_sha256": "ed0b4a8b08a609ca14cfc5d284cfcb4a484fe7ec7d4187bb3cb936b0ec71740c",
+      "snapshot_sha256": "44dd269e1e159e4ade8165055d3819b824945fc1356fa107e6cac14a56a6c40f",
+      "results_sha256": "1deab3fb77b2bd80f548f41d5239ce5b94331d62003bdebe117927f1a085ca46",
+      "print_sha256": "cafee66bca001313a72e36c9984329305039f63a6314a3bda6dcbb3040bcb390",
+      "example_pdf_sha256": "f63e5de2b80fbee33eec9d5cf957820b592aa7821fc854d325c8699047ef87b9",
+      "software_regressions": {
+        "focused": 14,
+        "offline": 1911,
+        "wheel": 556
+      },
+      "tested_files_sha256": {
+        "src/tbdy_next/engineering/beam_independent_design.py": "235d29ed9b5fdb835f6efc48e7da83e742f9add91b8ab092eac7a865d45718c1",
+        "src/tbdy_next/engineering/beam_span_flexure.py": "0174cc2d78006f9c5d16a2621eae6b5e395ac9e7bec9bd01ae1e97d1cd681003",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "2b13ed797f9269beebf37ba345693385de2fc70bafa8c2d4d059a65a04a20356",
+        "src/tbdy_next/reporting.py": "a1783ea4d4d64591b634d20af1261989f025dd2433164d12cb5c5f64a2ac0415",
+        "src/tbdy_next/static/workspace-source.js": "068283eabfcb5f61f12df5c36a70ca73ddcfab115caa55b5af0ca77ee59a882a",
+        "tests/test_beam_span_flexure.py": "f3a0fae7d929a6af7e547a7da51d79d96443d9b7ae49160678a3e76dc842e322"
+      },
+      "environment": "Windows Python 3.12.10",
+      "independent": "Decimal block equilibrium from selected FrameForce.M3 and physical bar centroid, all assigned steps checked. Bar areas independently summed from diameters. KB241 PDF page 41 and GE-CHK-131 rectangular basis checked separately.",
+      "commands": [
+        "python v18-example.py (pypdf)",
+        "python v18-review.py",
+        "python v18-issue.py",
+        "python v18-surfaces.py <runtime-dependencies>",
+        "python -B -m unittest test_beam_span_flexure test_beam_r10_live test_faz3_beams_coupling_g6",
+        "python -B tools/test_offline.py",
+        "python -B -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir <fresh> .",
+        "python -B tools/test_installed_wheel.py <fresh>"
+      ],
+      "private_evidence": ".receipts/report-v18-20261203",
+      "private_sha256": {
+        "v18-build.log": "729a82960f6021cb33d4cf5e16c93ae49568403ecdc17c880eda0791a205f027",
+        "v18-cert.json": "fbc51ee4c84e22115f57bffe2be7a62268efe119955a07d7b5e0788d8b2ec763",
+        "v18-example.json": "442b3bb28c35671c10a1f6bd4cca6b3ae92e6e407791dfd22e1ea67c511ca62e",
+        "v18-example.py": "ecc15ea665be328851ca489aa2281063eb02f7fbd6eea34f80911f76d24278ee",
+        "v18-focused.log": "ada92ba99973c847d9c3edf837e95ca752c9cc5f63ac6b5afd7dcc0bb39e52f3",
+        "v18-issue.py": "d5dddd2d9d59738866d74fa60a86ddce2873d8762bfc5886bf7a992c8c68c61e",
+        "v18-offline.log": "11b61be22e7de02d7175c1a76e661869e898d0a85ed0c7b0205c021d2d2608a6",
+        "v18-review.json": "fc89576a6adeb8dc7f6aed43bb6c1f6b2d5e3fc4a6841c47fec32651cd0ab688",
+        "v18-review.py": "e4245b10d0e1ae8541c379e1ebc80a553237c387f47c7b0d9b044fb100641ca6",
+        "v18-surface.json": "c8c9128dc7bd73f18b3e34608a7f17fad2c782b807307f3c1651f26963517701",
+        "v18-surfaces.cjs": "7349d22bbddb941056ef35a4c831cad8b54101fc9a4707dbbfa669a6d472eaa8",
+        "v18-surfaces.py": "ba224ce0afc4d82b9aa40145ca84c11f59053630cff4eda3032d5457d5a07f33",
+        "v18-wheel.log": "46cb2da93a3f79b6b010cdc7cb28f8f7772069893fb142311091b4a5f381db88"
+      },
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
