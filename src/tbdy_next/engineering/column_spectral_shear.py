@@ -32,7 +32,8 @@ def _model_controls(source, names):
                 and len({t["ref"] for t in terms}) == len(terms)):
             coefficients[name] = linear_coefficients(name, graph, cases)
     controls = {}
-    for name in names:
+    # Preserve a reproducible case witness when several verified D controls have equal shear.
+    for name in sorted(names):
         terms = coefficients.get(name, {})
         rs = {n for n in terms if cases[n]["type"] == "Response Spectrum"}
         definitions = [r for r in spectra if r["Name"] in rs]

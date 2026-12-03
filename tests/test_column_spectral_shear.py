@@ -47,6 +47,8 @@ class SpectralCapacityShearTests(TestCase):
         cases={"G":{"type":"Linear Static"},"R":{"type":"Response Spectrum"}}
         with patch("tbdy_next.engineering.column_spectral_shear.native_graph",return_value=(tables,cases,graph)):
             self.assertEqual(_model_controls({},["assigned"])["assigned"]["combination"],"control")
+            graph["second"] = group("2", "1")
+            self.assertEqual(list(_model_controls({}, ["second", "assigned"])), ["assigned", "second"])
             graph["ambiguous"]=group("1","2.5")
             self.assertEqual(_model_controls({},["assigned"]),{})
             del graph["ambiguous"]

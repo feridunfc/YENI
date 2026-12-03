@@ -27,6 +27,7 @@ from ..column_engine.source_bank import native_frame_force_rows
 from ..column_engine.transverse_kernel import max_shear_web_kn
 from ..column_engine.ts500_column import positive
 from .frame_geometry import build_frame_catalog
+from .beam_end_shear import bind_beam_end_shear
 from .column_r10_live import (
     BEAM_DESIGN_SUMMARY,
     BEAM_REINFORCING,
@@ -526,6 +527,8 @@ def _beam_shear_ve(
     ve_right = (mp_i_neg + mp_j_pos) / ln_m
     ve_left = (mp_i_pos + mp_j_neg) / ln_m
     ve_eq = max(ve_right, ve_left)
+    # This upper bound sizes a common stirrup schedule over the member. Physical
+    # end checks use their own native V2 and cut in bind_beam_end_shear.
     v_dy = _beam_gravity_shear_kn(force_rowsets, uid, axial)
     ve_total = (v_dy + ve_eq) if v_dy is not None else None
     out.update({
@@ -583,6 +586,14 @@ def _selected_beam_design(beam):
                     failures.append("CAPACITY_SHEAR_EXCEEDS:" + check)
     if beam.get("tbdy_7_4_1_1_geometry_ok") is False:
         failures.append("BEAM_SECTION_DIMENSION_SCREEN")
+    for end, section in beam["ends"].items():
+        face = section.get("capacity_shear") or {}
+        if face and (face.get("ve_kn") is None or face.get("utilization") is None):
+            missing.append("END_SHEAR_UNAVAILABLE:" + end)
+        if face.get("status") == "EXCEEDS_CONFINEMENT_VR":
+            failures.append("CAPACITY_SHEAR_EXCEEDS:" + end)
+        if face.get("ve_kn") is not None and limits["WEB"] is not None and face["ve_kn"] > limits["WEB"]:
+            failures.append("END_CAPACITY_SHEAR_EXCEEDS_WEB:" + end)
     status = "NUMERICAL_EXCEEDANCE" if failures else "HOLD" if missing else "CONDITIONAL_DESIGN_CALCULATED"
     return {"status": status, "full_ve_kn": demand, "resistances_kn": limits, "utilizations": ratios,
             "failures": failures, "missing": missing}
@@ -817,6 +828,8 @@ def project_beam_r10_live(
             "formal_compliance": "NOT_PROVEN",
         })
 
+    if beam_policy is not None:
+        bind_beam_end_shear(source, axial, beam_records, TBDY_BEAM_OVERSTRENGTH)
     if source.get("building_design") is not None:
         for beam in beam_records:
             beam["selected_design"] = _selected_beam_design(beam)

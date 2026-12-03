@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "a8211a4526158c13feda514b254290ca0cd000cd",
+  "inspected_base": "442ae4e9b88e7d5aa5f165b13b4e583024155ad7",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-5.4-BEAM-END-SHEAR",
+  "active_task": "REPORT-CHK-158-FOUNDATION-TRANSFER",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V19-V26-EXISTING-EVIDENCE-20261203",
+  "evidence_id": "EV-REPORT-V19-B53-END-SHEAR-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -228,14 +228,27 @@
       "id": "REPORT-5.4-BEAM-END-SHEAR",
       "card": "V19",
       "check": "CHK-135",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SIGNED_BEAM_END_SHEAR",
       "assignment": "Next code change: bind the existing signed J-cut operands and select the end envelope. Trace an applicable same-solution D control or document the basis for omitting the optional reduction. Print mechanism, raw floor, controlling branch, Ve and confinement Vr together in 5.4.",
       "acceptance": [
         "On B53/349 J, reproduce the sealed signed end moments and gravity cut, trace the raw shear floor and D applicability, and expose the governing end Ve and Vr in 5.4 and print. Keep the 12 C29 incident-end clashes separate."
       ],
-      "work_order": "docs/supervisor/report_sprints/04.md#v19",
-      "result": "A signed J-face Vdy/mechanism row tied to its governing raw Vd floor, applicable D-control decision and selected Ve. The sealed R10 scenario uses a member maximum. The beam force selection includes the 11 assigned combinations and no Cap_Seis cases.",
-      "worker_evidence": "EV-V19-V26-EXISTING-EVIDENCE-20261203"
+      "work_order": "docs/supervisor/report_sprints/04.md#v19-project",
+      "result": "19/19 assigned J rows. Grav_Ult V2 +192.144260 kN and signed Mp I/J +344.907485/−371.798654 kN·m give +281.732528 kN. Reverse sway gives +102.555993 kN. Raw seismic floor +156.870799 kN. The first mechanism governs. Ve 281.732528 kN, confinement Vr 971.313671 kN, utilization 29.0053%.",
+      "worker_evidence": "EV-REPORT-V19-B53-END-SHEAR-20261203"
+    },
+    {
+      "id": "REPORT-CHK-158-FOUNDATION-TRANSFER",
+      "card": "V33",
+      "check": "CHK-158",
+      "status": "ACTIVE",
+      "assignment": "Mat geometry and column support evidence exist. Determine whether a same-combination force transfer is sealed at the mat reference point.",
+      "acceptance": [
+        "One actual supported column or pier, same-state signed F/M, source point, target point and common axes.",
+        "A row of six actions at the mat reference with load case, offsets and source IDs.",
+        "Independently reproduce moment transport and signs for the named support; reconcile the opposite support reaction where available. Reuse existing receipt when complete."
+      ],
+      "work_order": "docs/supervisor/report_sprints/07.md#v33"
     },
     {
       "id": "G6-A1",
@@ -628,8 +641,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "a8211a4526158c13feda514b254290ca0cd000cd",
-    "active_card": "V19",
+    "basis_commit": "442ae4e9b88e7d5aa5f165b13b4e583024155ad7",
+    "active_card": "V33",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1030,7 +1043,7 @@
         "check": "CHK-135",
         "title": "Kiriş uç kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v19",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_SIGNED_BEAM_END_SHEAR",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/beam_r10_live.py",
@@ -1039,7 +1052,7 @@
           "output": "One governing end row with capacity candidate, applicable alternative, raw-demand floor, selected Ve and resistance.",
           "acceptance": "Verify the sign pair and governing alternative against KB201 and one applicable project end. Keep held ends in coverage. Reuse existing matched acceptance."
         },
-        "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+        "evidence_id": "EV-REPORT-V19-B53-END-SHEAR-20261203",
         "evidence_review": {
           "date": "2026-12-03",
           "scope": "B53/349, joint 252, J face at ObjSta 8.000 m, element 349-22 J at ElmSta 0.400 m.",
@@ -1057,8 +1070,27 @@
           "qualification": "360 ends in G6. The proposed C29 detail has clashes at 40, 6 and 25 affecting 12 incident ends.",
           "formal_compliance": "NOT_PROVEN"
         },
-        "missing_input": "A signed J-face Vdy/mechanism row tied to its governing raw Vd floor, applicable D-control decision and selected Ve. The sealed R10 scenario uses a member maximum. The beam force selection includes the 11 assigned combinations and no Cap_Seis cases.",
-        "resume_condition": "Next code change: bind the existing signed J-cut operands and select the end envelope. Trace an applicable same-solution D control or document the basis for omitting the optional reduction. Print mechanism, raw floor, controlling branch, Ve and confinement Vr together in 5.4."
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "B53/349 at +9.00 m, J end at joint 252, element 349-22, object station 8.0 m, element station 0.4 m. Selected end cages, clear span 8.0 m and the archived design groups.",
+          "result": "19/19 assigned J rows. Grav_Ult V2 +192.144260 kN and signed Mp I/J +344.907485/−371.798654 kN·m give +281.732528 kN. Reverse sway gives +102.555993 kN. Raw seismic floor +156.870799 kN. The first mechanism governs. Ve 281.732528 kN, confinement Vr 971.313671 kN, utilization 29.0053%.",
+          "coverage": {
+            "assigned_J_rows": 19,
+            "expected_J_rows": 19,
+            "assigned_combinations": 11,
+            "signed_sways": 2,
+            "D_model_definitions": 8,
+            "D_cases_with_complete_J_forces": 0,
+            "requested_J_ends_verified": 1,
+            "screen_print_end_rows": 2,
+            "matched_data_cells": 34,
+            "matched_headers": 17
+          },
+          "qualification": "All eight D combinations match the model coefficients. The archive contains 0/8 control force cases at J. The unreduced capacity mechanism is used. The selected-cage resistance uses four Ø10 legs at 90 mm, d = 640 mm and Vc = 0.",
+          "formal_compliance": "NOT_PROVEN",
+          "report_ref": "RUN-f42a2a9cfcd141eaa07987e0d4ac69a0 / 5.4 / #beam-end-shear / B53–349 J–252",
+          "evidence_ref": "docs/supervisor/report_sprints/04.md#v19-project"
+        }
       },
       {
         "id": "V20",
@@ -1376,7 +1408,7 @@
         "check": "CHK-158",
         "title": "Kolon ve perde yükünün temele aktarımı",
         "card": "docs/supervisor/report_sprints/07.md#v33",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "QUALIFY_INPUT",
           "inspect_first": "src/tbdy_next/engineering/column_mat_support.py",
@@ -1480,7 +1512,8 @@
         "V25"
       ],
       "next_code_card": "V19",
-      "project_run": "RUN-874ab1d306634dde81a11c3ae1434341"
+      "project_run": "RUN-874ab1d306634dde81a11c3ae1434341",
+      "follow_up_evidence": "EV-REPORT-V19-B53-END-SHEAR-20261203"
     }
   }
 }

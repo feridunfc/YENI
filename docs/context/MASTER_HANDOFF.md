@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**V19 is active for B53/349 J.** Bind its end-specific shear alternatives, raw floor and governing Ve. V20, V21, V23, V24 and V26 have scoped deliveries from existing records. V22 and V25 identify the missing operands. The eight decisions are in the [worker plan](../supervisor/WORKER_PLAN.json).
+**V19 delivered at B53/349 J.** The end-specific Ve is 281.732528 kN and the confinement utilization is 29.0053%. V33 is active to qualify same-state actions and a common reference point for one foundation transfer. V22 awaits joint-face offsets and V25 awaits a base capacity-moment ratio. [V19 acceptance](../supervisor/report_sprints/04.md#v19-project) · [Worker plan](../supervisor/WORKER_PLAN.json).
 
 ## Read only what the assignment needs
 
