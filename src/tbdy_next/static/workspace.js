@@ -444,7 +444,8 @@
         row.append(text, badge(result?.status || 'Evidence pending', 'warning'));
         const action = node('button', 'View source rows', 'desk-button');
         action.type = 'button';
-        action.disabled = !result?.rows?.length;
+        const showDetail = result?.rows?.length || (code === 'A3' && result?.note);
+        action.disabled = !showDetail;
         action.addEventListener('click', () => {
           emit('tbdy:open-irregularity', {code, checkId: '3.3'});
           const expanded = action.getAttribute('aria-expanded') === 'true';
@@ -458,8 +459,8 @@
         const detail = node('div', undefined, 'desk-table-wrap');
         detail.id = detailId;
         detail.hidden = true;
-        if (result?.rows?.length) {
-          drawTable(detail, result);
+        if (showDetail) {
+          if (result.rows.length) drawTable(detail, result);
           detail.append(node('p', result.note, 'desk-result-note'));
         }
         section.append(row, detail);

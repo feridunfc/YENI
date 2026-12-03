@@ -2,7 +2,8 @@
 from fractions import Fraction as F
 import unittest
 
-from tbdy_next.engineering.floor_openings import area_ratio, floor_opening_area, measure_floor
+from tbdy_next.engineering.floor_openings import area_ratio, floor_opening_area, measure_floor, reviewed_floor_plan
+from tbdy_next.engineering.floor_projections import floor_projections
 
 
 def rect(x0, y0, x1, y1):
@@ -79,8 +80,10 @@ class FloorOpeningAreaTests(unittest.TestCase):
                 "model_export_sha256":sha256(deck).hexdigest(), "outline":[ids[p] for p in outer],
                 "openings":[{"id":"shaft", "points":[ids[p] for p in hole]}]}
         scope = {"source_inventory_complete":True, "stories":[dict(story="L", applicability="IN_SCOPE", upper_elevation_m="4")]}
-        result = floor_opening_area(src,scope,plan)
+        result, outline = reviewed_floor_plan(src, scope, plan)
         self.assertEqual((result["gross_m2"],result["opening_m2"],result["exceeds_one_third"]), ("3","1",False))
+        projections = floor_projections(outline, result)
+        self.assertEqual((projections["status"], projections["candidate_count"]), ("A3 not observed", 0))
         for changes in ({"openings":[]},{"model_export_sha256":"0"*64},{"outline":"1234"}):
             partial = floor_opening_area(src, scope, {**plan,**changes})
             self.assertEqual((partial["status"],partial["ratio"]), ("HOLD",None))
@@ -114,3 +117,52 @@ class FloorOpeningAreaTests(unittest.TestCase):
             self.assertEqual(report["floor_opening_table"]["rows"][0][-1],"HOLD")
             self.assertIsNone(report["floor_opening_area"]["ratio"])
             self.assertIn('id="floor-opening-area"',build_printable_html(report))
+            self.assertEqual(report["floor_projections"]["status"], "HOLD")
+            self.assertIsNone(report["floor_projections"]["candidate_count"])
+            self.assertIn('id="floor-plan-projections"', build_printable_html(report))
+
+
+class FloorProjectionTests(unittest.TestCase):
+    @staticmethod
+    def outline(xy):
+        return [(str(i), (F(x), F(y))) for i, (x, y) in enumerate(xy)]
+
+    def test_recipe_both_directions_and_strict_equality(self):
+        for ax, ay, expected in [("4.10", "3.10", True), ("4.00", "3.10", False),
+                                 ("4.10", "3.00", False), ("4.000000000000001", "3.10", True)]:
+            with self.subTest(ax=ax, ay=ay):
+                ring = self.outline([(0, 0), (20-F(ax), 0), (20-F(ax), ay), (20, ay), (20, 15), (0, 15)])
+                result = floor_projections(ring, {})
+                self.assertEqual((result["candidate_count"], result["measured_count"]), (1, 1))
+                row, = result["rows"]
+                self.assertEqual((row["corner"], row["x_end"], row["y_end"]), ("2", "3", "1"))
+                self.assertEqual(F(row["ax_m"]), F(ax))
+                self.assertEqual(F(row["ay_m"]), F(ay))
+                self.assertEqual((row["exceeds_both"], result["status"] == "A3 observed"), (expected, expected))
+
+    def test_separate_corners_do_not_share_maxima(self):
+        ring = self.outline([(0, 2), (6, 2), (6, 0), (18, 0), (18, 8), (20, 8), (20, 15), (0, 15)])
+        result = floor_projections(ring, {})
+        self.assertEqual((result["status"], result["candidate_count"], result["measured_count"]),
+                         ("A3 not observed", 2, 2))
+        left, right = result["rows"]
+        self.assertGreater(F(left["ratio_x"]), F(1, 5))
+        self.assertGreater(F(right["ratio_y"]), F(1, 5))
+        self.assertEqual(result["governing_corners"], ["1"])
+        split = [*ring[:1], ("extra", (F(3), F(2))), *ring[1:]]
+        for equivalent in [list(reversed(split)), split[3:] + split[:3]]:
+            self.assertEqual(floor_projections(equivalent, {}), result)
+
+    def test_all_four_arms_and_tied_governing_corners(self):
+        ring = self.outline([(2,0), (4,0), (4,2), (6,2), (6,4), (4,4),
+                             (4,6), (2,6), (2,4), (0,4), (0,2), (2,2)])
+        result = floor_projections(ring, {})
+        self.assertEqual(result["status"], "A3 observed")
+        self.assertEqual((result["candidate_count"], result["measured_count"]), (4, 4))
+        self.assertEqual(set(result["governing_corners"]), {"2", "5", "8", "11"})
+
+    def test_neighbouring_recesses_keep_their_place_in_the_floor_population(self):
+        ring = self.outline([(0,0), (10,0), (10,10), (7,10), (7,5), (3,5), (3,10), (0,10)])
+        result = floor_projections(ring, {})
+        self.assertEqual((result["status"], result["candidate_count"], result["measured_count"]), ("HOLD", 2, 0))
+        self.assertTrue(all(row["exceeds_both"] is None for row in result["rows"]))

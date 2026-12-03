@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V11, the A3 plan-projection check.** Reuse the compact +0.00 m floor outline from V10. Its seven openings, including the left-hand stair and lift shafts, occupy 36.930 of 806.970 m². Workbench 3.3 and the sealed report agree on 4.5764%. A2-I is absent on this floor. V08 still needs cut-matched modal shears and scale history. [V10 measured floor](../supervisor/report_sprints/03.md#v10-project) · [V11 card](../supervisor/report_sprints/03.md#v11).
+**Next card is V12, the B1 weak-storey check.** Start with the existing adjacent-storey effective-area comparison and its infill assumptions. V11 measured both exterior re-entrant corners on the compact ground floor. Corner 715 governs with 7.4813% in X and 50.2283% in Y. Both exceedances must occur at the same corner. A3 is absent on this floor. [V10 plan](../supervisor/report_sprints/03.md#v10-project) · [V11 measurements](../supervisor/report_sprints/03.md#v11-project) · [V12 card](../supervisor/report_sprints/03.md#v12).
 
 ## Read only what the assignment needs
 

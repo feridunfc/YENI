@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · Ground-floor A3 projections delivered
+
+Both re-entrant corners of the V10 outline were measured in global X and Y. At +0.00 m, corner 741 gives 5.2369% and 83.1050%. Corner 715 governs at 7.4813% and 50.2283%. A3 is absent on this floor. Workbench 3.3 and the sealed report match on 18/18 data cells. V12 is active for the existing B1 adjacent-storey comparison. Engineering release remains `NOT_READY`. [Dimensioned V11 rows](supervisor/report_sprints/03.md#v11-project) · [V12 card](supervisor/report_sprints/03.md#v12).
+
 ## 3 December 2026 · A2-I delivered for the compact +0.00 m floor
 
 The reviewed floor has 33 slab objects and seven openings including the left-hand stair and lift shafts. The opening union is 36.930 m² and the gross area is 806.970 m². Native joint tables and the text-model measurement agree to the displayed precision. The ratio of 4.5764% is below one third. Workbench 3.3 and the sealed report show the same row. V11 is active for the A3 projection dimensions on this outline. A2-II and A2-III remain open. Engineering release remains `NOT_READY`. [V10 result and sources](supervisor/report_sprints/03.md#v10-project) · [V11 card](supervisor/report_sprints/03.md#v11).

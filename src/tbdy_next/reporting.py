@@ -969,6 +969,34 @@ def _floor_opening_table(result):
     }
 
 
+def _floor_projection_table(result):
+    def display(value, places=3, scale=1):
+        return "—" if value is None else f"{Decimal(value) * scale:.{places}f}"
+
+    rows = []
+    for item in result["rows"]:
+        corner = item["corner"]
+        decision = {True: "A3 observed", False: "A3 not observed", None: "HOLD"}[item["exceeds_both"]]
+        rows.append([corner, f"X {corner} → {item['x_end']} · Y {corner} → {item['y_end']}",
+                     display(result["lx_m"]), display(result["ly_m"]), display(item["ax_m"]),
+                     display(item["ay_m"]), display(item["ratio_x"], 4, 100),
+                     display(item["ratio_y"], 4, 100), decision])
+    note = [f"Storey {result.get('story') or '—'} · {result.get('model') or 'ETABS'} · {result['status']}."]
+    if result["candidate_count"] is not None:
+        (xmin, xmax), (ymin, ymax) = result["bounds_m"]
+        note.append(f"ETABS global X {xmin} to {xmax} m and Y {ymin} to {ymax} m. "
+                    f"Measured {result['measured_count']}/{result['candidate_count']} exterior re-entrant corners.")
+    if result["governing_corners"]:
+        note.append("Largest of the smaller paired ratios at corner " + ", ".join(result["governing_corners"]) + ".")
+    if result.get("reason"):
+        note.append(result["reason"])
+    note.append("TBDY Table 3.6, Figure 3.3. Both unrounded ratios at the same corner must exceed 20%.")
+    return {"title": "3.3 · A3 plan projections",
+            "headers": ["Projection (corner ID)", "Measured ETABS points", "Lx (m)", "Ly (m)", "ax (m)",
+                        "ay (m)", "ax/Lx (%)", "ay/Ly (%)", "A3 result"],
+            "rows": rows, "note": " ".join(note)}
+
+
 def _equivalent_storey_tables(result):
     def fmt(value, places=4):
         return "—" if value is None else f"{Decimal(value):.{places}f}"
@@ -1344,6 +1372,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("equivalent_periods") else {}),
         **({"floor_opening_table": _floor_opening_table(evidence["floor_opening_area"])}
            if evidence.get("floor_opening_area") else {}),
+        **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
+           if evidence.get("floor_projections") else {}),
         **(_equivalent_storey_tables(evidence["equivalent_storey_forces"])
            if evidence.get("equivalent_storey_forces") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
@@ -2569,6 +2599,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
+                            ("floor-plan-projections", "floor_projection_table"),
                             ("equivalent-storey-forces", "equivalent_storey_force_table"),
                             ("equivalent-storey-balance", "equivalent_storey_force_totals"),
                             ("equivalent-storey-mass", "equivalent_storey_mass_comparison")):
