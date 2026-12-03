@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "453a8c1f7cf403e0e29acdd4b6a0b88c6f278664",
+  "inspected_base": "8ac3b493acbd6fe2f373383e31b1b08b323dc94b",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.3-B2",
+  "active_task": "REPORT-3.3-B3",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V12-B1-ADJACENT-STOREYS-20261203",
+  "evidence_id": "EV-REPORT-V13-B2-ADJACENT-DRIFTS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -150,12 +150,25 @@
       "id": "REPORT-3.3-B2",
       "card": "V13",
       "check": "CHK-110",
-      "status": "ACTIVE",
+      "status": "DELIVERED_CONDITIONAL_B2_REPORT",
       "assignment": "Reuse the B2 adjacent-storey rows in workbench 3.3. Reconcile the governing AvgDrift/h ratio and both known +4.50 m exceedances.",
       "acceptance": [
         "Compare one governing pair with its original AvgDrift/h values; preserve both known exceedances. Only new same-solution branch or applicability evidence can upgrade the scenario."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v13"
+      "work_order": "docs/supervisor/report_sprints/03.md#v13-project",
+      "result": "8/8 directed comparisons. At +4.50 m relative to +0.00 m, RSX Max gives 2.0846 and RSY Max governs at 3.2833. Both exceed the strict 2.0 threshold.",
+      "worker_evidence": "EV-REPORT-V13-B2-ADJACENT-DRIFTS-20261203"
+    },
+    {
+      "id": "REPORT-3.3-B3",
+      "card": "V14",
+      "check": "CHK-111",
+      "status": "ACTIVE",
+      "assignment": "Trace one B3 support path and one continuous control using physical member identities and their connections.",
+      "acceptance": [
+        "Trace one genuine discontinuity or supported transition and a continuous control. Whole-building absence requires complete topology; identical coordinates alone do not establish support."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v14"
     },
     {
       "id": "G6-A1",
@@ -548,8 +561,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "453a8c1f7cf403e0e29acdd4b6a0b88c6f278664",
-    "active_card": "V13",
+    "basis_commit": "8ac3b493acbd6fe2f373383e31b1b08b323dc94b",
+    "active_card": "V14",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -779,7 +792,7 @@
         "check": "CHK-110",
         "title": "B2 yumuşak kat",
         "card": "docs/supervisor/report_sprints/03.md#v13",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_CONDITIONAL_B2_REPORT",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "docs/VS07_B2_SOURCE_SCENARIO.md",
@@ -787,6 +800,16 @@
           "input": "Same-case storey average relative drift, h, applicable neighbours, direction and eccentricity evidence.",
           "output": "Existing two-sided neighbour table, governing pair, source scenario and missing branch keys.",
           "acceptance": "Compare one governing pair with its original AvgDrift/h values; preserve both known exceedances. Only new same-solution branch or applicability evidence can upgrade the scenario."
+        },
+        "evidence_id": "EV-REPORT-V13-B2-ADJACENT-DRIFTS-20261203",
+        "completion": {
+          "scope": "One compact-model archive, three physical storeys, two neighbours where present, and six source means from RSX/X and RSY/Y Max.",
+          "result": "8/8 directed comparisons. At +4.50 m relative to +0.00 m, RSX Max gives 2.0846 and RSY Max governs at 3.2833. Both exceed the strict 2.0 threshold.",
+          "normative_b2_classification": "NOT_PROVEN",
+          "qualification": "The signed ±5% cases, equivalence of ETABS Avg Drift to the required mean, and basement applicability are unverified. Formal B2 classification is NOT_PROVEN.",
+          "report_ref": "RUN-ec2229427a7442dbb6321e9da22ba330 / 3.3 B2 / B2 soft story · Conditional source calculation / six source and eight comparison rows.",
+          "evidence_ref": "docs/supervisor/report_sprints/03.md#v13-project",
+          "date": "2026-12-03"
         }
       },
       {
@@ -794,7 +817,7 @@
         "check": "CHK-111",
         "title": "B3 düşey taşıyıcı süreksizliği",
         "card": "docs/supervisor/report_sprints/03.md#v14",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "SCOPED_SLICE",
           "inspect_first": "src/tbdy_next/engineering/column_gates.py",
