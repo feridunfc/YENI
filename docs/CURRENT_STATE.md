@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · B3 support paths in the compact model
+
+At +0.00 m the 4.000 m bottom edge of W6/428 bears on wall 472, and C1/152 continues onto column 235 at joint 758. Of 64 interfaces above the model base, 63 have direct receivers. The 3.400 m lower edge of W22/437 remains unresolved. Workbench 3.3 and the sealed report agree on all 27 cells. The B3 code decision is `NOT_PROVEN` and engineering release is `NOT_READY`. V15 is active. [V14 evidence](supervisor/report_sprints/03.md#v14-project) · [V15 card](supervisor/report_sprints/03.md#v15).
+
 ## 3 December 2026 · B2 report verified on three physical storeys
 
 Eight directed ratios reproduce the sealed report. At +4.50 m relative to +0.00 m, RSX Max gives 2.0846 and RSY Max gives 3.2833. Both exceed 2.0. The B2 code decision remains `NOT_PROVEN` pending eccentricity, drift-mean and basement evidence. Engineering release remains `NOT_READY`. V14 is active. [V13 source rows and ratios](supervisor/report_sprints/03.md#v13-project) · [V14 card](supervisor/report_sprints/03.md#v14).

@@ -809,6 +809,8 @@
       b1.paired_results.map(row => [row.lower_story, row.upper_story, row.direction,
         decimals(row.Ae_lower_m2), decimals(row.Ae_upper_m2), decimals(row.eta_ci), row.numeric_condition]),
       'Conditional source calculation', 'Calculated with assumed infill area. Code B1 determination remains open.');
+    const b3 = report.vertical_support_table;
+    if (b3) out.B3 = table(b3.headers, b3.rows, report.vertical_support_paths.status, b3.note);
     if (b2?.items?.length) out.B2 = table(['Story', 'Adjacent story', 'Direction', 'Case', 'Candidate ηki', 'Threshold', 'Status'],
       b2.items.map(row => [row.story, row.adjacent_story, row.direction, row.case,
         decimals(row.eta_ki_candidate), decimals(row.threshold), row.status]),
