@@ -1,5 +1,7 @@
 # YENI — Hangi hesabı teslim ediyoruz?
 
+**Current dispatch · recovery after V36.** Reproduce the integrated whole-building replay first. V37 is deferred. The compact model is the regression fixture. Physical project acceptance uses the qualified full-building revision. [Recovery steps and acceptance criteria](../supervisor/RECOVERY_AFTER_V36.md).
+
 **Ürün:** Mühendis bir bina seçer, bir kontrolü açar ve “hangi katta, hangi elemanda, hangi yükte, hangi sınır ne kadar sağlandı veya aşıldı?” sorusunun cevabını görür. Aynı satır, girdisi ve hesabıyla yazdırılabilir rapora geçer. Bir veri eksikse eleman ve eksik alan raporda görünür.
 
 **2 Aralık 2026 · Başlangıç kaydı `fa50aa0e` · tek worker.** Bu bina için mühendislik kararı **NOT_READY**.

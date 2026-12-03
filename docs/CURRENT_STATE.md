@@ -1,8 +1,10 @@
 # Original building calculation and local handoff
 
+**Current dispatch · recovery after V36.** Reproduce the integrated whole-building replay first. V37 is deferred. The compact model is the regression fixture. Physical project acceptance uses the qualified full-building revision. [Recovery steps and acceptance criteria](supervisor/RECOVERY_AFTER_V36.md).
+
 ## 3 December 2026 · Raft–column punching reports (V36)
 
-Workbench 8.1 and the sealed print show a model plan, reinforcement section and same-step calculation for each of 32 mat connections. Twelve interior TS 500 force checks are complete. C24/220 governs at 60.41%, with its V35 corner stress utilization at 62.10%. C28/224 on the other mat uses 40.62%. Six open perimeters need the biaxial resistance basis and 14 coupled supports need their combined footprint and actions. V37 next requires real face- and direction-specific flexural strip actions. [Inventory and support comparison](supervisor/report_sprints/07.md#v36-project).
+Workbench 8.1 and the sealed print show a model plan, reinforcement section and same-step calculation for each of 32 mat connections. Twelve interior TS 500 force checks are complete. C24/220 governs at 60.41%, with its V35 corner stress utilization at 62.10%. C28/224 on the other mat uses 40.62%. Six open perimeters need the biaxial resistance basis and 14 coupled supports need their combined footprint and actions. V37 resumes under the recovery plan. [Inventory and support comparison](supervisor/report_sprints/07.md#v36-project).
 
 ## 3 December 2026 · C24 punching at F186
 
