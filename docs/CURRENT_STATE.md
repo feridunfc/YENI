@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · B53 span flexure
+
+B53/349 at +9.00 m, 349-11, ObjSta 3.978182 m, ElmSta 0.341818 m. Grav_Ult Single Value 0 gives M3 = +252.754465 kN·m and bottom As = 938.506 mm². Selected 2Ø14 + 2Ø22 provide 1068.142 mm². One ordinary beam, one physical span station, both tension faces and 19/19 case/step rows from 11 assigned combinations. Workbench 5.2 and sealed print agree on 28/28 data cells. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V19 is active. [V18 span cut](supervisor/report_sprints/04.md#v18-project) · [V19 card](supervisor/report_sprints/04.md#v19).
+
 ## 3 December 2026 · C29 biaxial section capacity
 
 C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%. Independent radial capacity 1450.877041 kN·m. One signed fixed-N point, governing across the member's 120 paired gravity cuts. All 32 bar positions match the independent section. Workbench 4.4 and the sealed print agree on 30/30 data cells. The adopted cage and gravity case define this result. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V18 is active. [V17 section point](supervisor/report_sprints/03.md#v17-project) · [V18 card](supervisor/report_sprints/04.md#v18).

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "383d81d346b31c4bc4ffd79a625ea1e63c1ca4d4",
+  "inspected_base": "a3783f13627cb4972ac719eacdade393de96470c",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-5.2-BEAM-SPAN-FLEXURE",
+  "active_task": "REPORT-5.4-BEAM-END-SHEAR",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V17-C29-FIXED-N-20261203",
+  "evidence_id": "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -215,12 +215,25 @@
       "id": "REPORT-5.2-BEAM-SPAN-FLEXURE",
       "card": "V18",
       "check": "CHK-131",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SIGNED_BEAM_SPAN_FACE",
       "assignment": "Reuse the existing G6 beam result. Trace one span tension face to its signed case, required and provided As and selected bars.",
       "acceptance": [
         "Hand-check the named face with its own assumptions. Preserve a deficient cage as an outcome. Reuse the sealed row if it already reaches the report."
       ],
-      "work_order": "docs/supervisor/report_sprints/04.md#v18"
+      "work_order": "docs/supervisor/report_sprints/04.md#v18-project",
+      "result": "B53/349 at +9.00 m, 349-11, ObjSta 3.978182 m, ElmSta 0.341818 m. Grav_Ult Single Value 0 gives M3 = +252.754465 kN·m and bottom As = 938.506 mm². Selected 2Ø14 + 2Ø22 provide 1068.142 mm².",
+      "worker_evidence": "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203"
+    },
+    {
+      "id": "REPORT-5.4-BEAM-END-SHEAR",
+      "card": "V19",
+      "check": "CHK-135",
+      "status": "ACTIVE",
+      "assignment": "Reuse the existing beam end shear result and verify its controlling sign, end moments and governing lower bound.",
+      "acceptance": [
+        "Verify the sign pair and governing alternative against KB201 and one applicable project end. Keep held ends in coverage. Reuse existing matched acceptance."
+      ],
+      "work_order": "docs/supervisor/report_sprints/04.md#v19"
     },
     {
       "id": "G6-A1",
@@ -613,8 +626,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "383d81d346b31c4bc4ffd79a625ea1e63c1ca4d4",
-    "active_card": "V18",
+    "basis_commit": "a3783f13627cb4972ac719eacdade393de96470c",
+    "active_card": "V19",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -984,7 +997,7 @@
         "check": "CHK-131",
         "title": "Kiriş açıklık eğilme donatısı",
         "card": "docs/supervisor/report_sprints/04.md#v18",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_SIGNED_BEAM_SPAN_FACE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/beam_independent_design.py",
@@ -992,6 +1005,22 @@
           "input": "Existing beam, location, tension face, signed Md, section, materials and selected bars.",
           "output": "One real span row: governing case, Md, required/provided As and cage; KB241 is the separate reference.",
           "acceptance": "Hand-check the named face with its own assumptions. Preserve a deficient cage as an outcome. Reuse the sealed row if it already reaches the report."
+        },
+        "evidence_id": "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "One ordinary beam, one physical span station, both tension faces and 19/19 case/step rows from 11 assigned combinations. Workbench 5.2 and sealed print agree on 28/28 data cells.",
+          "result": "B53/349 at +9.00 m, 349-11, ObjSta 3.978182 m, ElmSta 0.341818 m. Grav_Ult Single Value 0 gives M3 = +252.754465 kN·m and bottom As = 938.506 mm². Selected 2Ø14 + 2Ø22 provide 1068.142 mm².",
+          "coverage": {
+            "expected": 19,
+            "resolved": 19,
+            "physical_stations": 1,
+            "assigned_combinations": 11
+          },
+          "formal_compliance": "NOT_PROVEN",
+          "qualification": "Rectangular, singly reinforced M3 flexure on the selected span cage. The cage selection target on the bottom face is 1008 mm². The section control excludes torsion, shear, serviceability and construction reinforcement approval.",
+          "report_ref": "RUN-40da70f6f5364565b2510f1e3b623190 / 5.2 / #beam-span-flexure",
+          "evidence_ref": "docs/supervisor/report_sprints/04.md#v18-project"
         }
       },
       {
@@ -999,7 +1028,7 @@
         "check": "CHK-135",
         "title": "Kiriş uç kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v19",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/beam_r10_live.py",

@@ -1080,6 +1080,44 @@ def _equivalent_storey_tables(result):
     return tables
 
 
+def _beam_span_tables(point):
+    if not point:
+        return {}
+    required = point["required_mm2"]
+    bars = " + ".join(f"{b['count']}Ø{b['diameter_mm']:g}" for b in point["bars"])
+    table = {
+        "title": "5.2 · Beam span flexural reinforcement",
+        "headers": ["Beam / ID / storey", "Combination / step", "Element / ObjSta / ElmSta (m)",
+                    "M3 (kN·m)", "Tension face", "d (mm)", "Required As from M3 (mm²)",
+                    "Selected bars", "Provided As (mm²)", "Decision"],
+        "rows": [[f"{point['label']} / {point['member_id']} / {point['story']}",
+                  f"{point['case']} / {point['step']} {point['step_number']:g}",
+                  f"{point['element']} / {point['obj_sta_m']:.6f} / {point['elm_sta_m']:.6f}",
+                  f"{point['md_knm']:+.6f}", point["tension_face"], f"{point['d_mm']:.3f}",
+                  f"{required:.3f}" if required is not None else "No rectangular solution",
+                  bars, f"{point['provided_mm2']:.3f}", point["decision"]]],
+        "note": ("Longest recorded clear span among ordinary beams, with ties resolved by ETABS ID. "
+                 "The output cut nearest midspan governs this comparison across its assigned moments and both tension faces. "
+                 "Scope is rectangular flexure at this station. Formal compliance NOT_PROVEN."),
+    }
+    inputs = {
+        "title": "5.2 · Span section and sources", "headers": ["Input", "Value"],
+        "rows": [
+            ["Section / b × h (mm)", f"{point['section']} / {point['width_mm']:g} × {point['height_mm']:g}"],
+            ["Clear span (m) / midspan from I (m)", f"{point['clear_span_mm']/1000:.3f} / {point['midpoint_m']:.3f}"],
+            ["Concrete / fck / fcd (MPa)", f"{point['concrete']} / {point['fck_mpa']:g} / {point['fcd_mpa']:.6f}"],
+            ["Longitudinal fyk / fyd (MPa)", f"{point['fyk_mpa']:g} / {point['fyd_mpa']:.6f}"],
+            ["Cage selection target for this face (mm²)", f"{point['cage_target_mm2']:.3f}" if point["cage_target_mm2"] is not None else "Unavailable"],
+            ["Assigned combinations", ", ".join(point["assigned_cases"])],
+            ["Source rows at this section / expected", f"{point['evaluated']} / {point['expected']}"],
+            ["Governing source semantics", point["case_semantics"]], ["Span cage SHA-256", point["cage_sha256"]],
+        ],
+        "note": "Required As uses the signed M3 and the centroid of the selected tension bars. "
+                "The selection target records the area used to choose the cage.",
+    }
+    return {"beam_span_flexure_table": table, "beam_span_flexure_inputs": inputs}
+
+
 def _storey_theta_table(r08, factors):
     cfg = r08["configuration"]
     parameters = r08.get("project_design_parameters", {})
@@ -1452,6 +1490,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
         "column_candidate_schedule": candidate_schedule,
+        **_beam_span_tables(evidence.get("beam_span_flexure")),
         **column_magnification_tables(stages.get("r08_local_slenderness"), candidate_schedule=candidate_schedule,
                                       results_sha256=(snapshot or {}).get("results_sha256")),
         "vs03": display_check_group(new_checks),
@@ -2667,6 +2706,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("column-magnification-inputs", "column_magnification_inputs"),
                             ("column-capacity-point", "column_capacity_point_table"),
                             ("column-capacity-point-inputs", "column_capacity_point_inputs"),
+                            ("beam-span-flexure", "beam_span_flexure_table"),
+                            ("beam-span-flexure-inputs", "beam_span_flexure_inputs"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
