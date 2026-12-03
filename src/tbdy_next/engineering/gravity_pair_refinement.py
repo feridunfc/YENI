@@ -198,6 +198,9 @@ def _refined_ts500(local, dims, capacity, cuts, story, cases, *, story_scope=Non
         m2, m3 = demand["magnified_m2_design_knm"], demand["magnified_m3_design_knm"]
         results[key] = {
             "ts500_m2_knm": m2, "ts500_m3_knm": m3, "ts500_coefficient_nd_kn": peaks[name],
+            "first_order_m2_design_knm": demand["first_order_m2_design_knm"],
+            "first_order_m3_design_knm": demand["first_order_m3_design_knm"],
+            "global_beta_ii_applied": demand["global_beta_ii_applied"],
             "ts500_beta_m2": factors[name, "M2"], "ts500_beta_m3": factors[name, "M3"],
             "ts500_pmm": capacity.assess(nd * 1000.0, m2 * 1e6, m3 * 1e6),
         }
@@ -249,6 +252,11 @@ def compare_level(source, pmm, local, base, level, dims, capacity, *, story_geom
                    for row in stiffness.values()):
             raise ValueError("GRAVITY_REFINEMENT_EFFECTIVE_EI_MISMATCH")
         cuts = _paired_cuts(uid, level, cases, elements, z, low, high)
+        # _paired_cuts verified Step 1 on both sides of every native force pair.
+        out["paired_case_steps"] = {
+            name: {"first": pair["first"], "second": pair["second"], "step_type": "Step", "step_number": 1}
+            for name, pair in cases.items()
+        }
         out["cut_counts"].update(expected=len(cuts), unresolved=len(cuts))
         out["first_order_nmax_kn"] = {name: max(-value["first"][0] for key, value in cuts.items() if key[0] == name)
                                      for name in cases}
