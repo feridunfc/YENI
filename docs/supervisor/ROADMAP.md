@@ -1,5 +1,7 @@
 # Engineering delivery roadmap · 3 December 2026
 
+**V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 proceeds when matched strip moments and reinforcement layers are available. [V36 results](report_sprints/07.md#v36-project).
+
 **V35.** C24 / 220 at 929 has a measured original-solution Grav_Ult result in workbench 8.1. With 50 mm clear cover and proposed Ø20/150 mm, the net punching force is 2,291.425 kN and the peak stress is 0.857184 MPa. The static-step utilization is 62.096%. V36 can reuse these same-step forces and independent soil integration for its TS 500 force check. [C24 static step and remaining engineering scope](report_sprints/07.md#v35-project).
 
 **V34.** Workbench 9.1 now shows signed soil pressure for one F186 gravity state. Full-mat load equilibrium and bearing capacity need separate inputs. V35 starts with the real raft-column footprint, effective depth, openings and same-state actions required at its punching perimeter. [F186 results](report_sprints/07.md#v34-project) · [V35](report_sprints/07.md#v35).

@@ -109,6 +109,8 @@ def _run_pipeline_replay(args) -> int:
         run.record("raft-contact-source", _read(args.raft_contact_source), input_sha256=input_sha)
     if getattr(args, "raft_punching_source", None) is not None:
         run.record("raft-punching-source", _read(args.raft_punching_source), input_sha256=input_sha)
+    if getattr(args, "raft_column_source", None) is not None:
+        run.record("raft-column-source", _read(args.raft_column_source), input_sha256=input_sha)
     prepared.archive_parent(run.root)
     suite = "geometry_capture" in payload or "analysis_sources" in payload
     from .pipeline_snapshot import _digest

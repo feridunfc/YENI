@@ -789,6 +789,56 @@
     }
   }
 
+  function renderRaftColumns(host, inputs, view) {
+    const run = state.bundle.runId;
+    const preferred = state.raftRun === run && view.rows.find(row => row.key === state.raftKey);
+    const row = preferred || view.rows.find(item => item.v35) || view.rows[0];
+    const count = 'Toplam ' + view.total + ' · Hesaplanan ' + view.calculated + ' · Eksik girdili ' + view.missing;
+    host.replaceChildren(node('p', count));
+    if (!row) return;
+    const select = node('select');
+    select.id = 'deskRaftColumn';
+    setOptions(select, view.rows.map(item => [item.key, item.title]), row.key);
+    select.addEventListener('change', () => {
+      state.raftRun = run;
+      state.raftKey = select.value;
+      renderResult();
+      byId('deskRaftColumn').focus();
+    });
+    const label = node('label', undefined, 'desk-field');
+    label.append(node('span', 'Radye–kolon birleşimi'), select);
+    inputs.append(label);
+    byId('deskInputCard').hidden = false;
+    const detail = node('section', undefined, 'raft-detail');
+    detail.id = row.anchor;
+    const drawing = node('img');
+    drawing.src = row.image;
+    drawing.alt = row.title + ' · plan ve kesit';
+    const numbers = node('div');
+    const table = {headers: view.headers, rows: [row.cells]};
+    drawTable(numbers, table);
+    state.lastTable = table;
+    detail.append(node('h3', row.title), node('p', row.source_note), drawing, numbers);
+    row.formulas.forEach(line => detail.append(node('p', line, 'equation')));
+    detail.append(node('p', row.missing.join(' · ') || row.status, 'scope'));
+    const reportLink = node('a', 'Mühürlü raporda bu kolonu aç');
+    reportLink.href = '/report/print?' + new URLSearchParams({run_id: run}) + '#' + row.anchor;
+    reportLink.target = '_blank';
+    reportLink.rel = 'noopener';
+    detail.append(reportLink);
+    const list = node('details', undefined, 'raft-list');
+    const members = node('div');
+    drawTable(members, {headers: ['Kolon', 'Düğüm', 'Radye', 'Durum / eksik alan'],
+      rows: view.rows.map(item => [item.member, item.joint, item.mat, item.missing.join(' · ') || item.status])});
+    list.append(node('summary', 'Birleşim envanteri (' + view.total + ')'), members);
+    const method = node('details', undefined, 'raft-method');
+    const figure = node('img');
+    figure.alt = view.method_title;
+    figure.src = view.method_image;
+    method.append(node('summary', view.method_title), node('p', view.method_note), figure);
+    host.append(detail, list, method);
+  }
+
   function renderResult() {
     const current = check();
     let table = tableFor(current.id);
@@ -902,6 +952,9 @@
     if (reference) return;
     if (current.id === '3.3') {
       renderIrregularities(host);
+    } else if (current.id === '8.1' && table?.raftColumns) {
+      renderRaftColumns(host, inputs, table.raftColumns);
+      byId('deskResultNote').textContent = '';
     } else if (table?.rows?.length) {
       drawTable(host, table);
       for (const supplement of [table.memberDrift, table.supplement, ...(table.additionalTables ?? [])].filter(Boolean)) {

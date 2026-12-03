@@ -20,6 +20,7 @@ from .check_labels import display_check, display_check_group
 from .archive_blobs import archive_bytes
 from .history import _MAX_SOURCE_BYTES, _RUN, _read_modal_run, _read_receipt
 from .member_groups import geometry_groups, material_member_groups
+from .raft_punching_report import CSS as raft_css, printable_raft_columns, project_raft_columns
 from .quick_checks import check_registry, evaluate_geometry_capture
 from .wall_design_report import wall_design_calculations
 from .column_magnification_report import column_magnification_tables
@@ -1596,6 +1597,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **({"raft_contact_table": _raft_contact_table(evidence["raft_contact"])}
            if evidence.get("raft_contact") else {}),
         **(_raft_punching_tables(evidence["raft_punching"]) if evidence.get("raft_punching") else {}),
+        **({"raft_column_report": project_raft_columns(evidence["raft_column_inventory"])}
+           if evidence.get("raft_column_inventory") else {}),
         **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
            if evidence.get("floor_projections") else {}),
         **({"vertical_support_table": _vertical_support_table(evidence["vertical_support_paths"])}
@@ -2856,6 +2859,9 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
         vs04_sections.append(f'<section class="percheck" id="{section_id}"{panel}><h2>' + _val(data["title"])
                              + '</h2><p>' + _val(data["note"]) + '</p>' + _table(headers, rows) + '</section>')
 
+    if report.get("raft_column_report"):
+        vs04_sections.append(printable_raft_columns(report["raft_column_report"]))
+
     readiness = report.get("vs06_effective_drift_readiness")
     if isinstance(readiness, Mapping):
         vs04_sections.append(
@@ -3138,7 +3144,7 @@ th {{background:#e8eff7;font-weight:650}} tr:nth-child(even) td {{background:#f7
 .percheck {{break-before:page;page-break-before:always}} thead {{display:table-header-group}} tr {{break-inside:avoid;page-break-inside:avoid}}
 .toolstrip {{margin-bottom:24px}} .toolstrip button {{background:#245d89;color:white;padding:9px 15px;border:0;border-radius:5px;cursor:pointer}}
 @media print {{body {{margin:0;max-width:unset;padding:0;font:10px/1.3 Arial,sans-serif}} .toolstrip {{display:none}} h1 {{font-size:20px}} h2 {{font-size:14px}} table {{font-size:8px}} .modal-grid {{font-size:7px}}}}
-</style></head><body>
+{raft_css if report.get("raft_column_report") else ""}</style></head><body>
 <div class="toolstrip">Press <strong>Ctrl+P</strong> to print or save as PDF.</div>
 <h1>TBDY Next Engine — Engineering Check Report</h1>
 {example_notice}

@@ -21146,6 +21146,210 @@
         },
         "independent_check": "Independent adaptive Cartesian integration using grounded pressure and an algebraic Q4 inverse reproduced all cell resultants within 5e-12. All corner stresses and both band capacities independently reproduced. SB302 maximum/minimum agree at printed precision. Eight missing or incompatible input variants rejected. Increasing cover to 60 mm recomputed the smaller cut and increased the ratio to 0.638603."
       }
+    },
+    {
+      "id": "EV-V36-RAFT-COLUMN-INVENTORY-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "a0d5004abd3f90f270ce2c3bdc53b7283c88a6c5",
+      "status": "DELIVERED_32_REPORTS_12_STATIC_FORCE_CHECKS",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v36-project",
+      "depends_on": [
+        "EV-V35-C24-929-STATIC-PUNCHING-20261203"
+      ],
+      "run": "RUN-29b4e458f445462d8155f9a1b33e9024",
+      "parent_run": "RUN-3b319e9177bf4c13b494f257d2b07385",
+      "original_solution_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "inventory_source_sha256": "90784d8d7476ae56bb55a1ccef936394029f4feffd901089759c459bb7def1e9",
+      "snapshot_sha256": "3c06fb669751179c8ad4c3e6c8c9539320cba9fabafcdf9b46b7b01087333c85",
+      "result_sha256": "a6a7e362f1a88a5bfb2c02de6c44fb04dbcaee2315d206f41c9e2821c32ac0ac",
+      "sealed_method": {
+        "configuration_file_count": 9,
+        "configuration_sha256": "244536913d755dc77f372bd72f7a3f1f8ceb6d2f77837e3d73a98ab6d2c946a1",
+        "file_count": 232,
+        "package_sha256": "afc4d4f9322f4180d4209780db64e4d18a9693bdb74dd0239c591dc81a63caba",
+        "python_implementation": "CPython",
+        "python_version": "3.12.10"
+      },
+      "v35_result_sha256": "e6bacc4415c2a3000da029a893e0c7bb684418912e6c125dccee8912934e0fd9",
+      "print_sha256": "0cec49876a853a7591a4c6227a25cfa358ff248d488e2f4ffb553fc9ebdd0ea8",
+      "offline_section_sha256": "8b19d54654680561cd5ab7a43019c4cc3ffd4924ac942d17d684f99e7ca7ed03",
+      "method": "TS 500 §8.3.1, Figures 8.2–8.5 and equations 8.20, 8.21 and 8.24. Native signed frame and gravity step. Summed mat moments inferred from qualified free joint rotations, sole column and zero other rotational actions. Enclosed support integrates the pressure over actual clipped cells.",
+      "scope": "Both original model mats, one signed static strength step, proposed 50 mm clear cover and Ø20/150 mm on both faces and in both directions.",
+      "counts": {
+        "total": 32,
+        "calculated": 12,
+        "missing": 20,
+        "open_perimeters": 6,
+        "coupled": 14,
+        "computed_within_limit": 12,
+        "screen_print_numeric_cells": 320,
+        "matched_formula_lines": 203,
+        "matched_column_drawings": 32,
+        "method_figures": 1
+      },
+      "examples": [
+        {
+          "key": "224/i/933/2",
+          "title": "Kolon C28/224 · Düğüm 933 · Radye F185/2 · Grav_Ult/Single Value/0",
+          "anchor": "raft-col-224_2Fi_2F933_2F2",
+          "cells": [
+            "3.214,281",
+            "191,011",
+            "42,474",
+            "259,222",
+            "0,830",
+            "6,520",
+            "2.955,059",
+            "0,973958",
+            "7.275,730",
+            "40,62"
+          ],
+          "image_sha256": "1169c0b214ed5c214e2bf85a394a1df3f84fdb9da02d00613f3698a7aca4e81e"
+        },
+        {
+          "key": "220/i/929/9A",
+          "title": "Kolon C24/220 · Düğüm 929 · Radye F186/9A · Grav_Ult/Single Value/0",
+          "anchor": "raft-col-220_2Fi_2F929_2F9A",
+          "cells": [
+            "2.460,914",
+            "-117,532",
+            "25,052",
+            "169,489",
+            "0,530",
+            "5,320",
+            "2.291,425",
+            "0,974528",
+            "3.793,084",
+            "60,41"
+          ],
+          "image_sha256": "37cad7674289752ce111bd42273b5b68285c817ee9269c44d201816791392c2a"
+        }
+      ],
+      "remaining": "Six free-edge supports need the biaxial Wm and moment reference for the open perimeter. Fourteen wall- or frame-connected supports need their combined loaded footprint and simultaneous attached-member actions.",
+      "engineering_release": "NOT_READY",
+      "verification": {
+        "tested_blobs": {
+          "pyproject.toml": "1833c5b349f2ee67ac0cdd1520d536c794f75276",
+          "src/tbdy_next/cli.py": "8b7f0eae322e6616eda13ad08cdda951b1061877",
+          "src/tbdy_next/engineering/cli_adapter.py": "cc73c5b823f8fcc61afd7d2fee91b519f411181c",
+          "src/tbdy_next/engineering/pipeline_snapshot.py": "fa5f18bd7ce2ad25f139e05e864606582e4869ef",
+          "src/tbdy_next/engineering/raft_column_inventory.py": "f978b6d8bd5c7c8238bcc02dd1f7649aa8c4eb05",
+          "src/tbdy_next/engineering/raft_joint_transfer.py": "acfb64936cdc24d2e24c712122e4acc016cf5085",
+          "src/tbdy_next/engineering/raft_perimeter_geometry.py": "ee02c946625553042e819fff6c57d44b31082e77",
+          "src/tbdy_next/engineering/raft_punching.py": "a6df14dcd7da3ef554a6fd495956eaf8b4492bdf",
+          "src/tbdy_next/raft_punching_report.py": "6ff9cb4076ca39b7f84f28cee50fce21353d65f4",
+          "src/tbdy_next/reporting.py": "b72213c2d9ca0a09b2bd3d47567be5c276eec53a",
+          "src/tbdy_next/static/ts500-fig-8-2.png": "15f4e5a2f7a795f0d5c0d18943e07ad8f341643b",
+          "src/tbdy_next/static/workspace-source.js": "227182c0ba00e9eaf705308f6315ef1b8fa85782",
+          "src/tbdy_next/static/workspace.html": "2bbe0d10820249c3896cebcf984ddb1a00204da5",
+          "src/tbdy_next/static/workspace.js": "2f3e4a3b95fa9f5f10cbb7ced7aa64ea3bc65c67",
+          "src/tbdy_next/web.py": "0baec29b32217a17e2cb40440a75eaa31a8d9161",
+          "tests/test_raft_column_inventory.py": "8504dd692306e768c67d955673d20738132f435d"
+        },
+        "python": "3.12.10",
+        "source_data": "Local immutable original solution and V35 parent. No ETABS analysis or model write.",
+        "commands": [
+          "python -B .receipts/report-v36-20261203/capture.py",
+          "python -B .receipts/report-v36-20261203/independent_c28.py",
+          "python -B .receipts/report-v36-20261203/issue.py",
+          "python -B .receipts/report-v36-20261203/check.py",
+          "python -B .receipts/report-v36-20261203/standalone.py",
+          "python -B .receipts/report-v36-20261203/surfaces.py <bundled-runtime>",
+          "python -B tools/test_offline.py",
+          "python -B .receipts/report-v36-20261203/wheel.py wheel-final",
+          "python -I -B .receipts/report-v36-20261203/wheel_replay.py"
+        ],
+        "development_run": "An earlier regression run overlapped edits to the fingerprinted package and reported a nonidentical CLI/web replay. Final fixed-tree regression and wheel runs passed.",
+        "offline_tests": 1925,
+        "node_ui": "PASS",
+        "installed_wheel_tests": 560,
+        "wheel": {
+          "wheel_sha256": "180efa93200f28ae39cd3c467c2ea9aaae9d29b30c54491474a427a08f5af89c",
+          "section_sha256": "8b19d54654680561cd5ab7a43019c4cc3ffd4924ac942d17d684f99e7ca7ed03",
+          "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+          "figure_sha256": "bddba93a92679506672d005c0f9cdb35280c0c4d49a651d1402e51bfa89e7281",
+          "inventory_sha256": "a6a7e362f1a88a5bfb2c02de6c44fb04dbcaee2315d206f41c9e2821c32ac0ac",
+          "rows": 32
+        },
+        "independent": {
+          "checked": 12,
+          "edges": [
+            "235",
+            "236",
+            "240",
+            "239",
+            "237",
+            "238"
+          ],
+          "coupled": [
+            "228",
+            "233",
+            "241",
+            "222",
+            "227",
+            "234",
+            "211",
+            "212",
+            "213",
+            "214",
+            "215",
+            "216",
+            "221",
+            "210"
+          ],
+          "maximum_vpr_error_kn": 1.8189894035458565e-12,
+          "governing": [
+            "C24/220",
+            0.6041061057188934
+          ],
+          "C24_cell_count": 4,
+          "C28_cell_count": 6,
+          "C28_fa_kn": 259.22217075546314,
+          "P14_tf": [
+            "334.4",
+            "1181.6",
+            "2309.2524",
+            "2643.6524"
+          ]
+        },
+        "parity": {
+          "run": "RUN-29b4e458f445462d8155f9a1b33e9024",
+          "print_sha256": "0cec49876a853a7591a4c6227a25cfa358ff248d488e2f4ffb553fc9ebdd0ea8",
+          "rows": 32,
+          "cells": 320,
+          "equations": 203,
+          "figures": 33,
+          "figure_sha256": "bddba93a92679506672d005c0f9cdb35280c0c4d49a651d1402e51bfa89e7281",
+          "distinct_schemes": 32,
+          "tallest_print_mm": 161.36689453124998,
+          "selected": [
+            "1169c0b214ed5c214e2bf85a394a1df3f84fdb9da02d00613f3698a7aca4e81e",
+            "37cad7674289752ce111bd42273b5b68285c817ee9269c44d201816791392c2a"
+          ]
+        },
+        "offline_print": "35 A4 landscape pages. The method and both compared column pages were rasterized and inspected.",
+        "missing_input_test": "Removes F185 pressure and a separate F186 moment control. All 32 members remain visible with 3 eligible ratios.",
+        "private_root": ".receipts/report-v36-20261203",
+        "private_artifact_sha256": {
+          "inventory-source.json": "90784d8d7476ae56bb55a1ccef936394029f4feffd901089759c459bb7def1e9",
+          "cert.json": "b8270aaa4436361b80c6c84ed566fb1df8cb8c0be24a2a32324513024e355c5d",
+          "independent.json": "e8e9d966cb091d05683ea9059a9cc3c3a33f88289a107cd7d0bbf89fdc8f9dc4",
+          "independent-c28.json": "5605026a903aac25c4951397dc57b69962507336b24ce5b8a93c706baf4d576f",
+          "surface.json": "c7852260101db11df8b6f1ab5825d547794291b3f8d664487ee668831a165275",
+          "section.html": "3b1b31907f6abc56d776e19fe72cbc6ebded2c2bda7ead94a6c7c85f683353cc",
+          "print-qa.pdf": "f1e3c8c33fe34bed5617f811a5ac5650f2d798d8feeaad5ea0d56c139e7269f7",
+          "wheel-replay.json": "5adefc9e4b45a2c37ecb05fe2e563cda0bf221f4e2a1f7268d7415c360758cca",
+          "offline-final.log": "55a0aeec44e02287df463ee96b2c4051194c5af7d1c1471f215c9d0f05d07ae8",
+          "wheel-final.log": "5f9ca04811c0344f1642b86141d7c19c4644200703d4d94192db755afa68516f",
+          "standalone.log": "66380c493d42cf4552abcf4f95bbecdc7f913b643d9489983914c7c384b18fe7",
+          "capture.py": "a3e94d7b95f8aefee8f46f76d46aa646091f9b661062ad281826d77460eea3f6",
+          "check.py": "a627e5a8e37a74d6ecc49d9cf133747856410f71820662590321cc2d42514032",
+          "independent_c28.py": "e64fe220c7393d78739f23981da1d058d89092820d1ce235a97873a600e4defe",
+          "surfaces.cjs": "2d8d814e9464e807e88985954bf017cfdf6e07d52e80295a79ec92a431f7fc0e",
+          "issue.py": "2bab4f925016d103074e74bc540863d24f93e7bd2f5b0eb0b6329bcaec2128a9"
+        }
+      }
     }
   ],
   "new_record_template": {
