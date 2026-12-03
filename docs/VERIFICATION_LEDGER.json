@@ -20810,6 +20810,103 @@
       },
       "standalone_audit_report_sha256": "88df6a52a1b4092ecf41ea4aae47b25b0ee95088951b85d51c7af7488ace2e71",
       "verification": "Source and result hashes checked. All 24 values in the standalone screen and print tables matched. Existing software suite locally NOT_RUN for the evidence-only update."
+    },
+    {
+      "id": "EV-V34-F186-RAFT-PRESSURE-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "596da3c4b40771e79156e58a0f9de9c898e24ada",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v34-project",
+      "scope": "One horizontal linear-spring mat, one signed static step; pressure demand and soil support resultant.",
+      "status": "PARTIAL_PRESSURE_FIELD_REPORTED",
+      "model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+      "native_manifest_sha256": "154220e6d3f857f579e68088d65248c68247bdb713426c7ec89fb34a5ce18854",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "report_edition": "RUN-ccbd71f1dcb04631aabb6eb4a2ba1255",
+      "prior_run": "RUN-f42a2a9cfcd141eaa07987e0d4ac69a0",
+      "snapshot_sha256": "3d6a37133c6ee56ee49a8bea637d153f1086b3669e907551c914c00806568b63",
+      "print_sha256": "2d308a740acefa636f3e4ec481d0b79afca254f4a041e1b2de66a695e20696cf",
+      "case_step": [
+        "Grav_Service",
+        "Single Value",
+        0
+      ],
+      "case_factors": {
+        "LC_DDL": 1.0,
+        "LC_DL": 1.0,
+        "LC_LL": 1.0,
+        "LC_S": 1.0,
+        "LC_SDL": 1.0,
+        "LC_WDL": 1.0
+      },
+      "cells": 555,
+      "expected_nodes": 581,
+      "measured_nodes": 581,
+      "area_m2": 425.7,
+      "signed_pressure_kpa": {
+        "min": {
+          "node": "~7255",
+          "value": 20.413648638536127
+        },
+        "max": {
+          "node": "929",
+          "value": 72.51767020595668
+        }
+      },
+      "negative_nodes": 0,
+      "zero_nodes": 0,
+      "shared_nodes": 42,
+      "support_resultant_upward": {
+        "Fz_kN": 18667.452227668495,
+        "Mx_kNm": -9486.833882500961,
+        "My_kNm": -10262.482449452067
+      },
+      "reference_m": [
+        84.05,
+        4.5,
+        -5.15
+      ],
+      "point_920_vertical_residual_kN": -2.2431834167946363e-11,
+      "full_mat_applied_residual": null,
+      "bearing_limit_kpa": null,
+      "bearing_utilization": null,
+      "missing_input": "Independent applied Fz, Mx and My for F186 including its shared boundary and raft loads at Grav_Service / Single Value / 0; applicable bearing limit and load basis.",
+      "engineering_release": "NOT_READY",
+      "formal_compliance": "NOT_PROVEN",
+      "private_root": ".receipts/report-v34-20261203",
+      "private_sha256": {
+        "read_supports.py": "77d42066f479cd0cf282b92700f978f490829a806473a1471054ca68fbe7cd3a",
+        "observations.json": "b4b9e195fbfd49ab03532d665efd8507924fa8611dac2a341109f0c3d9780c36",
+        "contact-source.json": "2f729174097cdc5dae394b0026a36258478ba98a9ccfc13aed475afbf4b80d35",
+        "boundary.json": "a1f6918beda7a957fe0c502ef3f11e0bb66d68b466ad5a373310efb24916e9ab",
+        "issue.py": "a7bf1cdf46ce86ea9cdfa5102e049fe2579b955a5d9756a22ab34a613e7ad462",
+        "cert.json": "a6b4e2798f26dfe92adec91bb39fdd7f4af273aa3014594f371379d52a71a45b",
+        "surface.json": "995d3bfa1499589f333487761c80bf004f67a6cd5e94dd4ef87f8aeae98cc656",
+        "offline.log": "f5f68f4b663f9b3aae868f8cd5bcde3fa683a646ccae980b9a5cbeb7a510aa41",
+        "wheel.log": "c63cb386f6f98ca6ed897df70c717aad7e6b35ded8f693c512001bf052903fbe"
+      },
+      "tested_files_sha256": {
+        "src/tbdy_next/cli.py": "0e81d59b4388bc0a09fca45b668aa995043a33a0086b11cb39df2814d6035175",
+        "src/tbdy_next/engineering/cli_adapter.py": "1946b0f4c54cdd493458b194c7c438b3c6c8377d43d0377d3da67ed28e1e1af2",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "ea605c1d5681618adf126ff0e37e54bb232dbb066857f67825a2e90f9e0d3e67",
+        "src/tbdy_next/engineering/raft_contact.py": "b1e4db46b8d288c0f6ccd3facb9d11bb8f59751e80bee7e8e4409f4b80a7441b",
+        "src/tbdy_next/reporting.py": "0e373e7b9aa8ee626a8c627fa453e9b935a6ca067c09e931bae9c258c3a49bd9",
+        "src/tbdy_next/static/workspace-source.js": "89bb8d021f72abfebc69265641fa571a7caa72d36e458c6e5b9ae1d6b9cc894c",
+        "src/tbdy_next/static/workspace.js": "8a5d2e2538811586877ae34027e18a1c7df2121d7aac415b42af8c4f0a6ccdb0",
+        "tests/test_raft_contact.py": "db73ef0750139aca47611a4dea77d7314fa62d166a69acdfd8ade9609b415c42"
+      },
+      "verification": {
+        "environment": "Windows Python 3.12.10, repository .venv; bundled Node/headless Chromium for UI.",
+        "command_source": "python -B .receipts/report-v34-20261203/read_supports.py",
+        "command_report": "python -B .receipts/report-v34-20261203/issue.py (new report edition of the existing sealed calculation)",
+        "command_offline": "python -B tools/test_offline.py",
+        "offline_python_tests": 1918,
+        "command_wheel": "python -m pip wheel --no-index --no-build-isolation --no-deps .; python -B tools/test_installed_wheel.py <clean-wheel-dir>",
+        "installed_wheel_tests": 560,
+        "screen_print_data_cells": 10,
+        "screen_print_headers": 10,
+        "independent_checks": "23 native file hashes; all 3486 signed node/case pairs; native link area multiset versus independent Gauss/triangle integration; analytic cell weights; five shell ends at node 920. Six altered inputs rejected. Reference example 170/230 and −40 kPa."
+      }
     }
   ],
   "new_record_template": {

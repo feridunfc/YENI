@@ -88,10 +88,11 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     reconciliation = results.get("analysis_setup_reconciliation") or {}
     receipts = read_receipts(run.root, input_sha=input_sha)
     floor_plan_record = receipts.get("floor-opening-source")
+    contact_record = receipts.get("raft-contact-source")
     physical_scope = results["report_evidence"].get("physical_story_scope")
     detail_requested = run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order") or floor_plan_record
     beam_design = (results.get("building_design") or {}).get("beam_independent_design")
-    if detail_requested or physical_scope or beam_design:
+    if detail_requested or physical_scope or beam_design or contact_record:
         from ..column_engine.native_archive import decode
 
         raw = archive_bytes(run.root / "input.source")
@@ -99,6 +100,10 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
         source = decode(raw)
         evidence = dict(results["report_evidence"])
+        if contact_record:
+            from .raft_contact import raft_contact
+
+            evidence["raft_contact"] = raft_contact(source, contact_record["payload"], input_sha)
         if beam_design:
             from .beam_span_flexure import project_span_flexure
 

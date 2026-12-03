@@ -1,5 +1,7 @@
 # YENI master handoff · 3 December 2026
 
+**V34 · F186 contact pressure.** One static combination, 581/581 mat nodes, 20.414–72.518 kPa. Pressure and grounded reactions give the same total support about the mat centre. The patch-wide applied load and compatible bearing limit are still missing. Next is V35, one actual raft-column punching perimeter. [Sealed report reference and scope](../supervisor/report_sprints/07.md#v34-project).
+
 **V33 · support reactions at 920.** The horizontal restraints and grounded links are identified in the saved Grav_Ult step. The physical node contributes +115.602005 kN in X and +3.381259 kN in Y. Its generated ground point contributes +31.104980 kN in Z. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. [Reaction evidence](../supervisor/report_sprints/07.md#v33-reaction) · [Worker plan](../supervisor/WORKER_PLAN.json).
 
 ## Read only what the assignment needs
