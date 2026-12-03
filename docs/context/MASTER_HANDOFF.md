@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**V17 is active for one signed N–M2–M3 point in 4.4.** Reuse the C29/142 lower clear face and the existing section-integration record. Its signed M2 demand after the V16 local factor is +240.566042 kN·m. [V16 cut](../supervisor/report_sprints/03.md#v16-project) · [V17 card](../supervisor/report_sprints/03.md#v17).
+**V18 is active for beam span flexural reinforcement.** Reuse the existing G6 span result. V17 on the signed C29/142 gravity cut used 17.647303% of radial capacity with the selected 32Ø16 cage. [V17 section point](../supervisor/report_sprints/03.md#v17-project) · [V18 card](../supervisor/report_sprints/04.md#v18).
 
 ## Read only what the assignment needs
 

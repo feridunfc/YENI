@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "9bffcf55d391e333452b3fbd5ef42a4cbe0f9f40",
+  "inspected_base": "383d81d346b31c4bc4ffd79a625ea1e63c1ca4d4",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-4.4-COLUMN-PMM",
+  "active_task": "REPORT-5.2-BEAM-SPAN-FLEXURE",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V16-C29-MAGNIFICATION-20261203",
+  "evidence_id": "EV-REPORT-V17-C29-FIXED-N-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -202,12 +202,25 @@
       "id": "REPORT-4.4-COLUMN-PMM",
       "card": "V17",
       "check": "CHK-120",
-      "status": "ACTIVE",
+      "status": "DELIVERED_CONDITIONAL_SIGNED_PMM_POINT",
       "assignment": "Trace one existing signed N–M2–M3 demand to its identified section, selected cage and independently integrated radial capacity.",
       "acceptance": [
         "Match independent section resultants at the same axes/units. Keep spectral bounds labelled; no project-wide promotion from one point."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v17"
+      "work_order": "docs/supervisor/report_sprints/03.md#v17-project",
+      "worker_evidence": "EV-REPORT-V17-C29-FIXED-N-20261203",
+      "result": "C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%."
+    },
+    {
+      "id": "REPORT-5.2-BEAM-SPAN-FLEXURE",
+      "card": "V18",
+      "check": "CHK-131",
+      "status": "ACTIVE",
+      "assignment": "Reuse the existing G6 beam result. Trace one span tension face to its signed case, required and provided As and selected bars.",
+      "acceptance": [
+        "Hand-check the named face with its own assumptions. Preserve a deficient cage as an outcome. Reuse the sealed row if it already reaches the report."
+      ],
+      "work_order": "docs/supervisor/report_sprints/04.md#v18"
     },
     {
       "id": "G6-A1",
@@ -600,8 +613,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "9bffcf55d391e333452b3fbd5ef42a4cbe0f9f40",
-    "active_card": "V17",
+    "basis_commit": "383d81d346b31c4bc4ffd79a625ea1e63c1ca4d4",
+    "active_card": "V18",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -940,7 +953,7 @@
         "check": "CHK-120",
         "title": "Kolonda N–M2–M3 kesit kapasitesi",
         "card": "docs/supervisor/report_sprints/03.md#v17",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_CONDITIONAL_SIGNED_PMM_POINT",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/column_engine/section_capacity.py",
@@ -948,6 +961,22 @@
           "input": "One actual section and identified cage revision, local axes, same-cut demand and its concurrent/bounded semantics.",
           "output": "One governing N–M2–M3 point, capacity and utilization, with the demand method and reinforcement revision.",
           "acceptance": "Match independent section resultants at the same axes/units. Keep spectral bounds labelled; no project-wide promotion from one point."
+        },
+        "evidence_id": "EV-REPORT-V17-C29-FIXED-N-20261203",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "One signed fixed-N point, governing across the member's 120 paired gravity cuts. All 32 bar positions match the independent section. Workbench 4.4 and the sealed print agree on 30/30 data cells.",
+          "result": "C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%.",
+          "coverage": {
+            "expected": 1,
+            "resolved": 1,
+            "member_paired_cuts": 120,
+            "bar_coordinates": 32
+          },
+          "formal_compliance": "NOT_PROVEN",
+          "qualification": "Algorithm-selected 32Ø16 and Ø10/90 ties on the eight-part C29 method model. This comparison covers one gravity demand on the adopted TS 500 design path. Spectral bounds, as-built reinforcement and structural approval remain outside this result.",
+          "report_ref": "RUN-486b82e084c44e3cbd494604a1dca275 / 4.4 / #column-capacity-point",
+          "evidence_ref": "docs/supervisor/report_sprints/03.md#v17-project"
         }
       },
       {
@@ -955,7 +984,7 @@
         "check": "CHK-131",
         "title": "Kiriş açıklık eğilme donatısı",
         "card": "docs/supervisor/report_sprints/04.md#v18",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/beam_independent_design.py",

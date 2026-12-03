@@ -298,6 +298,8 @@ class VariableAxialVerticalSliceTests(unittest.TestCase):
             for axis in ("m2", "m3"):
                 self.assertAlmostEqual(row[f"first_order_{axis}_design_knm"] * row[f"ts500_beta_{axis}"],
                                        row[f"ts500_{axis}_knm"])
+            self.assertAlmostEqual(math.hypot(row["ts500_m2_knm"], row["ts500_m3_knm"])
+                                   / row["ts500_radial_capacity_knm"], row["ts500_utilization"])
         self.assertTrue(all(factor["final_factor"] > 1 for factor in finest["revised_axis_factors"]))
         self.assertEqual(closure["method_comparison"]["matched_physical_cuts"], 3)
         choices = [c for row in r08["method_comparison"]["rows"] for c in row["refined_cuts"]]

@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · C29 biaxial section capacity
+
+C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%. Independent radial capacity 1450.877041 kN·m. One signed fixed-N point, governing across the member's 120 paired gravity cuts. All 32 bar positions match the independent section. Workbench 4.4 and the sealed print agree on 30/30 data cells. The adopted cage and gravity case define this result. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V18 is active. [V17 section point](supervisor/report_sprints/03.md#v17-project) · [V18 card](supervisor/report_sprints/04.md#v18).
+
 ## 3 December 2026 · C29 signed column moment
 
 C29/142 at the lower clear face on 142-1, UPPER, Grav_Ult, C29G_U_F Step 1, local M2. +231.513442 × 1.039101832 = +240.566042 kN·m. Storey βs = 1.013386550. Eq. 7.29 selects the maximum. One governing member/cut/axis, selected from 120/120 paired rows for member 142. Workbench 4.5 and sealed print agree on 40/40 data cells. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V17 is active. [V16 cut](supervisor/report_sprints/03.md#v16-project) · [V17 card](supervisor/report_sprints/03.md#v17).

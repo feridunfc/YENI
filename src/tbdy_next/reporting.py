@@ -1268,6 +1268,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
     shown_case = modal["payload"]["case"]
     full_projection = snapshot is not None and snapshot["schema"] in SEALED_SCHEMAS
     building = stages.get("building_design", evidence.get("building_design"))
+    candidate_schedule = _column_candidate_schedule(stages, evidence)
     profile = evidence.get("seismic_project_profile")
     if profile is None and source_mode == "LIVE_ETABS":
         from .engineering.seismic_profile import project_seismic_profile
@@ -1450,8 +1451,9 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **({"building_design": building} if building is not None else {}),
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
-        "column_candidate_schedule": _column_candidate_schedule(stages, evidence),
-        **column_magnification_tables(stages.get("r08_local_slenderness")),
+        "column_candidate_schedule": candidate_schedule,
+        **column_magnification_tables(stages.get("r08_local_slenderness"), candidate_schedule=candidate_schedule,
+                                      results_sha256=(snapshot or {}).get("results_sha256")),
         "vs03": display_check_group(new_checks),
         "checks": [display_check(check) for check in checks],
         "material_member_groups": material_member_groups(checks),
@@ -2663,6 +2665,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("storey-second-order", "storey_theta_table"),
                             ("column-magnification", "column_magnification_table"),
                             ("column-magnification-inputs", "column_magnification_inputs"),
+                            ("column-capacity-point", "column_capacity_point_table"),
+                            ("column-capacity-point-inputs", "column_capacity_point_inputs"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
