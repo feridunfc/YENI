@@ -799,6 +799,8 @@
     const b1 = report.vs06_b1_result?.b1_numerical, b2 = report.soft_story_b2;
     const a2 = report.floor_opening_table;
     if (a2?.rows?.length) out.A2 = table(a2.headers, a2.rows, report.floor_opening_area.status, a2.note);
+    const a3 = report.floor_projection_table;
+    if (a3) out.A3 = table(a3.headers, a3.rows, report.floor_projections.status, a3.note);
     if (torsion.length) out.A1 = table(['Story', 'Direction', 'Case', 'ηbi', 'Limit', 'Status'],
       torsion.flatMap(check => (check.items ?? []).map(row =>
         [row.story, row.direction, row.source_case, decimals(row.eta_bi), decimals(row.limit), row.status])),

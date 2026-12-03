@@ -174,14 +174,21 @@ def _project_plan(source, scope, plan, result):
     result.update(status="A2-I observed" if observed else "A2-I not observed", slab_count=len(slabs),
                   opening_ids=[o["id"] for o in openings], gross_m2=gross_text, opening_m2=void_text,
                   ratio=ratio_text, exceeds_one_third=observed)
+    return list(zip(plan["outline"], outer, strict=True))
 
 
-def floor_opening_area(source, physical_scope, plan):
+def reviewed_floor_plan(source, physical_scope, plan):
+    """Return the A2-I record and the validated exterior with native point IDs."""
     model = PureWindowsPath((source.get("capture_metadata") or {}).get("model_filename") or "").name
     result = dict(story=(plan or {}).get("story"), model=model, status="HOLD", gross_m2=None,
                   opening_m2=None, ratio=None, exceeds_one_third=None)
     try:
-        _project_plan(source, physical_scope or {}, plan or {}, result)
+        outline = _project_plan(source, physical_scope or {}, plan or {}, result)
     except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError) as exc:
         result["reason"] = str(exc) or "Incomplete ETABS plan geometry"
-    return result
+        outline = None
+    return result, outline
+
+
+def floor_opening_area(source, physical_scope, plan):
+    return reviewed_floor_plan(source, physical_scope, plan)[0]

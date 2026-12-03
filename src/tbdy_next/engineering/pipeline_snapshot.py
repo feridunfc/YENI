@@ -91,9 +91,13 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
         source = decode(raw)
         evidence = dict(results["report_evidence"])
         if floor_plan_record is not None or (source.get("vs06_b1_geometry_source") and evidence.get("physical_story_scope")):
-            from .floor_openings import floor_opening_area
-            evidence["floor_opening_area"] = floor_opening_area(
+            from .floor_openings import reviewed_floor_plan
+            from .floor_projections import floor_projections
+
+            opening, outline = reviewed_floor_plan(
                 source, evidence.get("physical_story_scope"), (floor_plan_record or {}).get("payload"))
+            evidence["floor_opening_area"] = opening
+            evidence["floor_projections"] = floor_projections(outline, opening)
         if reconciliation.get("archived_analysis_order") and evidence.get("seismic_project_profile"):
             from .equivalent_period import equivalent_periods
             periods = equivalent_periods(source, evidence["seismic_project_profile"], reconciliation)

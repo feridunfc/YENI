@@ -19882,6 +19882,130 @@
       "reproduction": "From the repository root, run the private v10-native-oracle.py, then v10-prepare.py ABCD. v10-issue.py v10-confirmed-plan.json archives the reviewed native point IDs and issues the report through the existing snapshot owner. v10-surfaces.py <runtime-dependencies> compares the two served tables.",
       "limits": "Reviewed straight orthogonal geometry on one modelled floor. A2-II, A2-III, other floors and building-wide acceptance are separate scopes.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "d93e15cc642e297b66968047fc0fc0608a8a0ade",
+      "card": "docs/supervisor/report_sprints/03.md#v11-project",
+      "scope": "CHK-108, TBDY Table 3.6 and Figure 3.3. Compact +0.00 m exterior in ETABS global X and Y.",
+      "report_run": "RUN-ec2229427a7442dbb6321e9da22ba330",
+      "parent_report_run": "RUN-8463a31972e64b7e8fb77ccfcf0aaa7e",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "parent_print_sha256": "1460e91c3de7f52d4200a8e8647a5941fcb7c791faa925999728f437a5734bfb",
+      "snapshot_sha256": "d8e9a3e34f306a41de4476eed82cd98d0d671d98c4aca0d6bfb48fe21a898851",
+      "results_sha256": "9c642051da63a6ea726969fe1cf979c0e2c2ff2be7c334e2a0b187c6340e9de7",
+      "print_sha256": "9eab6041600179fcba93d4ade59a121b61dcec4395bca4058d65e6ca59863f1e",
+      "source_stage": "floor-opening-source",
+      "parent_plan_receipt_sha256": "758918e14548aa43ca6e134b29c0510966ce108da639eb1dac7b5358adfa08f2",
+      "plan_canonical_sha256": "86a48b4a8ca4d17e41d11dd29287294ffeeaedd823cb085b89bebbd7401cf381",
+      "archived_model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "independent_model_export_sha256": "758b4b9a07d4da074ae0a3d2096874a86487a97a32852c7b27d0e0fb3dc4732d",
+      "source_agreement": "Both Cartesian grid systems, global coordinates and geometry definitions agree in the archived model and 2 December text export. All eight outline points match at +0.00 m.",
+      "extent_m": {
+        "x": [
+          "64.9",
+          "105.0"
+        ],
+        "y": [
+          "0.4",
+          "22.3"
+        ],
+        "Lx": "40.1",
+        "Ly": "21.9"
+      },
+      "expected_storeys": 1,
+      "verified_storeys": 1,
+      "reviewed_outer_vertices": 8,
+      "expected_candidates": 2,
+      "measured_candidates": 2,
+      "same_corner_measurements": [
+        {
+          "corner": "741",
+          "x_end": "739",
+          "y_end": "1044",
+          "ax_m": "2.1",
+          "ay_m": "18.2",
+          "rx": "21/401",
+          "ry": "182/219",
+          "exceeds_both": false
+        },
+        {
+          "corner": "715",
+          "x_end": "1050",
+          "y_end": "1049",
+          "ax_m": "3",
+          "ay_m": "11.0",
+          "rx": "30/401",
+          "ry": "110/219",
+          "exceeds_both": false
+        }
+      ],
+      "governing_corner": "715",
+      "governing_pair_percent": [
+        "7.4813",
+        "50.2283"
+      ],
+      "decision": "A3 not observed on the selected floor. Both unrounded ratios must be strictly greater than one fifth at the same re-entrant corner. The governing corner maximizes the smaller ratio.",
+      "independent_measurement": "Four exterior/interior quadrant probes at each text-model vertex independently identify the two re-entrant corners. Vectors from each corner to its outer supporting coordinate give both endpoints and exact rational ratios. The engine follows the direction changes of the native outline.",
+      "example": {
+        "GE-S04_pdf_page": 16,
+        "GE-S04_sha256": "f63e5de2b80fbee33eec9d5cf957820b592aa7821fc854d325c8699047ef87b9",
+        "GE-S09_pdf_pages": [
+          41,
+          43
+        ],
+        "GE-S09_sha256": "8d3a9a463d4a534ec2c6834c557b5f706e2ad976c2d6837f6c9b6242e38a6bb2",
+        "GE-CHK-108": "At 4.10/20 and 3.10/15 both ratios exceed 20%. At 4.00/20 strict X equality clears the candidate. The EX6 report supplies a user-inspected result without measured lengths."
+      },
+      "surface": "Workbench 3.3 A3 and sealed print floor-plan-projections match all nine headers, 18/18 data cells and the floor note. The survey independently matches both rows. The previous stage inventory and all previous result fields retain their V10 digests.",
+      "software_environment": "Windows, Python 3.12.10, v24.22.3",
+      "software_commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p test_floor_openings.py -v",
+        "python -X utf8 -B tools/test_offline.py --node <node.exe>",
+        "python -X utf8 -B -m pip wheel --disable-pip-version-check --no-index --no-deps --no-build-isolation --wheel-dir <clean-wheel-directory> .",
+        "python -X utf8 -B tools/test_installed_wheel.py <clean-wheel-directory>"
+      ],
+      "counts": {
+        "focused": 12,
+        "offline_python_run": 1904,
+        "offline_platform_skips": 1,
+        "installed_wheel": 556
+      },
+      "golden_regression": {
+        "golden_record_count": 44,
+        "classification_counts": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "acceptance_eligible": false,
+        "engineering_release": "NOT_READY"
+      },
+      "wheel_sha256": "f74936cf63ca4c15f06632fa3b6b616d2417faafa7a9a5afe8d039b201b0b00f",
+      "tested_file_manifest_sha256": "7a43e9ccffe76fb1d0a9a877575ac88538f7982e866d3a54561ef624d2dcdf0e",
+      "tested_files_lf_sha256": {
+        "src/tbdy_next/engineering/floor_openings.py": "1b7a586d794819c7f24ede08783a8a279044131111cbc556eff9c14629944f22",
+        "src/tbdy_next/engineering/floor_projections.py": "0717da380a2d28d8f521425faf457d9af7455ec0bb43b0e6758fb4081dbf2c21",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "69c9ad76dcef0f65d208bdb0ba0275e9453abcb0ef14efe13a31c550ecf96e90",
+        "src/tbdy_next/reporting.py": "42e293763baccd30a2154aa606df77589bf2325e4ad63e8dd4652bb88a7dfd06",
+        "src/tbdy_next/static/workspace-source.js": "ebd4ec63e2030cc3226b973408123d568a72bbbef0b38c2659c2f39cced81a98",
+        "src/tbdy_next/static/workspace.js": "2a200c190cc6135769aef021a037eb7ebbf795f14402007c3de3e9281363100e",
+        "tests/test_floor_openings.py": "70dfbf2db23319cbc4aaa02a957ae45049a6568d4411af242fd2fc5f69c928e1"
+      },
+      "private_evidence_dir": ".receipts/report-v11-20261203",
+      "private_evidence_sha256": {
+        "v11-survey.json": "097e1052052d17624a61f1f25fd3ed5afb1946d5a22a913ace7ba4c916326465",
+        "v11-cert.json": "f9da27d72b50e2e452291a2f29cd995e2852d8cdaad6ab533fd22f535ce3f172",
+        "v11-surface.json": "e5bee35d33a07c2d3b24ed52c7fcf4135e978b305f63c964c725091626ba6176",
+        "v11-olculu-plan.png": "b56b59134db547ea591cb0bfbdd9c61ff907e949e629432aceb31c1a4c556553",
+        "v11-focused.log": "9f2324196bf253accb9ca3b2bfa10ac8624f9c26179008d6983b7f8a6b479f21",
+        "v11-offline.log": "e14876a37c8adeb4e13c0a8ad6c2f88d81616fb33ae8852d617a2f2b8e307f4f",
+        "v11-wheel.log": "3e3c731a6bba752f0fe525ef5f44b33ef715845adce767bd771c5857f8be1455"
+      },
+      "reproduction": "From the repository root run the private v11-measure.py and v11-issue.py, then v11-surfaces.py <bundled-runtime-dependencies>. All use archived data. The ordinary run-pipeline --floor-opening-plan path produces both checks for a reviewed native plan.",
+      "limits": "One physical floor and the modelled exterior. Non-orthogonal outlines and nested setbacks without a qualified dimension pair require plan review. Internal openings have their own A2 assessment.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

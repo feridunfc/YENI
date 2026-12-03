@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "091724a9984359e85091fb9edb2f6deea4888106",
+  "inspected_base": "d93e15cc642e297b66968047fc0fc0608a8a0ade",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.3-A3-PROJECTION",
+  "active_task": "REPORT-3.3-B1",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V10-OPENING-AREA-20261203",
+  "evidence_id": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -124,12 +124,25 @@
       "id": "REPORT-3.3-A3-PROJECTION",
       "card": "V11",
       "check": "CHK-108",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SINGLE_STOREY_A3",
       "assignment": "Reuse the reviewed +0.00 m floor outline. Measure the two building spans and the two projection lengths at each applicable re-entrant corner.",
       "acceptance": [
         "Trace both dimensions to the plan; reproduce the example boundary and an asymmetric corner. Geometry coverage must include every applicable protrusion before issuing a floor verdict."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v11"
+      "work_order": "docs/supervisor/report_sprints/03.md#v11-project",
+      "worker_evidence": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
+      "result": "2/2 exterior re-entrant corners measured. Corner 741 gives 5.2369% X and 83.1050% Y. Governing corner 715 gives 7.4813% X and 50.2283% Y. Neither paired result exceeds 20% in both directions. A3 is absent on this floor."
+    },
+    {
+      "id": "REPORT-3.3-B1",
+      "card": "V12",
+      "check": "CHK-109",
+      "status": "ACTIVE",
+      "assignment": "Reuse the existing B1 effective-area ledger for one physical adjacent-storey pair in both directions. Identify each adopted infill term.",
+      "acceptance": [
+        "Reconcile each contribution once and one adjacent-pair ratio by hand. If no improved infill evidence exists, retain the conditional decision and skip new calculation."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v12"
     },
     {
       "id": "G6-A1",
@@ -522,8 +535,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "091724a9984359e85091fb9edb2f6deea4888106",
-    "active_card": "V11",
+    "basis_commit": "d93e15cc642e297b66968047fc0fc0608a8a0ade",
+    "active_card": "V12",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -708,7 +721,7 @@
         "check": "CHK-108",
         "title": "A3 planda çıkıntı",
         "card": "docs/supervisor/report_sprints/03.md#v11",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_SINGLE_STOREY_A3",
         "work_order": {
           "dispatch": "SCOPED_SLICE",
           "inspect_first": "src/tbdy_next/engineering/column_gates.py",
@@ -716,6 +729,13 @@
           "input": "One physical floor outline, building axes and dimensions, protruding lengths in both axes.",
           "output": "Floor, corner, ax/Lx, ay/Ly, controlling corner and A3 result.",
           "acceptance": "Trace both dimensions to the plan; reproduce the example boundary and an asymmetric corner. Geometry coverage must include every applicable protrusion before issuing a floor verdict."
+        },
+        "evidence_id": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
+        "completion": {
+          "scope": "A3 on the eight-vertex reviewed exterior of the compact +0.00 m floor in ETABS global X and Y.",
+          "result": "2/2 exterior re-entrant corners measured. Corner 741 gives 5.2369% X and 83.1050% Y. Governing corner 715 gives 7.4813% X and 50.2283% Y. Neither paired result exceeds 20% in both directions. A3 is absent on this floor.",
+          "report_ref": "RUN-ec2229427a7442dbb6321e9da22ba330 / workbench 3.3 A3 / floor-plan-projections / +0.00 / corners 741 and 715 / 18 of 18 data cells.",
+          "date": "2026-12-03"
         }
       },
       {
@@ -723,7 +743,7 @@
         "check": "CHK-109",
         "title": "B1 zayıf kat",
         "card": "docs/supervisor/report_sprints/03.md#v12",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "docs/VS06_D1_B1_REAL_MODEL_LC_WDL_ASSUMPTION_RESULTS.md",
