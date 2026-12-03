@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**V33 reached the raft at W23/438, joint 920.** The wall and four F186 ends have signed six-component results in the same static step. Their vertical difference is +31.104980 kN. The local transport is verified. Full equilibrium awaits the six signed joint-reaction components from the matching native package. Resume at 920, `Grav_Ult / Single Value / 0`. V19 is delivered. V22 awaits joint-face offsets and V25 awaits a base capacity-moment ratio. [V33 table and solved-copy identity](../supervisor/report_sprints/07.md#v33-project) · [Worker plan](../supervisor/WORKER_PLAN.json).
+**V33 · support reactions at 920.** The horizontal restraints and grounded links are identified in the saved Grav_Ult step. The physical node contributes +115.602005 kN in X and +3.381259 kN in Y. Its generated ground point contributes +31.104980 kN in Z. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. [Reaction evidence](../supervisor/report_sprints/07.md#v33-reaction) · [Worker plan](../supervisor/WORKER_PLAN.json).
 
 ## Read only what the assignment needs
 

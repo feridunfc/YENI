@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**One worker.** V33 traced W23/438 and all four F186 shell ends at joint 920. The six signed actions at the raft reference are recorded. Complete nodal balance awaits the same-state joint reaction in the matching native package. V19, V20, V21, V23, V24 and V26 have scoped deliveries. V22 and V25 await their named inputs. [V33 table and next read](report_sprints/07.md#v33-project) · [Worker plan](WORKER_PLAN.json).
+**One worker.** The W23/438 to F186/9A reaction check covers one joint and one static state. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. V22 and V25 await their named inputs. [V33 reaction table](report_sprints/07.md#v33-reaction) · [Worker plan](WORKER_PLAN.json).
 
 ## Start with one result
 

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "b79900da2d0a8b3fcc05b4261915710f7bf1b409",
+  "inspected_base": "bd53fc3517a50325d2556bb9299927344f904f4e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "REPORT-CHK-158-FOUNDATION-TRANSFER",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V33-W23-920-MAT-INTERFACE-20261203",
+  "evidence_id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -241,17 +241,17 @@
       "id": "REPORT-CHK-158-FOUNDATION-TRANSFER",
       "card": "V33",
       "check": "CHK-158",
-      "status": "WAIT_FOR_SAME_STATE_JOINT_REACTION",
-      "assignment": "W23/438 to F186/9A at 920 is traced on both sides. Qualify the independent joint reaction from the same solved copy.",
+      "status": "WAIT_FOR_DIRECT_JOINTREACT",
+      "assignment": "Both physical and grounded support reactions are measured in the saved solution. Reconcile the direct ETABS physical-joint row.",
       "acceptance": [
         "One actual supported column or pier, same-state signed F/M, source point, target point and common axes.",
         "A row of six actions at the mat reference with load case, offsets and source IDs.",
         "Independently reproduce moment transport and signs for the named support; reconcile the opposite support reaction where available. Reuse existing receipt when complete."
       ],
       "work_order": "docs/supervisor/report_sprints/07.md#v33",
-      "evidence_id": "EV-V33-W23-920-MAT-INTERFACE-20261203",
-      "missing_input": "Signed JointReact F1, F2, F3, M1, M2, M3 at Base joint 920 for Grav_Ult / Single Value / 0 in solved copy 317a7072.",
-      "resume_condition": "Read that row from the preserved matching native package, rotate to global and compare at S and O. Count restraint/spring action once. Retain the full residual as null until all acting terms are measured."
+      "evidence_id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
+      "missing_input": "One directly returned and identified cAnalysisResults.JointReact row at physical point 920, Grav_Ult / Single Value / 0, solved copy 317a7072.",
+      "resume_condition": "Compare the direct row with the measured 920 / 920~Link split. Count the grounded-link reaction once. All six source-file balance components already agree."
     },
     {
       "id": "G6-A1",
@@ -644,7 +644,7 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "b79900da2d0a8b3fcc05b4261915710f7bf1b409",
+    "basis_commit": "bd53fc3517a50325d2556bb9299927344f904f4e",
     "active_card": "V33",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
@@ -1411,7 +1411,7 @@
         "check": "CHK-158",
         "title": "Kolon ve perde yükünün temele aktarımı",
         "card": "docs/supervisor/report_sprints/07.md#v33",
-        "entry_status": "PARTIAL_INTERFACE_ACTIONS_REACTION_PENDING",
+        "entry_status": "PARTIAL_NATIVE_FILE_BALANCE_DIRECT_ROW_PENDING",
         "work_order": {
           "dispatch": "QUALIFY_INPUT",
           "inspect_first": "src/tbdy_next/engineering/column_mat_support.py",
@@ -1420,15 +1420,16 @@
           "output": "A row of six actions at the mat reference with load case, offsets and source IDs.",
           "acceptance": "Independently reproduce moment transport and signs for the named support; reconcile the opposite support reaction where available. Reuse existing receipt when complete."
         },
-        "evidence_id": "EV-V33-W23-920-MAT-INTERFACE-20261203",
+        "evidence_id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
         "completion": {
-          "scope": "One integrated-model wall/raft joint, one signed static state and one mat reference.",
-          "result": "1/1 wall and 4/4 mat ends with 6/6 components each. At 920 the wall applies Fz = -380.997443 kN and four raft shells receive -349.892463 kN. Raft minus wall = (+115.602005, +3.381259, +31.104980) kN. All three moment differences at this node are below 5e-12 kN·m. Independent transport agrees in 18/18 cells at the raft reference. Joint reaction 0/1 exported.",
-          "report_ref": "docs/supervisor/report_sprints/07.md#v33-project · RUN-f42a2a9cfcd141eaa07987e0d4ac69a0/input.source / pressure_shells.edge_actions",
+          "scope": "W23/438 and four F186/9A shell ends at Base 920, one signed static step.",
+          "result": "6/6 archived reaction components balance. Physical 920 (+115.602005, +3.381259, 0) kN. Grounded 920~Link (0, 0, +31.104980) kN. Four link pairs and the independent k·u check agree. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null.",
+          "report_ref": "docs/supervisor/report_sprints/07.md#v33-reaction · RUN-f42a2a9cfcd141eaa07987e0d4ac69a0 / 920 and matching SAPFire v84 package",
           "date": "2026-12-03"
         },
-        "missing_input": "Signed JointReact F1, F2, F3, M1, M2, M3 at Base joint 920 for Grav_Ult / Single Value / 0 in solved copy 317a7072.",
-        "resume_condition": "Read that row from the preserved matching native package, rotate to global and compare at S and O. Count restraint/spring action once. Retain the full residual as null until all acting terms are measured."
+        "missing_input": "One directly returned and identified cAnalysisResults.JointReact row at physical point 920, Grav_Ult / Single Value / 0, solved copy 317a7072.",
+        "resume_condition": "Compare the direct row with the measured 920 / 920~Link split. Count the grounded-link reaction once. All six source-file balance components already agree.",
+        "complete_equilibrium_residual": null
       },
       {
         "id": "V34",
