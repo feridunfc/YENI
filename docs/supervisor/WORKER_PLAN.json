@@ -1,13 +1,36 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "a0d5004abd3f90f270ce2c3bdc53b7283c88a6c5",
+  "inspected_base": "d8621141d46cb08aefef038f518b00043e466f52",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-157-RAFT-FLEXURE",
+  "active_task": "RESTORE-WHOLE-BUILDING-REPLAY",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V36-RAFT-COLUMN-INVENTORY-20261203",
+  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
   "tasks": [
+    {
+      "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
+      "status": "REPRODUCED",
+      "worker_evidence": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+      "result": "V36 same-method replay rejects equivalent-static-source. Historical G6 reopens with identical CLI projection, export and print. A fresh synthetic CLI run reproduces the source-packet rejection through the production HTTP handler.",
+      "manifest": "docs/supervisor/recovery_replay_20261203.json",
+      "assignment": "Reproduce and distinguish the V36 unknown receipt and historical G6 method mismatch on the normal whole-building route.",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md",
+      "acceptance": [
+        "Record the source, method and first failing stage for both runs, or a counterexample with its manifest.",
+        "Produce a minimal normal-entry regression without copying or modifying historical receipts."
+      ]
+    },
+    {
+      "id": "RESTORE-WHOLE-BUILDING-REPLAY",
+      "status": "ACTIVE",
+      "assignment": "Use recovery step 2 to bind supplemental inputs to the existing calculation owners and reopen one fresh, verified run through CLI and HTTP.",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#2-restore-one-authoritative-run-and-projection",
+      "depends_on": "REPRODUCE-WHOLE-BUILDING-REPLAY",
+      "acceptance": [
+        "Verify the same source, method, rows, coverage and sealed print for one fresh whole-building run. Preserve the recorded physical G6 holds and exercise missing and foreign-generation inputs."
+      ]
+    },
     {
       "id": "REPORT-3.1",
       "status": "DELIVERED_PROJECT_STOREY_MAXIMA",
@@ -301,12 +324,13 @@
       "id": "REPORT-CHK-157-RAFT-FLEXURE",
       "card": "V37",
       "check": "CHK-157",
-      "status": "ACTIVE_QUALIFY_ORIGINAL_STRIP_ACTIONS",
+      "status": "DEFERRED_PENDING_INTEGRATED_RUN_AND_FULL_MODEL",
       "assignment": "Mat F185/2 or 9A, matched directional strip moments, strip width, layer/face, d, materials and candidate mesh.",
       "work_order": "docs/supervisor/report_sprints/07.md#v37",
       "acceptance": [
         "Check the GE-S18 source row and a real strip independently. Verify both faces and two directions before claiming mat-wide coverage."
-      ]
+      ],
+      "resume_condition": "Use the recovery roadmap: verified integrated run, support disposition, qualified full-model strip actions."
     },
     {
       "id": "G6-A1",
@@ -700,7 +724,7 @@
   },
   "report_delivery": {
     "basis_commit": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
-    "active_card": "V37",
+    "active_card": null,
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1624,7 +1648,7 @@
         "check": "CHK-157",
         "title": "Radye eğilme donatısı",
         "card": "docs/supervisor/report_sprints/07.md#v37",
-        "entry_status": "ACTIVE_QUALIFY_ORIGINAL_STRIP_ACTIONS",
+        "entry_status": "DEFERRED_PENDING_INTEGRATED_RUN_AND_FULL_MODEL",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
           "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
@@ -1632,7 +1656,8 @@
           "input": "Mat F185/2 or 9A, matched directional strip moments, strip width, layer/face, d, materials and candidate mesh.",
           "output": "One real strip: face/direction, Md, required/provided steel, resistance and controlling state.",
           "acceptance": "Check the GE-S18 source row and a real strip independently. Verify both faces and two directions before claiming mat-wide coverage."
-        }
+        },
+        "resume_condition": "Use the recovery roadmap: verified integrated run, support disposition, qualified full-model strip actions."
       }
     ],
     "post_v07_review_base": "7f2e63dbe809318be8b7b266926d09b6dc7de1ea",

@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-5.4-BEAM-END-SHEAR",
+  "active_task": "RESTORE-WHOLE-BUILDING-REPLAY",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [

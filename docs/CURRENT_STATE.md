@@ -1,8 +1,10 @@
 # Original building calculation and local handoff
 
+**Current dispatch · recovery step 2.** The historical G6 run reopens with matching outputs. The current V36 edition rejects its first supplementary receipt, and a fresh offline CLI input reproduces the defect through HTTP. The next task is one integrated production run with verified CLI and web outputs. V37 is parked. [Measured replay and repair criteria](supervisor/RECOVERY_AFTER_V36.md#step-1-results).
+
 ## 3 December 2026 · Raft–column punching reports (V36)
 
-Workbench 8.1 and the sealed print show a model plan, reinforcement section and same-step calculation for each of 32 mat connections. Twelve interior TS 500 force checks are complete. C24/220 governs at 60.41%, with its V35 corner stress utilization at 62.10%. C28/224 on the other mat uses 40.62%. Six open perimeters need the biaxial resistance basis and 14 coupled supports need their combined footprint and actions. V37 next requires real face- and direction-specific flexural strip actions. [Inventory and support comparison](supervisor/report_sprints/07.md#v36-project).
+Workbench 8.1 and the sealed print show a model plan, reinforcement section and same-step calculation for each of 32 mat connections. Twelve interior TS 500 force checks are complete. C24/220 governs at 60.41%, with its V35 corner stress utilization at 62.10%. C28/224 on the other mat uses 40.62%. Six open perimeters need the biaxial resistance basis and 14 coupled supports need their combined footprint and actions. V37 resumes under the recovery plan. [Inventory and support comparison](supervisor/report_sprints/07.md#v36-project).
 
 ## 3 December 2026 · C24 punching at F186
 
