@@ -90,10 +90,11 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     floor_plan_record = receipts.get("floor-opening-source")
     contact_record = receipts.get("raft-contact-source")
     punching_record = receipts.get("raft-punching-source")
+    raft_columns = receipts.get("raft-column-source")
     physical_scope = results["report_evidence"].get("physical_story_scope")
     detail_requested = run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order") or floor_plan_record
     beam_design = (results.get("building_design") or {}).get("beam_independent_design")
-    if detail_requested or physical_scope or beam_design or contact_record or punching_record:
+    if detail_requested or physical_scope or beam_design or contact_record or punching_record or raft_columns:
         from ..column_engine.native_archive import decode
 
         raw = archive_bytes(run.root / "input.source")
@@ -109,6 +110,11 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             from .raft_punching import raft_punching
 
             evidence["raft_punching"] = raft_punching(source, punching_record["payload"], input_sha)
+        if raft_columns:
+            from .raft_column_inventory import raft_column_inventory
+
+            evidence["raft_column_inventory"] = raft_column_inventory(
+                source, raft_columns["payload"], (punching_record or {}).get("payload"), evidence.get("raft_punching"), input_sha)
         if beam_design:
             from .beam_span_flexure import project_span_flexure
 

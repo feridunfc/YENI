@@ -807,6 +807,13 @@
       tables['8.1'] = table(punching.headers, punching.rows, 'Raft punching shear', punching.note);
       tables['8.1'].supplement = report.raft_punching_inputs;
     }
+    if (report.raft_column_report) {
+      const inventory = report.raft_column_report;
+      if (!report.raft_punching_table) {
+        tables['8.1'] = table(inventory.headers, inventory.rows.map(row => row.cells), 'Raft column punching');
+      }
+      tables['8.1'].raftColumns = inventory;
+    }
     if (wall?.items?.length) tables['7.1'] = table(['Story', 'ETABS Unique ID', 'Section', 'Panel length (m)', 'Thickness (mm)', 'Length/thickness', 'Status'],
       wall.items.map(row => [row.story, row.element_id, row.section, decimals(row.panel_length_m),
         decimals(row.thickness_mm), decimals(row.panel_length_thickness_ratio), row.status]),

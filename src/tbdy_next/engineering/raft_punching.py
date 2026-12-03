@@ -19,12 +19,12 @@ from .perimeter_pressure import enclosed_soil
 from .raft_contact import mat_pressure_field
 
 
-def _original_export(source, packet, input_sha):
+def _original_export(source, packet, input_sha, *, schema="tbdy.next.raft-punching-source.v1"):
     archive = normalize_solver_archive(source["analysis_archive"], source_data_sha256=source["design_scenario"]["source_data_sha256"])
     model = archive["observed_edb_sha256"]
     stem = PureWindowsPath(source["capture_metadata"]["model_filename"]).stem
     files = packet["original_files"]
-    if (packet["schema"] != "tbdy.next.raft-punching-source.v1" or packet["input_sha256"] != input_sha
+    if (packet["schema"] != schema or packet["input_sha256"] != input_sha
             or packet["solved_sha256"] != model or files[stem+".EDB"] != model
             or (packet["axes"], packet["units"], packet["step_type"], packet["step_number"]) !=
                ("Global", "kN,m", "Single Value", 0) or type(packet["step_number"]) is not int):

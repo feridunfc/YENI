@@ -1,5 +1,7 @@
 # YENI master handoff · 3 December 2026
 
+**V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. The next card is V37, qualifying a flexural strip. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
+
 **V35 · C24 / 220 on F186.** The 50 mm clear cover and proposed Ø20/150 mm cage give d = 530 mm at 929. The four clipped cells give 169.489 kN upward in the original Grav_Ult step. Net demand is 2,291.425 kN and the +X/+Y corner uses 62.096% of fctd. Workbench 8.1 and the sealed print agree on all 66 cells. The two local bending transfers are within the proposed band capacities. Seismic combinations and whole-raft flexure remain open. V36 can reuse the measured enclosed reaction and cut for its separate TS 500 resistance. [Perimeter, steel and sealed result](../supervisor/report_sprints/07.md#v35-project).
 
 **V34 · F186 contact pressure.** One static combination, 581/581 mat nodes, 20.414–72.518 kPa. Pressure and grounded reactions give the same total support about the mat centre. The patch-wide applied load and compatible bearing limit are still missing. Next is V35, one actual raft-column punching perimeter. [Sealed report reference and scope](../supervisor/report_sprints/07.md#v34-project).
