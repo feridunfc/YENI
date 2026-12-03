@@ -500,6 +500,14 @@
         ['Full equivalent base shear VtE', baseShear.full_equivalent_base_shear_kn],
       ], 'Conditional source screening', 'Full equivalent base shear and βtE scaling require further evidence.');
     }
+    const lateral = report.equivalent_storey_force_table;
+    if (lateral?.rows?.length) {
+      const screening = tables['2.3'];
+      tables['2.3'] = table(lateral.headers, lateral.rows, lateral.title, lateral.note);
+      tables['2.3'].supplement = report.equivalent_storey_force_totals;
+      tables['2.3'].additionalTables = [report.equivalent_storey_mass_comparison,
+        screening && {...screening, title: screening.status}].filter(Boolean);
+    }
     if (drift?.items?.length) tables['3.1'] = table(
       ['Story', 'Case', 'Direction', 'Story height (m)', 'ETABS drift ratio', 'Derived Δ (mm)', 'Status'],
       drift.items.map(row => [row.story, row.case, row.direction, row.height_m,

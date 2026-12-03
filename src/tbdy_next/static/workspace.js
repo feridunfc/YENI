@@ -901,7 +901,7 @@
       renderIrregularities(host);
     } else if (table?.rows?.length) {
       drawTable(host, table);
-      for (const supplement of [table.memberDrift, table.supplement].filter(Boolean)) {
+      for (const supplement of [table.memberDrift, table.supplement, ...(table.additionalTables ?? [])].filter(Boolean)) {
         const extra = node('div');
         host.append(node('h3', supplement.title), node('p', supplement.note), extra);
         drawTable(extra, supplement);

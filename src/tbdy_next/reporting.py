@@ -945,6 +945,69 @@ def _equivalent_period_table(periods, edition=None):
     }
 
 
+def _equivalent_storey_tables(result):
+    def fmt(value, places=4):
+        return "—" if value is None else f"{Decimal(value):.{places}f}"
+
+    rows, totals, settings = [], [], []
+    mass_rows, mass_settings = [], []
+    for d in result["directions"]:
+        case = f'{d["axis"]} · {d["case"]}'
+        compared = 0
+        agreements = 0
+        for r in d["rows"]:
+            compared += r["etabs_fi_kn"] is not None
+            agreements += r["agrees_at_printed_precision"] is True
+            rows.append([case, r["story"], fmt(r["weight_kn"]), fmt(r["height_above_base_m"], 2),
+                         fmt(100 * Decimal(r["wihi_share"])), fmt(r["distributed_kn"]), fmt(r["roof_extra_kn"]),
+                         fmt(r["fi_kn"]), fmt(r["etabs_fi_kn"]), fmt(r["difference_kn"]), fmt(r.get("fi_at_etabs_base_kn"))])
+        totals.append([case, fmt(d["equivalent_base_shear_kn"]), fmt(d["sum_fi_kn"]), fmt(d["reaction_kn"]),
+                       fmt(d["sum_etabs_fi_kn"]), fmt(d["etabs_balance_kn"]), fmt(d["base_difference_kn"]),
+                       f'{compared}/{len(d["rows"])}', f'{agreements}/{len(d["rows"])}'])
+        m = d.get("mass_reconstruction")
+        if m:
+            mass_settings.append(f'{case} uses {fmt(m["active_mass_t"])} t above the base. '
+                                 f'With g = {m["g_m_s2"]} m/s² this gives {fmt(m["active_weight_kn"])} kN '
+                                 f'and VtE = {fmt(m["equivalent_base_shear_kn"], 6)} kN.')
+            for r in d["rows"]:
+                mass_rows.append([case, r["story"], fmt(r["horizontal_mass_t"]), str(m["physical_count"]),
+                                  fmt(r["mass_physical_count_fi_kn"]), str(m["declared_count"]),
+                                  fmt(r["mass_declared_count_fi_kn"]), fmt(r["etabs_fi_kn"]), fmt(r["mass_difference_kn"], 6)])
+        empty = ", ".join(d["empty_above"])
+        settings.append(f'{case} uses {fmt(d["period_s"], 3)} s. The pattern ends at {d["top"]}.'
+                        + (f' The verified empty levels above the physical roof are {empty}.' if empty else ""))
+    origin = (f'Physical base elevation {result["base_z_m"]} m, physical roof {result["roof"]}, '
+              f'ΣWi = {fmt(result["weight_kn"])} kN. ' + " ".join(dict.fromkeys(settings)))
+    issue = result.get("source_issue")
+    solved = result.get("solved_at") or "see solver log"
+    note = (f'{result["method"]}. {origin} The roof addition uses the physical storey count. '
+            'Fi at the ETABS total uses the same WiHi shares and roof rule with the opposing signed base reaction. '
+            'ETABS Fi is the upper minus lower signed Bottom-cut shear, using a free surface above the roof. '
+            f'Solution {solved}, EDB {result["generation"]["edb_sha256"][:12]}.')
+    if issue:
+        note += " " + issue + "."
+    storeys = {"title": "2.3 · Equivalent lateral load by storey", "note": note,
+               "headers": ["Direction · case", "Storey", "Wi (kN)", "Hi (m)", "WiHi share (%)",
+                           "Distributed (kN)", "Roof extra (kN)", "Fi (kN)", "ETABS Fi (kN)",
+                           "Fi − ETABS (kN)", "Fi at ETABS total (kN)"], "rows": rows}
+    balance = {"title": "2.3 · Base reaction and storey totals",
+               "note": "All forces are in kN. R is the signed global FX or FY support reaction. "
+                       "Compared counts measured storey loads. Agreement uses the precision of the contributing cuts.",
+               "headers": ["Direction · case", "Eq. 4.19 VtE", "ΣFi", "ETABS R", "ΣETABS Fi", "ΣETABS Fi + R",
+                           "ΣFi + R", "Compared", "Agree"], "rows": totals}
+    tables = {"equivalent_storey_force_table": storeys, "equivalent_storey_force_totals": balance}
+    if mass_rows:
+        tables["equivalent_storey_mass_comparison"] = {
+            "title": "2.3 · Reconstructing the ETABS forces from horizontal mass",
+            "note": "Mass Summary by Story supplies UX or UY. " + " ".join(mass_settings)
+                    + " Both trials place the roof addition on the highest physical floor. "
+                      "The declared-count trial includes verified empty levels up to the pattern top. "
+                      "The internal ETABS roof-count rule is inferred from the observed loads.",
+            "headers": ["Direction · case", "Storey", "UX / UY (t)", "Physical N", "Fi physical N (kN)",
+                        "Declared N", "Fi declared N (kN)", "ETABS Fi (kN)", "Declared − ETABS (kN)"], "rows": mass_rows}
+    return tables
+
+
 def _storey_weight_table(r08):
     # Both horizontal directions share the same sealed gravity result.
     levels = [r for r in r08["results"] if r["direction"] == "X"]
@@ -1255,6 +1318,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **({"equivalent_period_table": _equivalent_period_table(
             evidence["equivalent_periods"], evidence.get("period_report_edition"))}
            if evidence.get("equivalent_periods") else {}),
+        **(_equivalent_storey_tables(evidence["equivalent_storey_forces"])
+           if evidence.get("equivalent_storey_forces") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
            if evidence.get("project_seismic_axial") else {}),
         **({"project_storey_weight_table": _storey_weight_table(r08_second_order)}
@@ -2476,7 +2541,10 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("project-seismic-axial", "project_seismic_axial_table"),
                             ("project-storey-weights", "project_storey_weight_table"),
                             ("equivalent-periods", "equivalent_period_table"),
-                            ("modal-mass", "modal_mass_table")):
+                            ("modal-mass", "modal_mass_table"),
+                            ("equivalent-storey-forces", "equivalent_storey_force_table"),
+                            ("equivalent-storey-balance", "equivalent_storey_force_totals"),
+                            ("equivalent-storey-mass", "equivalent_storey_mass_comparison")):
         data = report.get(key)
         if not data:
             continue

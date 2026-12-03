@@ -82,6 +82,33 @@ def eq_4_19_equivalent_base_shear_kn(
             "source_status": "FORMULA_ONLY_UNQUALIFIED"}
 
 
+def equivalent_storey_loads(storeys, base_shear_kn, *, roof_storey_count=None):
+    """TBDY 4.22–4.23 for a physical stack ordered from the design base to its roof."""
+    base = _positive(base_shear_kn, "base_shear_kn")
+    levels = [(name, _positive(w, "weight_kn"), _positive(h, "height_above_base_m"))
+              for name, w, h in storeys]
+    if (not levels or len({name for name, _, _ in levels}) != len(levels)
+            or any(a[2] >= b[2] for a, b in zip(levels, levels[1:]))):
+        raise UnqualifiedEngineeringInput("Expected distinct storeys in increasing elevation")
+    count = len(levels) if roof_storey_count is None else roof_storey_count
+    if type(count) is not int or count < len(levels):
+        raise UnqualifiedEngineeringInput("Roof count cannot omit a physical storey")
+    roof_fraction = Decimal("0.0075") * count
+    if roof_fraction > 1:
+        raise UnqualifiedEngineeringInput("Roof increment exceeds the entire base shear")
+    weighted_height = sum(w * h for _, w, h in levels)
+    roof_extra = base * roof_fraction
+    rows = []
+    for index, (name, weight, height) in enumerate(levels):
+        share = weight * height / weighted_height
+        ordinary = (base - roof_extra) * share
+        extra = roof_extra if index == len(levels) - 1 else Decimal(0)
+        rows.append({"story": name, "weight_kn": str(weight), "height_above_base_m": str(height),
+                     "wihi_share": str(share), "distributed_kn": str(ordinary),
+                     "roof_extra_kn": str(extra), "fi_kn": str(ordinary + extra)})
+    return rows
+
+
 def eq_4_31_base_scale(
     *, equivalent_base_shear_kn: Any, modal_base_shear_kn: Any,
     irregularity_A1_B2_B3_any: bool, irregularity_inventory_complete: bool,

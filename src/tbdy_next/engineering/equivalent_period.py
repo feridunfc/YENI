@@ -21,7 +21,7 @@ def period_limit(height, ct):
     return empirical, Decimal("1.4") * empirical
 
 
-def _period_patterns(deck, cases):
+def static_pattern_definitions(deck, cases):
     patterns = defaultdict(list)
     loads = defaultdict(list)
     for line in deck.splitlines():
@@ -39,6 +39,11 @@ def _period_patterns(deck, cases):
         elif record == "LOADCASE" and name in cases and kind != "TYPE":
             loads[name].append(tokens[2:])
 
+    return patterns, loads
+
+
+def _period_patterns(deck, cases):
+    patterns, loads = static_pattern_definitions(deck, cases)
     result = defaultdict(list)
     for case in sorted(cases):
         terms = loads[case]

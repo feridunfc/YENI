@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · V07 equivalent storey forces delivered
+
+Six signed storey comparisons from the 2 December solution are in workbench 2.3 and the sealed report. In each direction the ETABS floor loads balance the −4,540.3019 kN base reaction exactly. G+nQ weights and three physical storeys give 4,974.5395 kN. Using the horizontal masses above Base and counting the empty +14.5 level for the roof increment reproduces all six ETABS forces within 0.000103 kN. The project comparison retains the 434.2376 kN difference. V08 is next. Engineering release remains `NOT_READY`. [Six rows and mass comparison](supervisor/report_sprints/03.md#v07-project)
+
 ## 3 December 2026 · V06 modal mass delivered
 
 The compact model needs the first 79 modes. The archived cumulative mass reaches 95% in X at mode 73 and in Y at mode 79. At mode 79 the shares are 96.34% and 95.03%. Workbench 2.2 and the sealed report show the selected case’s 100 modes. V07 is next. [Thresholds and significant modes](supervisor/report_sprints/03.md#v06-project)

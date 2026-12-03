@@ -88,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         "run-pipeline",
         help="Replay one archived LIVE_ETABS input.source through the same pipeline the web console runs")
     replay.add_argument("--drift-reference", type=Path, help="Printed effective-drift reference rows for workbench 3.1")
+    replay.add_argument("--equivalent-static-tables", type=Path, help="Sealed, same-solution Base Reactions and Story Forces for workbench 2.3")
     replay.add_argument("--drift-member", type=Path,
                         help="Inspect one source-bound member, endpoint pair and eccentricity for workbench 3.1")
     replay.add_argument("--source", type=Path, required=True, help="Archived input.source of a live run")

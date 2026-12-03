@@ -93,6 +93,12 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             periods = equivalent_periods(source, evidence["seismic_project_profile"], reconciliation)
             if periods is not None:
                 evidence["equivalent_periods"] = periods
+                from .equivalent_storey_forces import project_storey_forces
+                forces = project_storey_forces(source, evidence, results.get("r08_second_order"),
+                                               current_export=run.equivalent_static_export,
+                                               packet=run.equivalent_static_tables)
+                if forces is not None:
+                    evidence["equivalent_storey_forces"] = forces
         if run.drift_member_request is not None:
             from ..effective_drift_readiness import inspect_member_drift
             evidence["project_member_drift"] = inspect_member_drift(

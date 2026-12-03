@@ -98,6 +98,8 @@ def _run_pipeline_replay(args) -> int:
         reference = compare_drift_reports(_read(reference))
     run = ReceiptRun(args.out)
     run.drift_reference_comparison = reference
+    if getattr(args, "equivalent_static_tables", None) is not None:
+        run.equivalent_static_tables = _read(args.equivalent_static_tables)
     if getattr(args, "drift_member", None) is not None:
         run.drift_member_request = _read(args.drift_member)
     run.archive_input(raw, expected_sha256=input_sha)

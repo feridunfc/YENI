@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "9eb1776cf40194ccbcdb1572cf9cf3bf276c5b46",
+  "inspected_base": "7f2e63dbe809318be8b7b266926d09b6dc7de1ea",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-2.3-STOREY-FORCES",
+  "active_task": "REPORT-MODAL-BASE-SCALING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V06-MODAL-MASS-20261203",
+  "evidence_id": "EV-REPORT-V07-STOREY-FORCES-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -77,11 +77,21 @@
     },
     {
       "id": "REPORT-2.3-STOREY-FORCES",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SIX_COMPARISONS_WITH_DIFFERENCES",
+      "worker_evidence": "EV-REPORT-V07-STOREY-FORCES-20261203",
+      "result": "6/6 native storey loads measured, 0/6 agree with the G+nQ three-storey calculation at native cut precision. Native sums close in both directions. Using horizontal masses and four declared levels reproduces the six native forces within 0.000103 kN.",
       "card": "V07",
       "check": "CHK-103",
       "assignment": "Use the verified storey weights and heights. Compare the roof addition and the sum of the equivalent lateral storey forces with the corresponding base shear.",
-      "work_order": "docs/supervisor/report_sprints/03.md#v07"
+      "work_order": "docs/supervisor/report_sprints/03.md#v07-project"
+    },
+    {
+      "id": "REPORT-MODAL-BASE-SCALING",
+      "status": "ACTIVE",
+      "card": "V08",
+      "check": "CHK-104",
+      "assignment": "Identify the same-solution unscaled modal base shears and the sourced irregularity branch. Compare each direction with its declared static reference and report the force scale separately from the displacement scale.",
+      "work_order": "docs/supervisor/report_sprints/03.md#v08"
     },
     {
       "id": "G6-A1",
@@ -474,8 +484,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "9eb1776cf40194ccbcdb1572cf9cf3bf276c5b46",
-    "active_card": "V07",
+    "basis_commit": "7f2e63dbe809318be8b7b266926d09b6dc7de1ea",
+    "active_card": "V08",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -532,14 +542,18 @@
         "check": "CHK-103",
         "title": "Eşdeğer yatay yükün katlara dağılımı",
         "card": "docs/supervisor/report_sprints/03.md#v07",
-        "entry_status": "ACTIVE"
+        "entry_status": "DELIVERED_SIX_COMPARISONS_WITH_DIFFERENCES",
+        "delivered_on": "2026-12-03",
+        "evidence_id": "EV-REPORT-V07-STOREY-FORCES-20261203",
+        "delivery_location": "docs/supervisor/report_sprints/03.md#v07-project",
+        "result": "ETABS equilibrium closes at each base. The requested three-storey calculation exceeds ETABS by 434.2376 kN per direction."
       },
       {
         "id": "V08",
         "check": "CHK-104",
         "title": "Modal taban kesmesi ölçeklemesi",
         "card": "docs/supervisor/report_sprints/03.md#v08",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE"
       },
       {
         "id": "V09",

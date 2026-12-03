@@ -40,6 +40,8 @@ class ReceiptRun:
         self.stage_graph = None
         self.drift_reference_comparison: dict | None = None
         self.drift_member_request: dict | None = None
+        self.equivalent_static_tables: dict | None = None
+        self.equivalent_static_export: bytes | None = None
 
     def archive_input(self, payload: bytes, *, expected_sha256: str) -> Path:
         """Keep original uploaded input locally; never commit it to the public repo."""

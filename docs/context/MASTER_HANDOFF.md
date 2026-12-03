@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V07, equivalent lateral load distribution by storey.** Workbench 2.2 and the sealed report show 100 compact-model modes. X first reaches 95% at mode 73 and Y at mode 79. The first 79 modes include all five significant modes. Both V05 static patterns use 0.470 s. [V06 project and example](../supervisor/report_sprints/03.md#v06-project) · [V07 card](../supervisor/report_sprints/03.md#v07) · [Operator brief](YENI-Yol-Haritasi.md).
+**Next card is V08, modal base-shear scaling.** V07 compared both 0.470 s static cases with all three physical floors. The measured storey loads exactly balance the 4,540.3019 kN reaction magnitude. The three-storey G+nQ calculation gives 4,974.5395 kN. See the horizontal-mass and roof-count reconstruction before choosing a V08 reference. [V07 results](../supervisor/report_sprints/03.md#v07-project) · [V08 card](../supervisor/report_sprints/03.md#v08) · [Operator brief](YENI-Yol-Haritasi.md).
 
 ## Read only what the assignment needs
 
