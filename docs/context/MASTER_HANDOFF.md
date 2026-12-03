@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V14, the B3 vertical support-path review.** V13 reconciled all eight B2 comparisons in the existing compact-model report. At +4.50 m relative to +0.00 m, the observed RSX and RSY ratios are 2.0846 and 3.2833. Signed eccentricity, the meaning of the drift mean and basement applicability remain open. [V13 results](../supervisor/report_sprints/03.md#v13-project) · [V14 card](../supervisor/report_sprints/03.md#v14).
+**Next card is V15, the storey second-order coefficient.** Reuse the existing 3.2 theta table and trace its governing cut. V14 matched direct receivers at 63/64 above-base interfaces. W6/428 and C1/152 provide the supported junction and continuous control. The direct receiver of the raised W22/437 edge remains unverified. [V14 support paths](../supervisor/report_sprints/03.md#v14-project) · [V15 card](../supervisor/report_sprints/03.md#v15).
 
 ## Read only what the assignment needs
 

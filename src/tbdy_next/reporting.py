@@ -997,6 +997,25 @@ def _floor_projection_table(result):
             "rows": rows, "note": " ".join(note)}
 
 
+def _vertical_support_table(result):
+    rows = []
+    for row in result["witnesses"]:
+        length = row["edge_length_m"]
+        rows.append([f'{row["label"]} / {row["id"]}', row["story"], row["z_m"],
+                     ", ".join(row["joints"]) or "—", f"{length:.3f}" if length is not None else "—",
+                     ", ".join(row["receiver_ids"]) or "Unverified", " · ".join(row["connections"]) or "—",
+                     row["status"], row["finding"]])
+    note = result.get("reason", result["status"])
+    if "expected_interfaces" in result:
+        note = (f'{result["vertical_members"]} vertical objects, {len(result["base_members"])} start at the model base. '
+                f'{result["direct_interfaces"]}/{result["expected_interfaces"]} other interfaces have a direct receiver. '
+                'The table shows junction changes, unresolved supports and one continuous control.')
+    return {"title": "3.3 · B3 vertical support paths",
+            "headers": ["Upper member / ID", "Storey", "Interface Z (m)", "Lower joint IDs", "Lower edge (m)",
+                        "Direct receiver", "Other connections", "Geometry", "Local finding"],
+            "rows": rows, "note": note + " Building B3 classification: NOT_PROVEN."}
+
+
 def _equivalent_storey_tables(result):
     def fmt(value, places=4):
         return "—" if value is None else f"{Decimal(value):.{places}f}"
@@ -1374,6 +1393,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("floor_opening_area") else {}),
         **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
            if evidence.get("floor_projections") else {}),
+        **({"vertical_support_table": _vertical_support_table(evidence["vertical_support_paths"])}
+           if evidence.get("vertical_support_paths") else {}),
         **(_equivalent_storey_tables(evidence["equivalent_storey_forces"])
            if evidence.get("equivalent_storey_forces") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
@@ -2600,6 +2621,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
                             ("floor-plan-projections", "floor_projection_table"),
+                            ("vertical-support-paths", "vertical_support_table"),
                             ("equivalent-storey-forces", "equivalent_storey_force_table"),
                             ("equivalent-storey-balance", "equivalent_storey_force_totals"),
                             ("equivalent-storey-mass", "equivalent_storey_mass_comparison")):

@@ -20157,6 +20157,84 @@
       "limits": "The signed ±5% cases, equivalence of ETABS Avg Drift to the required mean, and basement applicability are unverified. Formal B2 classification is NOT_PROVEN.",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V14-B3-VERTICAL-SUPPORTS-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "419947b97440ad4777f3e4f8f457698eecab8b72",
+      "card": "docs/supervisor/report_sprints/03.md#v14-project",
+      "result": "63/64 above-base interfaces have a direct receiver (55/55 columns, 8/9 walls). W6/428 bears on wall 472 over 4.000 m. C1/152 continues onto 235 at joint 758. W22/437 has a 3.400 m raised lower edge with unresolved direct support.",
+      "limits": "B3 geometry and force transfer at W22 remain unverified. A building-wide absence of B3 and a V08 scaling decision cannot be inferred.",
+      "report_run": "RUN-6d53d619918743ac8702544ac328423a",
+      "prior_sealed_run": "RUN-ec2229427a7442dbb6321e9da22ba330",
+      "prior_print_sha256": "9eab6041600179fcba93d4ade59a121b61dcec4395bca4058d65e6ca59863f1e",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "snapshot_sha256": "d16a2502d443d5ea04939aac61be1cf1c3f240e2ec6a39a21b4758afa1fea81a",
+      "results_sha256": "e171b31ef137ac5d287446af31e0b83bbc2fa62c42464e57134aff71caa571f6",
+      "project_result_sha256": "6c823de5ca6b93c11674e1a95773e74ae9c49482a73d6b609c2c8708756c222c",
+      "print_sha256": "2a5fac7154aa59a6a0b8589d7e7cc557eec5b38ed6fb9c6f984a27b0e81ea48e",
+      "physical_scope_sha256": "e1786ac7c54476726c1dacbfcdf0b584caee9403a1078859db65ee6a3d6e8dc0",
+      "original_text_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "independent_native_geometry_sha256": "6daac579a3a50cc229859180e43c67def8b65fb809dda498f45d3dcb8b23bdbf",
+      "native_inventory_sha256": "289c91be581dcc2ae4201afd85d1d8e45474485fa349a4973c2f895eeffaea4a",
+      "members": {
+        "Column": {
+          "total": 87,
+          "base": 32,
+          "interfaces": 55,
+          "direct": 55
+        },
+        "Wall": {
+          "total": 30,
+          "base": 21,
+          "interfaces": 9,
+          "direct": 8
+        }
+      },
+      "independent_text_member_count": 117,
+      "direct_interfaces": 63,
+      "expected_interfaces": 64,
+      "surface": "3.3 and archived print agree on 27/27 cells, 9/9 headers and the scope note.",
+      "tested_files_sha256": {
+        "src/tbdy_next/engineering/vertical_supports.py": "8445b91ef3bbc45112e30db33deaef0c3731c0430fc6b29552f2f815cee99e9f",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "304f28c5201bfc802fbc169d77031a97ae13d807c69a2b2510e35aa8375dd502",
+        "src/tbdy_next/reporting.py": "8ac4ca1767a4cd9efe2bde0ceca1af57198785f4cc67e8a421d857741e7ea576",
+        "src/tbdy_next/static/workspace-source.js": "c3f5bd9d66ec0ac36fbe4e47d47c7d596742502e4c4009850e08104c288d7cfb",
+        "tests/test_vertical_supports.py": "9c0c61a44388385ac30fb14ce4da88b116ba917f2e8ac530752fc8d7238ab7f8"
+      },
+      "recipe": "GE-CHK-111: declared free tip prohibited under (a). The supported-span variant requires the 4.4.3 calculation under (b).",
+      "environment": "Windows Python 3.12.10",
+      "software_regressions": {
+        "focused": 3,
+        "offline": 1907,
+        "wheel": 556
+      },
+      "integration": "B3 is sealed at record_snapshot from the verified physical census. Seven G2 regression checks passed with the original frame implementation digest.",
+      "commands": [
+        "python -B -m unittest discover -s tests -p test_vertical_supports.py -v",
+        "python -B tools/test_offline.py",
+        "python -B -m pip wheel --no-build-isolation --no-index --no-deps --wheel-dir <fresh-wheel-dir> .",
+        "python -B tools/test_installed_wheel.py <fresh-wheel-dir>"
+      ],
+      "private_evidence": ".receipts/report-v14-20261203",
+      "private_sha256": {
+        "v14-measure.py": "e209b8e2c047e14af9306f8098f6d1cd11513de821415c82208b57671c56b379",
+        "v14-survey.json": "14ccd48d88f0cd17786b30b600414499cc8f5c94b0efd1d66503becb9aff3e54",
+        "v14-issue.py": "d52f2718d14eae3cfdee577facae5a575dea6f3c84c0b0a60158c41f42e67449",
+        "v14-cert.json": "9aa97d3fada366eea19717052907c9ea555a41e3964cf447c810cbd329ed4acf",
+        "v14-surfaces.py": "aeeab7070a668c6895e26048cd0b52a8e61569f3fa1e75a855e5a980a227ece5",
+        "v14-surfaces.cjs": "a513e57f3e85949fca65be7dbd2a72d324dbdea04d82ec16850e2cb0467721af",
+        "v14-surface.json": "1a4d6b853879b94ab09ce545ad4041f99e9aea417918714e09894d9d7491ed60",
+        "v14-tested-files.json": "fca75d142db3c84966c4c93e8aa32912a0eed5eed02394ca50c7dda8ba17acf9",
+        "v14-focused.log": "c9501bfce3590e176101faaa4f625e1bc42e312f2bdaba7a079efc2df92aaf3d",
+        "v14-g2.log": "bb24b5ba60c59dd68d01150b9907f536768830705c27caccee488f08c8d1dc2a",
+        "v14-offline.log": "630c6f21c4841680555da236c7ebef0306964b752dff68ab813a90aa5a27ade3",
+        "v14-build.log": "9dad67b07684d37c85d4ea7ed5fe6f62b7e39a598d168a953a5a41175b984865",
+        "v14-wheel.log": "3f3daf13ca364e28f11f5a9037a2fde3f1a968ed491677849f6e8fd65a15113e"
+      },
+      "reproduction": "From the repository root run v14-measure.py, v14-issue.py and v14-surfaces.py <runtime-dependencies> with the project Python. Verify the prior archive and the stored ETABS text model first.",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

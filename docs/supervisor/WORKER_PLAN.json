@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "8ac3b493acbd6fe2f373383e31b1b08b323dc94b",
+  "inspected_base": "419947b97440ad4777f3e4f8f457698eecab8b72",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.3-B3",
+  "active_task": "REPORT-3.2-THETA",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V13-B2-ADJACENT-DRIFTS-20261203",
+  "evidence_id": "EV-REPORT-V14-B3-VERTICAL-SUPPORTS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -163,12 +163,25 @@
       "id": "REPORT-3.3-B3",
       "card": "V14",
       "check": "CHK-111",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SCOPED_B3_SUPPORT_PATHS",
       "assignment": "Trace one B3 support path and one continuous control using physical member identities and their connections.",
       "acceptance": [
         "Trace one genuine discontinuity or supported transition and a continuous control. Whole-building absence requires complete topology; identical coordinates alone do not establish support."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v14"
+      "work_order": "docs/supervisor/report_sprints/03.md#v14-project",
+      "worker_evidence": "EV-REPORT-V14-B3-VERTICAL-SUPPORTS-20261203",
+      "result": "63/64 above-base interfaces have a direct receiver (55/55 columns, 8/9 walls). W6/428 bears on wall 472 over 4.000 m. C1/152 continues onto 235 at joint 758. W22/437 has a 3.400 m raised lower edge with unresolved direct support."
+    },
+    {
+      "id": "REPORT-3.2-THETA",
+      "card": "V15",
+      "check": "CHK-113",
+      "status": "ACTIVE",
+      "assignment": "Reuse the governing storey second-order coefficient, checking the source cut, average reduced drift, cumulative weight, shear and storey height.",
+      "acceptance": [
+        "Reproduce the controlling row; reject mixed-case cuts and duplicate cumulative weights. Keep source-only rows conditional. If both views already contain the requested qualified row, record its evidence."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v15"
     },
     {
       "id": "G6-A1",
@@ -561,8 +574,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "8ac3b493acbd6fe2f373383e31b1b08b323dc94b",
-    "active_card": "V14",
+    "basis_commit": "419947b97440ad4777f3e4f8f457698eecab8b72",
+    "active_card": "V15",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -817,7 +830,7 @@
         "check": "CHK-111",
         "title": "B3 düşey taşıyıcı süreksizliği",
         "card": "docs/supervisor/report_sprints/03.md#v14",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_SCOPED_B3_SUPPORT_PATHS",
         "work_order": {
           "dispatch": "SCOPED_SLICE",
           "inspect_first": "src/tbdy_next/engineering/column_gates.py",
@@ -825,6 +838,16 @@
           "input": "One upper column/wall ID, lower storey members, end coordinates, connectivity and receiving member role; independent inventory of vertical terminations.",
           "output": "Upper member → receiver → load path; exception or qualified B3 decision keyed to the storey.",
           "acceptance": "Trace one genuine discontinuity or supported transition and a continuous control. Whole-building absence requires complete topology; identical coordinates alone do not establish support."
+        },
+        "evidence_id": "EV-REPORT-V14-B3-VERTICAL-SUPPORTS-20261203",
+        "completion": {
+          "scope": "All vertical object endpoints in one compact model. A supported wall junction, a continuous column control and an unresolved raised wall edge are shown in both report surfaces.",
+          "result": "63/64 above-base interfaces have a direct receiver (55/55 columns, 8/9 walls). W6/428 bears on wall 472 over 4.000 m. C1/152 continues onto 235 at joint 758. W22/437 has a 3.400 m raised lower edge with unresolved direct support.",
+          "normative_b3_classification": "NOT_PROVEN",
+          "qualification": "B3 geometry and force transfer at W22 remain unverified. A building-wide absence of B3 and a V08 scaling decision cannot be inferred.",
+          "date": "2026-12-03",
+          "report_ref": "RUN-6d53d619918743ac8702544ac328423a / 3.3 B3 / #vertical-support-paths / three rows",
+          "evidence_ref": "docs/supervisor/report_sprints/03.md#v14-project"
         }
       },
       {
@@ -832,7 +855,7 @@
         "check": "CHK-113",
         "title": "Kat ikinci mertebe göstergesi",
         "card": "docs/supervisor/report_sprints/03.md#v15",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/story_second_order.py",
