@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · W23 to F186 at joint 920
+
+V33 traced six signed actions for `Grav_Ult / Single Value / 0` in one solved ETABS copy. The wall delivers −380.997443 kN vertically at 920. The four F186 shell ends receive −349.892463 kN. Raft minus wall is (+115.602005, +3.381259, +31.104980) kN. The three moment differences at the node are below 5 × 10⁻¹² kN·m. The six actions at the mat reference and their independent check are in the [V33 table](supervisor/report_sprints/07.md#v33-project). The remaining source is the signed joint reaction at 920 from the matching solved copy. The verified native package has the EDB and 22 companions. Full nodal equilibrium is unknown. Engineering release is `NOT_READY`.
+
 ## 3 December 2026 · B53 J-end shear
 
 B53/349 J uses its signed Grav_Ult shear of +192.144260 kN. The governing mechanism gives Ve = 281.732528 kN against confinement Vr = 971.313671 kN (29.0053%). The two signed mechanisms, raw seismic floor and D-control coverage are visible in 5.4 and the sealed report. V22 and V25 retain their source holds. V33 is next for input qualification. Engineering release is `NOT_READY`. [V19 end row](supervisor/report_sprints/04.md#v19-project).

@@ -20588,6 +20588,133 @@
         }
       },
       "acceptance_ref": "docs/supervisor/report_sprints/04.md#v19-project"
+    },
+    {
+      "id": "EV-V33-W23-920-MAT-INTERFACE-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "b79900da2d0a8b3fcc05b4261915710f7bf1b409",
+      "scope": "V33 / CHK-158, the W23/438 wall foot at Base joint 920 and F186/9A, one integrated compact model and Grav_Ult / Single Value / step 0.",
+      "status": "PARTIAL_INTERFACE_ACTIONS_REACTION_PENDING",
+      "related_evidence": [
+        "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+        "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "EV-REPORT-V19-B53-END-SHEAR-20261203"
+      ],
+      "source": {
+        "report_run": "RUN-f42a2a9cfcd141eaa07987e0d4ac69a0",
+        "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "pressure_packet_sha256": "61be4b4f136fa0dbb9d91b916c95edf956e26739aa4eb139e00e9231ad4ef002",
+        "pressure_parent_input_sha256": "703e202fc8b08f60043c571d9970945b6307e5cee99e8a45e6377c8446da56fc",
+        "source_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+        "target_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+        "source_solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "target_solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+        "binding": "Same native point and same AreaJointForceShell packet in INPUT_IDENTICAL_PRIVATE_REANALYSIS. Original analysis archive ETABS-archive-1d2a38011092 supplies model definition and mesh. All 11,700 assigned-pier control components within archived tolerances."
+      },
+      "interface": {
+        "point": "920 / 556 at Base",
+        "wall_end": "W23/438, xP2, 438-1",
+        "raft_ends": [
+          "9A-39",
+          "9A-40",
+          "9A-471",
+          "9A-476"
+        ],
+        "frame_ends": 0,
+        "case": "Grav_Ult",
+        "step_type": "Single Value",
+        "step_number": 0,
+        "source_xyz_m": [
+          77.4,
+          0.4,
+          -5.15
+        ],
+        "target_xyz_m": [
+          84.05000000000001,
+          4.5,
+          -5.15
+        ],
+        "target_basis": "Plan centroid of F186 at its native mesh elevation, corners 109, 107, 111, 112",
+        "r_target_to_source_m": [
+          -6.65000000000001,
+          -4.1,
+          0.0
+        ],
+        "basis": "Point local axes coincide with global XYZ, +Z up; forces kN and moments kN·m."
+      },
+      "result": {
+        "order": [
+          "Fx",
+          "Fy",
+          "Fz",
+          "Mx",
+          "My",
+          "Mz"
+        ],
+        "wall_load_on_joint_at_O": [
+          -114.94037,
+          -3.909153,
+          -380.997443,
+          1566.835662,
+          -2547.139524,
+          -445.404307
+        ],
+        "direct_sum_on_raft_shells_at_O": [
+          0.661634,
+          -0.527894,
+          -349.892463,
+          1439.305245,
+          -2340.291409,
+          6.078537
+        ],
+        "raft_minus_wall_at_O": [
+          115.602005,
+          3.381259,
+          31.10498,
+          -127.530416,
+          206.848114,
+          451.482844
+        ],
+        "raft_minus_wall_forces_at_S_kN": [
+          115.602005,
+          3.381259,
+          31.10498
+        ],
+        "largest_absolute_moment_difference_at_S_kNm": 4.813927034774679e-12,
+        "joint_reaction": null,
+        "complete_equilibrium_residual": null
+      },
+      "independent_checks": {
+        "method": "Transport each native corner to global zero and then to O in decimal arithmetic. Reverse the wall sign and add all four raft corners separately. Reverse transport to S.",
+        "reference_cells_matched": 18,
+        "maximum_component_difference": 1.8189894035458565e-12,
+        "largest_inverse_difference": 1.5631940186722204e-12,
+        "comparison_tolerance_kN_or_kNm": 1e-08,
+        "golden": "GE-CHK-158 / SB301. Fz -162.17257105 kN, Mx -287.99189055 and My +17.60293675 kN·m. Omitting the lever arm changes both nonzero target moments.",
+        "standalone_audit_table_screen_and_print_cells_each": 36
+      },
+      "missing_input": "Signed JointReact F1, F2, F3, M1, M2, M3 at Base joint 920 for Grav_Ult / Single Value / 0 in solved copy 317a7072.",
+      "resume_condition": "Read that row from the preserved matching native package, rotate to global and compare at S and O. Count restraint/spring action once. Retain the full residual as null until all acting terms are measured.",
+      "recovery": {
+        "package_private": ".receipts/check-7-21-20261202/native-copy",
+        "file_hashes_verified": 23,
+        "manifest_sha256": "154220e6d3f857f579e68088d65248c68247bdb713426c7ec89fb34a5ce18854",
+        "qualification": "EDB plus 22 companions. The saved tabular export contains global base reactions. Independent JointReact availability in the native files requires a read."
+      },
+      "private_verification": {
+        "verifier": ".receipts/report-v33-20261203/verify_interface.py",
+        "verifier_sha256": "bffcb2839ae2952efc73c44c9e51e435ceaadf0e6ab2ed32d43ea08b02ebc9f4",
+        "result_sha256": "55201ced07a37ea1a7fc45e21e353d9be7982bb776ee5ffa8929dc4c2a8a8c46",
+        "standalone_html_sha256": "95c652aea53920bdc9d090a6ed829cb97b16c23a061fd57a181b493f0c70a72e"
+      },
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v33-project",
+      "software_verification": {
+        "local_offline_suite": "NOT_RUN",
+        "local_installed_wheel": "NOT_RUN",
+        "reason": "Engineering evidence and project documents only. Reused the existing transport implementation and sealed source."
+      },
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
