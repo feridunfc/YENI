@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V16, column moment magnification in 4.5.** Reuse the existing C29 receipt and trace its governing physical cut. In V15 the +4.50 m cut governed both directions, with θ = 0.00569432 in X and 0.00709958 in Y against 0.08571429. The stored case maxima give βII = 1 in both directions. [V15 cuts](../supervisor/report_sprints/03.md#v15-project) · [V16 card](../supervisor/report_sprints/03.md#v16).
+**V17 is active for one signed N–M2–M3 point in 4.4.** Reuse the C29/142 lower clear face and the existing section-integration record. Its signed M2 demand after the V16 local factor is +240.566042 kN·m. [V16 cut](../supervisor/report_sprints/03.md#v16-project) · [V17 card](../supervisor/report_sprints/03.md#v17).
 
 ## Read only what the assignment needs
 

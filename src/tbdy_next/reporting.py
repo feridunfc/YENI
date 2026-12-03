@@ -22,6 +22,7 @@ from .history import _MAX_SOURCE_BYTES, _RUN, _read_modal_run, _read_receipt
 from .member_groups import geometry_groups, material_member_groups
 from .quick_checks import check_registry, evaluate_geometry_capture
 from .wall_design_report import wall_design_calculations
+from .column_magnification_report import column_magnification_tables
 
 
 class ReportUnavailable(ValueError):
@@ -1450,6 +1451,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
         "column_candidate_schedule": _column_candidate_schedule(stages, evidence),
+        **column_magnification_tables(stages.get("r08_local_slenderness")),
         "vs03": display_check_group(new_checks),
         "checks": [display_check(check) for check in checks],
         "material_member_groups": material_member_groups(checks),
@@ -2659,6 +2661,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("project-seismic-axial", "project_seismic_axial_table"),
                             ("project-storey-weights", "project_storey_weight_table"),
                             ("storey-second-order", "storey_theta_table"),
+                            ("column-magnification", "column_magnification_table"),
+                            ("column-magnification-inputs", "column_magnification_inputs"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),

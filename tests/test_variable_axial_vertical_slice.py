@@ -289,6 +289,15 @@ class VariableAxialVerticalSliceTests(unittest.TestCase):
         finest = r08["levels"][-1]
         self.assertEqual(finest["ts500_status"], "REVISED_FIRST_ORDER_VECTORS_AND_STORY_INPUTS_CONSUMED", finest)
         self.assertEqual(len(finest["revised_axis_factors"]), 2)
+        native_pair = request["gravity_order_pair"]["cases"]["G"]
+        self.assertEqual(finest["paired_case_steps"]["G"],
+                         {"first": native_pair["first"], "second": native_pair["second"],
+                          "step_type": "Step", "step_number": 1})
+        for row in finest["rows"]:
+            self.assertEqual(row["global_beta_ii_applied"], 1)
+            for axis in ("m2", "m3"):
+                self.assertAlmostEqual(row[f"first_order_{axis}_design_knm"] * row[f"ts500_beta_{axis}"],
+                                       row[f"ts500_{axis}_knm"])
         self.assertTrue(all(factor["final_factor"] > 1 for factor in finest["revised_axis_factors"]))
         self.assertEqual(closure["method_comparison"]["matched_physical_cuts"], 3)
         choices = [c for row in r08["method_comparison"]["rows"] for c in row["refined_cuts"]]
@@ -320,7 +329,7 @@ class VariableAxialVerticalSliceTests(unittest.TestCase):
         add_conditional_frame_basis(level, "S1", "C1")
         cut = level["story_basis_source"]["story_cuts"]["S1"]
         cut["equilibrium"]["SYN_GRAV_F"]["upper_external_applied_kn"] += 100.
-        _, snapshot = self.calculate(raw, request, "complete-free-body-imbalance")
+        summary, snapshot = self.calculate(raw, request, "complete-free-body-imbalance")
         local = snapshot["results"]["r08_local_slenderness"]["per_member"]["C1"]
         refinement = local["gravity_order_pair"]["refinement"]
         finest = refinement["levels"][-1]
@@ -344,6 +353,7 @@ class VariableAxialVerticalSliceTests(unittest.TestCase):
             self.assertIsNone(factor["final_factor"])
         self.assertTrue(all(row.get("ts500_utilization") is None for row in finest["rows"]))
         self.assertTrue(all(row["ts500_pmm_reason"] == failure for row in finest["rows"]))
+        self.assertNotIn("column_magnification_table", build_complete_report(self.root, Path(summary["run_dir"]).name))
         self.assertTrue(all(row["ts500_utilization"] > 0 for row in refinement["levels"][-2]["rows"]))
         closure = snapshot["results"]["r14_closure"]
         member = next(row for row in closure["columns"] if row["member_id"] == "C1")

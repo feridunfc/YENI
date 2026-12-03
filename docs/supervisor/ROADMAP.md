@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**One active worker.** V16 is active for column moment magnification at one governing cut in 4.5. V08 awaits its same-solution scaling inputs and V09 records the archived A1 case maxima. For later work, open the matching row in [the worker plan](WORKER_PLAN.json) under `report_delivery.cards`. Each V08–V37 row names the existing evidence or owner, the exact gap, required input, output and acceptance. Update the result on that row when the work finishes.
+**One active worker.** V17 is active for the signed N–M2–M3 capacity point in 4.4. [V16 magnification](report_sprints/03.md#v16-project). V08 awaits its same-solution scaling inputs and V09 records the archived A1 case maxima. For later work, open the matching row in [the worker plan](WORKER_PLAN.json) under `report_delivery.cards`. Each V08–V37 row names the existing evidence or owner, the exact gap, required input, output and acceptance. Update the result on that row when the work finishes.
 
 ## Start with one result
 

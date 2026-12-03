@@ -20301,6 +20301,65 @@
       "reproduction": "From the repository root run v15-example.py with pypdf, then v15-review.py, v15-issue.py and v15-surfaces.py <runtime-dependencies> with project Python. The original archived stage and R08 input hashes must match.",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V16-C29-MAGNIFICATION-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "9bffcf55d391e333452b3fbd5ef42a4cbe0f9f40",
+      "card": "docs/supervisor/report_sprints/03.md#v16-project",
+      "result": "C29/142 at the lower clear face on 142-1, UPPER, Grav_Ult, C29G_U_F Step 1, local M2. +231.513442 × 1.039101832 = +240.566042 kN·m. Storey βs = 1.013386550. Eq. 7.29 selects the maximum.",
+      "scope": "One governing member/cut/axis, selected from 120/120 paired rows for member 142. Workbench 4.5 and sealed print agree on 40/40 data cells.",
+      "limits": "Adopted sway-permitted frame model, directional beam strips and Rm = 1. The storey factor uses 32 columns and excludes four walls. Coupled-column restraints and whole-building stability remain open under GAP-009.",
+      "prior_run": "RUN-90175fcafc26485f9ff72179346e7263",
+      "prior_results_sha256": "e55b1cf31c8f75290bf83fb4722f5bd98d7bf5b999bb96b8934c18c7813f50cf",
+      "input_sha256": "bf60497e87550d3165d5578dd4c978363076e7c12a41f6bc829aeb8354c42cab",
+      "model_sha256": "685f5f45e7448c8c471a2c041c65c681447cc02175846bbf82ae172139a8c283",
+      "analysis_generation": "b207f87b19b6a7b4887102926dbd775907477175a82ef4559714e421d036c11e",
+      "report_run": "RUN-460acdec56a0458582e6bab8a1551c79",
+      "results_sha256": "bd38fb9926dd130fe784a26891e396f5a4d12e05030ce9fa3c82350b226d0207",
+      "snapshot_sha256": "e6fb1d0fc8d01ed3edcacb45eaa286e6052240be7ed3eb345a12cb6c7dad6e1b",
+      "print_sha256": "6d64903f84333500932c998b370b2258ce28f23de29ef2843ab377b270b93c9c",
+      "example_pdf_sha256": "dfd8ea48fbb56a3d4f3525b1e7aae7f8de9f05fec341b1c742951db2738e6a31",
+      "software_regressions": {
+        "focused": 39,
+        "offline": 1909,
+        "wheel": 556
+      },
+      "tested_files_sha256": {
+        "src/tbdy_next/engineering/gravity_pair_refinement.py": "53baa56812d2faa60df33d663537c58da6ce7f1e11012f54f4ea045e1a690f7c",
+        "src/tbdy_next/column_magnification_report.py": "a8d52c9b3bf3b45a81bad4bf358b15cd2dc3c96c50bc5c6835e0c89c38f60069",
+        "src/tbdy_next/reporting.py": "026ddf397c39d7d7bf4f2ef669b66a1da6087cbc04face59e1dcb28392fcf7a7",
+        "src/tbdy_next/static/workspace-source.js": "411760036215ac65ac52d0c1be429554994bb6927934bf3238c74df78df83775",
+        "tests/test_variable_axial_vertical_slice.py": "cd99646b49092b64b4f484cd93271c3f3b6baae618b0456b4afdaee12bb8e066"
+      },
+      "environment": "Windows Python 3.12.10",
+      "commands": [
+        "python -B -m tbdy_next.cli run-pipeline --source <C29 all/release-run original>/input.source --case Modal --out .receipts",
+        "python v16-review.py",
+        "python v16-issue.py",
+        "python v16-surfaces.py <runtime-dependencies>",
+        "python -B -m unittest test_adopted_second_order_basis test_variable_axial_vertical_slice",
+        "python -B tools/test_offline.py",
+        "python -B -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir <fresh> .",
+        "python -B tools/test_installed_wheel.py <fresh>"
+      ],
+      "private_evidence": ".receipts/report-v16-20261203",
+      "private_sha256": {
+        "v16-build.log": "c712b7b814f2c538f9b3cbfe8c34f6b00ecabfa012dc75eb18c77195e656e80c",
+        "v16-cert.json": "e1101ee8f2e8079387a63de9b485ef9fe2d762f206a11f7a506639c0afdb96a2",
+        "v16-focused.log": "a9c716ca588c8acbeb88cda82943757f8d2ae9421d21748b9119ec53d247709c",
+        "v16-issue.py": "fcad40a0c06e603ada823ab2c7487cbb538db8826d1963bed1a27b55dd86dd28",
+        "v16-offline.log": "f10fcfea72a12ddaa0cea3f8549ef8768898d82b58f89e7a56aa3180abec0deb",
+        "v16-replay.json": "73833cd1455fcdfc03b7ed2e94d7607e31ced5a3305a103a7c68648edaf4cdf3",
+        "v16-review.json": "2db93039e68f4d28399bc978e14e5967f3a065c4852fdab33931e6c40ee471d8",
+        "v16-review.py": "fa5c08592902147f1ab0baeca3dab392cda5638146d9a4f16ad68e51903c1d14",
+        "v16-surface.json": "a601f82936c39ae5a3127262c74b5c21ba99c32164d16058da138ac66d3ae21e",
+        "v16-surfaces.cjs": "ae3d961ebae20081ac9ba6bf659688fc71ba685e21602c1d81ae832cf42c792d",
+        "v16-surfaces.py": "c8299ed0d36be617ed872e86933cb466b1cc2a974495c5cf203978f6d91de548",
+        "v16-wheel.log": "fd900e95ac1038ed95fb712e599ad51e5b40dfe9082bea123978c5b12c4bb767"
+      },
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

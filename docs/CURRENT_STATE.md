@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · C29 signed column moment
+
+C29/142 at the lower clear face on 142-1, UPPER, Grav_Ult, C29G_U_F Step 1, local M2. +231.513442 × 1.039101832 = +240.566042 kN·m. Storey βs = 1.013386550. Eq. 7.29 selects the maximum. One governing member/cut/axis, selected from 120/120 paired rows for member 142. Workbench 4.5 and sealed print agree on 40/40 data cells. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V17 is active. [V16 cut](supervisor/report_sprints/03.md#v16-project) · [V17 card](supervisor/report_sprints/03.md#v17).
+
 ## 3 December 2026 · Storey second-order indicator
 
 The six compact-model RSX/RSY Max cuts reproduce the archived indicators. Both maxima occur at +4.50 m. X gives 0.00569432 and Y gives 0.00709958 against 0.08571429. The conditional directional βII is 1 in both directions. Workbench 3.2 matches all 60 sealed cells. The source mean, seismic weight, scaling and design base still require qualification. Global code decision `NOT_PROVEN`, release `NOT_READY`. V16 is active. [V15 source and cuts](supervisor/report_sprints/03.md#v15-project) · [V16 card](supervisor/report_sprints/03.md#v16).
