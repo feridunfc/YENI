@@ -19775,6 +19775,113 @@
       "private_sha256": "251b1b4c5039a9b3a96fea809023d608ff974b85be7bd9015ce195a6bc5100cf",
       "reproduction": "After the archive audit, run python -B .receipts/report-v08-v09-20261203/v08-v09-surface.py <bundled-runtime-dependencies> from the repository root. The archive-only workbench and print routes supply the matching rows.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V10-OPENING-AREA-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "091724a9984359e85091fb9edb2f6deea4888106",
+      "card": "docs/supervisor/report_sprints/03.md#v10-project",
+      "scope": "CHK-107, compact +0.00 m floor, TBDY Table 3.6 A2-I only.",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "archived_model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "independent_model_export_sha256": "758b4b9a07d4da074ae0a3d2096874a86487a97a32852c7b27d0e0fb3dc4732d",
+      "geometry_revision_check": "Identical UNITS, STORY, POINT, POINTASSIGN, LINE, LINEASSIGN, AREA and AREAASSIGN records in both ETABS exports.",
+      "reference": {
+        "source": "GE-S08, 17_DUZENSIZLIKLER.xlsx, plan irregularities J6:N6",
+        "sha256": "3fde2d386c5afb02c30ee895146926f677385bd6f5a726dd1fd5de67a4d0ffad",
+        "opening_m2": "91.4449986",
+        "gross_m2": "3274.4050014",
+        "ratio_percent_display": "2.7927"
+      },
+      "plan_decision": "The owner included the left-hand stair and lift shafts and all four framed bays A–D in the gross outline and reviewed void inventory.",
+      "native_tables": [
+        "Area Assignments - Section Properties",
+        "Slab Property Definitions",
+        "Floor Object Connectivity",
+        "Point Object Connectivity"
+      ],
+      "expected_selected_floors": 1,
+      "measured_floors": 1,
+      "storey": "+0.00",
+      "native_slab_count": 33,
+      "expected_openings": 7,
+      "reviewed_openings": 7,
+      "areas_m2": {
+        "edge_bays": {
+          "A": "7.770",
+          "B": "19.400",
+          "C": "0.630",
+          "D": "5.950"
+        },
+        "interior": [
+          "1.005",
+          "0.600",
+          "1.575"
+        ],
+        "gross": "806.97",
+        "union": "36.93",
+        "net": "770.040"
+      },
+      "independent_measurement": "Text-export cells and perimeter framing give gross 806.970000000 m², voids 36.92999860 m² and net 770.040001400 m². Native boundary integration agrees within 0.0000014 m². The two measurements use the same ETABS model.",
+      "decision": {
+        "ratio_exact": "1231/26899",
+        "ratio_percent_display": "4.5764",
+        "strict_threshold": "3 * opening_union > gross_area",
+        "exceeds_one_third": false
+      },
+      "report_run": "RUN-8463a31972e64b7e8fb77ccfcf0aaa7e",
+      "parent_report_run": "RUN-f0a29919bcba4445bda5cfbc776c33a5",
+      "parent_print_sha256": "d53bfebb72d232058e01aa6b42c0bb9411a7e0beb1025a39ea7601967da96dff",
+      "reviewed_plan_canonical_sha256": "86a48b4a8ca4d17e41d11dd29287294ffeeaedd823cb085b89bebbd7401cf381",
+      "snapshot_sha256": "b8166cde00ecf52931aceb363e668b30ccb8409a81299f767d1d8d608d9b356b",
+      "results_sha256": "ea02c348db263a64ce5ebe0c1d2fae91e45308bf221756308886d6011a5f3843",
+      "print_sha256": "1460e91c3de7f52d4200a8e8647a5941fcb7c791faa925999728f437a5734bfb",
+      "verification": "All earlier result fields and stage inventory match the parent edition after excluding the V10 addition. The served 3.3 A2 table and immutable print section floor-opening-area agree on 7/7 headers, 7/7 cells and the scope note.",
+      "software_environment": "Windows, Python 3.12.10, Node 24.22.3",
+      "offline_python_tests_run": 1900,
+      "offline_platform_skips": 1,
+      "installed_wheel_tests": 556,
+      "software_commands": [
+        "python -X utf8 -B tools/test_offline.py --node <node.exe>",
+        "python -m pip wheel --no-deps --no-build-isolation --wheel-dir <clean-wheel-directory> .",
+        "python -X utf8 -B tools/test_installed_wheel.py <clean-wheel-directory>"
+      ],
+      "golden_regression": {
+        "golden_record_count": 44,
+        "classification_counts": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "acceptance_eligible": false,
+        "engineering_release": "NOT_READY"
+      },
+      "wheel_sha256": "e3c097b26eed439d32a175a9b9bd0926d7eaf872992005acc432df4e3441c9ef",
+      "tested_files_lf_sha256": {
+        "src/tbdy_next/cli.py": "10b30a33f556452ead5855845b9e3b0d57e031ab5ef6c8115e56e390df59948a",
+        "src/tbdy_next/engineering/cli_adapter.py": "32f3099decb5b7757a015d2b018cbc2397b830d1e9ec13180ab356ce684f5b1e",
+        "src/tbdy_next/engineering/floor_openings.py": "34d151b86dc9a1c098a097982a9a4ba29404582765fe43c6ca4a4a0884928377",
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "e832a96e013577f2f13d6be8236f5e976ebd6ccceefe506230a7b30aed8c10c1",
+        "src/tbdy_next/reporting.py": "07b12677f7af06b19a22b2f158e201e8e18f1253ee0f71d9a23679e6a8a62783",
+        "src/tbdy_next/static/workspace-source.js": "2dcdbb601e8a1f21d20e185f72d7b6b6c79e6eb6116b39d162a08b02297a258d",
+        "tests/test_floor_openings.py": "ec03b7b1d0a60b2ef750b32091e480b1b1c110177cb5265b1483157db43e7fc2"
+      },
+      "tested_file_manifest_sha256": "c4e2798f21aa25055ad6884d5adc752b6eb3b57e55645c1bf9cc2f7a080cc608",
+      "private_evidence_dir": ".receipts/report-v10-20261203",
+      "private_evidence_sha256": {
+        "v10-confirmed-plan.json": "073ecfb5eab250e148e3cd496fd5972e76dacaedbdc8403d376290c484565dae",
+        "v10-cert.json": "f7530121b656ae64a52b4f6626c618f994cde3f71a8937bcfc032df2cc287fda",
+        "v10-surface.json": "01a84b77ee2f8800a798e519e747f209f87fca24c0f24fc884999b8d8b8fbeb1",
+        "v10-native-boundaries.json": "47ef26aa395e0c1f58a5d892ecfd90cac2d8b3f3cf4f6573bb944f863edb2c87",
+        "v10-geometry.log": "c778ab784c9d533c12ad7e5c8b3215fc2b3f3e6e7a977d8e44bf7f39932bdc10",
+        "v10-final-offline.log": "091e0aaa543f7654b1a0b2afaf0ba16ffda108f9b37f1535f2327d03a0bcb350",
+        "v10-final-wheel.log": "25c6ca9fe6ad2071473ed5c31861250058433a55666c1dbc2b0c51e6cc1d532b",
+        "v10-final-replay.log": "a5eb071e789b740b97988c6208ae02157c508d150cebeb109f1adb94b241eacc"
+      },
+      "preliminary_verification": "A preliminary offline run overlapped edits and reported a differing web replay. On the final source the isolated comparison matched all 12 stages, the wheel suite passed and the full offline run passed.",
+      "reproduction": "From the repository root, run the private v10-native-oracle.py, then v10-prepare.py ABCD. v10-issue.py v10-confirmed-plan.json archives the reviewed native point IDs and issues the report through the existing snapshot owner. v10-surfaces.py <runtime-dependencies> compares the two served tables.",
+      "limits": "Reviewed straight orthogonal geometry on one modelled floor. A2-II, A2-III, other floors and building-wide acceptance are separate scopes.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

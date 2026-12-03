@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V10, a floor opening-area comparison.** Start with one occupied floor, its approved gross boundary and complete void polygons. V08 has two measured static references and awaits cut-matched modal results and scale lineage. V09 verified 6/6 archived A1 case maxima on the workbench and in print. Five exceed 1.2, with the signed eccentricity results still open. [V07 static forces](../supervisor/report_sprints/03.md#v07-project) · [V08 input review](../supervisor/report_sprints/03.md#v08-project) · [V09 evidence](../supervisor/report_sprints/03.md#v09-project) · [V10 card](../supervisor/report_sprints/03.md#v10).
+**Next card is V11, the A3 plan-projection check.** Reuse the compact +0.00 m floor outline from V10. Its seven openings, including the left-hand stair and lift shafts, occupy 36.930 of 806.970 m². Workbench 3.3 and the sealed report agree on 4.5764%. A2-I is absent on this floor. V08 still needs cut-matched modal shears and scale history. [V10 measured floor](../supervisor/report_sprints/03.md#v10-project) · [V11 card](../supervisor/report_sprints/03.md#v11).
 
 ## Read only what the assignment needs
 

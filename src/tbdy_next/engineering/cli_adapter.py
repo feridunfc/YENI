@@ -103,6 +103,8 @@ def _run_pipeline_replay(args) -> int:
     if getattr(args, "drift_member", None) is not None:
         run.drift_member_request = _read(args.drift_member)
     run.archive_input(raw, expected_sha256=input_sha)
+    if getattr(args, "floor_opening_plan", None) is not None:
+        run.record("floor-opening-source", _read(args.floor_opening_plan), input_sha256=input_sha)
     prepared.archive_parent(run.root)
     suite = "geometry_capture" in payload or "analysis_sources" in payload
     from .pipeline_snapshot import _digest

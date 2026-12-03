@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · A2-I delivered for the compact +0.00 m floor
+
+The reviewed floor has 33 slab objects and seven openings including the left-hand stair and lift shafts. The opening union is 36.930 m² and the gross area is 806.970 m². Native joint tables and the text-model measurement agree to the displayed precision. The ratio of 4.5764% is below one third. Workbench 3.3 and the sealed report show the same row. V11 is active for the A3 projection dimensions on this outline. A2-II and A2-III remain open. Engineering release remains `NOT_READY`. [V10 result and sources](supervisor/report_sprints/03.md#v10-project) · [V11 card](supervisor/report_sprints/03.md#v11).
+
 ## 3 December 2026 · V08 source review and V09 A1 case maxima
 
 V08 retains two full-base static reactions of −4,540.3019 kN in the 2 December compact solution. Its 0/2 additional factors await the cut-matched RSX/RSY modal results, applied scale history, design base and irregularity decision. V09 reused the 3.3 and sealed print rows. Five of six archived case maxima exceed 1.2. The governing RSX ratio at +0.00 m is 1.638. Separate +5% and −5% results are identified for 0/12 keys. V10 is active for one floor's A2 opening-area comparison. Engineering release remains `NOT_READY`. [V08 inputs](supervisor/report_sprints/03.md#v08-project) · [V09 rows](supervisor/report_sprints/03.md#v09-project)

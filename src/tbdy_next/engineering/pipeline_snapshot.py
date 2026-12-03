@@ -80,7 +80,9 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     plan = axial.get("combination_plan") or {}
     assigned = plan.get("source") == "ASSIGNED_DESIGN" and (plan.get("design_assignment") or {}).get("groups", {}).get("ductile")
     reconciliation = results.get("analysis_setup_reconciliation") or {}
-    if run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order"):
+    receipts = read_receipts(run.root, input_sha=input_sha)
+    floor_plan_record = receipts.get("floor-opening-source")
+    if run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order") or floor_plan_record:
         from ..column_engine.native_archive import decode
 
         raw = archive_bytes(run.root / "input.source")
@@ -88,6 +90,10 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
         source = decode(raw)
         evidence = dict(results["report_evidence"])
+        if floor_plan_record is not None or (source.get("vs06_b1_geometry_source") and evidence.get("physical_story_scope")):
+            from .floor_openings import floor_opening_area
+            evidence["floor_opening_area"] = floor_opening_area(
+                source, evidence.get("physical_story_scope"), (floor_plan_record or {}).get("payload"))
         if reconciliation.get("archived_analysis_order") and evidence.get("seismic_project_profile"):
             from .equivalent_period import equivalent_periods
             periods = equivalent_periods(source, evidence["seismic_project_profile"], reconciliation)
@@ -109,7 +115,6 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             evidence["project_seismic_axial"] = project_seismic_axial(
                 source, axial, evidence.get("column_pmm_expected_instances"))
         results = {**results, "report_evidence": evidence}
-    receipts = read_receipts(run.root, input_sha=input_sha)
     if not receipts or STAGE in receipts or TERMINAL in receipts:
         raise ValueError("PIPELINE_UNEXPECTED_STAGE_INVENTORY")
     snapshot = {"schema": SCHEMA, "input_sha256": input_sha,

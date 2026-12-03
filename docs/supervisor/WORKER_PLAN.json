@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "f669191c45c3cf516ec0e44a967133b603d696f7",
+  "inspected_base": "091724a9984359e85091fb9edb2f6deea4888106",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.3-A2-OPENING-AREA",
+  "active_task": "REPORT-3.3-A3-PROJECTION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V09-A1-CASE-MAXIMA-20261203",
+  "evidence_id": "EV-REPORT-V10-OPENING-AREA-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -114,9 +114,22 @@
       "id": "REPORT-3.3-A2-OPENING-AREA",
       "card": "V10",
       "check": "CHK-107",
-      "status": "ACTIVE",
+      "status": "DELIVERED_SINGLE_STOREY_A2_I",
       "assignment": "The 3.3 irregularity presenter has no A2 opening-area row. The opening-area subcondition has its own scope. Start with one occupied floor. Approved floor outline, all void polygons, coordinates, elevations and opening identities.",
-      "work_order": "docs/supervisor/report_sprints/03.md#v10"
+      "work_order": "docs/supervisor/report_sprints/03.md#v10-project",
+      "worker_evidence": "EV-REPORT-V10-OPENING-AREA-20261203",
+      "result": "At +0.00 m the union of seven openings is 36.930 m². Gross floor area is 806.970 m², including openings. The ratio is 4.5764%, below one third. A2-I is absent on the reviewed floor."
+    },
+    {
+      "id": "REPORT-3.3-A3-PROJECTION",
+      "card": "V11",
+      "check": "CHK-108",
+      "status": "ACTIVE",
+      "assignment": "Reuse the reviewed +0.00 m floor outline. Measure the two building spans and the two projection lengths at each applicable re-entrant corner.",
+      "acceptance": [
+        "Trace both dimensions to the plan; reproduce the example boundary and an asymmetric corner. Geometry coverage must include every applicable protrusion before issuing a floor verdict."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v11"
     },
     {
       "id": "G6-A1",
@@ -509,8 +522,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "f669191c45c3cf516ec0e44a967133b603d696f7",
-    "active_card": "V10",
+    "basis_commit": "091724a9984359e85091fb9edb2f6deea4888106",
+    "active_card": "V11",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -673,7 +686,7 @@
         "check": "CHK-107",
         "title": "A2 döşeme süreksizliği · açıklık oranı",
         "card": "docs/supervisor/report_sprints/03.md#v10",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_SINGLE_STOREY_A2_I",
         "work_order": {
           "dispatch": "SCOPED_SLICE",
           "inspect_first": "src/tbdy_next/static/workspace-source.js",
@@ -681,6 +694,13 @@
           "input": "Start with one occupied floor. Approved floor outline, all void polygons, coordinates, elevations and opening identities.",
           "output": "Gross floor area, union of voids, opening ratio, applicable limit and result for that floor.",
           "acceptance": "Compare with independent plan areas at source precision; overlapping voids count once. A missing plan produces HOLD. Attach other A2 conditions separately; this row covers the opening ratio only."
+        },
+        "evidence_id": "EV-REPORT-V10-OPENING-AREA-20261203",
+        "completion": {
+          "scope": "A2-I area branch on 1/1 selected physical storey. The reviewed inventory includes 7/7 ground-floor openings and the 33 native slab objects.",
+          "result": "At +0.00 m the union of seven openings is 36.930 m². Gross floor area is 806.970 m², including openings. The ratio is 4.5764%, below one third. A2-I is absent on the reviewed floor.",
+          "report_ref": "RUN-8463a31972e64b7e8fb77ccfcf0aaa7e / workbench 3.3 A2 / floor-opening-area / +0.00 / 7 of 7 data cells.",
+          "date": "2026-12-03"
         }
       },
       {
@@ -688,7 +708,7 @@
         "check": "CHK-108",
         "title": "A3 planda çıkıntı",
         "card": "docs/supervisor/report_sprints/03.md#v11",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "SCOPED_SLICE",
           "inspect_first": "src/tbdy_next/engineering/column_gates.py",

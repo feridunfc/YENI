@@ -945,6 +945,30 @@ def _equivalent_period_table(periods, edition=None):
     }
 
 
+def _floor_opening_table(result):
+    def display(key, places, scale=1):
+        if result.get(key) is None:
+            return "—"
+        return f"{Decimal(result[key]) * scale:.{places}f}"
+
+    revision = result.get("model_export_sha256")
+    source = result.get("model") or "ETABS"
+    if revision:
+        source += " · " + revision[:12]
+    scope = result.get("reason") or (
+        f"{result['slab_count']} ETABS slab objects. The reviewed void inventory contains "
+        f"{len(result['opening_ids'])} polygons. Overlaps count once.")
+    return {
+        "title": "3.3 · A2-I floor opening area",
+        "headers": ["Storey", "Plan source", "Gross area (m²)", "Opening union (m²)",
+                    "Opening ratio (%)", "Limit", "A2-I result"],
+        "rows": [[result.get("story") or "—", source, display("gross_m2", 3), display("opening_m2", 3),
+                  display("ratio", 4, 100), "1/3", result["status"]]],
+        "note": scope + " TBDY Table 3.6. The strict comparison uses unrounded areas. "
+                "This row covers only the selected floor and the area condition. A2-II and A2-III require separate checks.",
+    }
+
+
 def _equivalent_storey_tables(result):
     def fmt(value, places=4):
         return "—" if value is None else f"{Decimal(value):.{places}f}"
@@ -1318,6 +1342,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **({"equivalent_period_table": _equivalent_period_table(
             evidence["equivalent_periods"], evidence.get("period_report_edition"))}
            if evidence.get("equivalent_periods") else {}),
+        **({"floor_opening_table": _floor_opening_table(evidence["floor_opening_area"])}
+           if evidence.get("floor_opening_area") else {}),
         **(_equivalent_storey_tables(evidence["equivalent_storey_forces"])
            if evidence.get("equivalent_storey_forces") else {}),
         **({"project_seismic_axial_table": _project_seismic_axial_table(evidence["project_seismic_axial"])}
@@ -2542,6 +2568,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("project-storey-weights", "project_storey_weight_table"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
+                            ("floor-opening-area", "floor_opening_table"),
                             ("equivalent-storey-forces", "equivalent_storey_force_table"),
                             ("equivalent-storey-balance", "equivalent_storey_force_totals"),
                             ("equivalent-storey-mass", "equivalent_storey_mass_comparison")):
