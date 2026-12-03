@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "a3783f13627cb4972ac719eacdade393de96470c",
+  "inspected_base": "a8211a4526158c13feda514b254290ca0cd000cd",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "REPORT-5.4-BEAM-END-SHEAR",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
+  "evidence_id": "EV-V19-V26-EXISTING-EVIDENCE-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -229,11 +229,13 @@
       "card": "V19",
       "check": "CHK-135",
       "status": "ACTIVE",
-      "assignment": "Reuse the existing beam end shear result and verify its controlling sign, end moments and governing lower bound.",
+      "assignment": "Next code change: bind the existing signed J-cut operands and select the end envelope. Trace an applicable same-solution D control or document the basis for omitting the optional reduction. Print mechanism, raw floor, controlling branch, Ve and confinement Vr together in 5.4.",
       "acceptance": [
-        "Verify the sign pair and governing alternative against KB201 and one applicable project end. Keep held ends in coverage. Reuse existing matched acceptance."
+        "On B53/349 J, reproduce the sealed signed end moments and gravity cut, trace the raw shear floor and D applicability, and expose the governing end Ve and Vr in 5.4 and print. Keep the 12 C29 incident-end clashes separate."
       ],
-      "work_order": "docs/supervisor/report_sprints/04.md#v19"
+      "work_order": "docs/supervisor/report_sprints/04.md#v19",
+      "result": "A signed J-face Vdy/mechanism row tied to its governing raw Vd floor, applicable D-control decision and selected Ve. The sealed R10 scenario uses a member maximum. The beam force selection includes the 11 assigned combinations and no Cap_Seis cases.",
+      "worker_evidence": "EV-V19-V26-EXISTING-EVIDENCE-20261203"
     },
     {
       "id": "G6-A1",
@@ -626,7 +628,7 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "a3783f13627cb4972ac719eacdade393de96470c",
+    "basis_commit": "a8211a4526158c13feda514b254290ca0cd000cd",
     "active_card": "V19",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
@@ -1036,14 +1038,34 @@
           "input": "Existing I/J end capacities, gravity shear, clear span, raw demand and actual end class.",
           "output": "One governing end row with capacity candidate, applicable alternative, raw-demand floor, selected Ve and resistance.",
           "acceptance": "Verify the sign pair and governing alternative against KB201 and one applicable project end. Keep held ends in coverage. Reuse existing matched acceptance."
-        }
+        },
+        "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+        "evidence_review": {
+          "date": "2026-12-03",
+          "scope": "B53/349, joint 252, J face at ObjSta 8.000 m, element 349-22 J at ElmSta 0.400 m.",
+          "result": "Selected Mr at each end is +246.362489 / −265.570467 kN·m. At ln = 8.000 m both sway pairs (I−/J+ and I+/J−) give 89.588267 kN after the 1.4 factor. R10 adds its member-wide |Vdy| = 213.832847 kN to give a scenario of 303.421114 kN. Confinement Vr = 971.313671 kN. Native J-end V2 is +192.144260 kN for Grav_Ult. The largest absolute J-end ordinate among the eight ductile combinations is +156.870799 kN (Duct_SeisY_Soil, Max).",
+          "coverage": {
+            "assigned_rows_at_J": 19,
+            "expected_assigned_rows_at_J": 19,
+            "cap_control_cases_in_beam_J_rowset": 0,
+            "defined_cap_controls": 8,
+            "verified_final_end_rows": 0,
+            "requested_end_rows": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Beam R10 / B53 selected end cages I and J and engineer_shear_ve. The 19 native cut rows are in input.source / column_axial.r10_source.beam_force_source.rowsets[349].",
+          "recipe_reference": "GE-CHK-135 (KB201), 5/5 archived assertions. The right-end raw floor gives 24.39 tf.",
+          "qualification": "360 ends in G6. The proposed C29 detail has clashes at 40, 6 and 25 affecting 12 incident ends.",
+          "formal_compliance": "NOT_PROVEN"
+        },
+        "missing_input": "A signed J-face Vdy/mechanism row tied to its governing raw Vd floor, applicable D-control decision and selected Ve. The sealed R10 scenario uses a member maximum. The beam force selection includes the 11 assigned combinations and no Cap_Seis cases.",
+        "resume_condition": "Next code change: bind the existing signed J-cut operands and select the end envelope. Trace an applicable same-solution D control or document the basis for omitting the optional reduction. Print mechanism, raw floor, controlling branch, Ve and confinement Vr together in 5.4."
       },
       {
         "id": "V20",
         "check": "CHK-137",
         "title": "Kiriş burulması",
         "card": "docs/supervisor/report_sprints/04.md#v20",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "DELIVERED_ARCHIVED_TORSION_EXEMPT_MEMBER",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/beam_independent_design.py",
@@ -1051,6 +1073,21 @@
           "input": "Same state T,V, section, torsion role, concrete and closed transverse/longitudinal steel.",
           "output": "One beam row with threshold, torsion branch, demanded/provided steel, combined utilization.",
           "acceptance": "Check KB239 and one real controlling or exempt row. An absent torsion operand leaves the affected member open; existing verified members keep their recorded results."
+        },
+        "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "B53/349, +9.00 m. Torsion exemption across the assigned population and the governing stirrup cut.",
+          "result": "max |T| = 18.328777 kN·m at 349-22 J (Duct_SeisY_Soil Min), below 52.340873 kN·m. Incremental torsion steel is zero on this branch. The signed Grav_Ult vector at 349-1 I has V2 = −213.832847 kN and T = +4.567694 kN·m. Four-leg Ø10 at 90 mm provides 314.159 mm² per stirrup. The recorded stirrup utilization is 0.220148.",
+          "coverage": {
+            "expected": 1026,
+            "resolved": 1026,
+            "member_count": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Independent beam ULS, TS 500 8.2 torsion and end topology / beam 349 governing stirrup. The member threshold and classification are in building_design.beam_independent_design.beams[member_id=349].",
+          "recipe_reference": "GE-CHK-137 (KB239), 5/5 archived assertions, including the above-threshold branch and closed-loop steel.",
+          "qualification": "The peak torsion and governing stirrup occur at different cuts. The independent G6 comparison matches the signed stirrup row. This closes the permitted exempt-member case.",
+          "formal_compliance": "NOT_PROVEN"
         }
       },
       {
@@ -1058,7 +1095,7 @@
         "check": "CHK-125",
         "title": "Güçlü kolon–zayıf kiriş",
         "card": "docs/supervisor/report_sprints/04.md#v21",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "DELIVERED_ARCHIVED_SCWB_INTERVAL",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/column_engine/scwb_kernel.py",
@@ -1066,6 +1103,21 @@
           "input": "One joint, direction and sign, unique incident roster, signed capacities for compatible axial states, cage revisions.",
           "output": "Existing sum of column capacities, beam capacities, limit, ratio and exception reason.",
           "acceptance": "Reconcile one real joint plus the already worked S8 failing reference. Keep mixed spectral states conditional; inspect only a missing operand or presentation field."
+        },
+        "evidence_id": "EV-R10-LIVE-INTERVAL-20261120",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "Joint 707, X, column 223 J and 140 I with beams 786 J and 787 I. The low-axial exception is inapplicable.",
+          "result": "Duct_SeisY_UpSoil, sway −1 governs. Lower column sum 2405.620264 kN·m divided by upper 1.2 × beam sum 853.300452 kN·m gives 2.819195 against 1. The archived interval check covers eight combinations in both signs.",
+          "coverage": {
+            "expected": 16,
+            "resolved": 16,
+            "physical_joint_directions": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / R10 / §7.3.5.2 seismic axial-force intervals / 707 X. Incident faces and selected cage dependencies are bound by design_revisions artifact scwb:707 (64824e4a95d65cc238479ac6929ad795a08ef0e6f38b21201f9e1266ee98cfa7).",
+          "recipe_reference": "GE-CHK-125 (S8), 5/5 archived assertions. The example fails with 22.43 < 1.2 × 20.13.",
+          "qualification": "Sufficient interval bound under the selected cage and beam N=0 capacity policy. Component extrema retain their separate axial states.",
+          "formal_compliance": "NOT_PROVEN"
         }
       },
       {
@@ -1073,7 +1125,7 @@
         "check": "CHK-128",
         "title": "Birleşim bölgesi kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v22",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "PARTIAL_JOINT_GEOMETRY",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/column_engine/joint_kernel.py",
@@ -1081,14 +1133,33 @@
           "input": "Actual joint/end faces, effective joint width, enclosure class, steel actions and column shear for one case.",
           "output": "Governing signed panel demand, resistance, ratio and incident members at one joint.",
           "acceptance": "Match source precision and compatible signs. Reverse direction and change enclosure class using existing tests. Preserve other special joints as separate holds."
-        }
+        },
+        "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+        "evidence_review": {
+          "date": "2026-12-03",
+          "scope": "Column 128 J, roof joint 413, V2, with beams 511 J and 512 I on this axis and beam 517 on the adjoining face.",
+          "result": "Two sway magnitudes give the same Ve = 1284.125997 kN. The archived As pair is 986.460093 + 1068.141502 mm² at fyk = 500 MPa. The roof boundary supplies Vkol = 0 for all eight cases. With the adopted unenclosed 800 × 800 mm panel the limit is 3786.291061 kN and Ve/Vmax = 0.339151.",
+          "coverage": {
+            "expected_seismic_cases": 8,
+            "resolved_roof_boundary_cases": 8,
+            "sway_branches": 2,
+            "physically_verified_panel_widths": 0,
+            "requested_panel_widths": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Column R10 / Column 128, joint 413, end J / Joint shear §7.5.2.1–7.5.2.2, geometry, sway and column shear tables.",
+          "recipe_reference": "GE-CHK-128 (SB201), 4/4 archived assertions.",
+          "qualification": "The recorded centered-section assumption gives the numerical panel result. The archive marks physical_geometry_proven=false.",
+          "formal_compliance": "NOT_PROVEN"
+        },
+        "missing_input": "Beam-to-column face offsets or a dimensioned joint plan confirming the effective width bj and enclosure at 413.",
+        "resume_condition": "Match the physical face offsets to joint 413 and check bj and the enclosure coefficient against the existing two-sway row."
       },
       {
         "id": "V23",
         "check": "CHK-141",
         "title": "Perde eksenel kuvvet–eğilme kapasitesi",
         "card": "docs/supervisor/report_sprints/05.md#v23",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "DELIVERED_ARCHIVED_WALL_PMM_POINT",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/wall_section.py",
@@ -1096,6 +1167,21 @@
           "input": "One pier and physical face, binder to native panel ends, N/M, materials, selected reinforcement and demand semantics.",
           "output": "Named section with demand, capacity, ratio, governing combination and hold, if any.",
           "acceptance": "Compare the analytical reference at its own geometry, then one actual project point. Preserve W21–W23 seam dispositions and recorded panel denominator."
+        },
+        "evidence_id": "EV-BUILDING-PIER-SECTIONS-20261122",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "P5/469, +0.00 m storey, bottom face. Governing signed gravity check for the proposed P5 cage.",
+          "result": "Grav_Ult Static gives N = +2152.2872 kN (compression), M2 = −31.6562 and M3 = +817.6228 kN·m. Radial capacity at this N is 11848.351162 kN·m and utilization is 0.069059. The existing independent section gives 11848.353447 kN·m, a difference of 0.002285 kN·m.",
+          "coverage": {
+            "expected_gravity_rows_P5": 30,
+            "evaluated_gravity_rows_P5": 30,
+            "matched_governing_points": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Pier section design / P5, 469 Bottom, Grav_Ult. The independent row is in RUN-c85705a8cb9a48b1a190d24d10198e66, original-building / independent_capacities. The governing row, boundary detail and original cage operands match G6.",
+          "recipe_reference": "GE-CHK-141, 4/4 archived assertions at the declared analytical section.",
+          "qualification": "P5 has 24Ø14 per boundary end and two web curtains. This decision covers the selected gravity point. W21–W23 retain their seam dispositions.",
+          "formal_compliance": "NOT_PROVEN"
         }
       },
       {
@@ -1103,7 +1189,7 @@
         "check": "CHK-143",
         "title": "Perde gövde donatısı",
         "card": "docs/supervisor/report_sprints/05.md#v24",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "DELIVERED_PROPOSED_WEB_RATIOS",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/wall_membrane_design.py",
@@ -1111,6 +1197,23 @@
           "input": "One scheduled panel, web thickness, two faces, horizontal/vertical bars and spacing.",
           "output": "Panel and face with provided/required ratios in both directions, governing deficiency or decision.",
           "acceptance": "Recompute area per unit width by direction. Respect 27/30 scheduled scope and preserve separate opening-detail holds."
+        },
+        "evidence_id": "EV-BUILDING-SEISMIC-WALL-DESIGN-20261122",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "P5/469, proposed two-curtain web, 400 mm thick. Both directions and faces.",
+          "result": "Each face has Ø12 horizontally at 200 mm and vertically at 188.571429 mm. Summing the two faces gives 1130.973 and 1199.517 mm²/m respectively. The horizontal and vertical ratios are 0.00282743 and 0.00299879 against 0.0025. Horizontal governs with provided/minimum = 1.130973.",
+          "coverage": {
+            "directions_expected": 2,
+            "directions_resolved": 2,
+            "curtains": 2,
+            "scheduled_building_panels": 27,
+            "total_building_panels": 30
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Pier section design / P5 web schedule, plus Panel detailing / wall 469. The two directional ratios are stored in P5 reinforcement.rho_web_horizontal and rho_web_vertical.",
+          "recipe_reference": "GE-CHK-143 (PB301), 4/4 archived assertions including the deficient horizontal bar case.",
+          "qualification": "The calculation checks the proposed schedule. Bar placement, laps and anchorage remain drawing-dependent.",
+          "formal_compliance": "NOT_PROVEN"
         }
       },
       {
@@ -1118,7 +1221,7 @@
         "check": "CHK-144",
         "title": "Perde kesme güvenliği",
         "card": "docs/supervisor/report_sprints/05.md#v25",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "PARTIAL_WALL_SHEAR_PRIMARY_CANDIDATE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/pier_seismic_shear.py",
@@ -1126,14 +1229,32 @@
           "input": "Same panel/cut Vd, applicable factors, adopted Ve, geometry, reinforcement and Vr.",
           "output": "One panel row with Vd, alternatives, Ve/Vr and governing case/side.",
           "acceptance": "PB301 source and one real panel must independently reproduce selected demand and resistance. A different face or method cannot close an outstanding row."
-        }
+        },
+        "evidence_id": "EV-BUILDING-PIER-SECTIONS-20261122",
+        "evidence_review": {
+          "date": "2026-12-03",
+          "scope": "P2/472, +0.00 m storey, bottom face at −5.15 m. Local shear upper bound with the proposed two-curtain web.",
+          "result": "Crack_SeisX_Soil gives |V2| = 1023.0396 kN on the native cut. With D = 2.5 and Cap_SeisX_Soil, the solid and coupled upper bounds are 1784.808100 and 1975.249875 kN. The latter divided by web Vr = 3402.545544 kN gives 0.580521. Both branches match the existing independent shear check.",
+          "coverage": {
+            "evaluated_local_upper_branches": 2,
+            "expected_local_upper_branches": 2,
+            "exact_primary_candidates": 0,
+            "requested_primary_candidates": 1
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Governing wall design calculations / P2, 472 Bottom, Design shear and the matching native cut, plus In-plane seismic shear.",
+          "recipe_reference": "GE-CHK-144 (PB301), 4/4 archived assertions. The printed 62.51 tf limit and 184.77 tf resistance are source inputs.",
+          "qualification": "The conservative upper-bound result is available for design screening. PB301 uses a capacity-based candidate and an adopted limit.",
+          "formal_compliance": "NOT_PROVEN"
+        },
+        "missing_input": "A compatible base (Mp)t/(Md)t for the selected cage and load state, its Eq. 7.16 Ve′, and selection against the applicable limit at this cut.",
+        "resume_condition": "Bind the same-state moment ratio to the physical base and compare the resulting primary candidate with the known alternate limit and Vr."
       },
       {
         "id": "V26",
         "check": "CHK-145",
         "title": "Bağ kirişi donatı seçimi",
         "card": "docs/supervisor/report_sprints/05.md#v26",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "DELIVERED_ARCHIVED_BEAM_ROLE_AND_BRANCH",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/coupling_beam_design.py",
@@ -1141,6 +1262,23 @@
           "input": "Wall-to-wall connectivity, clear span, depth, assigned actions and selected reinforcement.",
           "output": "One coupling beam: applicability, normal/diagonal branch, governing steel and confinement.",
           "acceptance": "Verify one role by its real endpoints and reproduce the selected branch. Keep all four roles accounted for; a changed detailing decision reopens its own beam."
+        },
+        "evidence_id": "EV-FAZ3-BEAMS-COUPLING-C29-G6-20261128",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "Four wall-to-wall candidates checked across 180 beams. B165/510 is the traced project branch.",
+          "result": "At +9.00 m, I joint 270 bears on wall 415 and J joint 271 on wall 416. Both walls are perpendicular to 510. Net span 3000 mm / h 700 mm = 4.285714. Physical Ve 305.182814 kN is within 530.080749 kN, and confinement Vr is 971.313671 kN. Both ends use top 2Ø12 + 1Ø24, bottom 2Ø14 + 1Ø22 and four-leg Ø10/90 confinement.",
+          "coverage": {
+            "beam_population": 180,
+            "wall_to_wall_candidates": 4,
+            "classified": 4,
+            "other_beams": 176,
+            "in_plane_diagonal_project_designs": 0
+          },
+          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Classification and TBDY 7.6.8 qualification / B165, 510, linked to Beam R10 selected I/J cages and coupling_beams.beams[member_id=510].ends.",
+          "recipe_reference": "GE-CHK-145 (B93 geometry and separate diagonal benchmark), 5/5 archived assertions.",
+          "qualification": "510, 767, 815 and 980 take the wall-supported frame-beam branch. A project diagonal cage requires an applicable in-plane member.",
+          "formal_compliance": "NOT_PROVEN"
         }
       },
       {
@@ -1315,6 +1453,34 @@
       "table": "WORKER_PLAN.json → report_delivery.cards, matched by id",
       "update": "At completion update that row in the same milestone. Set entry_status to the scoped DELIVERED status, evidence_id to the existing or new ledger ID, and completion to {scope, result, report_ref, date}. Include observed/expected coverage and units in result. report_ref points to the run ID and check/table; the ledger supplies source/method identity. On a hold record missing_input and resume_condition, preserve the proven subscope and keep the unresolved outcome visible. A handoff or passing CI alone does not close the card.",
       "synchronize": "Keep the corresponding task in tasks, active_task and active_card aligned when the current worker hands over. Reuse the same evidence ID for an unchanged delivered scope. Tests, capture, release and engineering disposition retain their separate meanings."
+    },
+    "reuse_review": {
+      "date": "2026-12-03",
+      "evidence_id": "EV-V19-V26-EXISTING-EVIDENCE-20261203",
+      "cards": [
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26"
+      ],
+      "delivered_scopes": [
+        "V20",
+        "V21",
+        "V23",
+        "V24",
+        "V26"
+      ],
+      "open_fields": [
+        "V19",
+        "V22",
+        "V25"
+      ],
+      "next_code_card": "V19",
+      "project_run": "RUN-874ab1d306634dde81a11c3ae1434341"
     }
   }
 }

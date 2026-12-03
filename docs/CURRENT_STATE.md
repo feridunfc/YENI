@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · Existing evidence for V19–V26
+
+The archived results satisfy the stated scopes of V20, V21, V23, V24 and V26. V19 needs the end-specific shear envelope at B53/349 J. V22 needs physical joint-width evidence and V25 needs the primary wall-shear candidate. The next implementation is V19 in 5.4. Engineering release is `NOT_READY`. [V19–V26 evidence and open fields](supervisor/WORKER_PLAN.json).
+
 ## 3 December 2026 · B53 span flexure
 
 B53/349 at +9.00 m, 349-11, ObjSta 3.978182 m, ElmSta 0.341818 m. Grav_Ult Single Value 0 gives M3 = +252.754465 kN·m and bottom As = 938.506 mm². Selected 2Ø14 + 2Ø22 provide 1068.142 mm². One ordinary beam, one physical span station, both tension faces and 19/19 case/step rows from 11 assigned combinations. Workbench 5.2 and sealed print agree on 28/28 data cells. Formal compliance `NOT_PROVEN`, release `NOT_READY`. V19 is active. [V18 span cut](supervisor/report_sprints/04.md#v18-project) · [V19 card](supervisor/report_sprints/04.md#v19).
