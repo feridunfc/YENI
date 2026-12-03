@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-03T06:27:20+00:00",
+  "updated_at_utc": "2026-12-03T06:55:26+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
@@ -30,12 +30,12 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-3.3-B1",
+  "active_task": "REPORT-3.3-B2",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [
       "2.3: V08 has two signed 2 December static references. Both additional modal scale factors await cut-matched modal shears, scale history and the design-base and irregularity decisions.",
-      "3.3: Five of six archived A1 case maxima exceed 1.2. Separate eccentricity results remain open for all 12 keys. At +0.00 m V10 delivered 36.930 / 806.970 m², below one third. A2-II and A2-III remain open. V11 delivered both A3 corner pairs on this floor. V12 retains conditional B1 infill evidence.",
+      "3.3: Five of six archived A1 case maxima exceed 1.2. Separate eccentricity results remain open for all 12 keys. At +0.00 m V10 delivered 36.930 / 806.970 m², below one third. A2-II and A2-III remain open. V11 delivered both A3 corner pairs on this floor. V12 verified 4/4 conditional B1 pairs. Actual infill and connection evidence remain open. V13 reuses the B2 source rows.",
       "3.1: the 486/292 pair for C1/72 has 12/100 modes; requested RSX +5% relative response, directional spectrum ratio and infill basis remain open. One of 48 example rows differs with printed R.",
       "4.3: V02 covers 957/957 TS 500 pairs. V03 covers 48/48 seismic values for column 225. Independent generation confirmation remains open",
       "1.5: the assembled-minus-weight difference is -0.0153 t for self mass and +11.5699 t for the specified loads. The physical origin of the net +11.5546 t requires further source evidence.",

@@ -13,6 +13,8 @@ Start with [the English recipe](delivery/RECIPE.md), then consult
 The 2026-11-13 recipe and migration plan remain historical references; this
 package supplies the current English working reference, subject to the limits here.
 
+**B1 worksheet correction.** For GE-CHK-109 the GE-S08 workbook divides the lower and upper effective areas in the same direction. H6 uses D6/F6 for X and I6 uses E6/G6 for Y. The numerical examples agree with the workbook. [Matching cells and project comparison](../../../supervisor/report_sprints/03.md#v12-project).
+
 ## Versions and preserved bytes
 
 The worker inspected published commit `b255c3030c09c88a17bbec766fc2bb22682ad027`.

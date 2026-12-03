@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "d93e15cc642e297b66968047fc0fc0608a8a0ade",
+  "inspected_base": "453a8c1f7cf403e0e29acdd4b6a0b88c6f278664",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.3-B1",
+  "active_task": "REPORT-3.3-B2",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
+  "evidence_id": "EV-REPORT-V12-B1-ADJACENT-STOREYS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -137,12 +137,25 @@
       "id": "REPORT-3.3-B1",
       "card": "V12",
       "check": "CHK-109",
-      "status": "ACTIVE",
+      "status": "DELIVERED_CONDITIONAL_B1_PAIRS",
       "assignment": "Reuse the existing B1 effective-area ledger for one physical adjacent-storey pair in both directions. Identify each adopted infill term.",
       "acceptance": [
         "Reconcile each contribution once and one adjacent-pair ratio by hand. If no improved infill evidence exists, retain the conditional decision and skip new calculation."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v12"
+      "work_order": "docs/supervisor/report_sprints/03.md#v12-project",
+      "result": "4/4 adjacent storey–direction ratios are at least 0.80. The minimum is +4.50 / +9.00 m in Y, 25.54320 / 19.50900 m² = 1.3093033984. No numerical B1 trigger or R reduction in this scenario.",
+      "worker_evidence": "EV-REPORT-V12-B1-ADJACENT-STOREYS-20261203"
+    },
+    {
+      "id": "REPORT-3.3-B2",
+      "card": "V13",
+      "check": "CHK-110",
+      "status": "ACTIVE",
+      "assignment": "Reuse the B2 adjacent-storey rows in workbench 3.3. Reconcile the governing AvgDrift/h ratio and both known +4.50 m exceedances.",
+      "acceptance": [
+        "Compare one governing pair with its original AvgDrift/h values; preserve both known exceedances. Only new same-solution branch or applicability evidence can upgrade the scenario."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v13"
     },
     {
       "id": "G6-A1",
@@ -535,8 +548,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "d93e15cc642e297b66968047fc0fc0608a8a0ade",
-    "active_card": "V12",
+    "basis_commit": "453a8c1f7cf403e0e29acdd4b6a0b88c6f278664",
+    "active_card": "V13",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -743,7 +756,7 @@
         "check": "CHK-109",
         "title": "B1 zayıf kat",
         "card": "docs/supervisor/report_sprints/03.md#v12",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_CONDITIONAL_B1_PAIRS",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "docs/VS06_D1_B1_REAL_MODEL_LC_WDL_ASSUMPTION_RESULTS.md",
@@ -751,14 +764,22 @@
           "input": "Existing lower/upper Ae terms by direction, physical wall/column roster, effective infill geometry and adopted opening/stiffness evidence.",
           "output": "Reuse the paired B1 row. Add only newly substantiated effective-area terms and the resulting scope.",
           "acceptance": "Reconcile each contribution once and one adjacent-pair ratio by hand. If no improved infill evidence exists, retain the conditional decision and skip new calculation."
-        }
+        },
+        "evidence_id": "EV-REPORT-V12-B1-ADJACENT-STOREYS-20261203",
+        "completion": {
+          "scope": "Three physical compact-model storeys, two adjacent pairs in X and Y with the archived brittle-infill assumptions.",
+          "result": "4/4 adjacent storey–direction ratios are at least 0.80. The minimum is +4.50 / +9.00 m in Y, 25.54320 / 19.50900 m² = 1.3093033984. No numerical B1 trigger or R reduction in this scenario.",
+          "report_ref": "RUN-ec2229427a7442dbb6321e9da22ba330 / workbench 3.3 B1 / VS06-D1 B1 / four adjacent-storey rows and six directional component rows.",
+          "date": "2026-12-03"
+        },
+        "resume_condition": "Revisit physical infill qualification when the compact model has a source-matched schedule of actual thickness, net openings and connections."
       },
       {
         "id": "V13",
         "check": "CHK-110",
         "title": "B2 yumuşak kat",
         "card": "docs/supervisor/report_sprints/03.md#v13",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "docs/VS07_B2_SOURCE_SCENARIO.md",

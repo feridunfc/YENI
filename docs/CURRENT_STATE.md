@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · Conditional B1 results verified on three physical storeys
+
+Four existing 3.3 and sealed B1 rows reconcile with the model's column and wall sections and the adopted infill. The minimum effective-area ratio is 25.54320 / 19.50900 = 1.3093 at +4.50 / +9.00 m in Y. The 0.80 threshold is satisfied throughout this scenario. Actual masonry dimensions, openings and connections remain unverified. V13 is active for B2. Engineering release remains `NOT_READY`. [V12 component check](supervisor/report_sprints/03.md#v12-project) · [V13 card](supervisor/report_sprints/03.md#v13).
+
 ## 3 December 2026 · Ground-floor A3 projections delivered
 
 Both re-entrant corners of the V10 outline were measured in global X and Y. At +0.00 m, corner 741 gives 5.2369% and 83.1050%. Corner 715 governs at 7.4813% and 50.2283%. A3 is absent on this floor. Workbench 3.3 and the sealed report match on 18/18 data cells. V12 is active for the existing B1 adjacent-storey comparison. Engineering release remains `NOT_READY`. [Dimensioned V11 rows](supervisor/report_sprints/03.md#v11-project) · [V12 card](supervisor/report_sprints/03.md#v12).
