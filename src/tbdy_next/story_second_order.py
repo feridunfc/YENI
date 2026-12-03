@@ -78,6 +78,22 @@ def _capture_valid(capture: Mapping, model: str) -> None:
         raise DeltaSourceError("R08_SOURCE_IDENTITY_UNITS_OR_LOCK_INVALID")
 
 
+def _result_rows(source, name, fields, units):
+    # Older exports omit StepType on storey tables. If offered, require it on each row.
+    table = source.get("table_reads", {}).get(name)
+    if isinstance(table, dict) and isinstance(table.get("fields"), list) and "StepType" in table["fields"]:
+        fields = fields | {"StepType"}
+    return tbl(source, name, fields, units)
+
+
+def _check_step(row, case_type):
+    if case_type == "LinRespSpec":
+        if "StepType" in row and row["StepType"] != "Max":
+            raise DeltaSourceError("R08_SPECTRAL_STEP_NOT_MAX:" + row["OutputCase"])
+    elif row.get("StepType") not in (None, "", "None", "Single Value"):
+        raise DeltaSourceError("R08_WEIGHT_STEP_NOT_SINGLE:" + row["OutputCase"])
+
+
 def _index_story(rows: list[dict], case: str, case_type: str) -> dict[str, dict]:
     result: dict[str, dict] = {}
     for row in rows:
@@ -85,6 +101,7 @@ def _index_story(rows: list[dict], case: str, case_type: str) -> dict[str, dict]
             continue
         if row["CaseType"] != case_type:
             raise DeltaSourceError("R08_STORY_CASE_TYPE_INVALID:" + case)
+        _check_step(row, case_type)
         key = row["Story"]
         if not key or key in result:
             raise DeltaSourceError("R08_STORY_SHEAR_DUPLICATED:" + case + ":" + key)
@@ -99,6 +116,7 @@ def _index_drift(rows: list[dict], case: str, axis: str) -> dict[str, Decimal]:
             continue
         if row["CaseType"] != "LinRespSpec":
             raise DeltaSourceError("R08_DRIFT_NOT_LIN_RESP_SPEC")
+        _check_step(row, "LinRespSpec")
         key = row["Story"]
         if not key or key in result:
             raise DeltaSourceError("R08_DRIFT_DUPLICATED:" + case + ":" + key)
@@ -239,13 +257,13 @@ def bind_story_second_order(capture: Mapping | None, *,
         ordered = list(reversed(levels))  # highest to lowest, as code Eq 4.35 requires
         if not ordered:
             raise DeltaSourceError("R08_STORY_DEFINITIONS_MISSING")
-        raw_rs = tbl(rs, "Story Forces",
+        raw_rs = _result_rows(rs, "Story Forces",
                      {"Story", "OutputCase", "CaseType", "Location", "VX", "VY"},
                      {"VX": "kN", "VY": "kN"})
-        raw_w = tbl(wsrc, "Story Forces",
+        raw_w = _result_rows(wsrc, "Story Forces",
                     {"Story", "OutputCase", "CaseType", "Location", "P"},
                     {"P": "kN"})
-        raw_drift = tbl(rs, "Story Max Over Avg Drifts",
+        raw_drift = _result_rows(rs, "Story Max Over Avg Drifts",
                         {"Story", "OutputCase", "CaseType", "Direction", "Avg Drift"},
                         {"Avg Drift": "m"})
         forces = {axis: _index_story(raw_rs, name, "LinRespSpec")
@@ -259,8 +277,7 @@ def bind_story_second_order(capture: Mapping | None, *,
         for index in (weights, *forces.values(), *drifts.values()):
             if not set(index).issubset(declared):
                 raise DeltaSourceError("R08_UNKNOWN_STORY_OUTPUT")
-        # Check the response spectrum 'Max' semantics on original Base Reactions;
-        # Story Forces themselves do not contain a StepType column.
+        # Confirm the case maximum independently, including for older step-less storey exports.
         base_rs = tbl(rs, "Base Reactions",
                       {"OutputCase", "CaseType", "StepType"})
         for axis in ("X", "Y"):
@@ -268,11 +285,12 @@ def bind_story_second_order(capture: Mapping | None, *,
             if (len(found) != 1 or found[0]["CaseType"] != "LinRespSpec"
                     or found[0]["StepType"] != "Max"):
                 raise DeltaSourceError("R08_SPECTRAL_BASE_MAX_STEP_UNPROVEN:" + axis)
-        base_w = tbl(wsrc, "Base Reactions",
+        base_w = _result_rows(wsrc, "Base Reactions",
                      {"OutputCase", "CaseType", "FZ"}, {"FZ": "kN"})
         base_found = [a for a in base_w if a["OutputCase"] == "WGHT"]
         if len(base_found) != 1 or base_found[0]["CaseType"] != "Combination":
             raise DeltaSourceError("R08_WGHT_BASE_REACTION_MISSING")
+        _check_step(base_found[0], "Combination")
         base_fz = abs(dec(base_found[0]["FZ"], "BASE_FZ"))
         weight_last = max(abs(dec(a["P"], "W_P")) for a in weights.values())
         if (base_fz <= 0 or
@@ -425,7 +443,7 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
                 or read_story_levels(inventory)[0] != read_story_levels(spectrum)[0]):
             return record
         keys = {"Story", "OutputCase", "CaseType", "Direction", "Avg Drift"}
-        captures = [tbl(s, "Story Max Over Avg Drifts", keys, {"Avg Drift": "m"})
+        captures = [_result_rows(s, "Story Max Over Avg Drifts", keys, {"Avg Drift": "m"})
                     for s in (inventory, spectrum)]
         rows = [
             {axis: _index_drift(source, "RS" + axis, axis) for axis in ("X", "Y")}

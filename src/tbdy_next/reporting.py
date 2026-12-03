@@ -1079,6 +1079,45 @@ def _equivalent_storey_tables(result):
     return tables
 
 
+def _storey_theta_table(r08, factors):
+    cfg = r08["configuration"]
+    parameters = r08.get("project_design_parameters", {})
+    directions = r08["direction_results"]
+    rows = []
+    for cut in r08["results"]:
+        axis = cut["direction"]
+        direction = directions[axis]
+        theta = Decimal(cut["theta_ii_candidate"])
+        governs = theta == Decimal(direction["theta_max_candidate"])
+        decision = "—"
+        beta = "—"
+        if governs:
+            decision = "Within limit" if direction["within_reference_limit_candidate"] else "Above limit"
+            beta = f'{Decimal(factors[axis]):.6f}'
+        rows.append([cut["story"], f'{cut["case"]} / {axis}', f'{Decimal(cut["etabs_avg_drift_m_candidate"]) * 1000:.3f}',
+                     f'{Decimal(cut["cumulative_seismic_weight_kn_candidate"]):.4f}',
+                     f'{Decimal(cut["reduced_story_shear_kn_candidate"]):.4f}',
+                     f'{Decimal(cut["story_height_m"]):.3f}', f'{theta:.8f}',
+                     f'{Decimal(direction["theta_limit_reference"]):.8f}', beta, decision])
+    settings = ", ".join(f'{a} {parameters.get("R_" + a, cfg["R"])}/{parameters.get("D_" + a, cfg["D"])}'
+                         for a in directions)
+    excluded = ", ".join(item["story"] for item in r08.get("excluded_stories", []))
+    return {
+        "title": "3.2 · Storey second-order indicator",
+        "headers": ["Storey", "Case / axis", "Mean Δ (mm)", "ΣW (kN)", "Bottom V (kN)", "h (m)", "θII",
+                    "θ limit", "Directional βII", "Observed direction maximum"],
+        "rows": rows,
+        "note": (f'TBDY §4.9.2, Eqs. 4.35–4.37. {r08["evaluated_story_direction_count"]}/'
+                 f'{r08["expected_story_direction_count"]} storey-direction cuts. Spectrum case Max. '
+                 f'{cfg["weight_combo"]} bottom P supplies the cumulative weight at each cut. '
+                 f'Adopted R/D {settings}. Ch = {cfg["Ch"]}. '
+                 'βII is shown at each directional maximum. No factor was applied to design forces. '
+                 'The ETABS mean drift, seismic weight, spectrum scale, analysis generation and design base '
+                 'require confirmation for code acceptance. NOT_PROVEN.'
+                 + (f' Verified empty levels excluded from coverage: {excluded}.' if excluded else '')),
+    }
+
+
 def _storey_weight_table(r08):
     # Both horizontal directions share the same sealed gravity result.
     levels = [r for r in r08["results"] if r["direction"] == "X"]
@@ -1401,6 +1440,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("project_seismic_axial") else {}),
         **({"project_storey_weight_table": _storey_weight_table(r08_second_order)}
            if r08_second_order and r08_second_order.get("weight_base_reaction_kn") and r08_second_order.get("results") else {}),
+        **({"storey_theta_table": _storey_theta_table(r08_second_order, evidence["storey_theta_factors"])}
+           if r08_second_order and r08_second_order.get("results") and evidence.get("storey_theta_factors") else {}),
         **({"project_member_drift_table": _project_member_drift_table(evidence["project_member_drift"])}
            if evidence.get("project_member_drift") else {}),
         **({"drift_reference_table": _drift_reference_table(evidence["drift_report_comparison"])}
@@ -2528,7 +2569,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                    drift_check.get("missing_story_case_direction", [])) +
             '</section>')
     r08_record = report.get("r08_second_order")
-    if isinstance(r08_record, Mapping):
+    if isinstance(r08_record, Mapping) and not report.get("storey_theta_table"):
         dr = r08_record.get("direction_results", {})
         direction_rows = [
             {"axis": axis, **(dr.get(axis) or {})} for axis in ("X", "Y")
@@ -2617,6 +2658,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
     for section_id, key in (project_table, ("drift-reference", "drift_reference_table"),
                             ("project-seismic-axial", "project_seismic_axial_table"),
                             ("project-storey-weights", "project_storey_weight_table"),
+                            ("storey-second-order", "storey_theta_table"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
@@ -2630,7 +2672,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             continue
         headers = [(str(i), label) for i, label in enumerate(data["headers"])]
         rows = [{str(i): cell for i, cell in enumerate(row)} for row in data["rows"]]
-        vs04_sections.append(f'<section class="percheck" id="{section_id}"><h2>' + _val(data["title"])
+        panel = ' data-check-panel="GLOBAL_SECOND_ORDER"' if key == "storey_theta_table" else ''
+        vs04_sections.append(f'<section class="percheck" id="{section_id}"{panel}><h2>' + _val(data["title"])
                              + '</h2><p>' + _val(data["note"]) + '</p>' + _table(headers, rows) + '</section>')
 
     readiness = report.get("vs06_effective_drift_readiness")

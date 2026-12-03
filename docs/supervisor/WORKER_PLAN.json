@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "419947b97440ad4777f3e4f8f457698eecab8b72",
+  "inspected_base": "5029a47a329ceeac8978553e72227c4bf89ee9cb",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-3.2-THETA",
+  "active_task": "REPORT-4.5-COLUMN-MAGNIFICATION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V14-B3-VERTICAL-SUPPORTS-20261203",
+  "evidence_id": "EV-REPORT-V15-STOREY-THETA-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -176,12 +176,25 @@
       "id": "REPORT-3.2-THETA",
       "card": "V15",
       "check": "CHK-113",
-      "status": "ACTIVE",
+      "status": "DELIVERED_CONDITIONAL_STOREY_THETA",
       "assignment": "Reuse the governing storey second-order coefficient, checking the source cut, average reduced drift, cumulative weight, shear and storey height.",
       "acceptance": [
         "Reproduce the controlling row; reject mixed-case cuts and duplicate cumulative weights. Keep source-only rows conditional. If both views already contain the requested qualified row, record its evidence."
       ],
-      "work_order": "docs/supervisor/report_sprints/03.md#v15"
+      "work_order": "docs/supervisor/report_sprints/03.md#v15-project",
+      "worker_evidence": "EV-REPORT-V15-STOREY-THETA-20261203",
+      "result": "Six RSX/RSY Max bottom cuts. Both directional maxima occur at +4.50 m. X = 0.00569432 and Y = 0.00709958, with a limit of 0.08571429 and a reference beta of 1.000000 in each direction."
+    },
+    {
+      "id": "REPORT-4.5-COLUMN-MAGNIFICATION",
+      "card": "V16",
+      "check": "CHK-119",
+      "status": "ACTIVE",
+      "assignment": "Trace one existing governing column moment magnification at a physical cut from first-order demand through the adopted member and storey factors.",
+      "acceptance": [
+        "Trace one qualified independent column through 4.5 and print; compare with the existing SZ01 example and check for double amplification. Reopen a coupled column only with qualified restraint evidence."
+      ],
+      "work_order": "docs/supervisor/report_sprints/03.md#v16"
     },
     {
       "id": "G6-A1",
@@ -574,8 +587,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "419947b97440ad4777f3e4f8f457698eecab8b72",
-    "active_card": "V15",
+    "basis_commit": "5029a47a329ceeac8978553e72227c4bf89ee9cb",
+    "active_card": "V16",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -855,7 +868,7 @@
         "check": "CHK-113",
         "title": "Kat ikinci mertebe göstergesi",
         "card": "docs/supervisor/report_sprints/03.md#v15",
-        "entry_status": "ACTIVE",
+        "entry_status": "DELIVERED_CONDITIONAL_STOREY_THETA",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/story_second_order.py",
@@ -863,6 +876,20 @@
           "input": "Existing R08 theta row, storey average relative displacement, cumulative weight above cut, V and h with case and boundary.",
           "output": "One controlling floor/direction row with operands, theta, limit and consequence. Reuse V04 weights where scope matches.",
           "acceptance": "Reproduce the controlling row; reject mixed-case cuts and duplicate cumulative weights. Keep source-only rows conditional. If both views already contain the requested qualified row, record its evidence."
+        },
+        "evidence_id": "EV-REPORT-V15-STOREY-THETA-20261203",
+        "completion": {
+          "date": "2026-12-03",
+          "scope": "3 physical storeys × 2 archived spectrum case maxima. Workbench 3.2 and sealed print agree in 60/60 cells.",
+          "result": "Six RSX/RSY Max bottom cuts. Both directional maxima occur at +4.50 m. X = 0.00569432 and Y = 0.00709958, with a limit of 0.08571429 and a reference beta of 1.000000 in each direction.",
+          "coverage": {
+            "expected": 6,
+            "resolved": 6
+          },
+          "formal_compliance": "NOT_PROVEN",
+          "qualification": "The archived ETABS Avg Drift and WGHT are observed inputs. The column/wall mean, seismic-weight equivalence, signed eccentricity coverage, spectral scale and generation, adopted design parameters and rigid-basement applicability remain unqualified. No global design factor has been applied.",
+          "report_ref": "RUN-f7b05d18c020414c889151c9ffc6355e / 3.2 / #storey-second-order",
+          "evidence_ref": "docs/supervisor/report_sprints/03.md#v15-project"
         }
       },
       {
@@ -870,7 +897,7 @@
         "check": "CHK-119",
         "title": "Kolonda moment büyütmesi",
         "card": "docs/supervisor/report_sprints/03.md#v16",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "docs/engineering/C29_CALCULATION_COMPLETION_TASK_20261121.md",

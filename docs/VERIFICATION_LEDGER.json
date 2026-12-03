@@ -20235,6 +20235,72 @@
       "reproduction": "From the repository root run v14-measure.py, v14-issue.py and v14-surfaces.py <runtime-dependencies> with the project Python. Verify the prior archive and the stored ETABS text model first.",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V15-STOREY-THETA-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "5029a47a329ceeac8978553e72227c4bf89ee9cb",
+      "card": "docs/supervisor/report_sprints/03.md#v15-project",
+      "result": "Six RSX/RSY Max bottom cuts. Both directional maxima occur at +4.50 m. X = 0.00569432 and Y = 0.00709958, with a limit of 0.08571429 and a reference beta of 1.000000 in each direction.",
+      "limits": "The archived ETABS Avg Drift and WGHT are observed inputs. The column/wall mean, seismic-weight equivalence, signed eccentricity coverage, spectral scale and generation, adopted design parameters and rigid-basement applicability remain unqualified. No global design factor has been applied.",
+      "report_run": "RUN-f7b05d18c020414c889151c9ffc6355e",
+      "prior_sealed_run": "RUN-6d53d619918743ac8702544ac328423a",
+      "prior_print_sha256": "2a5fac7154aa59a6a0b8589d7e7cc557eec5b38ed6fb9c6f984a27b0e81ea48e",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "snapshot_sha256": "158c7775f6fc0ea80dcfd73c1bde3c00ed87a429e98d1385b3b9a09fe1c5d636",
+      "results_sha256": "aead43d6f937fe760df7688a1f360380a85bb4ce598c57d9266519de9c740f74",
+      "project_result_sha256": "5d93e8c4dc96d346d40b54dcf92fff96565c1c463e05f7feb6f8d029d9499931",
+      "print_sha256": "da7f3271de85fa00fcf92390a6d91beae6537a4c0ef3bbe52bbb303da703e3ac",
+      "physical_scope_sha256": "e1786ac7c54476726c1dacbfcdf0b584caee9403a1078859db65ee6a3d6e8dc0",
+      "spectral_capture_sha256": "a9dd5ac3e78a24bc0152a47a78aad776f8df62c98af6055a754d022d28e2950a",
+      "weight_capture_sha256": "6c414a6fa7fd9b0370d6735e3ec3bc4ad3da7ece5bed0eaa07cea3ce8836c994",
+      "v04_static_component_capture_sha256": "d4f9c0956a142223616541d5416d5aca86a2b8818316b5ed19eb78125b0a7570",
+      "example_pdf_sha256": "f63e5de2b80fbee33eec9d5cf957820b592aa7821fc854d325c8699047ef87b9",
+      "expected": 6,
+      "evaluated": 6,
+      "surface": "3.2 and archived print agree on 60/60 data cells, 10 headers and the scope note.",
+      "method": "Independent Decimal from native Story Definitions, Story Forces Bottom, Story Max Over Avg Drifts Max and WGHT. V04 constituent forces checked separately. GE-S04 page 19 and Eq. 4.37 boundary and exceedance checked.",
+      "software_regressions": {
+        "focused": 61,
+        "offline": 1909,
+        "wheel": 556
+      },
+      "tested_files_sha256": {
+        "src/tbdy_next/engineering/pipeline_snapshot.py": "0ddf87e4dff44612572a3e6aacce7a5c0db066e2ba73dd8c50c3ca4082e53645",
+        "src/tbdy_next/engineering/story_pdelta.py": "5680fbbb78ae3b7c8ddded37cec78358e6b4a8b7f8991b6f8f86cc1bbad52388",
+        "src/tbdy_next/reporting.py": "24e14c35567b5ada18cb95cf2bcea5829bf0051aafa9b7f70ffc37432284a3ae",
+        "src/tbdy_next/static/workspace-source.js": "561ab9f59b21919ef52ab9e6be2132b4d0a44d9c1e47fdc27c6f4d0e23536631",
+        "src/tbdy_next/story_second_order.py": "efab825104e5f1e012ad7a3dbb61dfdf9bd48c624bb514721ff4bad51407326f",
+        "tests/test_r08_story_second_order.py": "fba7452804256e9015fa9b580859a7b2ff3217759325d883fd1baaeff8468cfe"
+      },
+      "environment": "Windows Python 3.12.10",
+      "commands": [
+        "PYTHONPATH=tests;src;. python -B -m unittest test_r08_story_second_order test_engine_r08_story test_r08_engine_web test_seismic_project_profile test_adopted_second_order_basis",
+        "python -B tools/test_offline.py",
+        "python -B -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir <fresh-wheel-dir> .",
+        "python -B tools/test_installed_wheel.py <fresh-wheel-dir>"
+      ],
+      "private_evidence": ".receipts/report-v15-20261203",
+      "private_sha256": {
+        "v15-review.py": "22c3c49c2c1f3cdd360d7cb3451505d1f1363394df4e70f611f7b77db46f0131",
+        "v15-review.json": "29cf64e4a0da79f9565763cd8cb968550eaa5849dbdf92a2cec44f337c9b3fed",
+        "v15-example.py": "b44f06bbfc93b582ad3a1f71c9aeac31ad4ca99c124401a7a5614a138855acba",
+        "v15-example.json": "7c528e11558b5e0aba70d5eea7cc962cc60b5647113d2bb18d5a0931c2690cce",
+        "v15-issue.py": "a549858dffe21348012c8afc5b50dd923288086c313eff0bcbe985c60e605e0a",
+        "v15-cert.json": "14cb464daa0143f4945386de00d32e3d59ac6755ccc13bc43f8facf145d9e744",
+        "v15-surfaces.py": "420501f847c85f70e8cf6719109556bbd5bea0e01a21ee776cc727eb4dc56d71",
+        "v15-surfaces.cjs": "c561f5cd861bca9d7b898380247ebc53eceee9f19fef444c412b0d3373ed397f",
+        "v15-surface.json": "5abc63e44f3836377f980d291703521cf576448ac78ae9724defae60a0b972d4",
+        "v15-tested-files.json": "b10883b5c57ac6ee7aa614e3b5baad880d7aa8bc12ecb7c70afe0e66fc6331c0",
+        "v15-focused.log": "269d43e389497fde3078633796b172334e0c684cdc02c87b3465ab2c762b942b",
+        "v15-offline.log": "7288bcfa60e0760c05b848c7714f2509a356df9493b0c502cef649f71f50b8c8",
+        "v15-wheel.log": "72bd0119899f2833a3468f3d87599c16d75958a9c04107864cfe1b64f6b861fd",
+        "v15-build.log": "fb25a7d278cca90b94aaec450f98ef803f93030c06feb851f2d17253d99fff8a",
+        "v14-cert.json": "9aa97d3fada366eea19717052907c9ea555a41e3964cf447c810cbd329ed4acf"
+      },
+      "reproduction": "From the repository root run v15-example.py with pypdf, then v15-review.py, v15-issue.py and v15-surfaces.py <runtime-dependencies> with project Python. The original archived stage and R08 input hashes must match.",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

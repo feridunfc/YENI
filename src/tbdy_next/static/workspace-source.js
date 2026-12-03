@@ -532,7 +532,9 @@
       if (tables['3.1']) tables['3.1'].memberDrift = memberDrift;
       else tables['3.1'] = table(memberDrift.headers, memberDrift.rows, memberDrift.title, memberDrift.note);
     }
-    if (r08?.results?.length) tables['3.2'] = table(
+    const theta = report.storey_theta_table;
+    if (theta?.rows?.length) tables['3.2'] = table(theta.headers, theta.rows, theta.title, theta.note);
+    else if (r08?.results?.length) tables['3.2'] = table(
       ['Story', 'Case', 'Direction', 'Average Δ (m)', 'Reduced V (kN)', 'Candidate θII', 'Status'],
       r08.results.map(row => [row.story, row.case, row.direction, decimals(row.etabs_avg_drift_m_candidate, 6),
         decimals(row.reduced_story_shear_kn_candidate, 2), decimals(row.theta_ii_candidate, 6), row.source_numeric_status]),

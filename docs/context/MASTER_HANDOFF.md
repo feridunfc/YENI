@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V15, the storey second-order coefficient.** Reuse the existing 3.2 theta table and trace its governing cut. V14 matched direct receivers at 63/64 above-base interfaces. W6/428 and C1/152 provide the supported junction and continuous control. The direct receiver of the raised W22/437 edge remains unverified. [V14 support paths](../supervisor/report_sprints/03.md#v14-project) · [V15 card](../supervisor/report_sprints/03.md#v15).
+**Next card is V16, column moment magnification in 4.5.** Reuse the existing C29 receipt and trace its governing physical cut. In V15 the +4.50 m cut governed both directions, with θ = 0.00569432 in X and 0.00709958 in Y against 0.08571429. The stored case maxima give βII = 1 in both directions. [V15 cuts](../supervisor/report_sprints/03.md#v15-project) · [V16 card](../supervisor/report_sprints/03.md#v16).
 
 ## Read only what the assignment needs
 
