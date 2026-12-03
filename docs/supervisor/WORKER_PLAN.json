@@ -485,14 +485,27 @@
         "title": "Göreli kat ötelemesi",
         "card": "docs/supervisor/report_sprints/01.md#v01",
         "entry_status": "DELIVERED_PROJECT_STOREY_MAXIMA",
-        "evidence_id": "EV-REPORT-V01-STOREYS-20261202"
+        "evidence_id": "EV-REPORT-V01-STOREYS-20261202",
+        "completion": {
+          "scope": "DELIVERED_PROJECT_STOREY_MAXIMA",
+          "result": "6/6 storey maxima; governing utilization 26.17%. Separate signed C1/72 branch remains open.",
+          "report_ref": "RUN-663975fe27814e669f9a2b44ddcc0069 / 3.1",
+          "date": "2026-12-02"
+        }
       },
       {
         "id": "V02",
         "check": "CHK-005",
         "title": "Kolon eksenel basıncı · TS 500",
         "card": "docs/supervisor/report_sprints/02.md#v02",
-        "entry_status": "DELIVERED_SCALAR_SCOPE"
+        "entry_status": "DELIVERED_SCALAR_SCOPE",
+        "evidence_id": "EV-REPORT-DRIFT-AXIAL-20261202",
+        "completion": {
+          "scope": "DELIVERED_SCALAR_SCOPE",
+          "result": "957/957 assigned pairs; C29/225, Grav_Ult, 3240.4658 / 13440 kN.",
+          "report_ref": "RUN-3cb77c502c774243a3d72dee03de8ae0 / 4.3 TS 500",
+          "date": "2026-12-02"
+        }
       },
       {
         "id": "V03",
@@ -500,7 +513,13 @@
         "title": "Kolon eksenel basıncı · TBDY",
         "card": "docs/supervisor/report_sprints/02.md#v03",
         "entry_status": "DELIVERED_COLUMN_225",
-        "evidence_id": "EV-REPORT-V03-SEISMIC-AXIAL-20261202"
+        "evidence_id": "EV-REPORT-V03-SEISMIC-AXIAL-20261202",
+        "completion": {
+          "scope": "DELIVERED_COLUMN_225",
+          "result": "48/48 native values for column 225; Duct_SeisY, I end, 2539.014 / 8960 kN.",
+          "report_ref": "RUN-0685370a48764852aa9cf3e900196a41 / 4.3 TBDY",
+          "date": "2026-12-02"
+        }
       },
       {
         "id": "V04",
@@ -509,7 +528,13 @@
         "card": "docs/supervisor/report_sprints/03.md#v04",
         "entry_status": "COMPONENT_SPLIT_DELIVERED_CAUSE_OPEN",
         "evidence_id": "EV-REPORT-V04-WEIGHT-20261202",
-        "mass_evidence": "EV-REPORT-V04-GROUP-MASS-20261202"
+        "mass_evidence": "EV-REPORT-V04-GROUP-MASS-20261202",
+        "completion": {
+          "scope": "COMPONENT_SPLIT_DELIVERED_CAUSE_OPEN",
+          "result": "3/3 physical storey weights reconciled. Net +11.5546 t split by component; pattern-level attribution open.",
+          "report_ref": "docs/supervisor/report_sprints/03.md#v04-group-mass",
+          "date": "2026-12-02"
+        }
       },
       {
         "id": "V05",
@@ -517,7 +542,13 @@
         "title": "Yönsel periyot seçimi",
         "card": "docs/supervisor/report_sprints/03.md#v05",
         "entry_status": "DELIVERED_PROJECT_DIRECTIONS",
-        "evidence_id": "EV-REPORT-V05-PERIOD-20261202"
+        "evidence_id": "EV-REPORT-V05-PERIOD-20261202",
+        "completion": {
+          "scope": "DELIVERED_PROJECT_DIRECTIONS",
+          "result": "2/2 compact static directions use 0.470 s; the archived directional modal periods remain distinct.",
+          "report_ref": "RUN-fd9e759e9a454657aa096ef7b627ad0d / 2.2 equivalent period table",
+          "date": "2026-12-02"
+        }
       },
       {
         "id": "V06",
@@ -525,7 +556,13 @@
         "title": "Modal etkin kütle yeterliliği",
         "card": "docs/supervisor/report_sprints/03.md#v06",
         "entry_status": "DELIVERED_PROJECT_MODAL_CASE",
-        "evidence_id": "EV-REPORT-V06-MODAL-MASS-20261203"
+        "evidence_id": "EV-REPORT-V06-MODAL-MASS-20261203",
+        "completion": {
+          "scope": "DELIVERED_PROJECT_MODAL_CASE",
+          "result": "100/100 native mode rows; required prefix 79; 700/700 workbench and print cells agree.",
+          "report_ref": "RUN-b7ae9040fb73495496a96df3a016605f / 2.2 effective mass table",
+          "date": "2026-12-03"
+        }
       },
       {
         "id": "V07",
@@ -539,211 +576,458 @@
         "check": "CHK-104",
         "title": "Modal taban kesmesi ölçeklemesi",
         "card": "docs/supervisor/report_sprints/03.md#v08",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "QUALIFY_INPUT",
+          "inspect_first": "src/tbdy_next/normative_checks.py",
+          "gap": "Eq. 4.31 exists. Published full-base/0 m sensitivity results are conditional. A project factor requires a common boundary and the scaling already applied to the modal reaction.",
+          "input": "V07 signed EQX/EQY reference at the chosen cut, same-generation RSX/RSY modal shears and their applied scale, qualified basement boundary and A1/B2/B3 inventory.",
+          "output": "One row per direction: cut, equivalent shear, modal shear before additional scaling, gamma, target, additional factor and downstream use.",
+          "acceptance": "Reproduce the two ratios independently on that boundary. Check factor floor 1 and that the same amplification enters the consumer once. A missing operand leaves the affected direction open; move to the independent irregularity cards."
+        }
       },
       {
         "id": "V09",
         "check": "CHK-106",
         "title": "A1 burulma düzensizliği",
         "card": "docs/supervisor/report_sprints/03.md#v09",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/static/workspace-source.js",
+          "gap": "3.3 already displays A1 story/case ratios. Signed eccentricity coverage and applicable case identity limit the project verdict.",
+          "input": "Existing A1 rows, physical storey roster, max/average drift in the same direction and eccentricity branch.",
+          "output": "Existing 3.3 and print row key plus covered/missing storey–direction–branch list.",
+          "acceptance": "Check one controlling ratio against its source and match the expected keys. Retain the observed result if the two eccentricities cannot be distinguished; reopen only for branch-specific evidence."
+        }
       },
       {
         "id": "V10",
         "check": "CHK-107",
         "title": "A2 döşeme süreksizliği · açıklık oranı",
         "card": "docs/supervisor/report_sprints/03.md#v10",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "SCOPED_SLICE",
+          "inspect_first": "src/tbdy_next/static/workspace-source.js",
+          "gap": "The 3.3 irregularity presenter has no A2 opening-area row. The opening-area subcondition has its own scope.",
+          "input": "Start with one occupied floor. Approved floor outline, all void polygons, coordinates, elevations and opening identities.",
+          "output": "Gross floor area, union of voids, opening ratio, applicable limit and result for that floor.",
+          "acceptance": "Compare with independent plan areas at source precision; overlapping voids count once. A missing plan produces HOLD. Attach other A2 conditions separately; this row covers the opening ratio only."
+        }
       },
       {
         "id": "V11",
         "check": "CHK-108",
         "title": "A3 planda çıkıntı",
         "card": "docs/supervisor/report_sprints/03.md#v11",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "SCOPED_SLICE",
+          "inspect_first": "src/tbdy_next/engineering/column_gates.py",
+          "gap": "A3 has a catalogue identity. 3.3 has no measured projection row. Reuse V10 geometry when it represents the same floor.",
+          "input": "One physical floor outline, building axes and dimensions, protruding lengths in both axes.",
+          "output": "Floor, corner, ax/Lx, ay/Ly, controlling corner and A3 result.",
+          "acceptance": "Trace both dimensions to the plan; reproduce the example boundary and an asymmetric corner. Geometry coverage must include every applicable protrusion before issuing a floor verdict."
+        }
       },
       {
         "id": "V12",
         "check": "CHK-109",
         "title": "B1 zayıf kat",
         "card": "docs/supervisor/report_sprints/03.md#v12",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "docs/VS06_D1_B1_REAL_MODEL_LC_WDL_ASSUMPTION_RESULTS.md",
+          "gap": "3.3 already displays conditional B1 Ae and adjacent-storey ratios. The archive relies on infill assumptions.",
+          "input": "Existing lower/upper Ae terms by direction, physical wall/column roster, effective infill geometry and adopted opening/stiffness evidence.",
+          "output": "Reuse the paired B1 row. Add only newly substantiated effective-area terms and the resulting scope.",
+          "acceptance": "Reconcile each contribution once and one adjacent-pair ratio by hand. If no improved infill evidence exists, retain the conditional decision and skip new calculation."
+        }
       },
       {
         "id": "V13",
         "check": "CHK-110",
         "title": "B2 yumuşak kat",
         "card": "docs/supervisor/report_sprints/03.md#v13",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "docs/VS07_B2_SOURCE_SCENARIO.md",
+          "gap": "3.3 already displays B2 candidate ratios. Existing +4.50 m exceedances must remain visible. Branch coverage is a separate issue.",
+          "input": "Same-case storey average relative drift, h, applicable neighbours, direction and eccentricity evidence.",
+          "output": "Existing two-sided neighbour table, governing pair, source scenario and missing branch keys.",
+          "acceptance": "Compare one governing pair with its original AvgDrift/h values; preserve both known exceedances. Only new same-solution branch or applicability evidence can upgrade the scenario."
+        }
       },
       {
         "id": "V14",
         "check": "CHK-111",
         "title": "B3 düşey taşıyıcı süreksizliği",
         "card": "docs/supervisor/report_sprints/03.md#v14",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "SCOPED_SLICE",
+          "inspect_first": "src/tbdy_next/engineering/column_gates.py",
+          "gap": "B3 is catalogued. 3.3 lacks a physical support-path decision. This determination also feeds V08.",
+          "input": "One upper column/wall ID, lower storey members, end coordinates, connectivity and receiving member role; independent inventory of vertical terminations.",
+          "output": "Upper member → receiver → load path; exception or qualified B3 decision keyed to the storey.",
+          "acceptance": "Trace one genuine discontinuity or supported transition and a continuous control. Whole-building absence requires complete topology; identical coordinates alone do not establish support."
+        }
       },
       {
         "id": "V15",
         "check": "CHK-113",
         "title": "Kat ikinci mertebe göstergesi",
         "card": "docs/supervisor/report_sprints/03.md#v15",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/story_second_order.py",
+          "gap": "3.2 already exposes theta candidates and X/Y maxima. Resolve only a missing source basis or discrepancy for the selected project scenario.",
+          "input": "Existing R08 theta row, storey average relative displacement, cumulative weight above cut, V and h with case and boundary.",
+          "output": "One controlling floor/direction row with operands, theta, limit and consequence. Reuse V04 weights where scope matches.",
+          "acceptance": "Reproduce the controlling row; reject mixed-case cuts and duplicate cumulative weights. Keep source-only rows conditional. If both views already contain the requested qualified row, record its evidence."
+        }
       },
       {
         "id": "V16",
         "check": "CHK-119",
         "title": "Kolonda moment büyütmesi",
         "card": "docs/supervisor/report_sprints/03.md#v16",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "docs/engineering/C29_CALCULATION_COMPLETION_TASK_20261121.md",
+          "gap": "Local and storey magnifications already have C29 receipts. The wall-coupled restraint method is a separate open scope.",
+          "input": "Same member/axis/physical cut, first-order M and N, free/effective length, EI, restraint, case generation and active second-order settings.",
+          "output": "One existing governing column row: M1, beta terms, final moment, units and adopted method.",
+          "acceptance": "Trace one qualified independent column through 4.5 and print; compare with the existing SZ01 example and check for double amplification. Reopen a coupled column only with qualified restraint evidence."
+        }
       },
       {
         "id": "V17",
         "check": "CHK-120",
         "title": "Kolonda N–M2–M3 kesit kapasitesi",
         "card": "docs/supervisor/report_sprints/03.md#v17",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/column_engine/section_capacity.py",
+          "gap": "The PMM solver and archived section evidence already exist. The open issue is demand/cage/cut identity or spectral policy for the requested row.",
+          "input": "One actual section and identified cage revision, local axes, same-cut demand and its concurrent/bounded semantics.",
+          "output": "One governing N–M2–M3 point, capacity and utilization, with the demand method and reinforcement revision.",
+          "acceptance": "Match independent section resultants at the same axes/units. Keep spectral bounds labelled; no project-wide promotion from one point."
+        }
       },
       {
         "id": "V18",
         "check": "CHK-131",
         "title": "Kiriş açıklık eğilme donatısı",
         "card": "docs/supervisor/report_sprints/04.md#v18",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/beam_independent_design.py",
+          "gap": "G6 consumes 93,841 rows on 180 beams. Check the specific span face and displayed As before assigning any change.",
+          "input": "Existing beam, location, tension face, signed Md, section, materials and selected bars.",
+          "output": "One real span row: governing case, Md, required/provided As and cage; KB241 is the separate reference.",
+          "acceptance": "Hand-check the named face with its own assumptions. Preserve a deficient cage as an outcome. Reuse the sealed row if it already reaches the report."
+        }
       },
       {
         "id": "V19",
         "check": "CHK-135",
         "title": "Kiriş uç kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v19",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/beam_r10_live.py",
+          "gap": "Beam capacity shear and end classifications already exist. G6 special ends and C29 joint holds have their own disposition.",
+          "input": "Existing I/J end capacities, gravity shear, clear span, raw demand and actual end class.",
+          "output": "One governing end row with capacity candidate, applicable alternative, raw-demand floor, selected Ve and resistance.",
+          "acceptance": "Verify the sign pair and governing alternative against KB201 and one applicable project end. Keep held ends in coverage. Reuse existing matched acceptance."
+        }
       },
       {
         "id": "V20",
         "check": "CHK-137",
         "title": "Kiriş burulması",
         "card": "docs/supervisor/report_sprints/04.md#v20",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/beam_independent_design.py",
+          "gap": "G6 already distinguishes torsion roles. G6 reports a combined-web governing ratio of 0.550807. Check only the requested governing member/row.",
+          "input": "Same state T,V, section, torsion role, concrete and closed transverse/longitudinal steel.",
+          "output": "One beam row with threshold, torsion branch, demanded/provided steel, combined utilization.",
+          "acceptance": "Check KB239 and one real controlling or exempt row. An absent torsion operand leaves the affected member open; existing verified members keep their recorded results."
+        }
       },
       {
         "id": "V21",
         "check": "CHK-125",
         "title": "Güçlü kolon–zayıf kiriş",
         "card": "docs/supervisor/report_sprints/04.md#v21",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/column_engine/scwb_kernel.py",
+          "gap": "4.8/SCWB kernel exists. Capacity decisions depend on incident members, axial policy and cage identity.",
+          "input": "One joint, direction and sign, unique incident roster, signed capacities for compatible axial states, cage revisions.",
+          "output": "Existing sum of column capacities, beam capacities, limit, ratio and exception reason.",
+          "acceptance": "Reconcile one real joint plus the already worked S8 failing reference. Keep mixed spectral states conditional; inspect only a missing operand or presentation field."
+        }
       },
       {
         "id": "V22",
         "check": "CHK-128",
         "title": "Birleşim bölgesi kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v22",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/column_engine/joint_kernel.py",
+          "gap": "6.2 and 6.3 already separate Ve and Vmax. The gap to establish is an absent SB201-equivalent row, confinement identity or physical cut.",
+          "input": "Actual joint/end faces, effective joint width, enclosure class, steel actions and column shear for one case.",
+          "output": "Governing signed panel demand, resistance, ratio and incident members at one joint.",
+          "acceptance": "Match source precision and compatible signs. Reverse direction and change enclosure class using existing tests. Preserve other special joints as separate holds."
+        }
       },
       {
         "id": "V23",
         "check": "CHK-141",
         "title": "Perde eksenel kuvvet–eğilme kapasitesi",
         "card": "docs/supervisor/report_sprints/05.md#v23",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/wall_section.py",
+          "gap": "Per panel gravity and seismic capacities already exist, with conditional and held populations. Check one named panel and cage.",
+          "input": "One pier and physical face, binder to native panel ends, N/M, materials, selected reinforcement and demand semantics.",
+          "output": "Named section with demand, capacity, ratio, governing combination and hold, if any.",
+          "acceptance": "Compare the analytical reference at its own geometry, then one actual project point. Preserve W21–W23 seam dispositions and recorded panel denominator."
+        }
       },
       {
         "id": "V24",
         "check": "CHK-143",
         "title": "Perde gövde donatısı",
         "card": "docs/supervisor/report_sprints/05.md#v24",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/wall_membrane_design.py",
+          "gap": "7.3 and existing wall schedules cover qualified panels. Resolve only absent direction/face or cage evidence.",
+          "input": "One scheduled panel, web thickness, two faces, horizontal/vertical bars and spacing.",
+          "output": "Panel and face with provided/required ratios in both directions, governing deficiency or decision.",
+          "acceptance": "Recompute area per unit width by direction. Respect 27/30 scheduled scope and preserve separate opening-detail holds."
+        }
       },
       {
         "id": "V25",
         "check": "CHK-144",
         "title": "Perde kesme güvenliği",
         "card": "docs/supervisor/report_sprints/05.md#v25",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/pier_seismic_shear.py",
+          "gap": "7.4 and conditional seismic wall shear exist. Qualify only a missing cut, combination or governing step.",
+          "input": "Same panel/cut Vd, applicable factors, adopted Ve, geometry, reinforcement and Vr.",
+          "output": "One panel row with Vd, alternatives, Ve/Vr and governing case/side.",
+          "acceptance": "PB301 source and one real panel must independently reproduce selected demand and resistance. A different face or method cannot close an outstanding row."
+        }
       },
       {
         "id": "V26",
         "check": "CHK-145",
         "title": "Bağ kirişi donatı seçimi",
         "card": "docs/supervisor/report_sprints/05.md#v26",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "REUSE",
+          "inspect_first": "src/tbdy_next/engineering/coupling_beam_design.py",
+          "gap": "G6 has four evaluated coupling roles. Verify the right family, role and detailing branch for the named beam.",
+          "input": "Wall-to-wall connectivity, clear span, depth, assigned actions and selected reinforcement.",
+          "output": "One coupling beam: applicability, normal/diagonal branch, governing steel and confinement.",
+          "acceptance": "Verify one role by its real endpoints and reproduce the selected branch. Keep all four roles accounted for; a changed detailing decision reopens its own beam."
+        }
       },
       {
         "id": "V27",
         "check": "CHK-150",
         "title": "Döşeme şerit donatısı",
         "card": "docs/supervisor/report_sprints/06.md#v27",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "src/tbdy_next/engineering/g4_population.py",
+          "gap": "0/84 slab design coverage in the documented archive. F15/160 has geometry; required design actions are missing.",
+          "input": "F15 axes, spans/supports, same-state strip or shell actions including twist, design method and selected bars.",
+          "output": "One strip at one support/span: governing face/direction, Md, As required/provided.",
+          "acceptance": "Reconcile sign and width, compare DB212 on its own inputs. Check opposite face. Extend to the 84-slab inventory only with applicable sources."
+        }
       },
       {
         "id": "V28",
         "check": "CHK-152",
         "title": "Döşeme servis sehimi",
         "card": "docs/supervisor/report_sprints/06.md#v28",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "src/tbdy_next/engineering/g4_population.py",
+          "gap": "Slab service deflection needs a service state, duration and stiffness.",
+          "input": "One slab span and service combination, sustained/live components, reinforcement, cracked stiffness and duration.",
+          "output": "Instant and long-term deflection, applicable limits, governing span and case.",
+          "acceptance": "Separately match DB315 deflection components and check one project service row. ULS-only input leaves the project deflection open."
+        }
       },
       {
         "id": "V29",
         "check": "CHK-138",
         "title": "Kiriş servis sehimi",
         "card": "docs/supervisor/report_sprints/06.md#v29",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "Beam 566 has a ULS result; recorded beam serviceability coverage is 0/180.",
+          "input": "566 clear span, G/Q service load or deformation, duration, reinforcement and stiffness.",
+          "output": "Immediate and total deflection, applicable limit, member and service case.",
+          "acceptance": "Use the service example and a qualified 566 row, with consistent units and duration. Preserve the 180-beam denominator."
+        }
       },
       {
         "id": "V30",
         "check": "CHK-138",
         "title": "Kiriş servis çatlak genişliği",
         "card": "docs/supervisor/report_sprints/06.md#v30",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "The beam crack column requires service steel stress, cover and bar spacing. Acquire the common SLS packet once for V29/V30.",
+          "input": "One beam service face, steel stress, bar layout, cover, crack limit and load duration as applicable.",
+          "output": "Crack width in mm, limit and governing face/case; show source and calculation assumptions.",
+          "acceptance": "Trace the printed service row and the distinct benchmark. Missing steel stress holds the row. Existing ULS utilization cannot supply crack width."
+        }
       },
       {
         "id": "V31",
         "check": "CHK-152",
         "title": "Döşeme servis çatlak genişliği",
         "card": "docs/supervisor/report_sprints/06.md#v31",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "DB315 deflection and the independent crack benchmark cover distinct outputs. A real slab crack row requires face-specific service evidence.",
+          "input": "Reuse V28 service case; add one slab face, steel stress, bar layout, cover and adopted crack limit.",
+          "output": "One named slab crack result and limit in mm with controlling face and service case.",
+          "acceptance": "Compare BENCH-CRACK-01 and the real slab separately. A missing cover or stress leaves the crack row open."
+        }
       },
       {
         "id": "V32",
         "check": "CHK-153",
         "title": "Diyaframdan perdeye kuvvet aktarımı",
         "card": "docs/supervisor/report_sprints/06.md#v32",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "D1–D3 have nodal force observations; the archived 0/3 design scope lacks collector/chord equilibrium and capacity.",
+          "input": "Start at D1. Same-generation signed external actions, collector/chord cuts, supports, reinforcement and capacity.",
+          "output": "One D1 transfer path and free body: cut demands, resistance, utilization and equilibrium residual.",
+          "acceptance": "Balance the full cut at a common point under one compatible state; compare with adopted tolerances. A nodal Max alone cannot close D1."
+        }
       },
       {
         "id": "V33",
         "check": "CHK-158",
         "title": "Kolon ve perde yükünün temele aktarımı",
         "card": "docs/supervisor/report_sprints/07.md#v33",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "QUALIFY_INPUT",
+          "inspect_first": "src/tbdy_next/engineering/column_mat_support.py",
+          "gap": "Mat geometry and column support evidence exist. Determine whether a same-combination force transfer is sealed at the mat reference point.",
+          "input": "One actual supported column or pier, same-state signed F/M, source point, target point and common axes.",
+          "output": "A row of six actions at the mat reference with load case, offsets and source IDs.",
+          "acceptance": "Independently reproduce moment transport and signs for the named support; reconcile the opposite support reaction where available. Reuse existing receipt when complete."
+        }
       },
       {
         "id": "V34",
         "check": "CHK-155",
         "title": "Radye temas basıncı",
         "card": "docs/supervisor/report_sprints/07.md#v34",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "Two mat objects identified, zero accepted contact designs. Soil pressure field and matched reactions missing.",
+          "input": "F185/2 or 9A, same load step, footprint/contact law, soil pressures, reactions, load and geotechnical limit.",
+          "output": "One contact patch: qmin/qmax, bearing ratio and vertical/moment residuals.",
+          "acceptance": "Compare integrated pressure against the matching loads. Check loss-of-contact assumptions; keep incompatible steps open."
+        }
       },
       {
         "id": "V35",
         "check": "CHK-151",
         "title": "Moment aktaran radyede zımbalama",
         "card": "docs/supervisor/report_sprints/07.md#v35",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "The SB302 reference is a raft check; a matched project support and pressure state are needed. Preserve existing deferred slab decisions.",
+          "input": "One raft-column footprint, d, openings, perimeter properties, same-case V and biaxial moments, local soil effect as applicable.",
+          "output": "Critical perimeter point, signed stresses, resistance and governing utilization.",
+          "acceptance": "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
+        }
       },
       {
         "id": "V36",
         "check": "CHK-156",
         "title": "Temelde zımbalama net talebi",
         "card": "docs/supervisor/report_sprints/07.md#v36",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "P14 net punching requires the soil reaction within the applicable perimeter. Reuse V34 pressure rows.",
+          "input": "One support footprint, perimeter, gross reaction, local q field, effective depth and resistance for the same combination.",
+          "output": "Gross demand, enclosed reaction, net punching demand and resistance with units.",
+          "acceptance": "Independently integrate the enclosed soil reaction once; verify sign and perimeter. A qmax from another case is unusable."
+        }
       },
       {
         "id": "V37",
         "check": "CHK-157",
         "title": "Radye eğilme donatısı",
         "card": "docs/supervisor/report_sprints/07.md#v37",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "work_order": {
+          "dispatch": "WAIT_FOR_SOURCE",
+          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "gap": "Mat geometry is known; the archive has no complete structural strip actions and cage for a project decision.",
+          "input": "Mat F185/2 or 9A, matched directional strip moments, strip width, layer/face, d, materials and candidate mesh.",
+          "output": "One real strip: face/direction, Md, required/provided steel, resistance and controlling state.",
+          "acceptance": "Check the GE-S18 source row and a real strip independently. Verify both faces and two directions before claiming mat-wide coverage."
+        }
       }
-    ]
+    ],
+    "post_v07_review_base": "7f2e63dbe809318be8b7b266926d09b6dc7de1ea",
+    "dispatch_rule": "Finish the active card. For the next eligible card, name the missing project report row, incorrect value or missing source once. If an existing sealed row meets acceptance, cite it and close the card at its proven scope. If the input is unavailable, record the missing field and resume condition, then advance to the next independent card. Share one acquisition across cards that use the same source. Keep existing AGENTS verification requirements for code changes.",
+    "completion_rule": {
+      "table": "WORKER_PLAN.json → report_delivery.cards, matched by id",
+      "update": "At completion update that row in the same milestone. Set entry_status to the scoped DELIVERED status, evidence_id to the existing or new ledger ID, and completion to {scope, result, report_ref, date}. Include observed/expected coverage and units in result. report_ref points to the run ID and check/table; the ledger supplies source/method identity. On a hold record missing_input and resume_condition, preserve the proven subscope and keep the unresolved outcome visible. A handoff or passing CI alone does not close the card.",
+      "synchronize": "Keep the corresponding task in tasks, active_task and active_card aligned when the current worker hands over. Reuse the same evidence ID for an unchanged delivered scope. Tests, capture, release and engineering disposition retain their separate meanings."
+    }
   }
 }
