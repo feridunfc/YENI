@@ -13,7 +13,9 @@
 
 V04’te öz kütle −0,0153 t, yüklerden gelen kütle +11,5699 t fark veriyor. Net +11,5546 t’nin fiziksel nedeni açık. [V04 bileşen tablosu](../supervisor/report_sprints/03.md#v04-group-mass).
 
-**2.2 · Yönsel periyot.** User Defined periyot girerken aktif modelin 1. mod periyodunu kullanın. İlk mod X veya Y yönünde olabilir. Kompakt modelin 1. mod periyodu 0,470 s, ana modelinki 0,557 s. Proje sahibi çözümü hızlandırmak için ana modelden bir kat ve bazı elemanların çıkarıldığını bildirdi. 2 Aralık güncel ETABS çözümünde LC_EQX ve LC_EQY için 0,470 s doğrulandı. Sırada V06, yönsel etkin kütle yeterliliği var. [Güncel V05 kaydı](../supervisor/report_sprints/03.md#v05-project) · [V06](../supervisor/report_sprints/03.md#v06).
+**2.2 · Yönsel periyot.** User Defined periyot girerken aktif modelin 1. mod periyodunu kullanın. İlk mod X veya Y yönünde olabilir. Kompakt modelin 1. mod periyodu 0,470 s, ana modelinki 0,557 s. Proje sahibi çözümü hızlandırmak için ana modelden bir kat ve bazı elemanların çıkarıldığını bildirdi. 2 Aralık güncel ETABS çözümünde LC_EQX ve LC_EQY için 0,470 s doğrulandı. [V05](../supervisor/report_sprints/03.md#v05-project)
+
+**2.2 · Modal etkin kütle.** Kompakt modelde ilk 79 mod yeterli. X yönü %95’e 73. modda, Y yönü 79. modda ulaşıyor. Ekran ve mühürlü rapor 100 modun tamamını gösteriyor. Sırada eşdeğer yatay yükün katlara dağılımı var. [V06](../supervisor/report_sprints/03.md#v06-project) · [V07](../supervisor/report_sprints/03.md#v07)
 
 ## C1/72 için ayrı +%5 uç ölçümü geldiğinde
 

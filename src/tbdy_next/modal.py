@@ -20,6 +20,8 @@ class ModalAssessment:
     significant_modes_y: tuple[int, ...]
     governing_mode_count: int | None
     engineering_release: str = "NOT_READY"
+    first_95_mode_x: int | None = None
+    first_95_mode_y: int | None = None
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -32,6 +34,8 @@ class ModalAssessment:
             "required_ratio": str(self.threshold),
             "significant_modes_x": list(self.significant_modes_x),
             "significant_modes_y": list(self.significant_modes_y),
+            "first_95_mode_x": self.first_95_mode_x,
+            "first_95_mode_y": self.first_95_mode_y,
             "governing_mode_count": self.governing_mode_count,
             "engineering_release": self.engineering_release,
             "note": "Numerical subcondition only; no independent model/analysis authorization",
@@ -56,5 +60,7 @@ def evaluate_modal_mass(table: ModalTable) -> ModalAssessment:
         threshold=threshold,
         significant_modes_x=sx,
         significant_modes_y=sy,
+        first_95_mode_x=nx,
+        first_95_mode_y=ny,
         governing_mode_count=governing,
     )

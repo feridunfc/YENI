@@ -479,7 +479,10 @@
     if (spectrum.length) tables['2.1'] = table(['Function', 'Period (s)', 'ETABS ordinate', 'SDS', 'SD1', 'Site class'],
       sections(spectrum, ['Name', 'Period', 'Value', 'SDS', 'SD1', 'SiteClass']), observed,
       'This table shows the captured ETABS TSC-2018 function values. Hazard input approval and scaling are separate checks.');
-    if (modal) tables['2.2'] = table(['Case', 'Participating mass X', 'Participating mass Y', 'Required ratio', 'Governing mode count', 'Status'],
+    const modalMass = report.modal_mass_table;
+    if (modalMass?.rows?.length) {
+      tables['2.2'] = table(modalMass.headers, modalMass.rows, modalMass.title, modalMass.note);
+    } else if (modal) tables['2.2'] = table(['Case', 'Participating mass X', 'Participating mass Y', 'Required ratio', 'Governing mode count', 'Status'],
       [[modal.case, decimals(modal.sum_ux), decimals(modal.sum_uy), decimals(modal.required_ratio), modal.governing_mode_count, modal.status]],
       modal.status, 'The calculation checks the effective modal mass ratio. Formal compliance is NOT_PROVEN.',
       [['Modal source rows', report.modal_source_table?.row_count]]);
@@ -487,7 +490,7 @@
     if (periods?.rows?.length) {
       const participation = tables['2.2'];
       tables['2.2'] = table(periods.headers, periods.rows, periods.title, periods.note);
-      if (participation) tables['2.2'].supplement = {...participation, title: 'Effective modal mass'};
+      if (participation) tables['2.2'].supplement = {...participation, title: modalMass?.title ?? 'Effective modal mass'};
     }
     if (baseShear?.conditional_eq_4_19_minimum_term_kn != null) {
       const reactions = baseShear.source_case_base_reaction_components_kn ?? {};

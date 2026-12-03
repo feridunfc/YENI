@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-02",
+  "updated_on": "2026-12-03",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -19616,6 +19616,69 @@
       "verification": "Workbench 2.2 and sealed /report/print agree on the model note, 28 data cells and 14 headers, including both current settings at 0.470 s. The warning reads compact mode 1 by number independently of direction. The archived building stages are verified by digest. The owner ran the new ETABS solution.",
       "model_context": "The project owner reports mode 1 of the full model at 0.557 s. One storey and several members were removed to shorten solution time. The compact model has mode 1 at 0.470 s.",
       "limits": "The model-entry warning is the project convention. Structural system and seismic height are adopted inputs for the empirical cap.",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V06-MODAL-MASS-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "9eb1776cf40194ccbcdb1572cf9cf3bf276c5b46",
+      "card": "docs/supervisor/report_sprints/03.md#v06-project",
+      "scope": "CHK-006, horizontal modal mass of the compact reference model, selected Modal case and 100 consecutive modes.",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "source_report": "RUN-fd9e759e9a454657aa096ef7b627ad0d",
+      "report_run": "RUN-b7ae9040fb73495496a96df3a016605f",
+      "snapshot_sha256": "a27d4a288b7bd210337c494354939e6ce2e7689c27f74889b8c514f1505979ab",
+      "results_sha256": "c1b709b6c952b70ae915ae585064251685ee36337499e8255c95408ffa58256a",
+      "print_sha256": "d833d70a7c555fdad194c04050d0d4f92a42cb750105cfcd9541eae7f6be910f",
+      "print_section_sha256": "b85c41a745b32b18f6189a45f4f0b0b077a933354e63705227435ab386e43f1e",
+      "case": "Modal",
+      "expected_modes": 100,
+      "checked_modes": 100,
+      "first_cumulative_95": {
+        "X": 73,
+        "Y": 79
+      },
+      "individual_over_3_percent": {
+        "X": [
+          1,
+          7
+        ],
+        "Y": [
+          2,
+          3,
+          9
+        ]
+      },
+      "required_modes": 79,
+      "percent_at_required": {
+        "X": "96.34",
+        "Y": "95.03"
+      },
+      "verification": "An independent prefix search required both native cumulative ratios to reach 0.95 and checked every later individual contribution against 0.03. Workbench 2.2 and the byte-verified sealed print agree on 100 rows, 700 data cells, seven headings and the required count. Replaying the portable example gave X 4, Y 5 and a common 5. Its input matches the six upper Modal rows on PDF page 22 of GE-S02.",
+      "example_pdf_sha256": "dfd8ea48fbb56a3d4f3525b1e7aae7f8de9f05fec341b1c742951db2738e6a31",
+      "reproduction": "The normal EnginePipelineRunner uses calculate_modal. The private report edition ran that stage on the prior archived input and carried the other verified stages forward. The old/new stage-inventory digests match outside modal and all previous result values match outside first_95_mode_x and first_95_mode_y.",
+      "private_files": [
+        ".receipts/RUN-b7ae9040fb73495496a96df3a016605f/input.source",
+        ".receipts/RUN-b7ae9040fb73495496a96df3a016605f/03-modal.json",
+        ".receipts/RUN-b7ae9040fb73495496a96df3a016605f/report.html"
+      ],
+      "tests": {
+        "environment": "Windows, Python 3.12.10 with Node.js",
+        "commands": [
+          "python -B -m unittest discover -s tests -p test_vslice.py",
+          "python -B tools/test_offline.py",
+          "python -B tools/test_installed_wheel.py <wheel-directory>"
+        ],
+        "boundary": "Native cumulative 0.9499 with displayed increment 0.9500 stays below. Exactly 95% qualifies and exactly 3% is not significant. A later contribution above 3% extends the required prefix."
+      },
+      "tested_file_manifest_sha256": "86c267aedfd6c79c2c35f30a61b63bf6e49286de4c74b573b255357e8fc88da8",
+      "tested_files_lf_sha256": {
+        "src/tbdy_next/modal.py": "9909e1a7b66b62b7a6a6f3e90ae34aec1454284ea9547b7b1a3866b215328b69",
+        "src/tbdy_next/reporting.py": "fa7427b2f5e7eeb9f90c46ad8fe8fe4df237675bd34bd55b31f7a45e0b905098",
+        "src/tbdy_next/static/workspace-source.js": "daa8b8b285b999d666d01c90e832967ce17d223ae9a42e32a460439ae701938d",
+        "tests/test_vslice.py": "d105bc347b093679c78a6d66ce95ef085c53c6579e109e68a1eb94f79daf6e70"
+      },
+      "limits": "Modal mass of this archived compact model only. The two December static input readbacks retain their own source. Engineering release remains NOT_READY.",
       "engineering_release": "NOT_READY"
     }
   ],

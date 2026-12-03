@@ -8,6 +8,7 @@ import unittest
 
 from tbdy_next.cli import main
 from tbdy_next.modal import evaluate_modal_mass
+from tbdy_next.reporting import _modal_mass_table
 from tbdy_next.source import SourceError, parse_modal_capture, read_json, review_preflight
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -93,6 +94,29 @@ class TestNumericalCheck(unittest.TestCase):
         self.assertEqual(value["status"], "DOES_NOT_MEET_NUMERICAL_CRITERION")
         self.assertEqual(value["sum_ux"], "0.942")
         self.assertEqual(value["sum_uy"], "0.918")
+        self.assertIsNone(value["first_95_mode_x"])
+        self.assertIsNone(value["first_95_mode_y"])
+        self.assertIsNone(value["governing_mode_count"])
+
+    def test_native_crossings_and_late_significant_mode_project_the_selected_case(self):
+        capture = read_json(FIXTURES / "modal_meets.json")
+        rows = capture["table"]["rows"]
+        rows[0].update(UX="0.9500", SumUX="0.9499", UY="0.95", SumUY="0.95")
+        rows[1].update(UX="0.0200", SumUX="0.9699", UY="0.03", SumUY="0.98")
+        rows.append(dict(Case="Modal", Mode="3", UX="0.0301", SumUX="1.0000", UY="0.02", SumUY="1.00"))
+        capture["table"]["row_count"] = len(rows)
+        result = evaluate_modal_mass(parse_modal_capture(capture, case="Modal")).as_dict()
+        self.assertEqual((result["first_95_mode_x"], result["first_95_mode_y"], result["governing_mode_count"]),
+                         (2, 1, 3))
+        self.assertEqual(result["significant_modes_x"], [1, 3])
+        self.assertEqual(result["significant_modes_y"], [1])
+        table = _modal_mass_table(result, capture["table"])
+        self.assertEqual(table["rows"], [
+            ["1", "95.00", "95.00", "94.99", "95.00", "X, Y", "Y"],
+            ["2", "2.00", "3.00", "96.99", "98.00", "—", "X"],
+            ["3", "3.01", "2.00", "100.00", "100.00", "X", "—"],
+        ])
+        self.assertIn("Required mode count = 3", table["note"])
 
     def test_exact_95_counts(self):
         obj = deepcopy(read_json(FIXTURES / "modal_below.json"))

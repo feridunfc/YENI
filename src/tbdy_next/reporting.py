@@ -873,6 +873,38 @@ def _column_candidate_schedule(stages: Mapping[str, Any], evidence: Mapping[str,
     }
 
 
+def _modal_mass_table(result, source_table):
+    """Present the sealed decision alongside the selected ETABS case's native ratios."""
+    def percent(value):
+        number = Decimal(str(value)) * 100
+        places = max(2, -number.normalize().as_tuple().exponent)
+        return f"{number:.{places}f}"
+
+    case = result["case"]
+    first = {axis: result[f"first_95_mode_{axis.lower()}"] for axis in "XY"}
+    significant = {axis: result[f"significant_modes_{axis.lower()}"] for axis in "XY"}
+    rows = []
+    for row in source_table["rows"]:
+        if str(row["Case"]).strip() != case:
+            continue
+        mode = int(row["Mode"])
+        rows.append([str(mode), *(percent(row[k]) for k in ("UX", "UY", "SumUX", "SumUY")),
+                     ", ".join(a for a in "XY" if mode in significant[a]) or "—",
+                     ", ".join(a for a in "XY" if mode == first[a]) or "—"])
+    counts = ", ".join(f"{a} = {first[a] or 'not reached'}" for a in "XY")
+    lists = " and ".join(f"{a} [{', '.join(map(str, significant[a])) or 'none'}]" for a in "XY")
+    needed = result["governing_mode_count"] or "not reached"
+    return {
+        "title": "Effective modal mass by mode",
+        "headers": ["Mode", "UX (%)", "UY (%)", "SumUX (%)", "SumUY (%)", "Contribution > 3% in", "First ≥ 95% in"],
+        "rows": rows,
+        "note": (f"Case {case}, {len(rows)} modes. Required mode count = {needed}. "
+                 f"First modes reaching 95% are {counts}. Modes contributing more than 3% are {lists}. "
+                 "The threshold uses the native SumUX and SumUY columns. "
+                 "ETABS rounds the individual and cumulative columns separately. TBDY 4.8.1.2, Eq. (4.30)."),
+    }
+
+
 def _equivalent_period_table(periods, edition=None):
     def seconds(value, places=3):
         if value is None:
@@ -1238,6 +1270,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         "vs03": display_check_group(new_checks),
         "checks": [display_check(check) for check in checks],
         "material_member_groups": material_member_groups(checks),
+        **({"modal_mass_table": _modal_mass_table(stages["result"], source_table)}
+           if "first_95_mode_x" in stages["result"] else {}),
         "modal_source_table": {
             "table_key": source_table.get("table_key"), "fields": source_table.get("fields"),
             "row_count": source_table.get("row_count"), "rows": source_table.get("rows"),
@@ -2441,7 +2475,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
     for section_id, key in (project_table, ("drift-reference", "drift_reference_table"),
                             ("project-seismic-axial", "project_seismic_axial_table"),
                             ("project-storey-weights", "project_storey_weight_table"),
-                            ("equivalent-periods", "equivalent_period_table")):
+                            ("equivalent-periods", "equivalent_period_table"),
+                            ("modal-mass", "modal_mass_table")):
         data = report.get(key)
         if not data:
             continue

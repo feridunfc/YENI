@@ -1,10 +1,10 @@
-# Engineering delivery roadmap · 2 December 2026
+# Engineering delivery roadmap · 3 December 2026
 
 **First delivery:** open check 3.1 in the existing workbench and reproduce the example drift tables. **First strength delivery:** open check 4.3 and trace the governing axial compression back to an assigned ETABS design combination. Both checks use the existing calculation owners and sealed report. One worker takes them in order.
 
 ## Start with one result
 
-V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V03 delivers the seismic combination and cut for column 225. V04 delivers the reconciled storey weights and the split between element self mass and specified loads. The physical cause of the mass difference remains open. The next independent card is V05. [V03](report_sprints/02.md#v03-delivery) · [V04 component table](report_sprints/03.md#v04-group-mass) · [V05](report_sprints/03.md#v05).
+V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V03 delivers the seismic combination and cut for column 225. V04 reconciles storey weights and separates the mass components. V05 records both equivalent-static periods. V06 finds that 79 compact-model modes cover both directions. V07 is the equivalent lateral load distribution by storey. [V05](report_sprints/03.md#v05-project) · [V06](report_sprints/03.md#v06-project) · [V07](report_sprints/03.md#v07).
 
 | Delivery group | One-check work orders | First observable result |
 | --- | --- | --- |

@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · V06 modal mass delivered
+
+The compact model needs the first 79 modes. The archived cumulative mass reaches 95% in X at mode 73 and in Y at mode 79. At mode 79 the shares are 96.34% and 95.03%. Workbench 2.2 and the sealed report show the selected case’s 100 modes. V07 is next. [Thresholds and significant modes](supervisor/report_sprints/03.md#v06-project)
+
 ## 2 December 2026 · V05 equivalent-static periods delivered
 
 Both compact-model static patterns in the 2 December ETABS solution read USER 0.470 s. The first-mode entry note in workbench 2.2 and the sealed report applies regardless of direction. The owner reports 0.557 s for mode 1 of the full model and explains that one storey and several members were removed to shorten solution time. The next card is V06, modal mass participation. [Two current settings and reference check](supervisor/report_sprints/03.md#v05-project)

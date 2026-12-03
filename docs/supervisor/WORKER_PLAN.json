@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-02",
-  "inspected_base": "5e6df24b379bcab6b7ad1a51fc9a1b6fa3bdca58",
+  "as_of": "2026-12-03",
+  "inspected_base": "9eb1776cf40194ccbcdb1572cf9cf3bf276c5b46",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-2.2-MODAL-MASS",
+  "active_task": "REPORT-2.3-STOREY-FORCES",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V05-PERIOD-20261202",
+  "evidence_id": "EV-REPORT-V06-MODAL-MASS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -67,11 +67,21 @@
     },
     {
       "id": "REPORT-2.2-MODAL-MASS",
-      "status": "ACTIVE",
+      "status": "DELIVERED_PROJECT_MODAL_CASE",
       "card": "V06",
       "check": "CHK-006",
       "assignment": "Use the existing modal case and participation result. Show the incremental and cumulative X/Y mass ratios, first sufficient mode count and significant individual modes on 2.2 and in the report.",
-      "work_order": "docs/supervisor/report_sprints/03.md#v06"
+      "work_order": "docs/supervisor/report_sprints/03.md#v06-project",
+      "worker_evidence": "EV-REPORT-V06-MODAL-MASS-20261203",
+      "result": "100 modes assessed. The first 95% crossings are X 73 and Y 79. Modes over 3% are X 1 and 7, and Y 2, 3 and 9. Required prefix 79."
+    },
+    {
+      "id": "REPORT-2.3-STOREY-FORCES",
+      "status": "ACTIVE",
+      "card": "V07",
+      "check": "CHK-103",
+      "assignment": "Use the verified storey weights and heights. Compare the roof addition and the sum of the equivalent lateral storey forces with the corresponding base shear.",
+      "work_order": "docs/supervisor/report_sprints/03.md#v07"
     },
     {
       "id": "G6-A1",
@@ -464,8 +474,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "5e6df24b379bcab6b7ad1a51fc9a1b6fa3bdca58",
-    "active_card": "V06",
+    "basis_commit": "9eb1776cf40194ccbcdb1572cf9cf3bf276c5b46",
+    "active_card": "V07",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -514,14 +524,15 @@
         "check": "CHK-006",
         "title": "Modal etkin kütle yeterliliği",
         "card": "docs/supervisor/report_sprints/03.md#v06",
-        "entry_status": "ACTIVE"
+        "entry_status": "DELIVERED_PROJECT_MODAL_CASE",
+        "evidence_id": "EV-REPORT-V06-MODAL-MASS-20261203"
       },
       {
         "id": "V07",
         "check": "CHK-103",
         "title": "Eşdeğer yatay yükün katlara dağılımı",
         "card": "docs/supervisor/report_sprints/03.md#v07",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST"
+        "entry_status": "ACTIVE"
       },
       {
         "id": "V08",
