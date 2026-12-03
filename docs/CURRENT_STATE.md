@@ -1,8 +1,8 @@
 # Original building calculation and local handoff
 
-## 3 December 2026 · C24 punching inputs at F186
+## 3 December 2026 · C24 punching at F186
 
-For `Grav_Ult`, the column delivers Fz −2,460.914 kN, Mx −117.532 and My +25.052 kN·m at 929. The original same-step soil field is available across F186, with +104.584 kPa at the column. The mat has no modelled hole and the nearest outer edge is 4.00 m from the column face. The local effective depth and punching perimeter are open. Use the retained strength field once the local depth or reinforcement detail is available. [V35 input table](supervisor/report_sprints/07.md#v35-inputs).
+The operator specified 50 mm clear cover. A proposed Ø20 at 150 mm each way on both faces gives 530 mm mean effective depth. In the original `Grav_Ult` step at 929 the enclosed soil carries 169.489 kN of the 2,460.914 kN column load. The governing +X/+Y corner uses 62.096% of the concrete stress limit. Workbench 8.1 and the sealed report agree in 66 cells. Seismic punching, full-mat flexural design and field installation remain open. V36 can reuse the same cut and net force for the TS 500 force-resistance check. [V35 result](supervisor/report_sprints/07.md#v35-project).
 
 ## 3 December 2026 · F186 soil pressure
 

@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**V35 · C24 / 220 on F186.** At 929, the 0.80 m square footprint, edge clearances, signed column end loads and the original Grav_Ult soil field are verified. The next source is the local effective depth/perimeter or the F186 reinforcement detail. Use it to integrate the saved strength-step pressure before computing the punching demand. [Qualified inputs](../supervisor/report_sprints/07.md#v35-inputs).
+**V35 · C24 / 220 on F186.** The 50 mm clear cover and proposed Ø20/150 mm cage give d = 530 mm at 929. The four clipped cells give 169.489 kN upward in the original Grav_Ult step. Net demand is 2,291.425 kN and the +X/+Y corner uses 62.096% of fctd. Workbench 8.1 and the sealed print agree on all 66 cells. The two local bending transfers are within the proposed band capacities. Seismic combinations and whole-raft flexure remain open. V36 can reuse the measured enclosed reaction and cut for its separate TS 500 resistance. [Perimeter, steel and sealed result](../supervisor/report_sprints/07.md#v35-project).
 
 **V34 · F186 contact pressure.** One static combination, 581/581 mat nodes, 20.414–72.518 kPa. Pressure and grounded reactions give the same total support about the mat centre. The patch-wide applied load and compatible bearing limit are still missing. Next is V35, one actual raft-column punching perimeter. [Sealed report reference and scope](../supervisor/report_sprints/07.md#v34-project).
 

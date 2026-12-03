@@ -946,6 +946,49 @@ def _equivalent_period_table(periods, edition=None):
     }
 
 
+def _raft_punching_tables(r):
+    case = f"{r['case']} / {r['step_type']} / {r['step_number']}"
+    member = f"{r['label']}/{r['column_id']} · {r['mat']}/{r['area_id']} · {r['node']}"
+    soil, gross = r["soil_fz_mx_my"], r["column_f_m"]
+    def vector(v):
+        return " / ".join(f"{n:+.3f}" for n in v)
+    peak = r["governing"]
+    rows = [[member, case, f"{p['x_m']:+.3f}", f"{p['y_m']:+.3f}", f"{p['stress_mpa']:+.6f}",
+             f"{r['fctd_mpa']:.6f}", f"{100*abs(p['stress_mpa'])/r['fctd_mpa']:.2f}",
+             "Exceeds limit" if abs(p['stress_mpa']) > r['fctd_mpa'] else "Within limit"] for p in r["corners"]]
+    geometry = [
+        ["Member / step", member + " · " + case],
+        ["Proposed reinforcement", f"Ø{r['diameter_mm']:g} at {r['spacing_mm']:g} mm each way on both faces, "
+         f"{r['steel_grade_mpa']:g} MPa yield, {r['cover_mm']:g} mm clear cover, X outside Y"],
+        ["h / dX / dY / mean d (mm)", vector((r["height_mm"],r["dx_mm"],r["dy_mm"],1000*r["depth_m"]))],
+        ["Square side / perimeter (m)", vector((r["width_m"],r["perimeter_m"]))],
+        ["Enclosed / shear area (m²)", vector((r["inside_area_m2"],r["shear_area_m2"]))],
+        ["Jx = Jy (m⁴) / flexural moment fraction", f"{r['j_m4']:.9f} / {r['gamma_f']:.3f}"],
+        ["Column Fz / Mx / My at top (kN, kN·m)", vector((gross[2],gross[3],gross[4]))],
+        ["Enclosed soil Fz / Mx / My (kN, kN·m)", vector(soil)],
+        ["Physical joint Fx / Fy (kN)", vector(r["physical_horizontal_kN"])],
+        ["Column Fx / Fy at top (kN)", vector(gross[:2])],
+        ["Shear-area centre XYZ (m)", vector(r["perimeter_centre_m"])],
+        ["Net downward V / signed Mx / My (kN, kN·m)", vector((r["vnet_kn"],r["mx_knm"],r["my_knm"]))],
+        ["Pressure field", f"{len(r['soil_pieces'])} intersected cells out of {r['cell_count']}, {r['sample_count']} measured nodes"],
+        ["Governing corner (x, y) m", vector((peak["x_m"],peak["y_m"]))],
+        ["Proposed steel per direction / face", f"{r['steel_mm2_per_m']:.1f} mm²/m"],
+    ]
+    for axis, check in zip(("Mx", "My"), r["transfer_band"]):
+        verdict = "within capacity" if check["md_knm"] <= check["mr_knm"] else "exceeds capacity"
+        geometry.append([f"{axis} · {check['bars_along']} bars in {r['column_width_mm']:g} mm band",
+                         f"{check['md_knm']:.3f} / {check['mr_knm']:.3f} kN·m ({verdict}), "
+                         f"required / provided {check['required_mm2']:.1f} / {check['provided_mm2']:.1f} mm²"])
+    return {"raft_punching_table": {"title": "8.1 · Raft punching stresses", "headers":
+            ["Column / mat / joint", "Combination / step", "x (m)", "y (m)", "Stress (MPa)", "fctd (MPa)", "Use (%)", "Static result"],
+            "rows": rows, "note": "Downward shear is positive. The four corner stresses use the moment-sharing method "
+            "in TBDY §§7.11.8–9 on one static strength step. The design earthquake combinations remain open."},
+            "raft_punching_inputs": {"title": "8.1 · Critical perimeter and proposed steel","headers": ["Quantity","Value"],
+            "rows": geometry, "note": "Pressure is interpolated inside the cut from the original static-step nodal field. "
+            "The ground spring enters once through that field. The transfer band is checked against both complete "
+            "local moments. Mat strip flexure on both faces, bar development and installed reinforcement require separate evidence."}}
+
+
 def _raft_contact_table(result):
     fz, mx, my = result["pressure_resultant"]
     ref = ", ".join(f"{v:.3f}" for v in result["reference_m"])
@@ -1552,6 +1595,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("floor_opening_area") else {}),
         **({"raft_contact_table": _raft_contact_table(evidence["raft_contact"])}
            if evidence.get("raft_contact") else {}),
+        **(_raft_punching_tables(evidence["raft_punching"]) if evidence.get("raft_punching") else {}),
         **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
            if evidence.get("floor_projections") else {}),
         **({"vertical_support_table": _vertical_support_table(evidence["vertical_support_paths"])}
@@ -2796,6 +2840,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
                             ("raft-contact-pressure", "raft_contact_table"),
+                            ("raft-punching", "raft_punching_table"),
+                            ("raft-punching-inputs", "raft_punching_inputs"),
                             ("floor-plan-projections", "floor_projection_table"),
                             ("vertical-support-paths", "vertical_support_table"),
                             ("equivalent-storey-forces", "equivalent_storey_force_table"),
