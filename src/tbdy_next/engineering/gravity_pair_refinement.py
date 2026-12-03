@@ -300,6 +300,7 @@ def compare_level(source, pmm, local, base, level, dims, capacity, *, story_geom
                 assessment = revised[key]["ts500_pmm"]
                 row.update({field: value for field, value in revised[key].items() if field != "ts500_pmm"})
                 row.update(ts500_utilization=_utilization(assessment),
+                           ts500_radial_capacity_knm=assessment.get("radial_capacity_kNm"),
                            ts500_pmm_status=assessment["status"], ts500_pmm_reason=assessment.get("reason"))
                 if story_scope is not None:
                     row["ts500_story_scope"] = story_scope

@@ -42,7 +42,57 @@ def _governing_cut(member):
     return member, level, cut, axis, factor, ends
 
 
-def column_magnification_tables(local):
+def _section_capacity_point(member, level, cut, candidate_schedule, results_sha256):
+    capacity = cut.get("ts500_radial_capacity_knm")
+    applied_cage = (member.get("second_order_basis_application") or {}).get("selected_cage_sha256")
+    candidate = next((row for row in (candidate_schedule or {}).get("rows", [])
+                      if row["member_id"] == member["member_id"]), None)
+    if (capacity is None or not applied_cage or not results_sha256 or not candidate
+            or candidate["binding_status"] != "SAME_RUN_CANDIDATE_BOUND"
+            or candidate["candidate_sha256"] != applied_cage
+            or (candidate["section"], candidate["story"]) != (member["section"], member["story"])
+            or any(candidate.get(key) is None for key in ("label", "tie_diameter_mm", "confinement_spacing_mm",
+                                                         "t2_mm", "t3_mm", "cover_to_tie_mm", "area_mm2"))):
+        return {}
+    case = cut["combination"]
+    pair = level["paired_case_steps"][case]
+    station = (f"{cut['analysis_element_id']} / {cut['side']} / "
+               f"{cut['object_station_m']:.3f} / {cut['element_station_m']:.3f}")
+    cage = (f"{candidate['label']} · Ø{candidate['tie_diameter_mm']:g} / "
+            f"{candidate['confinement_spacing_mm']:g} mm")
+    point = {
+        "title": "4.4 · Biaxial section capacity at fixed axial force",
+        "headers": ["Column / section / story", "Combination / first-order case / step",
+                    "Element / side / ObjSta / ElmSta (m)", "Selected cage", "Nd (kN, compression +)",
+                    "Design M2 (kN·m)", "Design M3 (kN·m)", "Radial capacity (kN·m)", "Utilization (%)", "Decision"],
+        "rows": [[f"{member['member_id']} / {member['section']} / {member['story']}",
+                  f"{case} / {pair['first']} / {pair['step_type']} {pair['step_number']}", station, cage,
+                  f"{-cut['control']['p_kn']:+.6f}", f"{cut['ts500_m2_knm']:+.6f}", f"{cut['ts500_m3_knm']:+.6f}",
+                  f"{capacity:.6f}", f"{100 * cut['ts500_utilization']:.6f}", cut["ts500_pmm_status"]]],
+        "note": ("Signed gravity forces at one physical cut. Both local moments include minimum eccentricity "
+                 "and the recorded TS 500 factors. Capacity is on that moment ray at the same Nd. "
+                 "Algorithm-selected reinforcement. Formal compliance NOT_PROVEN."),
+    }
+    inputs = {
+        "title": "4.4 · Demand and reinforcement revisions", "headers": ["Input", "Value"],
+        "rows": [
+            ["Physical station from the lower clear face (m)", f"{cut['physical_station_m']:.3f}"],
+            ["First-order M2 / M3 (kN·m)", f"{cut['control']['m2_knm']:+.6f} / {cut['control']['m3_knm']:+.6f}"],
+            ["M2 / M3 after minimum eccentricity (kN·m)",
+             f"{cut['first_order_m2_design_knm']:+.6f} / {cut['first_order_m3_design_knm']:+.6f}"],
+            ["Local M2 / M3 factors", f"{cut['ts500_beta_m2']:.9f} / {cut['ts500_beta_m3']:.9f}"],
+            ["Section t2 × t3 / cover to outside of tie (mm)",
+             f"{candidate['t2_mm']:g} × {candidate['t3_mm']:g} / {candidate['cover_to_tie_mm']:g}"],
+            ["Longitudinal As (mm²)", f"{candidate['area_mm2']:.3f}"],
+            ["Selected cage revision", applied_cage], ["Sealed design results SHA-256", results_sha256],
+            ["ETABS model SHA-256", level["model_sha256"]], ["Analysis generation", level["analysis_generation"]],
+        ],
+        "note": "The section and candidate revisions belong to this demand. The reinforcement schedule gives the selected layout.",
+    }
+    return {"column_capacity_point_table": point, "column_capacity_point_inputs": inputs}
+
+
+def column_magnification_tables(local, *, candidate_schedule=None, results_sha256=None):
     """Select the largest TS 500 PMM utilization among complete frame-ended members."""
     candidates = [match for member in ((local or {}).get("per_member") or {}).values()
                   if (match := _governing_cut(member)) is not None]
@@ -108,7 +158,8 @@ def column_magnification_tables(local):
         ["Global βII applied", f"{cut['global_beta_ii_applied']:.6f}"],
         ["ETABS model SHA-256", level["model_sha256"]], ["Analysis generation", level["analysis_generation"]],
     ])
-    return {"column_magnification_table": summary,
+    return {**_section_capacity_point(member, level, cut, candidate_schedule, results_sha256),
+            "column_magnification_table": summary,
             "column_magnification_inputs": {"title": "4.5 · Cut and factor inputs", "headers": ["Input", "Value"],
                                            "rows": details, "note": "The local factor acts once on the first-order design moment. "
                                            "The paired second-order analysis supplies an independent comparison."}}

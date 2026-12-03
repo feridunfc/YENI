@@ -20360,6 +20360,77 @@
       },
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V17-C29-FIXED-N-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "383d81d346b31c4bc4ffd79a625ea1e63c1ca4d4",
+      "card": "docs/supervisor/report_sprints/03.md#v17-project",
+      "result": "C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%.",
+      "scope": "One signed fixed-N point, governing across the member's 120 paired gravity cuts. All 32 bar positions match the independent section. Workbench 4.4 and the sealed print agree on 30/30 data cells.",
+      "limits": "Algorithm-selected 32Ø16 and Ø10/90 ties on the eight-part C29 method model. This comparison covers one gravity demand on the adopted TS 500 design path. Spectral bounds, as-built reinforcement and structural approval remain outside this result.",
+      "reference_evidence": [
+        "EV-S06-C29-FIXED-N-ONE-FACE-20261122",
+        "EV-S06-C29-24-FACES-20261122",
+        "EV-REPORT-V16-C29-MAGNIFICATION-20261203"
+      ],
+      "input_sha256": "bf60497e87550d3165d5578dd4c978363076e7c12a41f6bc829aeb8354c42cab",
+      "prior_run": "RUN-460acdec56a0458582e6bab8a1551c79",
+      "prior_print_sha256": "6d64903f84333500932c998b370b2258ce28f23de29ef2843ab377b270b93c9c",
+      "model_sha256": "685f5f45e7448c8c471a2c041c65c681447cc02175846bbf82ae172139a8c283",
+      "analysis_generation": "b207f87b19b6a7b4887102926dbd775907477175a82ef4559714e421d036c11e",
+      "candidate_revision": "9b9434916c07b2f61e9815f35f8cb067c8d04e59f0a73689a8ca40b464388e3a",
+      "oracle_candidate_revision": "3742ec3ca9b3279292c723588734dd95ccce3bca960b1e20f7302ae33a1576ca",
+      "section_sha256": "fac2b169b4673147eeec454736448829cd3f44d0c7d60470919e952053421331",
+      "report_run": "RUN-486b82e084c44e3cbd494604a1dca275",
+      "results_sha256": "2d0ee894e3359abe796f5525055933ea24401ad40065edb1542ed0dc7edc5081",
+      "snapshot_sha256": "318a75bde349038c28d2afcbc922479cc99755eac121c9e8b286cf493e8c3a99",
+      "print_sha256": "b6207a05064f036d2a5b00ec71a40f2269f407b7716fc9eeb648243700ecce0b",
+      "oracle_capacity_knm": 1450.8770407730078,
+      "oracle_minus_engine_knm": -0.00041621060313445923,
+      "capacity_tolerance_knm": 0.01,
+      "benchmark_sha256": "464b3ace47b4f9b532ae0782f1f86ab51a05919df7b400510b6b0f3df93a4707",
+      "oracle_source_sha256": "d4522078f0cd8b17af025c2504c205972e1445f2ba145ed883bd0532fc95916b",
+      "software_regressions": {
+        "focused": 49,
+        "offline": 1909,
+        "wheel": 556
+      },
+      "tested_files_sha256": {
+        "src/tbdy_next/engineering/gravity_pair_refinement.py": "c1edbb41487589e7fefa3dd9be71d4edb212604abf1d2e5469229c6dfcbff742",
+        "src/tbdy_next/column_magnification_report.py": "f1781a0633012ea76198460c08efba621a43d69184fb6dbfccd19eb3d8825c57",
+        "src/tbdy_next/reporting.py": "50f882729ac11b7fd2d2835b2fca6f24b4b4c40e930886bd5d7d0c8961eed593",
+        "src/tbdy_next/static/workspace-source.js": "13882d5e12daf2fdb3e0e7d19d138be1cb9325bdc359ac0738563409f9f8d36c",
+        "tests/test_variable_axial_vertical_slice.py": "cae52eeb27441fc6736ce4413c424059dce296592e94af4800fa9839b81014b0"
+      },
+      "environment": "Windows Python 3.12.10",
+      "commands": [
+        "python -B -m tbdy_next.cli run-pipeline --source <C29 all/release-run original>/input.source --case Modal --out .receipts",
+        "python v17-review.py",
+        "python v17-issue.py",
+        "python v17-surfaces.py <runtime-dependencies>",
+        "python -B -m unittest test_variable_axial_vertical_slice test_vs15_column_pmm test_vs21_section_reference",
+        "python -B tools/test_offline.py",
+        "python -B -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir <fresh> .",
+        "python -B tools/test_installed_wheel.py <fresh>"
+      ],
+      "private_evidence": ".receipts/report-v17-20261203",
+      "private_sha256": {
+        "v17-build.log": "d810ab84fbdccc6b874d7943016d2a12068df7a400b86b29fb9b3b0892276a2c",
+        "v17-cert.json": "a14de8b8adf1160b90a7f5569eecdcda7d91c7c12064c74a435b626350789457",
+        "v17-focused.log": "ce9a350944f13963d7d9ef430c4c2668062689ff8c577c11d2261918fac3e127",
+        "v17-issue.py": "86bded29be9a0b151815c2e52207b01629e2be740c278ca591e897a73918ac1b",
+        "v17-offline.log": "1b550eeab9e2e1b378c21c277c3c648177596125c7e8ff739b61f17c9c1a327a",
+        "v17-replay.json": "5c1711859f1c9dd0f7cc5b9708d608f9c9db16adc18352f7e2df5ce5e8a43801",
+        "v17-review.json": "991bfc0755c257b4adc8c6093573bb0774c3c50acaff0668f315e6a12aaa64c8",
+        "v17-review.py": "432e79a2afe33428304d8e4633ccf133db6bebb23ef4447e0268a5eb8207d2a2",
+        "v17-surface.json": "efd6f2023bd127624c90ce8dea0a84a3a6df672fc669d51df8c4e1df5d2a1d6d",
+        "v17-surfaces.cjs": "f6c4c0eacd27d59a79f683e6599f5d02fa1ef6d502ceb92386cca3f6570717ad",
+        "v17-surfaces.py": "4bfa4748d12e5ab3e989d9c1fb5eb3a9b8eaba3ed96facb24d78bf469375e5af",
+        "v17-wheel.log": "6da94c17cd79b1a5ffca6aba5f5a518c3a81a0bd8f66c34d3d4458a107f14598"
+      },
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

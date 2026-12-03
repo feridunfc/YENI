@@ -779,12 +779,15 @@
         note + ' The same selected cage is used by the recorded R08 calculation. Physical clear length, effective length, '
           + 'sway classification, creep and analysis order remain subject to verification.', inputs);
     }
-    const magnification = report.column_magnification_table;
-    if (magnification) {
-      const scheduleTable = tables['4.5'];
-      tables['4.5'] = table(magnification.headers, magnification.rows, 'Conditional TS 500 calculation', magnification.note);
-      tables['4.5'].supplement = report.column_magnification_inputs;
-      if (scheduleTable) tables['4.5'].additionalTables = [{...scheduleTable, title: 'Column schedule'}];
+    for (const [check, point, inputs] of [
+      ['4.4', report.column_capacity_point_table, report.column_capacity_point_inputs],
+      ['4.5', report.column_magnification_table, report.column_magnification_inputs],
+    ]) {
+      if (!point) continue;
+      const scheduleTable = tables[check];
+      tables[check] = table(point.headers, point.rows, 'Conditional TS 500 calculation', point.note);
+      tables[check].supplement = inputs;
+      if (scheduleTable) tables[check].additionalTables = [{...scheduleTable, title: 'Column schedule'}];
     }
     if (wall?.items?.length) tables['7.1'] = table(['Story', 'ETABS Unique ID', 'Section', 'Panel length (m)', 'Thickness (mm)', 'Length/thickness', 'Status'],
       wall.items.map(row => [row.story, row.element_id, row.section, decimals(row.panel_length_m),
