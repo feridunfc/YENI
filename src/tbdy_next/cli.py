@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--equivalent-static-tables", type=Path, help="Sealed, same-solution Base Reactions and Story Forces for workbench 2.3")
     replay.add_argument("--floor-opening-plan", type=Path, help="Reviewed ETABS storey outline and opening point IDs for A2-I")
     replay.add_argument("--raft-contact-source", type=Path, help="Same-solution mat joint displacements and grounded spring reactions")
+    replay.add_argument("--raft-punching-source", type=Path, help="Original static strength step and adopted local mat reinforcement")
     replay.add_argument("--drift-member", type=Path,
                         help="Inspect one source-bound member, endpoint pair and eccentricity for workbench 3.1")
     replay.add_argument("--source", type=Path, required=True, help="Archived input.source of a live run")

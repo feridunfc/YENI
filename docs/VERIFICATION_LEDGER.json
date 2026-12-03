@@ -19604,7 +19604,10 @@
         "export_sha256": "758b4b9a07d4da074ae0a3d2096874a86487a97a32852c7b27d0e0fb3dc4732d",
         "solver_log_sha256": "23c4942bc2e1478c722fbcb7be6b87f07f7010057762c8b05cb90fe52baed83f",
         "completed_local": "2026-12-02T19:56:43",
-        "user_period_s": {"LC_EQX": "0.470", "LC_EQY": "0.470"},
+        "user_period_s": {
+          "LC_EQX": "0.470",
+          "LC_EQY": "0.470"
+        },
         "native_comparison": "The two USER periods are the only changed operands of the compact model export. The completed log identifies both static cases. Their native load pattern factors are 1."
       },
       "report_run": "RUN-fd9e759e9a454657aa096ef7b627ad0d",
@@ -20906,6 +20909,242 @@
         "screen_print_data_cells": 10,
         "screen_print_headers": 10,
         "independent_checks": "23 native file hashes; all 3486 signed node/case pairs; native link area multiset versus independent Gauss/triangle integration; analytic cell weights; five shell ends at node 920. Six altered inputs rejected. Reference example 170/230 and −40 kPa."
+      }
+    },
+    {
+      "id": "EV-V35-C24-929-PUNCHING-INPUTS-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
+      "status": "PARTIAL_SAME_STRENGTH_ACTIONS_LOCAL_DEPTH_REQUIRED",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v35-inputs",
+      "scope": "C24/220 I at joint 929, F186 / 9A, one original Grav_Ult step.",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "solved_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "original_manifest_sha256": "94bc02f21c09c6867db8572a8d3097446768b0f63afe7653ddf1615dbc6d8553",
+      "solver_log_sha256": "1d2a38011092e04bd59f6da411e44fa775dc9b7b7b5ce0fcd9d71fb97539a6db",
+      "original_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "original_output_listing_sha256": "306e012886448428247402a534d1c6056ea2b8bf728e085c8bea134c8fc36acb",
+      "case_step": [
+        "Grav_Ult",
+        "Single Value",
+        0
+      ],
+      "point_m": [
+        95.0,
+        3.4,
+        -5.15
+      ],
+      "column_faces_xy_m": [
+        [
+          94.6,
+          3.0
+        ],
+        [
+          95.4,
+          3.0
+        ],
+        [
+          95.4,
+          3.8
+        ],
+        [
+          94.6,
+          3.8
+        ]
+      ],
+      "outer_edge_clear_m": 4.0,
+      "F185_interface_clear_m": 6.2,
+      "modeled_mat_openings": 0,
+      "mat_thickness_m": 0.6,
+      "mat_unit_weight_as_modelled_kN_m3": 0,
+      "gross_load_on_mat_global_F_M": [
+        8.453569343740515,
+        -17.54517967829627,
+        -2460.9143469560204,
+        -117.53203307487232,
+        25.05189359480689,
+        -1.2078649804596497
+      ],
+      "strength_point_count": 581,
+      "q_at_929_kPa": 104.58415984869178,
+      "tributary_reaction_kN": 98.47188857836247,
+      "construction_effective_depth_mm": null,
+      "soil_resultant_inside_confirmed_perimeter": null,
+      "punching_utilization": null,
+      "missing_input": "F186 / Base joint 929: applicable effective depth and local punching-perimeter/opening overrides, or the local reinforcement/layer geometry that establishes them.",
+      "engineering_release": "NOT_READY",
+      "formal_compliance": "NOT_PROVEN",
+      "private_root": ".receipts/report-v35-20261203",
+      "private_sha256": {
+        "original-manifest.json": "94bc02f21c09c6867db8572a8d3097446768b0f63afe7653ddf1615dbc6d8553",
+        "original_supports.py": "7159a7a24086c276f64d4c014d1e3fb186ee379d3e83d9c196e0549d741a3569",
+        "qualify.py": "53ee8b02b818af2eae4b627d891826589da6d7f72fb614f56115068892fe4e05",
+        "inputs.json": "846ab14ffd89b4db24e05846701de0a9e0f8f0583657a5fb635794ec7bc951b9",
+        "strength-field.json": "66cac2a305f83b974707b5396845e34e52829e3fa4e5c40fd75fbb66df5c579e",
+        "verify.log": "8efc435bf83785ead55f57ba7ee71840d4c41b42a4f49a70f3a107e9e2dd82e8"
+      },
+      "input_summary_html_sha256": "b8b49fe9fed2b0c386462249e6df327fc1f83ddf5f230f1e9cd92729a0fd90a7",
+      "verification": {
+        "environment": "Windows, project Python 3.12.10. Archived result files read without starting ETABS.",
+        "command": "python -X utf8 -B .receipts/report-v35-20261203/qualify.py",
+        "result": "Two independent processes with different hash seeds produced identical input and field hashes. Original EDB, solver log, OUT and text export matched. Six base components agreed; signed moments verified at all three column cuts and against two I-end sign controls. One closed F186 mesh boundary; 581 nodes × 6 static leaves. The point-specific punching overwrite is listed in seven sealed source inventories with no retained data row.",
+        "offline_suite": "NOT_RUN for this documentation-only input audit."
+      }
+    },
+    {
+      "id": "EV-V35-C24-929-STATIC-PUNCHING-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "1bc2d1bfce777dfaf341b8fd361f334df446d599",
+      "status": "DELIVERED_ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v35-project",
+      "supersedes_depth_and_demand_fields_of": "EV-V35-C24-929-PUNCHING-INPUTS-20261203",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "source_packet_sha256": "63de597975b7439b754830bf2bb7f788933684d44f66174deba5949416f60c27",
+      "solved_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "original_manifest_sha256": "94bc02f21c09c6867db8572a8d3097446768b0f63afe7653ddf1615dbc6d8553",
+      "solver_log_sha256": "1d2a38011092e04bd59f6da411e44fa775dc9b7b7b5ce0fcd9d71fb97539a6db",
+      "scope": "One original gravity strength step at one interior square column on the proposed cage.",
+      "result": "C24/220 I · 929 · F186/9A · original Grav_Ult / Single Value / 0. Adopted 50 mm clear cover, proposed grade 500 Ø20/150 mm on both faces/directions, dX/dY 540/520 mm. Enclosed soil +169.488909 kN, net downward 2291.425438 kN. Peak at +X/+Y 0.857184 / 1.380419 MPa = 62.096%.",
+      "coverage": "4/4 corners, 4/555 contact cells intersected, 581/581 mat nodes, six signed static leaves. 2/2 local band bending capacities exceed demand. 66/66 screen/print cells.",
+      "case_step": [
+        "Grav_Ult",
+        "Single Value",
+        0
+      ],
+      "operator_cover_mm": 50,
+      "proposed_cage": "Grade 500 Ø20/150 mm each direction and face, X outside Y, touching layers.",
+      "d_x_y_mean_mm": [
+        540.0,
+        520.0,
+        530.0
+      ],
+      "perimeter_m": 5.32,
+      "inside_area_m2": 1.7689000000000001,
+      "modelled_mat_weight_kN_m3": 0,
+      "soil_fz_mx_my": [
+        169.48890933092045,
+        -2.1477964879404396,
+        0.0013965654562682062
+      ],
+      "separate_discrete_ground_force_kN": 98.47188857836247,
+      "net_downward_V_and_signed_Mx_My": [
+        2291.4254376251,
+        -119.60373063094231,
+        25.003502581858303
+      ],
+      "shear_centre_m": [
+        95.0,
+        3.4,
+        -5.415
+      ],
+      "corners": [
+        {
+          "x_m": -0.665,
+          "y_m": -0.665,
+          "stress_mpa": 0.7681709124311566
+        },
+        {
+          "x_m": 0.665,
+          "y_m": -0.665,
+          "stress_mpa": 0.7835618466958001
+        },
+        {
+          "x_m": 0.665,
+          "y_m": 0.665,
+          "stress_mpa": 0.8571840582207797
+        },
+        {
+          "x_m": -0.665,
+          "y_m": 0.665,
+          "stress_mpa": 0.8417931239561363
+        }
+      ],
+      "fctd_mpa": 1.380418616056577,
+      "governing_ratio": 0.6209595033349272,
+      "local_band": [
+        {
+          "bars_along": "Y",
+          "d_mm": 520.0,
+          "md_knm": 119.60373063094231,
+          "required_mm2": 536.6033219174744,
+          "provided_mm2": 1570.7963267948967,
+          "mr_knm": 340.43821748460806
+        },
+        {
+          "bars_along": "X",
+          "d_mm": 540.0,
+          "md_knm": 25.05189359480689,
+          "required_mm2": 106.99296092093196,
+          "provided_mm2": 1570.7963267948967,
+          "mr_knm": 354.09731597847673
+        }
+      ],
+      "remaining_input": "For seismic acceptance, compatible gravity plus D-amplified seismic cut and soil actions. For whole-raft steel design, signed two-face strip moments and development. The proposed local layout has no as-built claim.",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "sealed_run": "RUN-3b319e9177bf4c13b494f257d2b07385",
+      "parent": "RUN-ccbd71f1dcb04631aabb6eb4a2ba1255",
+      "snapshot_sha256": "69d0863612ccee4d11d8f5492def094a602524a12653f8d5c7e1f33bb12cbb5a",
+      "result_sha256": "e6bacc4415c2a3000da029a893e0c7bb684418912e6c125dccee8912934e0fd9",
+      "sealed_html_sha256": "2dbba2a22a03ebcb73c2f298bedd19723742aadb90aeff7206fc207621f42d5c",
+      "workbench": "8.1",
+      "screen_print": {
+        "run": "RUN-3b319e9177bf4c13b494f257d2b07385",
+        "print_sha256": "2dbba2a22a03ebcb73c2f298bedd19723742aadb90aeff7206fc207621f42d5c",
+        "matched_headers": 10,
+        "matched_cells": 66,
+        "print_width_px": 1047
+      },
+      "private_root": ".receipts/report-v35-20261203",
+      "private_sha256": {
+        "punching_source.py": "47448c1ae69585a5b70a278d0b7e07d73be9d52da6e5a51105f155bccecea7d8",
+        "check_perimeter.py": "ba3f69ef9fc168ad21b9ae5f128beb38aeff4b5a210c32dd4e73930cb618dd12",
+        "boundaries.py": "5751077ffaf1238747361cbebdacdaf7a29c4a5e602fae2dbfad8b556d6ca2a3",
+        "independent.json": "4f6dd6ce2d5ae57eefc3aa7e2829c789e1f32b077353cede695763b894552f88",
+        "boundaries.json": "849f8e4ae03b71cd2cf602fc784d48e34bc4ad4ef85b11fa738966431eccc0aa",
+        "cert.json": "bd2ff8103f8a93733c84b93abeed97d0b8f1e2dd4c1071ac82febc8d2ae4304d",
+        "surface.json": "498e8f81fe3b146f6692ddd942f1c92fa6bb49f43373ab9bea14012b4195afc2",
+        "issue.py": "d58ab90c2091511efed4a6764ea5f6187317049a39415f46413c4f3f4fa6b271",
+        "surfaces.py": "ce4c3f31263e289e1320e68dc71d4516156eab56fb38d594c0f996d71b16bc96",
+        "surfaces.cjs": "2fe736c0921884b8d87f5adb6be62a0f2ecc9e98cb6d03418218b35c6857c487",
+        "offline.log": "11aa27f0815743a0ce1753b0b936d1a2aacaf7e427a3ffbb2303cb271b078cbf",
+        "wheel.log": "09962dc5a5fd700fecc562679d8c8cad2dea2ba73b57a01e5634ab35fb15bbbc",
+        "wheel_replay.json": "36d4b4bde1984ddbe49e25e8a348e8ce47155619d8903ec939e42462d6916525"
+      },
+      "verification": {
+        "platform": "Windows, project Python 3.12.10, Node UI. No analysis or model update.",
+        "commands": [
+          "python -X utf8 -B .receipts/report-v35-20261203/check_perimeter.py",
+          "python -X utf8 -B .receipts/report-v35-20261203/punching_source.py",
+          "python -B .receipts/report-v35-20261203/boundaries.py",
+          "python -X utf8 -B .receipts/report-v35-20261203/issue.py",
+          "python -B .receipts/report-v35-20261203/surfaces.py <bundled-runtime>",
+          "python -B tools/test_offline.py",
+          "python -B .receipts/report-v35-20261203/wheel.py (clean wheel, tools/test_installed_wheel.py)"
+        ],
+        "verified_technical_blobs": {
+          "src/tbdy_next/cli.py": "498ecb7d148e275a4a08d67eb6c824f5eb54dfdb",
+          "src/tbdy_next/engineering/cli_adapter.py": "0e393b95b63879e024d052fde3d05b05899bf4ed",
+          "src/tbdy_next/engineering/perimeter_pressure.py": "27865c83e9516ae3bef08bfbafef1ec467ddbab8",
+          "src/tbdy_next/engineering/pipeline_snapshot.py": "fe51957f81fbe46274b53f32f2f83fca03d9eea3",
+          "src/tbdy_next/engineering/raft_contact.py": "806c30e2e740854e212a21808f71c42e8c22b9ae",
+          "src/tbdy_next/engineering/raft_punching.py": "15811b1998278e6db10d158c75001e66aa19f23f",
+          "src/tbdy_next/reporting.py": "e997725f36c231dbb7228b977ac9556e15906ef1",
+          "src/tbdy_next/static/workspace-source.js": "3dafe6066ef9c0a81d9f064cae2d29498c1ec68d",
+          "tests/test_raft_punching.py": "916a583329d95805f7c2cf20343a04c928610a16"
+        },
+        "offline": [
+          "1921"
+        ],
+        "offline_software": "PASS",
+        "installed_wheel_tests": 560,
+        "installed_wheel": {
+          "wheel_sha256": "28229bd19d9cb717bd8b297315e449738ca42a7e2758c26572a713892c06302f",
+          "method_imported_from_wheel": true,
+          "matched_full_result": true,
+          "governing_utilization": 0.6209595033349272
+        },
+        "independent_check": "Independent adaptive Cartesian integration using grounded pressure and an algebraic Q4 inverse reproduced all cell resultants within 5e-12. All corner stresses and both band capacities independently reproduced. SB302 maximum/minimum agree at printed precision. Eight missing or incompatible input variants rejected. Increasing cover to 60 mm recomputed the smaller cut and increased the ratio to 0.638603."
       }
     }
   ],

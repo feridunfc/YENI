@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "596da3c4b40771e79156e58a0f9de9c898e24ada",
+  "inspected_base": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-151-RAFT-PUNCHING",
+  "active_task": "REPORT-CHK-156-RAFT-NET-PUNCHING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V34-F186-RAFT-PRESSURE-20261203",
+  "evidence_id": "EV-V35-C24-929-STATIC-PUNCHING-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -271,12 +271,28 @@
       "id": "REPORT-CHK-151-RAFT-PUNCHING",
       "card": "V35",
       "check": "CHK-151",
-      "status": "QUALIFY_PERIMETER_INPUTS",
+      "status": "DELIVERED_ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE",
       "assignment": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress.",
       "acceptance": [
         "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
       ],
-      "work_order": "docs/supervisor/report_sprints/07.md#v35"
+      "work_order": "docs/supervisor/report_sprints/07.md#v35-project",
+      "result": "C24/220 I · 929 · F186/9A · original Grav_Ult / Single Value / 0. Adopted 50 mm clear cover, proposed grade 500 Ø20/150 mm on both faces/directions, dX/dY 540/520 mm. Enclosed soil +169.488909 kN, net downward 2291.425438 kN. Peak at +X/+Y 0.857184 / 1.380419 MPa = 62.096%.",
+      "missing_input": "For seismic acceptance, compatible gravity plus D-amplified seismic cut and soil actions. For whole-raft steel design, signed two-face strip moments and development. The proposed local layout has no as-built claim.",
+      "resume_condition": "Reopen for a new case, cage revision or changed interface geometry.",
+      "evidence_id": "EV-V35-C24-929-STATIC-PUNCHING-20261203"
+    },
+    {
+      "id": "REPORT-CHK-156-RAFT-NET-PUNCHING",
+      "card": "V36",
+      "check": "CHK-156",
+      "status": "ACTIVE_REUSE_NET_DEMAND_QUALIFY_RESISTANCE",
+      "assignment": "Reuse the original C24/220 I / 929 / Grav_Ult cut and Vnet = 2291.425438 kN. Verify the TS 500 §8.3.1 eccentricity and resistance branch for this interior perimeter, then compare Vpd with Vpr. P14 is the printed example.",
+      "work_order": "docs/supervisor/report_sprints/07.md#v36",
+      "acceptance": [
+        "Independently integrate the enclosed soil reaction once; verify sign and perimeter. A qmax from another case is unusable.",
+        "Identify the eccentricity basis and Vpr on this cut."
+      ]
     },
     {
       "id": "G6-A1",
@@ -669,8 +685,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "596da3c4b40771e79156e58a0f9de9c898e24ada",
-    "active_card": "V35",
+    "basis_commit": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
+    "active_card": "V36",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1488,31 +1504,45 @@
         "check": "CHK-151",
         "title": "Moment aktaran radyede zımbalama",
         "card": "docs/supervisor/report_sprints/07.md#v35",
-        "entry_status": "ACTIVE_QUALIFY_PERIMETER_INPUTS",
+        "entry_status": "DELIVERED_ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE",
         "work_order": {
-          "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
-          "gap": "The SB302 reference is a raft check; a matched project support and pressure state are needed. Preserve existing deferred slab decisions.",
+          "dispatch": "REUSE",
+          "inspect_first": "docs/supervisor/report_sprints/07.md#v35-project",
+          "gap": "For seismic acceptance, compatible gravity plus D-amplified seismic cut and soil actions. For whole-raft steel design, signed two-face strip moments and development. The proposed local layout has no as-built claim.",
           "input": "One raft-column footprint, d, openings, perimeter properties, same-case V and biaxial moments, local soil effect as applicable.",
           "output": "Critical perimeter point, signed stresses, resistance and governing utilization.",
           "acceptance": "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
         },
-        "next_action": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress."
+        "next_action": "Reopen for a new case, cage revision or changed interface geometry.",
+        "evidence_id": "EV-V35-C24-929-STATIC-PUNCHING-20261203",
+        "missing_input": "For seismic acceptance, compatible gravity plus D-amplified seismic cut and soil actions. For whole-raft steel design, signed two-face strip moments and development. The proposed local layout has no as-built claim.",
+        "completion": {
+          "scope": "One original gravity strength step at one interior square column on the proposed cage.",
+          "date": "2026-12-03",
+          "result": "C24/220 I · 929 · F186/9A · original Grav_Ult / Single Value / 0. Adopted 50 mm clear cover, proposed grade 500 Ø20/150 mm on both faces/directions, dX/dY 540/520 mm. Enclosed soil +169.488909 kN, net downward 2291.425438 kN. Peak at +X/+Y 0.857184 / 1.380419 MPa = 62.096%.",
+          "coverage": "4/4 corners, 4/555 contact cells intersected, 581/581 mat nodes, six signed static leaves. 2/2 local band bending capacities exceed demand. 66/66 screen/print cells.",
+          "report_ref": "docs/supervisor/report_sprints/07.md#v35-project · RUN-3b319e9177bf4c13b494f257d2b07385 · 8.1",
+          "evidence_id": "EV-V35-C24-929-STATIC-PUNCHING-20261203"
+        },
+        "qualified_effective_depth_mm": 530,
+        "soil_reaction_inside_qualified_perimeter": 169.488909331,
+        "punching_utilization": 0.6209595033349272
       },
       {
         "id": "V36",
         "check": "CHK-156",
         "title": "Temelde zımbalama net talebi",
         "card": "docs/supervisor/report_sprints/07.md#v36",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE_REUSE_NET_DEMAND_QUALIFY_RESISTANCE",
         "work_order": {
-          "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
-          "gap": "P14 net punching requires the soil reaction within the applicable perimeter. Reuse V34 pressure rows.",
+          "dispatch": "QUALIFY_INPUT",
+          "inspect_first": "docs/supervisor/report_sprints/07.md#v35-project",
+          "gap": "The signed net demand and effective geometry are available at C24. The TS 500 eccentricity reduction and punching force resistance need their separate check.",
           "input": "One support footprint, perimeter, gross reaction, local q field, effective depth and resistance for the same combination.",
           "output": "Gross demand, enclosed reaction, net punching demand and resistance with units.",
           "acceptance": "Independently integrate the enclosed soil reaction once; verify sign and perimeter. A qmax from another case is unusable."
-        }
+        },
+        "next_action": "Reuse the original C24/220 I / 929 / Grav_Ult cut and Vnet = 2291.425438 kN. Verify the TS 500 §8.3.1 eccentricity and resistance branch for this interior perimeter, then compare Vpd with Vpr. P14 is the printed example."
       },
       {
         "id": "V37",

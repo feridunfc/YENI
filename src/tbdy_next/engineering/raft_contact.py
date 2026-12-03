@@ -112,6 +112,23 @@ def raft_contact(source, packet, input_sha):
     if not factors or any(cases[k]["type"] != "Linear Static" for k in factors):
         raise ValueError("The pressure field requires linear static component cases")
 
+    mat, prop, stiffness, cells, rows, difference = mat_pressure_field(source, packet, factors)
+    reference = _point(packet["reference_m"])
+    low, high = (func(rows, key=lambda r: r[3]) for func in (min, max))
+    return {"area_id": packet["area_id"], "label": mat["Label"], "story": mat["Story"], "case": case,
+            "step_type": packet["step_type"], "step_number": packet["step_number"], "model_sha256": model,
+            "solved_sha256": packet["solved_sha256"], "source_manifest_sha256": packet["source_manifest_sha256"],
+            "spring": prop, "stiffness_kn_m3": stiffness, "case_factors": {k: float(v) for k,v in factors.items()},
+            "cell_count": len(cells), "node_count": len(rows), "area_m2": fsum(r[2] for r in rows),
+            "qmin_kpa": low[3], "qmin_node": low[0], "qmax_kpa": high[3], "qmax_node": high[0],
+            "tension_nodes": sum(r[3] < 0 for r in rows), "zero_nodes": sum(r[3] == 0 for r in rows),
+            "reference_m": reference, "pressure_resultant": _resultant(rows, reference, 3),
+            "reaction_resultant": _resultant(rows, reference, 4), "max_leaf_difference_kpa": difference,
+            "patch_applied_residual": None, "bearing_limit_kpa": None, "bearing_utilization": None}
+
+
+def mat_pressure_field(source, packet, factors):
+    """Resolve the mat mesh and reconcile both signed observations at every joint."""
     tables = source["column_axial"]["r10_source"]["table_reads"]
     geometry = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     section_key = "Area Assignments - Section Properties"
@@ -122,18 +139,19 @@ def raft_contact(source, packet, input_sha):
     properties = _index(_records(tables, SLAB_PROPERTIES, "Name PropType"), "Name")
     if mat["PropType"] != "Slab" or properties[mat["SectProp"]]["PropType"] != "Mat":
         raise ValueError("The selected area must be a mat")
-    prop, stiffness = _spring(archive, mat["Label"], mat["Story"])
+    prop, stiffness = _spring(source["analysis_archive"], mat["Label"], mat["Story"])
     elements = _records(tables, "Objects and Elements - Areas", "ObjName ElmName ElmJt1 ElmJt2 ElmJt3 ElmJt4")
     cells = _index([r for r in elements if r["ObjName"] == member], "ElmName")
     xyz = _index(_records(tables, "Objects and Elements - Joints", "ElmName GlobalX GlobalY GlobalZ",
                           ("GlobalX", "GlobalY", "GlobalZ")), "ElmName")
-    reference = _point(packet["reference_m"])
     joints = packet["joints"]
     weights = defaultdict(list)
+    cell_nodes = {}
     for cell in cells.values():
         nodes = [cell[k] for k in ("ElmJt1", "ElmJt2", "ElmJt3")]
         if cell["ElmJt4"] not in (None, "", "None"):
             nodes.append(cell["ElmJt4"])
+        cell_nodes[cell["ElmName"]] = nodes
         if any(n not in joints for n in nodes):
             raise ValueError("Missing contact node in cell " + cell["ElmName"])
         coords = [_point(joints[n]["xyz_m"]) for n in nodes]
@@ -147,14 +165,4 @@ def raft_contact(source, packet, input_sha):
     rows, difference = _samples(joints, weights, factors, stiffness)
     if max(r[1][2] for r in rows) - min(r[1][2] for r in rows) > 1e-8:
         raise ValueError("The contact region must occupy one horizontal plane")
-    low, high = (func(rows, key=lambda r: r[3]) for func in (min, max))
-    return {"area_id": member, "label": mat["Label"], "story": mat["Story"], "case": case,
-            "step_type": packet["step_type"], "step_number": packet["step_number"], "model_sha256": model,
-            "solved_sha256": packet["solved_sha256"], "source_manifest_sha256": packet["source_manifest_sha256"],
-            "spring": prop, "stiffness_kn_m3": stiffness, "case_factors": {k: float(v) for k,v in factors.items()},
-            "cell_count": len(cells), "node_count": len(rows), "area_m2": fsum(r[2] for r in rows),
-            "qmin_kpa": low[3], "qmin_node": low[0], "qmax_kpa": high[3], "qmax_node": high[0],
-            "tension_nodes": sum(r[3] < 0 for r in rows), "zero_nodes": sum(r[3] == 0 for r in rows),
-            "reference_m": reference, "pressure_resultant": _resultant(rows, reference, 3),
-            "reaction_resultant": _resultant(rows, reference, 4), "max_leaf_difference_kpa": difference,
-            "patch_applied_residual": None, "bearing_limit_kpa": None, "bearing_utilization": None}
+    return mat, prop, stiffness, cell_nodes, rows, difference

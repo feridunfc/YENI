@@ -89,10 +89,11 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
     receipts = read_receipts(run.root, input_sha=input_sha)
     floor_plan_record = receipts.get("floor-opening-source")
     contact_record = receipts.get("raft-contact-source")
+    punching_record = receipts.get("raft-punching-source")
     physical_scope = results["report_evidence"].get("physical_story_scope")
     detail_requested = run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order") or floor_plan_record
     beam_design = (results.get("building_design") or {}).get("beam_independent_design")
-    if detail_requested or physical_scope or beam_design or contact_record:
+    if detail_requested or physical_scope or beam_design or contact_record or punching_record:
         from ..column_engine.native_archive import decode
 
         raw = archive_bytes(run.root / "input.source")
@@ -104,6 +105,10 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
             from .raft_contact import raft_contact
 
             evidence["raft_contact"] = raft_contact(source, contact_record["payload"], input_sha)
+        if punching_record:
+            from .raft_punching import raft_punching
+
+            evidence["raft_punching"] = raft_punching(source, punching_record["payload"], input_sha)
         if beam_design:
             from .beam_span_flexure import project_span_flexure
 
