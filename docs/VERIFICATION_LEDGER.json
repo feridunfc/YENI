@@ -20715,6 +20715,101 @@
       },
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "bd53fc3517a50325d2556bb9299927344f904f4e",
+      "scope": "V33 Base point 556 / 920 and its coincident grounded point 920~Link. One W23 end, four F186 ends, one linear static combination.",
+      "status": "PARTIAL_NATIVE_FILE_BALANCE_DIRECT_ROW_PENDING",
+      "prior_evidence": "EV-V33-W23-920-MAT-INTERFACE-20261203",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v33-reaction",
+      "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f",
+      "model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "native_manifest_sha256": "154220e6d3f857f579e68088d65248c68247bdb713426c7ec89fb34a5ce18854",
+      "reaction_file_sha256": "140bd00bf9069513031c816f3e30b0e26cde24ef23587584aef7d2a9cb4d4ac9",
+      "link_file_sha256": "138b788d35cb07d0851f7d46c13235470d9f14d8701e11e4eea2e1982ac88112",
+      "case_step": "Grav_Ult / Single Value / 0",
+      "source_identity": "SAPFire v84. Named solver joints 5184 and 8482 at (77.4, 0.4, -5.15) m. Six named static case blocks, six model coefficients. Independent scope and sign established before comparison.",
+      "coverage": {
+        "physical_shell_ends": 5,
+        "grounded_links": 4,
+        "signed_case_components_per_point": 36,
+        "static_file_balance_components_within_tolerance": 6,
+        "qualified_direct_physical_rows": 0,
+        "direct_physical_rows_expected": 1
+      },
+      "reaction_at_S_global_kN_kNm": {
+        "920": [
+          115.60200459029322,
+          3.381259388478702,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "920~Link": [
+          0.0,
+          0.0,
+          31.104979570788068,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "file_balance_residual_R_minus_shells": [
+        8.96959e-13,
+        -3.65e-16,
+        -3.2262e-11,
+        4.815e-12,
+        1.4921e-12,
+        4.1835e-14
+      ],
+      "component_tolerance_kN_or_kNm": [
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "grounded_link_check": {
+        "native_link_ids": [
+          "~3566",
+          "~3569",
+          "~5269",
+          "~5289"
+        ],
+        "ground_end_Fz_kN": [
+          4.711099954573228,
+          4.951983640362838,
+          10.201956310389196,
+          11.239939665462808
+        ],
+        "area_m2": 0.43694412149439654,
+        "spring_kN_per_m3": 14500.0,
+        "displacement_m": -0.004909485903014836,
+        "independent_spring_force_kN": 31.104979570788156,
+        "accounting": "Four grounded link ends and k·u check the same 920~Link reaction. Its load is counted once. The two separately named physical-joint load/spring channels are zero in all six basic cases."
+      },
+      "native_api": {
+        "status": "DIRECT_JOINTREACT_NOT_RETURNED",
+        "direct_receipt": null,
+        "direct_rows_global": null,
+        "counting": null
+      },
+      "complete_equilibrium_residual": null,
+      "engineering_release": "NOT_READY",
+      "formal_compliance": "NOT_PROVEN",
+      "private_root": ".receipts/report-v33-20261203/reaction",
+      "private_sha256": {
+        "verify_sapfire.py": "e28fec133528fc13599524daad68e10dbdabdd4f9a0913c225e0b55513e29828",
+        "sapfire-evidence.json": "c22df8e10ef65459f97776b5b6c9d0055f57e907ec3dda9ee6b90a8f9288977c",
+        "qualify_direct.py": "a38de03549583c914308d3c15c1f324ee1832718398844e07cd71e6127b92d67",
+        "acceptance.json": "6a48addeb06d134d5e19c4c561deb05239105a5fd9e406c00d202c6021067110"
+      },
+      "standalone_audit_report_sha256": "88df6a52a1b4092ecf41ea4aae47b25b0ee95088951b85d51c7af7488ace2e71",
+      "verification": "Source and result hashes checked. All 24 values in the standalone screen and print tables matched. Existing software suite locally NOT_RUN for the evidence-only update."
     }
   ],
   "new_record_template": {

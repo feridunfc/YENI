@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · Reactions at W23 / F186 joint 920
+
+The matched solved copy gives (+115.602005, +3.381259, 0) kN at the physical joint and (0, 0, +31.104980) kN at its coincident grounded point `920~Link`. Count the latter once. Its four link ends and the independently integrated spring stiffness reproduce the same vertical force. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. Engineering release is `NOT_READY`. [V33 reaction table](supervisor/report_sprints/07.md#v33-reaction).
+
 ## 3 December 2026 · W23 to F186 at joint 920
 
 V33 traced six signed actions for `Grav_Ult / Single Value / 0` in one solved ETABS copy. The wall delivers −380.997443 kN vertically at 920. The four F186 shell ends receive −349.892463 kN. Raft minus wall is (+115.602005, +3.381259, +31.104980) kN. The three moment differences at the node are below 5 × 10⁻¹² kN·m. The six actions at the mat reference and their independent check are in the [V33 table](supervisor/report_sprints/07.md#v33-project). The remaining source is the signed joint reaction at 920 from the matching solved copy. The verified native package has the EDB and 22 companions. Full nodal equilibrium is unknown. Engineering release is `NOT_READY`.
