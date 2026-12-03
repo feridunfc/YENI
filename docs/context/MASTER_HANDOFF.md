@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V13, the B2 soft-storey check.** Reuse the archived AvgDrift/h comparisons and trace the controlling neighbouring storey. V12 verified four conditional B1 pairs. The governing +4.50 / +9.00 m Y ratio is 1.3093 against the lower limit of 0.80. The infill dimensions and openings are assumed. [V12 evidence](../supervisor/report_sprints/03.md#v12-project) · [V13 card](../supervisor/report_sprints/03.md#v13).
+**Next card is V14, the B3 vertical support-path review.** V13 reconciled all eight B2 comparisons in the existing compact-model report. At +4.50 m relative to +0.00 m, the observed RSX and RSY ratios are 2.0846 and 3.2833. Signed eccentricity, the meaning of the drift mean and basement applicability remain open. [V13 results](../supervisor/report_sprints/03.md#v13-project) · [V14 card](../supervisor/report_sprints/03.md#v14).
 
 ## Read only what the assignment needs
 

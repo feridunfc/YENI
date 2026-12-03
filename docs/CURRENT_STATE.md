@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · B2 report verified on three physical storeys
+
+Eight directed ratios reproduce the sealed report. At +4.50 m relative to +0.00 m, RSX Max gives 2.0846 and RSY Max gives 3.2833. Both exceed 2.0. The B2 code decision remains `NOT_PROVEN` pending eccentricity, drift-mean and basement evidence. Engineering release remains `NOT_READY`. V14 is active. [V13 source rows and ratios](supervisor/report_sprints/03.md#v13-project) · [V14 card](supervisor/report_sprints/03.md#v14).
+
 ## 3 December 2026 · Conditional B1 results verified on three physical storeys
 
 Four existing 3.3 and sealed B1 rows reconcile with the model's column and wall sections and the adopted infill. The minimum effective-area ratio is 25.54320 / 19.50900 = 1.3093 at +4.50 / +9.00 m in Y. The 0.80 threshold is satisfied throughout this scenario. Actual masonry dimensions, openings and connections remain unverified. V13 is active for B2. Engineering release remains `NOT_READY`. [V12 component check](supervisor/report_sprints/03.md#v12-project) · [V13 card](supervisor/report_sprints/03.md#v13).
