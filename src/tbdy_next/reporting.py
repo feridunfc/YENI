@@ -946,6 +946,24 @@ def _equivalent_period_table(periods, edition=None):
     }
 
 
+def _raft_contact_table(result):
+    fz, mx, my = result["pressure_resultant"]
+    ref = ", ".join(f"{v:.3f}" for v in result["reference_m"])
+    return {
+        "title": "9.1 · Raft soil contact pressure",
+        "headers": ["Mat / ID", "Combination / step", "Cells / nodes", "Area (m²)", "Min (kPa) / node",
+                    "Max (kPa) / node", "Tension / zero nodes", "Fz (kN)", "Mx (kN·m)", "My (kN·m)"],
+        "rows": [[f"{result['label']} / {result['area_id']}", f"{result['case']} / {result['step_type']} / {result['step_number']}",
+                  f"{result['cell_count']} / {result['node_count']}", f"{result['area_m2']:.3f}",
+                  f"{result['qmin_kpa']:.3f} / {result['qmin_node']}", f"{result['qmax_kpa']:.3f} / {result['qmax_node']}",
+                  f"{result['tension_nodes']} / {result['zero_nodes']}", f"{fz:+.3f}", f"{mx:+.3f}", f"{my:+.3f}"]],
+        "note": (f"Positive pressure is compression. Resultants are upward soil support on the mat in global axes about "
+                 f"O = ({ref}) m. {result['spring']}, {result['stiffness_kn_m3']:g} kN/m³. Signed linear spring "
+                 "displacements and ground reactions were compared at every node. A tensile spring value requires "
+                 "a separate partial-contact solution for tensionless soil. The patch-wide applied load and bearing limit are unverified.")
+    }
+
+
 def _floor_opening_table(result):
     def display(key, places, scale=1):
         if result.get(key) is None:
@@ -1532,6 +1550,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("equivalent_periods") else {}),
         **({"floor_opening_table": _floor_opening_table(evidence["floor_opening_area"])}
            if evidence.get("floor_opening_area") else {}),
+        **({"raft_contact_table": _raft_contact_table(evidence["raft_contact"])}
+           if evidence.get("raft_contact") else {}),
         **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
            if evidence.get("floor_projections") else {}),
         **({"vertical_support_table": _vertical_support_table(evidence["vertical_support_paths"])}
@@ -2775,6 +2795,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
+                            ("raft-contact-pressure", "raft_contact_table"),
                             ("floor-plan-projections", "floor_projection_table"),
                             ("vertical-support-paths", "vertical_support_table"),
                             ("equivalent-storey-forces", "equivalent_storey_force_table"),

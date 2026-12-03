@@ -90,7 +90,9 @@
       ['7.21', 'Opening panel loads and transfer', 'Loads and connection actions', 'Signed panel equilibrium', 13],
       ['7.22', 'Wall shell membrane, bending and shear', 'Element corners', 'Horizontal and vertical plate actions per metre', 13]]],
     ['Slabs and punching shear', [
-      ['8.1', 'Column–slab punching shear', 'TS 500', 'TS 500 §8.3 · Punching shear strength and reinforcement', 10]]]
+      ['8.1', 'Column–slab punching shear', 'TS 500', 'TS 500 §8.3 · Punching shear strength and reinforcement', 10]]],
+    ['Foundations', [
+      ['9.1', 'Raft soil contact pressure', 'CHK-155', 'Signed contact stress and support resultant', 15]]]
   ];
   const codePublications = [
     ['TBDY 2018', 'https://www.afad.gov.tr/kurumlar/afad.gov.tr/2309/files/TBDY_2018.pdf'],

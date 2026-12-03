@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "bd53fc3517a50325d2556bb9299927344f904f4e",
+  "inspected_base": "596da3c4b40771e79156e58a0f9de9c898e24ada",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-158-FOUNDATION-TRANSFER",
+  "active_task": "REPORT-CHK-151-RAFT-PUNCHING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
+  "evidence_id": "EV-V34-F186-RAFT-PRESSURE-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -252,6 +252,31 @@
       "evidence_id": "EV-V33-920-SUPPORT-REACTIONS-20261203",
       "missing_input": "One directly returned and identified cAnalysisResults.JointReact row at physical point 920, Grav_Ult / Single Value / 0, solved copy 317a7072.",
       "resume_condition": "Compare the direct row with the measured 920 / 920~Link split. Count the grounded-link reaction once. All six source-file balance components already agree."
+    },
+    {
+      "id": "REPORT-CHK-155-RAFT-CONTACT",
+      "card": "V34",
+      "check": "CHK-155",
+      "status": "PARTIAL_PRESSURE_FIELD_REPORTED",
+      "assignment": "One contact patch: qmin/qmax, bearing ratio and vertical/moment residuals.",
+      "acceptance": [
+        "Compare integrated pressure against the matching loads. Check loss-of-contact assumptions; keep incompatible steps open."
+      ],
+      "result": "F186 / 9A: 581/581 nodes and 555 cells over 425.700 m². Grav_Service ranges from +20.413649 to +72.517670 kPa, with no tensile or zero nodes. Upward Fz +18667.452228 kN, Mx −9486.833883 and My −10262.482449 kN·m about the mat centre.",
+      "missing_input": "Independent applied Fz, Mx and My for F186 including its shared boundary and raft loads at Grav_Service / Single Value / 0; applicable bearing limit and load basis.",
+      "work_order": "docs/supervisor/report_sprints/07.md#v34-project",
+      "evidence_id": "EV-V34-F186-RAFT-PRESSURE-20261203"
+    },
+    {
+      "id": "REPORT-CHK-151-RAFT-PUNCHING",
+      "card": "V35",
+      "check": "CHK-151",
+      "status": "QUALIFY_PERIMETER_INPUTS",
+      "assignment": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress.",
+      "acceptance": [
+        "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
+      ],
+      "work_order": "docs/supervisor/report_sprints/07.md#v35"
     },
     {
       "id": "G6-A1",
@@ -644,8 +669,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "bd53fc3517a50325d2556bb9299927344f904f4e",
-    "active_card": "V33",
+    "basis_commit": "596da3c4b40771e79156e58a0f9de9c898e24ada",
+    "active_card": "V35",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1436,22 +1461,34 @@
         "check": "CHK-155",
         "title": "Radye temas basıncı",
         "card": "docs/supervisor/report_sprints/07.md#v34",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "PARTIAL_PRESSURE_FIELD_REPORTED",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
           "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
-          "gap": "Two mat objects identified, zero accepted contact designs. Soil pressure field and matched reactions missing.",
+          "gap": "Signed mat pressure and matched ground reactions are available for F186 / Grav_Service. Whole-patch applied actions and compatible bearing resistance remain open.",
           "input": "F185/2 or 9A, same load step, footprint/contact law, soil pressures, reactions, load and geotechnical limit.",
           "output": "One contact patch: qmin/qmax, bearing ratio and vertical/moment residuals.",
           "acceptance": "Compare integrated pressure against the matching loads. Check loss-of-contact assumptions; keep incompatible steps open."
-        }
+        },
+        "evidence_id": "EV-V34-F186-RAFT-PRESSURE-20261203",
+        "missing_input": "Independent applied Fz, Mx and My for F186 including its shared boundary and raft loads at Grav_Service / Single Value / 0; applicable bearing limit and load basis.",
+        "completion": {
+          "scope": "One horizontal linear-spring mat, one signed static step; pressure demand and soil support resultant.",
+          "result": "F186 / 9A: 581/581 nodes and 555 cells over 425.700 m². Grav_Service ranges from +20.413649 to +72.517670 kPa, with no tensile or zero nodes. Upward Fz +18667.452228 kN, Mx −9486.833883 and My −10262.482449 kN·m about the mat centre.",
+          "coverage": "581 nodes, 2165 tributary contributions; 3486 signed node/case pairs.",
+          "report_ref": "docs/supervisor/report_sprints/07.md#v34-project · RUN-ccbd71f1dcb04631aabb6eb4a2ba1255 #raft-contact-pressure / workbench 9.1",
+          "date": "2026-12-03"
+        },
+        "bearing_limit_kpa": null,
+        "bearing_utilization": null,
+        "full_mat_applied_residual": null
       },
       {
         "id": "V35",
         "check": "CHK-151",
         "title": "Moment aktaran radyede zımbalama",
         "card": "docs/supervisor/report_sprints/07.md#v35",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "ACTIVE_QUALIFY_PERIMETER_INPUTS",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
           "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
@@ -1459,7 +1496,8 @@
           "input": "One raft-column footprint, d, openings, perimeter properties, same-case V and biaxial moments, local soil effect as applicable.",
           "output": "Critical perimeter point, signed stresses, resistance and governing utilization.",
           "acceptance": "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
-        }
+        },
+        "next_action": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress."
       },
       {
         "id": "V36",

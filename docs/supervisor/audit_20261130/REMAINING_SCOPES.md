@@ -82,6 +82,8 @@ The independent G4 inventory has three storey diaphragms, 84 slab objects, two m
 
 The G6 ULS outcome for beam 566 controls combined web compression at 0.550807. That row supplies a verified strength result. The separate building serviceability family remains held. Native diaphragm forces, pier forces and area-spring definitions are present in the original input. It does not contain the required slab/mat shell design actions or the soil contact results.
 
+On 3 December, [V34](../report_sprints/07.md#v34-project) measured the signed contact-pressure field for F186 / 9A under one gravity combination. This supplies the pressure side for one of the two mats. The design acceptance count remains 0/2.
+
 ## External B Block reference identity
 
 The Drive inventory includes B Block second-order, overturning and irregularity workbooks. The second-order and irregularity sheets include a +14.5 storey and SPECX_UST / SPECY_UST cases. The overturning data also use SPECX_UST / SPECY_UST. The original building replay uses three diaphragm storeys at +0.00, +4.50 and +9.00 m and the RSX / RSY definitions. The archived spreadsheets provide reference calculation layouts. Transferring their values to the 14 coupled columns or the six overturning checks would require a matching model, force cases and section-cut definition.
