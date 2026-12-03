@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · V08 source review and V09 A1 case maxima
+
+V08 retains two full-base static reactions of −4,540.3019 kN in the 2 December compact solution. Its 0/2 additional factors await the cut-matched RSX/RSY modal results, applied scale history, design base and irregularity decision. V09 reused the 3.3 and sealed print rows. Five of six archived case maxima exceed 1.2. The governing RSX ratio at +0.00 m is 1.638. Separate +5% and −5% results are identified for 0/12 keys. V10 is active for one floor's A2 opening-area comparison. Engineering release remains `NOT_READY`. [V08 inputs](supervisor/report_sprints/03.md#v08-project) · [V09 rows](supervisor/report_sprints/03.md#v09-project)
+
 ## 3 December 2026 · V07 equivalent storey forces delivered
 
 Six signed storey comparisons from the 2 December solution are in workbench 2.3 and the sealed report. In each direction the ETABS floor loads balance the −4,540.3019 kN base reaction exactly. G+nQ weights and three physical storeys give 4,974.5395 kN. Using the horizontal masses above Base and counting the empty +14.5 level for the roof increment reproduces all six ETABS forces within 0.000103 kN. The project comparison retains the 434.2376 kN difference. V08 is next. Engineering release remains `NOT_READY`. [Six rows and mass comparison](supervisor/report_sprints/03.md#v07-project)

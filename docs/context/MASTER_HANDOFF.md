@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V08, modal base-shear scaling.** V07 compared both 0.470 s static cases with all three physical floors. The measured storey loads exactly balance the 4,540.3019 kN reaction magnitude. The three-storey G+nQ calculation gives 4,974.5395 kN. See the horizontal-mass and roof-count reconstruction before choosing a V08 reference. [V07 results](../supervisor/report_sprints/03.md#v07-project) · [V08 card](../supervisor/report_sprints/03.md#v08) · [Operator brief](YENI-Yol-Haritasi.md).
+**Next card is V10, a floor opening-area comparison.** Start with one occupied floor, its approved gross boundary and complete void polygons. V08 has two measured static references and awaits cut-matched modal results and scale lineage. V09 verified 6/6 archived A1 case maxima on the workbench and in print. Five exceed 1.2, with the signed eccentricity results still open. [V07 static forces](../supervisor/report_sprints/03.md#v07-project) · [V08 input review](../supervisor/report_sprints/03.md#v08-project) · [V09 evidence](../supervisor/report_sprints/03.md#v09-project) · [V10 card](../supervisor/report_sprints/03.md#v10).
 
 ## Read only what the assignment needs
 

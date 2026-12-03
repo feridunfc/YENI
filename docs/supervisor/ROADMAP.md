@@ -1,10 +1,22 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**First delivery:** open check 3.1 in the existing workbench and reproduce the example drift tables. **First strength delivery:** open check 4.3 and trace the governing axial compression back to an assigned ETABS design combination. Both checks use the existing calculation owners and sealed report. One worker takes them in order.
+**One active worker.** V10 is active for one physical floor opening-area comparison. V08 awaits its same-solution scaling inputs and V09 records the archived A1 case maxima. For later work, open the matching row in [the worker plan](WORKER_PLAN.json) under `report_delivery.cards`. Each V08–V37 row names the existing evidence or owner, the exact gap, required input, output and acceptance. Update the result on that row when the work finishes.
 
 ## Start with one result
 
-V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V03 delivers the seismic combination and cut for column 225. V04 reconciles storey weights and separates the mass components. V05 records both equivalent-static periods. V06 finds that 79 compact-model modes cover both directions. V07 is the equivalent lateral load distribution by storey. [V05](report_sprints/03.md#v05-project) · [V06](report_sprints/03.md#v06-project) · [V07](report_sprints/03.md#v07).
+V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V03 delivers the seismic combination and cut for column 225. V04 reconciles storey weights and separates the mass components. V05 records both equivalent-static periods. V06 finds that 79 compact-model modes cover both directions. V07 delivered six signed equivalent storey loads. V08 retains two measured static references. V09 verified six observed A1 ratios. [V08 input review](report_sprints/03.md#v08-project) · [V09 case coverage](report_sprints/03.md#v09-project). [V05](report_sprints/03.md#v05-project) · [V06](report_sprints/03.md#v06-project) · [V07](report_sprints/03.md#v07).
+
+### Dispatch after V07
+
+| Order | First useful action | Stop or move forward when |
+| --- | --- | --- |
+| V08 · modal base-shear scaling | Reuse the Eq. 4.31 owner. Bind the V07 reference to a matching base or basement cut, modal shear before additional scaling and scale already applied. Check evidence for the A1/B2/B3 decision. | If those inputs qualify, deliver a governing row in X and Y. Otherwise record the exact input and continue with independent cards. V09, V13 and V14 can supply irregularity evidence. |
+| V09, V12, V13, V15 · A1, B1, B2, θ | Open the existing 3.3 or 3.2 project row. Retain observed exceedances and conditional scope. | Reuse a matching result. Change only the documented branch, infill, case or boundary gap when the source exists. |
+| V10, V11, V14 · geometry | 3.3 already serves A1/B1/B2. A2 opening area and A3 can share one physical floor outline. B3 needs one explicitly traced upper member and receiver. | Deliver one reviewable geometry decision per card. Reuse the same geometry acquisition. For a building-wide verdict reconcile the full applicable roster. |
+| V16–V26 · member design | Start at the recorded C29, G6, pier or coupling results. Match the member, cut, case and cage to the proposed report row. | Reuse the evidenced scope, including failures. A changed method or missing physical detail gets its own scoped decision. |
+| V27–V37 · floors, service and foundations | Use the [known missing-source inventory](audit_20261130/REMAINING_SCOPES.md). Start with F15/160, beam 566, D1 or mat F185/2 as specified by the card. V33 can proceed independently with a qualified support action. | Without a new relevant source, cite the existing hold once. One SLS acquisition can serve deflection and cracking; one contact field can serve pressure and punching. |
+
+**Recording delivery.** The status table is [WORKER_PLAN.json](WORKER_PLAN.json), `report_delivery.cards[id]`. Its `entry_status` is the disposition and `work_order.dispatch` is the type of work. Record the delivered scope and numerical result, coverage, source-linked evidence ID, run/report row and date. For an outstanding item record the missing input and exact condition for retry. Keep a partial result visible when its formal decision is open. Only the active worker advances the active pointers. V01–V06 illustrate completed scopes, including the residual V04 hold.
 
 | Delivery group | One-check work orders | First observable result |
 | --- | --- | --- |
