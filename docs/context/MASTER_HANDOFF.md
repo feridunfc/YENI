@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Next card is V12, the B1 weak-storey check.** Start with the existing adjacent-storey effective-area comparison and its infill assumptions. V11 measured both exterior re-entrant corners on the compact ground floor. Corner 715 governs with 7.4813% in X and 50.2283% in Y. Both exceedances must occur at the same corner. A3 is absent on this floor. [V10 plan](../supervisor/report_sprints/03.md#v10-project) · [V11 measurements](../supervisor/report_sprints/03.md#v11-project) · [V12 card](../supervisor/report_sprints/03.md#v12).
+**Next card is V13, the B2 soft-storey check.** Reuse the archived AvgDrift/h comparisons and trace the controlling neighbouring storey. V12 verified four conditional B1 pairs. The governing +4.50 / +9.00 m Y ratio is 1.3093 against the lower limit of 0.80. The infill dimensions and openings are assumed. [V12 evidence](../supervisor/report_sprints/03.md#v12-project) · [V13 card](../supervisor/report_sprints/03.md#v13).
 
 ## Read only what the assignment needs
 

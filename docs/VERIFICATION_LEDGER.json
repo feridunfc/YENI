@@ -20006,6 +20006,108 @@
       "reproduction": "From the repository root run the private v11-measure.py and v11-issue.py, then v11-surfaces.py <bundled-runtime-dependencies>. All use archived data. The ordinary run-pipeline --floor-opening-plan path produces both checks for a reviewed native plan.",
       "limits": "One physical floor and the modelled exterior. Non-orthogonal outlines and nested setbacks without a qualified dimension pair require plan review. Internal openings have their own A2 assessment.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V12-B1-ADJACENT-STOREYS-20261203",
+      "observed_at": "2026-12-03",
+      "tested_base": "453a8c1f7cf403e0e29acdd4b6a0b88c6f278664",
+      "card": "docs/supervisor/report_sprints/03.md#v12-project",
+      "scope": "Three physical compact-model storeys, two adjacent pairs in X and Y with the archived brittle-infill assumptions.",
+      "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "report_run": "RUN-ec2229427a7442dbb6321e9da22ba330",
+      "snapshot_sha256": "d8e9a3e34f306a41de4476eed82cd98d0d671d98c4aca0d6bfb48fe21a898851",
+      "results_sha256": "9c642051da63a6ea726969fe1cf979c0e2c2ff2be7c334e2a0b187c6340e9de7",
+      "print_sha256": "9eab6041600179fcba93d4ade59a121b61dcec4395bca4058d65e6ca59863f1e",
+      "b1_source_result_sha256": "4171c6088daa5836b80e8a9aff8b779d7e64625ecb0ee5e867d15a610c423a63",
+      "b1_numeric_result_sha256": "97bc9f922153f217233eff71cdd2457be720de2bdb1d74223d92afbd581af0e8",
+      "native_geometry_sha256": "6daac579a3a50cc229859180e43c67def8b65fb809dda498f45d3dcb8b23bdbf",
+      "native_wall_load_sha256": "58fd57da8bf4e289c89b4a14fd0cfcee5c6b934a15adafcfa0227dbc866886f4",
+      "physical_scope_sha256": "e1786ac7c54476726c1dacbfcdf0b584caee9403a1078859db65ee6a3d6e8dc0",
+      "columns": 87,
+      "wall_panels": 30,
+      "beams_queried": 180,
+      "loaded_beams": 70,
+      "load_assignments": 72,
+      "duplicated_intervals_by_beam": {
+        "997": 2,
+        "996": 2
+      },
+      "assumed_thickness_beam_counts": {
+        "0.19": 34,
+        "0.09": 36
+      },
+      "assumed_opening_beam_counts": {
+        "0": 54,
+        "0.5": 16
+      },
+      "expected_pairs": 4,
+      "verified_pairs": 4,
+      "ratio_threshold": "eta_ci < 0.80",
+      "ratios": [
+        {
+          "lower": "+0.00",
+          "upper": "+4.50",
+          "direction": "X",
+          "eta": "1.6626315178"
+        },
+        {
+          "lower": "+0.00",
+          "upper": "+4.50",
+          "direction": "Y",
+          "eta": "1.6529144743"
+        },
+        {
+          "lower": "+4.50",
+          "upper": "+9.00",
+          "direction": "X",
+          "eta": "1.3302318644"
+        },
+        {
+          "lower": "+4.50",
+          "upper": "+9.00",
+          "direction": "Y",
+          "eta": "1.3093033984"
+        }
+      ],
+      "governing": "+4.50 / +9.00 m in Y, 25.54320 / 19.50900 = 1.3093033984.",
+      "R_multiplier": null,
+      "independent_method": "Joined 87 unique column assignments to rectangular dimensions and 30 wall polygons to thickness and projected length. Combined each full beam length once and used the sealed thickness and net fraction on 70 beams. Reconciled 18 component terms, six directional effective areas and four native ratios.",
+      "recipe_example": {
+        "source_sha256": "3fde2d386c5afb02c30ee895146926f677385bd6f5a726dd1fd5de67a4d0ffad",
+        "sheet": "B – DÜŞEYDE DÜZENSİZLİKLER",
+        "range": "B6:I6",
+        "x": "H6 = D6/F6 = 39 / 38.36",
+        "y": "I6 = E6/G6 = 36.28 / 35.64",
+        "separate_benchmark": "36 / 48 = 0.75, R multiplier 0.9375."
+      },
+      "surface": "Actual 3.3 and original print route: 20/20 shared pair cells and 8/8 UI effective areas reconstructed from the printed components.",
+      "counts": {
+        "shared_cells": 20,
+        "area_comparisons": 8,
+        "source_tests": 28
+      },
+      "environment": "Windows Python 3.12.10",
+      "software_commands": [
+        "python -X utf8 -B -m unittest discover -s tests -p \"test_vs06*b1*.py\" -v"
+      ],
+      "full_offline_and_wheel": "NOT_RUN locally for this documentation-only reuse.",
+      "private_evidence": ".receipts/report-v12-20261203",
+      "private_sha256": {
+        "v12-review.py": "ef9261467716c0b5ec3f4b8b08c73cdf03e9ff91868e15e94a4585c02875f5e6",
+        "v12-review.json": "cfa82aca2398dbb22b4d2e2c9da729ac8c6354bd4e9d91031bca1a5a81edd9b0",
+        "v12-workbook.py": "7c87a3585a1e0a78abf60e86c34fa866995d60b7dc421993938afa9eb559a198",
+        "v12-example.json": "dacfcda51fbf5bcd6cfba6ad37451553aa7e340f1e6cf760a04229c02196a8e6",
+        "v12-surface.json": "e464c8e2686effdfbd658088a0b031f73a3bae55dab3ca0092db386bf40df124",
+        "v12-surface.cjs": "50017e382513845e43ea22991e180c7f859b8daceea92c449eb64fd467b45ee8",
+        "v12-surfaces.py": "b0626f0a2073f03923e5fe8e467a19a9df932d4823a9f4d3a6c095f7802ddac9",
+        "v12-b1-tests.log": "0185c6723df67d7eb4c414ad5f190b96101d5472c3443dab4ed92c3d34d8e5df",
+        "v12-report-extract.py": "0aa79a1465cdf5c433c8e54c831d2ed32b5204c8b2968b7e251bbc2cb5df861a"
+      },
+      "sealed_b1_section_sha256": "98335990068fb67b8847227e452aa7f544980143c64caf423cd5b82c646250ee",
+      "reproduction": "From the repository root, run v12-workbook.py with openpyxl, then v12-review.py with the project Python and v12-surfaces.py <runtime-dependencies>. The sealed archive and GE-S08 paths are checked by the scripts in the private evidence directory.",
+      "limits": "BRITTLE infill is a scenario. Actual masonry, openings, connections and independent analysis-generation identity remain unqualified.",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
