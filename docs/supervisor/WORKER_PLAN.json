@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-03",
-  "inspected_base": "596da3c4b40771e79156e58a0f9de9c898e24ada",
+  "inspected_base": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "REPORT-CHK-151-RAFT-PUNCHING",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V34-F186-RAFT-PRESSURE-20261203",
+  "evidence_id": "EV-V35-C24-929-PUNCHING-INPUTS-20261203",
   "tasks": [
     {
       "id": "REPORT-3.1",
@@ -271,12 +271,16 @@
       "id": "REPORT-CHK-151-RAFT-PUNCHING",
       "card": "V35",
       "check": "CHK-151",
-      "status": "QUALIFY_PERIMETER_INPUTS",
+      "status": "PARTIAL_SAME_STRENGTH_ACTIONS_LOCAL_DEPTH_REQUIRED",
       "assignment": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress.",
       "acceptance": [
         "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
       ],
-      "work_order": "docs/supervisor/report_sprints/07.md#v35"
+      "work_order": "docs/supervisor/report_sprints/07.md#v35-inputs",
+      "result": "C24/220 I at 929 on F186, 0.80 m square with 4.00 m clear to the outer edge. Grav_Ult at station 0: downward Fz −2460.914347 kN, Mx −117.532033 and My +25.051894 kN·m. Original strength-step soil field 581/581; q at 929 +104.584160 kPa.",
+      "missing_input": "F186 / Base joint 929: applicable effective depth and local punching-perimeter/opening overrides, or the local reinforcement/layer geometry that establishes them.",
+      "resume_condition": "Use the saved Grav_Ult field inside the sourced contour, include the verified enclosed applied loads and refer V/Mx/My to its centroid before any punching stress or capacity check.",
+      "evidence_id": "EV-V35-C24-929-PUNCHING-INPUTS-20261203"
     },
     {
       "id": "G6-A1",
@@ -669,7 +673,7 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "596da3c4b40771e79156e58a0f9de9c898e24ada",
+    "basis_commit": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
     "active_card": "V35",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
@@ -1488,16 +1492,28 @@
         "check": "CHK-151",
         "title": "Moment aktaran radyede zımbalama",
         "card": "docs/supervisor/report_sprints/07.md#v35",
-        "entry_status": "ACTIVE_QUALIFY_PERIMETER_INPUTS",
+        "entry_status": "PARTIAL_SAME_STRENGTH_ACTIONS_LOCAL_DEPTH_REQUIRED",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
           "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
-          "gap": "The SB302 reference is a raft check; a matched project support and pressure state are needed. Preserve existing deferred slab decisions.",
+          "gap": "Footprint, true outer edge and same-step column and soil observations are qualified. Local punching depth and contour are missing.",
           "input": "One raft-column footprint, d, openings, perimeter properties, same-case V and biaxial moments, local soil effect as applicable.",
           "output": "Critical perimeter point, signed stresses, resistance and governing utilization.",
           "acceptance": "Reproduce SB302 at printed precision; verify limiting corner, units and same-combination project data. Hold for missing perimeter geometry."
         },
-        "next_action": "Qualify the actual raft-column footprint, effective depth, nearby openings and same-strength-step V/Mx/My and soil forces before computing the perimeter stress."
+        "next_action": "Use the saved Grav_Ult field inside the sourced contour, include the verified enclosed applied loads and refer V/Mx/My to its centroid before any punching stress or capacity check.",
+        "evidence_id": "EV-V35-C24-929-PUNCHING-INPUTS-20261203",
+        "missing_input": "F186 / Base joint 929: applicable effective depth and local punching-perimeter/opening overrides, or the local reinforcement/layer geometry that establishes them.",
+        "completion": {
+          "scope": "Input qualification for one raft-column interface in the original solution; project punching utilization pending.",
+          "result": "C24/220 I at 929 on F186, 0.80 m square with 4.00 m clear to the outer edge. Grav_Ult at station 0: downward Fz −2460.914347 kN, Mx −117.532033 and My +25.051894 kN·m. Original strength-step soil field 581/581; q at 929 +104.584160 kPa.",
+          "coverage": "3/3 signed gross actions, 581/581 mat nodes, one modeled outer boundary, zero modeled mat holes.",
+          "report_ref": "docs/supervisor/report_sprints/07.md#v35-inputs · original archive / C24 I / Grav_Ult",
+          "date": "2026-12-03"
+        },
+        "qualified_effective_depth_mm": null,
+        "soil_reaction_inside_qualified_perimeter": null,
+        "punching_utilization": null
       },
       {
         "id": "V36",

@@ -1,5 +1,7 @@
 # Engineering delivery roadmap · 3 December 2026
 
+**V35.** C24 / 220 at 929 now has an original-solution strength-step load and soil field. The local punching depth and perimeter are the next inputs. [Support geometry and same-step forces](report_sprints/07.md#v35-inputs).
+
 **V34.** Workbench 9.1 now shows signed soil pressure for one F186 gravity state. Full-mat load equilibrium and bearing capacity need separate inputs. V35 starts with the real raft-column footprint, effective depth, openings and same-state actions required at its punching perimeter. [F186 results](report_sprints/07.md#v34-project) · [V35](report_sprints/07.md#v35).
 
 **One worker.** The W23/438 to F186/9A reaction check covers one joint and one static state. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. V22 and V25 await their named inputs. [V33 reaction table](report_sprints/07.md#v33-reaction) · [Worker plan](WORKER_PLAN.json).

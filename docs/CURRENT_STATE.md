@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · C24 punching inputs at F186
+
+For `Grav_Ult`, the column delivers Fz −2,460.914 kN, Mx −117.532 and My +25.052 kN·m at 929. The original same-step soil field is available across F186, with +104.584 kPa at the column. The mat has no modelled hole and the nearest outer edge is 4.00 m from the column face. The local effective depth and punching perimeter are open. Use the retained strength field once the local depth or reinforcement detail is available. [V35 input table](supervisor/report_sprints/07.md#v35-inputs).
+
 ## 3 December 2026 · F186 soil pressure
 
 V34 measured **20.414–72.518 kPa** in 581/581 nodes of F186 for `Grav_Service`. The pressure and reaction paths give the same +18,667.452 kN upward support. All sampled nodes are in compression. Workbench 9.1 and the sealed report contain the same row. Bearing utilization and the full-mat applied-action residual remain open. V35 is next for one raft-column punching perimeter. V33 retains its direct JointReact request. [V34 result and coverage](supervisor/report_sprints/07.md#v34-project).

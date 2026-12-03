@@ -20907,6 +20907,86 @@
         "screen_print_headers": 10,
         "independent_checks": "23 native file hashes; all 3486 signed node/case pairs; native link area multiset versus independent Gauss/triangle integration; analytic cell weights; five shell ends at node 920. Six altered inputs rejected. Reference example 170/230 and −40 kPa."
       }
+    },
+    {
+      "id": "EV-V35-C24-929-PUNCHING-INPUTS-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
+      "status": "PARTIAL_SAME_STRENGTH_ACTIONS_LOCAL_DEPTH_REQUIRED",
+      "acceptance_ref": "docs/supervisor/report_sprints/07.md#v35-inputs",
+      "scope": "C24/220 I at joint 929, F186 / 9A, one original Grav_Ult step.",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "solved_model_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+      "original_manifest_sha256": "94bc02f21c09c6867db8572a8d3097446768b0f63afe7653ddf1615dbc6d8553",
+      "solver_log_sha256": "1d2a38011092e04bd59f6da411e44fa775dc9b7b7b5ce0fcd9d71fb97539a6db",
+      "original_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "original_output_listing_sha256": "306e012886448428247402a534d1c6056ea2b8bf728e085c8bea134c8fc36acb",
+      "case_step": [
+        "Grav_Ult",
+        "Single Value",
+        0
+      ],
+      "point_m": [
+        95.0,
+        3.4,
+        -5.15
+      ],
+      "column_faces_xy_m": [
+        [
+          94.6,
+          3.0
+        ],
+        [
+          95.4,
+          3.0
+        ],
+        [
+          95.4,
+          3.8
+        ],
+        [
+          94.6,
+          3.8
+        ]
+      ],
+      "outer_edge_clear_m": 4.0,
+      "F185_interface_clear_m": 6.2,
+      "modeled_mat_openings": 0,
+      "mat_thickness_m": 0.6,
+      "mat_unit_weight_as_modelled_kN_m3": 0,
+      "gross_load_on_mat_global_F_M": [
+        8.453569343740515,
+        -17.54517967829627,
+        -2460.9143469560204,
+        -117.53203307487232,
+        25.05189359480689,
+        -1.2078649804596497
+      ],
+      "strength_point_count": 581,
+      "q_at_929_kPa": 104.58415984869178,
+      "tributary_reaction_kN": 98.47188857836247,
+      "construction_effective_depth_mm": null,
+      "soil_resultant_inside_confirmed_perimeter": null,
+      "punching_utilization": null,
+      "missing_input": "F186 / Base joint 929: applicable effective depth and local punching-perimeter/opening overrides, or the local reinforcement/layer geometry that establishes them.",
+      "engineering_release": "NOT_READY",
+      "formal_compliance": "NOT_PROVEN",
+      "private_root": ".receipts/report-v35-20261203",
+      "private_sha256": {
+        "original-manifest.json": "94bc02f21c09c6867db8572a8d3097446768b0f63afe7653ddf1615dbc6d8553",
+        "original_supports.py": "7159a7a24086c276f64d4c014d1e3fb186ee379d3e83d9c196e0549d741a3569",
+        "qualify.py": "53ee8b02b818af2eae4b627d891826589da6d7f72fb614f56115068892fe4e05",
+        "inputs.json": "846ab14ffd89b4db24e05846701de0a9e0f8f0583657a5fb635794ec7bc951b9",
+        "strength-field.json": "66cac2a305f83b974707b5396845e34e52829e3fa4e5c40fd75fbb66df5c579e",
+        "verify.log": "8efc435bf83785ead55f57ba7ee71840d4c41b42a4f49a70f3a107e9e2dd82e8"
+      },
+      "input_summary_html_sha256": "b8b49fe9fed2b0c386462249e6df327fc1f83ddf5f230f1e9cd92729a0fd90a7",
+      "verification": {
+        "environment": "Windows, project Python 3.12.10. Archived result files read without starting ETABS.",
+        "command": "python -X utf8 -B .receipts/report-v35-20261203/qualify.py",
+        "result": "Two independent processes with different hash seeds produced identical input and field hashes. Original EDB, solver log, OUT and text export matched. Six base components agreed; signed moments verified at all three column cuts and against two I-end sign controls. One closed F186 mesh boundary; 581 nodes × 6 static leaves. The point-specific punching overwrite is listed in seven sealed source inventories with no retained data row.",
+        "offline_suite": "NOT_RUN for this documentation-only input audit."
+      }
     }
   ],
   "new_record_template": {
