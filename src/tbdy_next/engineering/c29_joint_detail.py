@@ -406,7 +406,7 @@ def evaluate_c29_joint_detail(
                     "registered_positive_mr_knm": pos_mr,
                     "registered_negative_mr_knm": neg_mr,
                     "registered_axial_box_max_utilization": max_u_reg,
-                    "ve_kn": float(b["engineer_shear_ve"]["scenario_ve_kn"]),
+                    "ve_kn": (b["ends"][bside].get("capacity_shear") or {}).get("ve_kn"),
                     "vr_confinement_kn": float(b["engineer_stirrups"]["confinement"]["vr_conservative_kn"]),
                     "c29_pass_through_or_hook_ok": True,
                     "far_end_joint_id": far_jid,
@@ -465,7 +465,7 @@ def evaluate_c29_joint_detail(
         and len(beam_takeoffs) == 12
         and all(
             bt["registered_axial_box_max_utilization"] <= 1.0
-            and bt["ve_kn"] <= bt["vr_confinement_kn"]
+            and bt["ve_kn"] is not None and bt["ve_kn"] <= bt["vr_confinement_kn"]
             and bt["c29_pass_through_or_hook_ok"]
             and bt["far_end_anchorage_ok"]
             for bt in beam_takeoffs

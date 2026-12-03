@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**One active worker.** V19 is active for the signed J-end shear envelope at B53/349 in 5.4. The [V19–V26 evidence review](WORKER_PLAN.json) identifies five scoped deliveries and three remaining fields. [V18 span flexure](report_sprints/04.md#v18-project). [V17 biaxial capacity](report_sprints/03.md#v17-project). [V16 magnification](report_sprints/03.md#v16-project). V08 awaits its same-solution scaling inputs and V09 records the archived A1 case maxima. For later work, open the matching row in [the worker plan](WORKER_PLAN.json) under `report_delivery.cards`. Each V08–V37 row names the existing evidence or owner, the exact gap, required input, output and acceptance. Update the result on that row when the work finishes.
+**One active worker.** V33 qualifies the existing foundation-transfer inputs. V19 delivered the signed B53 J-end shear in 5.4. V20, V21, V23, V24 and V26 have scoped deliveries. V22 and V25 await their named inputs. The remaining cards keep their evidence, inputs and acceptance criteria in the [worker plan](WORKER_PLAN.json). [V19 end shear](report_sprints/04.md#v19-project).
 
 ## Start with one result
 

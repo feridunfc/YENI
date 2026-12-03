@@ -794,6 +794,10 @@
       tables['5.2'] = table(span.headers, span.rows, report.beam_span_flexure.decision, span.note);
       tables['5.2'].supplement = report.beam_span_flexure_inputs;
     }
+    if (report.beam_end_shear_table) {
+      const shear = report.beam_end_shear_table;
+      tables['5.4'] = table(shear.headers, shear.rows, 'Beam end capacity shear', shear.note);
+    }
     if (wall?.items?.length) tables['7.1'] = table(['Story', 'ETABS Unique ID', 'Section', 'Panel length (m)', 'Thickness (mm)', 'Length/thickness', 'Status'],
       wall.items.map(row => [row.story, row.element_id, row.section, decimals(row.panel_length_m),
         decimals(row.thickness_mm), decimals(row.panel_length_thickness_ratio), row.status]),

@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · B53 J-end shear
+
+B53/349 J uses its signed Grav_Ult shear of +192.144260 kN. The governing mechanism gives Ve = 281.732528 kN against confinement Vr = 971.313671 kN (29.0053%). The two signed mechanisms, raw seismic floor and D-control coverage are visible in 5.4 and the sealed report. V22 and V25 retain their source holds. V33 is next for input qualification. Engineering release is `NOT_READY`. [V19 end row](supervisor/report_sprints/04.md#v19-project).
+
 ## 3 December 2026 · Existing evidence for V19–V26
 
 The archived results satisfy the stated scopes of V20, V21, V23, V24 and V26. V19 needs the end-specific shear envelope at B53/349 J. V22 needs physical joint-width evidence and V25 needs the primary wall-shear candidate. The next implementation is V19 in 5.4. Engineering release is `NOT_READY`. [V19–V26 evidence and open fields](supervisor/WORKER_PLAN.json).

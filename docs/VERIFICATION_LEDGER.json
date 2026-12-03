@@ -20523,6 +20523,71 @@
       "verification": "8/8 project evidence paths. 36/36 pre-existing example assertions. Compared signed native J-face and steel areas, SCWB bounds, joint geometry flags, identical P5 governing cut and cage operands, the two P2 shear bounds, four beam roles and the corresponding archived print tables.",
       "new_engineering_run": "NOT_RUN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-V19-B53-END-SHEAR-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "442ae4e9b88e7d5aa5f165b13b4e583024155ad7",
+      "scope": "B53/349 at +9.00 m, J end at joint 252, element 349-22, object station 8.0 m, element station 0.4 m. Selected end cages, clear span 8.0 m and the archived design groups.",
+      "status": "DELIVERED_SIGNED_BEAM_END_SHEAR",
+      "result": "19/19 assigned J rows. Grav_Ult V2 +192.144260 kN and signed Mp I/J +344.907485/−371.798654 kN·m give +281.732528 kN. Reverse sway gives +102.555993 kN. Raw seismic floor +156.870799 kN. The first mechanism governs. Ve 281.732528 kN, confinement Vr 971.313671 kN, utilization 29.0053%.",
+      "coverage": {
+        "assigned_J_rows": 19,
+        "expected_J_rows": 19,
+        "assigned_combinations": 11,
+        "signed_sways": 2,
+        "D_model_definitions": 8,
+        "D_cases_with_complete_J_forces": 0,
+        "requested_J_ends_verified": 1,
+        "screen_print_end_rows": 2,
+        "matched_data_cells": 34,
+        "matched_headers": 17
+      },
+      "qualification": "All eight D combinations match the model coefficients. The archive contains 0/8 control force cases at J. The unreduced capacity mechanism is used. The selected-cage resistance uses four Ø10 legs at 90 mm, d = 640 mm and Vc = 0.",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "prior_evidence": [
+        "EV-V19-V26-EXISTING-EVIDENCE-20261203",
+        "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203"
+      ],
+      "report_run": "RUN-f42a2a9cfcd141eaa07987e0d4ac69a0",
+      "full_calculation_run": "RUN-f0d5d318c9654c6581e19737dac0d99a",
+      "previous_immutable_report_run": "RUN-40da70f6f5364565b2510f1e3b623190",
+      "analysis_run_id": "ETABS-archive-1d2a38011092",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "snapshot_sha256": "b27b6bff01bedbfe02a906f4ad3f67499e8fb195ae76847a1ce9914e0e58da82",
+      "results_sha256": "7b8a5b485a8c78e3f1f586e01f7d7b720068e214d7f77e2f0ff97e42af6a92e0",
+      "print_sha256": "6dfde883beea60348dd7d75056a1b21b4519647686f4a65fe2b5d56132abb942",
+      "section_sha256": "5aee5a07e3cbbac6b7d3844787c2e7614bac62928a74e3ef8f5f414fbd73c6f3",
+      "old_print_sha256": "cafee66bca001313a72e36c9984329305039f63a6314a3bda6dcbb3040bcb390",
+      "independent_checks": [
+        "Recomputed both signed mechanisms from the previously sealed I/J cages and the 19 native rows. Checked the last element's signed moment gradient against its two shear ordinates.",
+        "Reconstructed all eight D-combination coefficient mappings from the same archive. Checked confinement Vr from legs, diameter, spacing, steel yield and effective depth.",
+        "Replayed the KB201 D/floor alternatives and a raw 30 tf floor. Opened the isolated 5.4 workspace and the recorded print in a headless browser."
+      ],
+      "software_verification": {
+        "offline_python": 1915,
+        "offline_node": "PASS",
+        "installed_wheel_tests": 560,
+        "installed_wheel_sha256": "3d223e73c208ec08ecc3ec55aab98194e5e45abae9d0020d7bda6cc1b97e8ffe",
+        "independent_frame_examples": 2,
+        "frame_replay_sha256": "b529a2ab279903f3cbcf7563f463abe7910e15fa0cf1bee7fdec981a140fe6bc",
+        "frame_implementation_sha256": "c41231f45258d695f6f10e6d69ce35dc59ddab5cc48c454f2ace5f64d1a73fc2",
+        "normalized_tested_files_sha256": {
+          "src/tbdy_next/engineering/beam_end_shear.py": "b8160a3482610b0305b1cbed32fbfd2cf2e7256425d626c3956bb82e2960853e",
+          "src/tbdy_next/engineering/beam_independent_design.py": "0eee36ddee4c6aa32ce274ebbe38f05af830b8c894d62aa5c611ddd583633f6c",
+          "src/tbdy_next/engineering/beam_r10_live.py": "a3dbcde5257b71ca6d57c5d180e0d3c6f6ce9b7230c4b5194c1f84fffee2f4d5",
+          "src/tbdy_next/engineering/c29_joint_detail.py": "52dac565562c4598098aa3388910ded9df8cc20a0dfbfd2b054e8682f22f3bb7",
+          "src/tbdy_next/engineering/column_spectral_shear.py": "9d323589b6d89229e353d9749960a0e36b66db122510dc784becdac07e9a2e8c",
+          "src/tbdy_next/engineering/g2_contract.py": "79061bbf7e3bd8f66e0fcab3810311cdb82ebdc0b7d802691878de24c03cd940",
+          "src/tbdy_next/reporting.py": "1b82b88ec73b900ef04d022f223e536523b3d08e1262528efaf00652ae95c1a4",
+          "src/tbdy_next/static/workspace-source.js": "965b1ce0da298712542539e1ca316b87c136b38e37cca6db451277b5007b1c8c",
+          "tests/test_beam_end_shear.py": "c9c47abaa1e6613c22e13c0947cd458a0e401c35d56628bc5162946450525ac5",
+          "tests/test_column_spectral_shear.py": "f6ff7dca2ba4356189d2969f80397c652fd44b2ba051e3da2a1d2abf761e4ba5",
+          "tools/test_installed_wheel.py": "ae17c82e15ea2443fceb621cc84431255dbb9a8e02f4c7a77763b39e16df6e35"
+        }
+      },
+      "acceptance_ref": "docs/supervisor/report_sprints/04.md#v19-project"
     }
   ],
   "new_record_template": {

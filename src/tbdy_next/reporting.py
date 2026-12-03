@@ -1080,6 +1080,68 @@ def _equivalent_storey_tables(result):
     return tables
 
 
+def _beam_end_table(beam_r10, span_point):
+    beams = (beam_r10 or {}).get("beams") or []
+    if not any("capacity_shear" in end for b in beams for end in (b.get("ends") or {}).values()):
+        return {}
+    reference_id = (span_point or {}).get("member_id")
+    beam = next((b for b in beams if b["member_id"] == reference_id), None)
+    if beam is None:
+        beam = min(beams, key=lambda b: (-(b.get("clear_span_mm") or 0), b["member_id"]))
+
+    def number(value, *, signed=False):
+        if value is None:
+            return "—"
+        return f"{value:+.6f}" if signed else f"{value:.6f}"
+
+    def ordinate(value):
+        if not value:
+            return "—"
+        return f"{number(value['v2_kn'], signed=True)} · {value['case']} / {value['step']} {value['number']:g}"
+
+    rows = []
+    for end in ("I", "J"):
+        face = ((beam.get("ends") or {}).get(end) or {}).get("capacity_shear") or {}
+        cut = face.get("cut")
+        mechanism = face.get("mechanism") or {}
+        sways = face.get("mechanisms") or []
+        other = next((s for s in sways if s != mechanism), mechanism if len(sways) == 2 else {})
+        opposite = (f"{number(other['mp_i_knm'], signed=True)} / {number(other['mp_j_knm'], signed=True)}"
+                    f" · {ordinate(other['gravity'])} → {number(other['signed_ve_kn'], signed=True)}" if other else "—")
+        control = face.get("d_control")
+        d_note = "—"
+        if control:
+            d_note = f"{ordinate(control)} · D={control['factor']:g}"
+        elif face.get("d_basis"):
+            d_note = (f"No reduction · {face['controls_observed']}/{face['control_required']} end controls"
+                      f" · {face['control_definitions']} definitions matched")
+        rows.append([
+            f"{beam.get('label', '—')} / {beam['member_id']} / {beam.get('story', '—')}",
+            f"{end} / {beam.get('point_' + end.lower(), '—')}",
+            f"{cut[1]} / {cut[0]:.6f} / {cut[2]:.6f}" if cut else "—",
+            f"{face.get('observed', 0)} / {face['expected']}" if 'expected' in face else "—",
+            ordinate(mechanism.get("gravity")),
+            f"{number(mechanism.get('mp_i_knm'), signed=True)} / {number(mechanism.get('mp_j_knm'), signed=True)}",
+            number(beam["clear_span_mm"] / 1000) if beam.get("clear_span_mm") else "—",
+            number(mechanism.get("delta_v2_kn"), signed=True), number(mechanism.get("signed_ve_kn"), signed=True), opposite,
+            ordinate(face.get("raw_floor")), d_note, face.get("branch", "—"), number(face.get("ve_kn")),
+            number(face.get("vr_kn")), f"{100*face['utilization']:.3f}" if face.get("utilization") is not None else "—",
+            face.get("status", "END_SHEAR_UNAVAILABLE"),
+        ])
+    return {"beam_end_shear_table": {
+        "title": "5.4 · Beam end capacity shear",
+        "headers": ["Beam / ID / storey", "End / joint", "Element / ObjSta / ElmSta (m)", "Rows / expected",
+                    "Signed Vdy (kN) · case / step", "Mpi / Mpj (kN·m)", "Clear span (m)", "ΔV2 (kN)",
+                    "Mechanism Ve (kN)", "Other sway · Mpi / Mpj (kN·m) · Vdy → Ve (kN)",
+                    "Raw seismic V2 (kN) · case / step", "D control (kN)",
+                    "Governing branch", "Selected Ve (kN)", "Confinement Vr (kN)", "Ve/Vr (%)", "Decision"],
+        "rows": rows,
+        "note": ("Both physical faces of the reference beam. Native signed V2 uses (Mpi − Mpj) / clear span. "
+                 "Each end envelopes both sway mechanisms and its assigned gravity rows. "
+                 "The raw seismic floor applies after any verified D limit. Vr uses the selected confinement ties with Vc = 0."),
+    }}
+
+
 def _beam_span_tables(point):
     if not point:
         return {}
@@ -1491,6 +1553,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
         "column_candidate_schedule": candidate_schedule,
         **_beam_span_tables(evidence.get("beam_span_flexure")),
+        **_beam_end_table(stages.get("beam_r10"), evidence.get("beam_span_flexure")),
         **column_magnification_tables(stages.get("r08_local_slenderness"), candidate_schedule=candidate_schedule,
                                       results_sha256=(snapshot or {}).get("results_sha256")),
         "vs03": display_check_group(new_checks),
@@ -2708,6 +2771,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("column-capacity-point-inputs", "column_capacity_point_inputs"),
                             ("beam-span-flexure", "beam_span_flexure_table"),
                             ("beam-span-flexure-inputs", "beam_span_flexure_inputs"),
+                            ("beam-end-shear", "beam_end_shear_table"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),

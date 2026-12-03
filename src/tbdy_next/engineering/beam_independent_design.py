@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from ..column_engine.source_bank import native_frame_force_rows
 from .analysis_archive import _archive_bytes
-from .beam_r10_live import BEAM_DESIGN_SUMMARY
+from .column_r10_live import BEAM_DESIGN_SUMMARY
 from .column_pmm import _oriented_element_chain, _source_rows, bind_pmm_mesh_source
 from .confinement_regions import beam_tie_zone
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries

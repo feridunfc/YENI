@@ -83,7 +83,8 @@ def frame_implementation_sha256():
     base=files("tbdy_next")
     paths=("engineering/alpha_iteration.py","engineering/column_r10_live.py","engineering/column_r14_closure.py",
            "engineering/column_r08_local_live.py","engineering/design_dependencies.py","engineering/pipeline.py",
-           "engineering/scwb_axial.py","engineering/beam_r10_live.py","engineering/rebar_selection.py",
+           "engineering/scwb_axial.py","engineering/beam_r10_live.py","engineering/beam_end_shear.py",
+           "engineering/rebar_selection.py",
            "engineering/column_pmm_section.py","engineering/column_clear_length.py","column_engine/ts500_column.py",
            "column_engine/story_alpha.py","column_engine/section_capacity.py",
            "column_engine/joint_kernel.py","column_engine/transverse_kernel.py")
@@ -100,7 +101,8 @@ def verify_frame_evidence(doc):
         # independent end-to-end replay reproduces every field except producer identity.
         require(_digest(doc) == FRAME_REFERENCE_SHA256
                 and _digest({**doc, "implementation_sha256": current}) in (
-                    FRAME_REPLAY_SHA256, G4_FRAME_REPLAY_SHA256, G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
+                    FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256, G4_FRAME_REPLAY_SHA256,
+                    G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
                 "FRAME_IMPLEMENTATION_CHANGED")
     report = doc["positive"]
     require(report["feedback_consumed"] is True and report["terminal"]=="FIXED_POINT_REFERENCE" and report["feasibility"]=="FEASIBLE_REFERENCE"
@@ -191,7 +193,9 @@ G3_FRAME_REPLAY_SHA256="73dc686908d0236a78d7e10382bdbbffb9a331f2ffa322b17bcff265
 G4_FRAME_REPLAY_SHA256="21d0633569e536ee981aa657cd563a2eb370c3bb0918aa02c0844ee25fb99a65"
 # Both two-storey examples were rerun with the compiled receipt graph. Every
 # field of the independent evidence except producer identity was reproduced.
-FRAME_REPLAY_SHA256="cbcbec7aed8b97e974837278dd6dfd54695037ec2eea968990d90a3cc760216a"
+COMPILED_FRAME_REPLAY_SHA256="cbcbec7aed8b97e974837278dd6dfd54695037ec2eea968990d90a3cc760216a"
+# Two-storey frame replay with the signed physical beam-end shear implementation.
+FRAME_REPLAY_SHA256="b529a2ab279903f3cbcf7563f463abe7910e15fa0cf1bee7fdec981a140fe6bc"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"
