@@ -1,5 +1,9 @@
 # Original building calculation and local handoff
 
+## 3 December 2026 · Storey second-order indicator
+
+The six compact-model RSX/RSY Max cuts reproduce the archived indicators. Both maxima occur at +4.50 m. X gives 0.00569432 and Y gives 0.00709958 against 0.08571429. The conditional directional βII is 1 in both directions. Workbench 3.2 matches all 60 sealed cells. The source mean, seismic weight, scaling and design base still require qualification. Global code decision `NOT_PROVEN`, release `NOT_READY`. V16 is active. [V15 source and cuts](supervisor/report_sprints/03.md#v15-project) · [V16 card](supervisor/report_sprints/03.md#v16).
+
 ## 3 December 2026 · B3 support paths in the compact model
 
 At +0.00 m the 4.000 m bottom edge of W6/428 bears on wall 472, and C1/152 continues onto column 235 at joint 758. Of 64 interfaces above the model base, 63 have direct receivers. The 3.400 m lower edge of W22/437 remains unresolved. Workbench 3.3 and the sealed report agree on all 27 cells. The B3 code decision is `NOT_PROVEN` and engineering release is `NOT_READY`. V15 is active. [V14 evidence](supervisor/report_sprints/03.md#v14-project) · [V15 card](supervisor/report_sprints/03.md#v15).

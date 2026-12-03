@@ -7,6 +7,7 @@ spectrum scaling, weight/mass source, and direction-matched displacements.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 from tbdy_next.column_engine.native_archive import digest
 
@@ -47,6 +48,18 @@ def theta_ii_reference(*, cumulative_weight_kn, average_reduced_drift_m,
     shear = finite(story_shear_kn, "story_shear_kn", positive=True)
     height = finite(height_m, "height_m", positive=True)
     return finite(drift * weight / (shear * height), "theta_II_reference")
+
+
+def directional_beta_references(screening: dict) -> dict[str, str]:
+    """Eqs. 4.36–4.37 at each observed directional maximum, for the report only."""
+    factors = {}
+    for axis, row in screening["direction_results"].items():
+        theta = Decimal(row["theta_max_candidate"])
+        limit = Decimal(row["theta_limit_reference"])
+        # 0.12 / theta_limit = Ch R / D. Both inputs are already direction-specific.
+        beta = Decimal(1) if theta <= limit else Decimal("0.88") + Decimal("0.12") * theta / limit
+        factors[axis] = str(beta)
+    return factors
 
 
 def review_story_pdelta(source: dict) -> dict:

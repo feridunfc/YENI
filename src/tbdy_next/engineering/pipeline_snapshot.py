@@ -73,6 +73,12 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
                     registry: list[dict[str, Any]]) -> dict[str, str]:
     if set(results) != REQUIRED_KEYS or not isinstance(results["report_evidence"], Mapping):
         raise ValueError("PIPELINE_SNAPSHOT_RESULT_KEYS_INCOMPLETE")
+    screening = results["report_evidence"].get("r08_second_order")
+    if screening and screening.get("execution_status") == "SOURCE_NUMERICAL_ONLY":
+        from .story_pdelta import directional_beta_references
+
+        evidence = {**results["report_evidence"], "storey_theta_factors": directional_beta_references(screening)}
+        results = {**results, "report_evidence": evidence}
     if run.drift_reference_comparison is not None:
         evidence = {**results["report_evidence"], "drift_report_comparison": run.drift_reference_comparison}
         results = {**results, "report_evidence": evidence}

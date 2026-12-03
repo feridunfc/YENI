@@ -8,6 +8,7 @@ from decimal import Decimal
 import unittest
 
 from tbdy_next.physical_story_scope import review_physical_story_scope
+from tbdy_next.engineering.story_pdelta import directional_beta_references
 from tbdy_next.story_second_order import bind_story_second_order, scope_story_second_order, CAPTURE_SCHEMA
 from tbdy_next.story_second_order import _weight_component_reactions
 from test_vs07_physical_story_scope import with_inventory
@@ -103,6 +104,60 @@ def fixture():
 
 
 class StorySecondOrderEngineTests(unittest.TestCase):
+    def test_storey_max_steps_must_agree_with_the_base_case_max(self):
+        for source, name, bad_step in (
+            ("spectrum_source", "Story Forces", "Min"),
+            ("spectrum_source", "Story Max Over Avg Drifts", "Min"),
+            ("weight_source", "Story Forces", "Max"),
+            ("weight_source", "Base Reactions", "Max"),
+        ):
+            with self.subTest(source=source, table=name):
+                data = fixture()
+                tables = data[source]["table_reads"]
+                target = tables[name]
+                target["fields"] = [*target["fields"], "StepType"]
+                target["field_metadata"]["field_keys"] = target["fields"]
+                for row in target["rows"]:
+                    row["StepType"] = "Max" if source == "spectrum_source" else "Single Value"
+                target["rows"][0]["StepType"] = bad_step
+                data[source] = sealed(tables)
+                result = bind_story_second_order(data)
+                self.assertEqual(result["evaluated_story_direction_count"], 0)
+                self.assertIn("STEP_NOT_", result["reason_codes"][0])
+
+    def test_directional_report_factor_is_separate_from_design_forces(self):
+        data = fixture()
+        data["configuration"].update(R="8", D="3", Ch="0.5")
+        tables = data["spectrum_source"]["table_reads"]
+        roof = next(row for row in tables["Story Forces"]["rows"]
+                    if row["OutputCase"] == "RSX" and row["Story"] == "+9.00")
+        # Eq. 4.35 is invariant if both forces have the same unit. Use kN in this fixture.
+        roof["VX"] = "187.26"
+        weight = data["weight_source"]["table_reads"]
+        for row in weight["Story Forces"]["rows"]:
+            row["P"] = "2050.03" if row["Story"] == "+9.00" else "3000"
+        weight["Base Reactions"]["rows"][0]["FZ"] = "3000"
+        data["weight_source"] = sealed(weight)
+        drift = next(row for row in tables["Story Max Over Avg Drifts"]["rows"]
+                     if row["OutputCase"] == "RSX" and row["Story"] == "+9.00")
+        for mean, expected_theta, expected_beta in [
+            ("0.00485", .011798978841064713, 1.), ("0.040", .097311166, 1.009748221),
+        ]:
+            drift["Avg Drift"] = mean
+            data["spectrum_source"] = sealed(tables)
+            result = bind_story_second_order(data)
+            direction = result["direction_results"]["X"]
+            self.assertAlmostEqual(float(direction["theta_max_candidate"]), expected_theta, places=8)
+            factors = directional_beta_references(result)
+            self.assertAlmostEqual(float(factors["X"]), expected_beta, places=8)
+            self.assertEqual(factors["Y"], "1")
+            self.assertFalse(direction["applied_to_design_forces"])
+            self.assertFalse(result["global_p_delta_design_applied"])
+            if expected_beta > 1:
+                self.assertIsNone(direction["beta_ii_candidate"])
+        at_limit = {"theta_max_candidate": "0.090000", "theta_limit_reference": "0.09"}
+        self.assertEqual(directional_beta_references({"direction_results": {"X": at_limit}}), {"X": "1"})
+
     def test_only_verified_empty_story_is_excluded_from_the_reported_coverage(self):
         data = fixture()
         tables = data["spectrum_source"]["table_reads"]
