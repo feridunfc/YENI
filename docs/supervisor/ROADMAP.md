@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**Current dispatch · recovery after V36.** Reproduce the integrated whole-building replay first. V37 is deferred. The compact model is the regression fixture. Physical project acceptance uses the qualified full-building revision. [Recovery steps and acceptance criteria](RECOVERY_AFTER_V36.md).
+**Current dispatch · recovery step 2.** The historical G6 run reopens with matching outputs. The current V36 edition rejects its first supplementary receipt, and a fresh offline CLI input reproduces the defect through HTTP. The next task is one integrated production run with verified CLI and web outputs. V37 is parked. [Measured replay and repair criteria](RECOVERY_AFTER_V36.md#step-1-results).
 
 **V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 resumes under the recovery plan. [V36 results](report_sprints/07.md#v36-project).
 

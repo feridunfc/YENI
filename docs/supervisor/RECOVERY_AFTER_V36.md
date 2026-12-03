@@ -18,6 +18,33 @@ Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Start with recove
 
 **Accept.** An independent invocation reproduces the first error or supplies a counterexample with its exact manifest. Missing private data stays explicitly pending; the graph regression is reproducible offline. Do not start a new report calculation at this step.
 
+### Step 1 results
+
+The V36 producer can verify the sealed input, method, stage plan and case. The production HTTP endpoint then rejects receipt 16, `equivalent-static-source`. The earlier G6 archive opens under its recorded method. Its CLI projection and HTTP projection match, the JSON export reproduces the sealed building digest, and the printed HTML is byte-identical. [Run identities, fingerprints, packet hashes and measured responses](recovery_replay_20261203.json).
+
+| Input and consumer | First observed result |
+| --- | --- |
+| G6, historical method, verified HTTP replay | 200. All 17 receipts replay. |
+| G6, V36 producer method, verified HTTP replay | 422 `REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS` before receipt validation. The source, stage plan and modal case match. |
+| V36, same producer method, verified HTTP replay | 422 `'equivalent-static-source'`. `BuildingStageGraph.before` indexes the undeclared name during replay. |
+| V36, fresh source checkout or installed wheel, verified HTTP replay | 422 at the method guard. Across the two checkouts, 23 Python files and two packaged configuration files differ only by LF/CRLF. The clean wheel fingerprints three packaged configurations, the producer fingerprints nine. |
+| V36, current G5 command-line verifier | The G2 verifier first needs the missing `g1-contract.json`. This is a separate consumer from the verified HTTP route. |
+| Same model, clean installed CLI with all five V36 input files | Exit 2, `ValueError:BUILDING_DAG_SNAPSHOT_DEPENDENCIES_CHANGED` while recording `engine-results`. The run retains 19 numbered receipts through `building-design` and the G1–G4 evidence. It ends before the terminal receipt and print. |
+| Same model and installed wheel, fresh CLI with the original G6 inputs | Exit 0 with 17 receipts. Verified HTTP returns 200. CLI and HTTP stage projections match in full, the exported building matches and the printed HTML matches byte for byte. The new run and the V36 edition have the same `building_design` digest. The new run has no raft contact, punching or column inventory result. |
+| Public synthetic floor packet, fresh CLI followed by verified HTTP | CLI exits 0, seals the current method and produces the print. HTTP returns 422 `'floor-opening-source'` for that very run. |
+
+Across the V36 edition and the fresh run without side inputs, 19 of 20 top-level result fields match by content. Within the differing `report_evidence` field, 31 entries match, three differ and six occur only in the edition. The manifest names all nine.
+
+The static floor forces came from the revised `LC_EQX` and `LC_EQY` solution. The V36 edition carried both the table packet and the matching model export. The ordinary CLI accepts the tables. Its four other side-input switches write numbered source receipts before the graph is attached. At sealing, the snapshot inventory includes those four entries while the graph contains the 15 outputs it observed. The equality check rejects the inventory. The manifest identifies the model or solution for each packet and distinguishes the raft service and strength steps.
+
+Eleven private edition scripts were traced to eleven saved prints whose hashes match their certificates. Nine scripts call the snapshot writer. The V16 and V17 scripts certify existing replay outputs. On the V36 lineage, V19 records a separate fresh calculation and then issues an edition. V34, V35 and V36 each carry predecessor stage payloads forward, add a raft source and issue a new print. V36 carries 19 nonterminal payloads into its 22-receipt edition. The private input files, scripts and reports stay in the operator archive.
+
+#### Repeat the check
+
+Run `python -B tests/test_whole_building_packet_replay.py -v` from an editable installation. It creates the input and output under a temporary directory and requires HTTP 200 for the run that the CLI just produced. Direct execution exits 1 at that assertion. Discovery tracks this single known failure. An unrelated rejection fails setup, and a repaired replay produces an unexpected success until the marker is removed.
+
+For the private comparison, use `tbdy-next run-pipeline --whole-building --case Modal --source <original-run>/input.source --out <empty-root>`. For the V36 inputs add `--equivalent-static-tables`, `--floor-opening-plan`, `--raft-contact-source`, `--raft-punching-source` and `--raft-column-source` with the respective files in the manifest. Use the same installed runtime for calculation and replay. Start the production handler on loopback over the receipt root and POST `{"base_run_id": "<base>", "whole_building": true, "verified_run_id": "<run>"}` to `/api/apply-rebar-selection`. The historical G6 runtime can be reconstructed using the [producer recovery instructions](audit_20261130/G6_REPLAY.md). The historical archive pair uses the base in the manifest. A freshly sealed run can use itself as base.
+
 ## 2. Restore one authoritative run and projection
 
 **Input.** Step 1 manifest, `EnginePipelineRunner`, `STAGES`, `BuildingStageGraph`, snapshot writer, CLI/web and G1–G6 verifier entry points. First trace equivalent-static, floor-opening and raft side inputs. Index every calculation currently performed while sealing, including conditional consumers and missing-input behavior.

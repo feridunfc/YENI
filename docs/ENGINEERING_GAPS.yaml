@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPRODUCE-WHOLE-BUILDING-REPLAY",
+  "active_task": "RESTORE-WHOLE-BUILDING-REPLAY",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [

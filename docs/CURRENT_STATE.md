@@ -1,6 +1,6 @@
 # Original building calculation and local handoff
 
-**Current dispatch · recovery after V36.** Reproduce the integrated whole-building replay first. V37 is deferred. The compact model is the regression fixture. Physical project acceptance uses the qualified full-building revision. [Recovery steps and acceptance criteria](supervisor/RECOVERY_AFTER_V36.md).
+**Current dispatch · recovery step 2.** The historical G6 run reopens with matching outputs. The current V36 edition rejects its first supplementary receipt, and a fresh offline CLI input reproduces the defect through HTTP. The next task is one integrated production run with verified CLI and web outputs. V37 is parked. [Measured replay and repair criteria](supervisor/RECOVERY_AFTER_V36.md#step-1-results).
 
 ## 3 December 2026 · Raft–column punching reports (V36)
 

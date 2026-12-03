@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Current dispatch · recovery after V36.** Reproduce the integrated whole-building replay first. V37 is deferred. The compact model is the regression fixture. Physical project acceptance uses the qualified full-building revision. [Recovery steps and acceptance criteria](../supervisor/RECOVERY_AFTER_V36.md).
+**Current dispatch · recovery step 2.** The historical G6 run reopens with matching outputs. The current V36 edition rejects its first supplementary receipt, and a fresh offline CLI input reproduces the defect through HTTP. The next task is one integrated production run with verified CLI and web outputs. V37 is parked. [Measured replay and repair criteria](../supervisor/RECOVERY_AFTER_V36.md#step-1-results).
 
 **V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. V37 is deferred under the recovery plan. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
 

@@ -4,18 +4,31 @@
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPRODUCE-WHOLE-BUILDING-REPLAY",
+  "active_task": "RESTORE-WHOLE-BUILDING-REPLAY",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-V36-RAFT-COLUMN-INVENTORY-20261203",
+  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
-      "status": "ACTIVE",
+      "status": "REPRODUCED",
+      "worker_evidence": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+      "result": "V36 same-method replay rejects equivalent-static-source. Historical G6 reopens with identical CLI projection, export and print. A fresh synthetic CLI run reproduces the source-packet rejection through the production HTTP handler.",
+      "manifest": "docs/supervisor/recovery_replay_20261203.json",
       "assignment": "Reproduce and distinguish the V36 unknown receipt and historical G6 method mismatch on the normal whole-building route.",
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md",
       "acceptance": [
         "Record the source, method and first failing stage for both runs, or a counterexample with its manifest.",
         "Produce a minimal normal-entry regression without copying or modifying historical receipts."
+      ]
+    },
+    {
+      "id": "RESTORE-WHOLE-BUILDING-REPLAY",
+      "status": "ACTIVE",
+      "assignment": "Use recovery step 2 to bind supplemental inputs to the existing calculation owners and reopen one fresh, verified run through CLI and HTTP.",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#2-restore-one-authoritative-run-and-projection",
+      "depends_on": "REPRODUCE-WHOLE-BUILDING-REPLAY",
+      "acceptance": [
+        "Verify the same source, method, rows, coverage and sealed print for one fresh whole-building run. Preserve the recorded physical G6 holds and exercise missing and foreign-generation inputs."
       ]
     },
     {

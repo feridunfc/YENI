@@ -1,0 +1,527 @@
+{
+  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+  "tested_engine_commit": "d8621141d46cb08aefef038f518b00043e466f52",
+  "historical_engine_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+  "test_commit": "8705d8aaecf7f5bd245c166a8a1fbb4a674dc06c",
+  "public_test": "tests/test_whole_building_packet_replay.py",
+  "platform": "Windows / CPython 3.12.10 / NumPy 2.2.6 / SciPy 1.15.3",
+  "install": {
+    "kind": "wheel built offline from tracked clean-checkout src, config and pyproject in an empty build directory; installed --no-deps --no-index --target into an empty directory and imported first under python -I",
+    "wheel_sha256": "699ad85fc360232f387da4aedd4eac6377aa5be58ef61ce9af6efb36466ac18a"
+  },
+  "source": {
+    "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+    "parent_sha256": "703e202fc8b08f60043c571d9970945b6307e5cee99e8a45e6377c8446da56fc",
+    "case": "Modal",
+    "http_base_run": "RUN-3bb6a4d5d57c4af8af503a20c4d69bbd",
+    "assigned_strength_groups": {
+      "ductile": [
+        "Duct_SeisX",
+        "Duct_SeisX_Soil",
+        "Duct_SeisX_Up",
+        "Duct_SeisX_UpSoil",
+        "Duct_SeisY",
+        "Duct_SeisY_Soil",
+        "Duct_SeisY_Up",
+        "Duct_SeisY_UpSoil"
+      ],
+      "gravity": [
+        "Grav_TempNeg",
+        "Grav_TempPos",
+        "Grav_Ult"
+      ]
+    },
+    "registry_sha256": "ae7cbe6f952762cd1417a4e653f31f70b6561b2f1977d356109d01c9aa8d5b44"
+  },
+  "runtimes": {
+    "original_g6": {
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "package_sha256": "e41905cad630569afe198c0efee33d172e9ec590c716ecb74c885fab79ee27b7",
+      "configuration_sha256": "244536913d755dc77f372bd72f7a3f1f8ceb6d2f77837e3d73a98ab6d2c946a1",
+      "file_count": 213,
+      "configuration_file_count": 9
+    },
+    "v36_producer_checkout": {
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "package_sha256": "afc4d4f9322f4180d4209780db64e4d18a9693bdb74dd0239c591dc81a63caba",
+      "configuration_sha256": "244536913d755dc77f372bd72f7a3f1f8ceb6d2f77837e3d73a98ab6d2c946a1",
+      "file_count": 232,
+      "configuration_file_count": 9
+    },
+    "clean_checkout": {
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "package_sha256": "84235e295a65f3701292de64d603c04ca810628e7b43bf7c978acbea8e6bcde2",
+      "configuration_sha256": "34773969d3efdb0f0c08f9f9ac0eeec950c866a632cb03982d06a958db03e349",
+      "file_count": 232,
+      "configuration_file_count": 9
+    },
+    "clean_installed_wheel": {
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "package_sha256": "84235e295a65f3701292de64d603c04ca810628e7b43bf7c978acbea8e6bcde2",
+      "configuration_sha256": "779b79aa3001f0c5346eb7ecd7f3f7c09dddcaa296a37998d1441d51e1c0f867",
+      "file_count": 232,
+      "configuration_file_count": 3
+    }
+  },
+  "archives": {
+    "RUN-29b4e458f445462d8155f9a1b33e9024": {
+      "snapshot_sha256": "3c06fb669751179c8ad4c3e6c8c9539320cba9fabafcdf9b46b7b01087333c85",
+      "results_sha256": "7b9b3f0e017e50731d7145bdddaf12e65e7cfc5d3bfabf2f876304df70af7850",
+      "report_sha256": "0cec49876a853a7591a4c6227a25cfa358ff248d488e2f4ffb553fc9ebdd0ea8",
+      "building_sha256": "b3fffaa31c5e3bf73228e820828761d463b02dabbffff48a952c4cdaa0c4a04a",
+      "expected_files": [],
+      "receipt_order": [
+        "schema-discovery",
+        "schema",
+        "modal",
+        "quick-geometry",
+        "quick-extra",
+        "vs04-schema",
+        "vs04-numerics",
+        "vs04-readiness",
+        "vs04-pipeline",
+        "vs05-story-drift",
+        "r03-analysis-setup",
+        "column-axial",
+        "column-pmm",
+        "r08-second-order",
+        "building-design",
+        "equivalent-static-source",
+        "floor-opening-source",
+        "raft-contact-source",
+        "raft-punching-source",
+        "raft-column-source",
+        "engine-results",
+        "live-capture"
+      ]
+    },
+    "RUN-874ab1d306634dde81a11c3ae1434341": {
+      "snapshot_sha256": "1e2d3e10bed5d3d45096b3b1d955fbc005f43fcbb8663eb876576d772b00e80e",
+      "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+      "report_sha256": "92c2ccf1189a98e145a69b750042743909f6a3efa2a753afc4a8ec2f8e046685",
+      "building_sha256": "ac89dc1514280469a2051a7247211e4f40be8952b94b92732b38625f3667e230",
+      "expected_files": [
+        "cli-stage-projection.json",
+        "g1-contract.json",
+        "g2-contract.json",
+        "g2-verification.json",
+        "g3-contract.json",
+        "g3-verification.json",
+        "g4-contract.json",
+        "g4-expected.json",
+        "g4-verification.json",
+        "g5-contract.json",
+        "g5-verification.json",
+        "g6-contract.json",
+        "g6-verification.json"
+      ],
+      "receipt_order": [
+        "schema-discovery",
+        "schema",
+        "modal",
+        "quick-geometry",
+        "quick-extra",
+        "vs04-schema",
+        "vs04-numerics",
+        "vs04-readiness",
+        "vs04-pipeline",
+        "vs05-story-drift",
+        "r03-analysis-setup",
+        "column-axial",
+        "column-pmm",
+        "r08-second-order",
+        "building-design",
+        "engine-results",
+        "live-capture"
+      ]
+    }
+  },
+  "v36_source_roles": {
+    "equivalent-static-source": {
+      "private_input": "report-v07-20261203/static-tables.json",
+      "file_sha256": "8b77a438f33cc26774cc9e3402fe6e2120f085901f98f3e1f7ede1d6c3ffea48",
+      "packet_sha256": "8fd7255b3747a44f08334f98c706bd52472951af14098f335261832d369138e0",
+      "receipt_payload_sha256": "3bda27b2036304a2b2f42484dd8c74da7a19449e97b8133d3bee4765ce4bf078",
+      "content_equal": true,
+      "export_sha256": "758b4b9a07d4da074ae0a3d2096874a86487a97a32852c7b27d0e0fb3dc4732d"
+    },
+    "floor-opening-source": {
+      "private_input": "report-v10-20261203/v10-confirmed-plan.json",
+      "file_sha256": "073ecfb5eab250e148e3cd496fd5972e76dacaedbdc8403d376290c484565dae",
+      "packet_sha256": "86a48b4a8ca4d17e41d11dd29287294ffeeaedd823cb085b89bebbd7401cf381",
+      "receipt_payload_sha256": "86a48b4a8ca4d17e41d11dd29287294ffeeaedd823cb085b89bebbd7401cf381",
+      "content_equal": true,
+      "story": "+0.00",
+      "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b"
+    },
+    "raft-contact-source": {
+      "private_input": "report-v34-20261203/contact-source.json",
+      "file_sha256": "2f729174097cdc5dae394b0026a36258478ba98a9ccfc13aed475afbf4b80d35",
+      "packet_sha256": "67ed5005821a5782a6d0f0aaa70e4209dc6ef47e46c3beb4c6311204523a6010",
+      "receipt_payload_sha256": "67ed5005821a5782a6d0f0aaa70e4209dc6ef47e46c3beb4c6311204523a6010",
+      "content_equal": true,
+      "case": "Grav_Service",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f"
+    },
+    "raft-punching-source": {
+      "private_input": "report-v35-20261203/punching-source.json",
+      "file_sha256": "63de597975b7439b754830bf2bb7f788933684d44f66174deba5949416f60c27",
+      "packet_sha256": "817628b1bf7612cd8c9ab19bae3222a458132d7e24d330a3e30acbc362ca7f06",
+      "receipt_payload_sha256": "817628b1bf7612cd8c9ab19bae3222a458132d7e24d330a3e30acbc362ca7f06",
+      "content_equal": true,
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "solved_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
+    },
+    "raft-column-source": {
+      "private_input": "report-v36-20261203/inventory-source.json",
+      "file_sha256": "90784d8d7476ae56bb55a1ccef936394029f4feffd901089759c459bb7def1e9",
+      "packet_sha256": "75ccb1f1dd370c3025c0908cffa1ebeae031deb402fa95a6501cc368211608da",
+      "receipt_payload_sha256": "75ccb1f1dd370c3025c0908cffa1ebeae031deb402fa95a6501cc368211608da",
+      "content_equal": true,
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "solved_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
+    }
+  },
+  "archive_http": {
+    "g6-history": {
+      "status": 200,
+      "source": "VERIFIED_SAME_METHOD_ARCHIVE",
+      "reason": null
+    },
+    "g6-source": {
+      "status": 422,
+      "source": null,
+      "reason": "REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS"
+    },
+    "g6-installed": {
+      "status": 422,
+      "source": null,
+      "reason": "REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS"
+    },
+    "v36-source": {
+      "status": 422,
+      "source": null,
+      "reason": "'equivalent-static-source'"
+    },
+    "v36-clean": {
+      "status": 422,
+      "source": null,
+      "reason": "REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS"
+    },
+    "v36-installed": {
+      "status": 422,
+      "source": null,
+      "reason": "REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS"
+    }
+  },
+  "g5_current_verifier": {
+    "v36": {
+      "exception": "FileNotFoundError",
+      "first_error": "g1-contract.json"
+    },
+    "g6": {
+      "exception": "ValueError",
+      "first_error": "G5_HTTP_422 /api/apply-rebar-selection b'{\"reason\": \"REQUESTED_BUILDING_SOURCE_CASE_OR_METHOD_DIFFERS\", \"status\": \"REJECTED\"}'"
+    }
+  },
+  "historical_output_parity": {
+    "run": "RUN-874ab1d306634dde81a11c3ae1434341",
+    "http": 200,
+    "reason": null,
+    "projection_identical": true,
+    "cli_projection_sha256": "c983647f8bd131017df2d4869c50af9a75c2d8996deb7e527814c0785a735a5e",
+    "http_projection_sha256": "c983647f8bd131017df2d4869c50af9a75c2d8996deb7e527814c0785a735a5e",
+    "building_sha256": "ac89dc1514280469a2051a7247211e4f40be8952b94b92732b38625f3667e230",
+    "export_status": 200,
+    "export_matches": true,
+    "print_status": 200,
+    "print_matches": true,
+    "print_sha256": "92c2ccf1189a98e145a69b750042743909f6a3efa2a753afc4a8ec2f8e046685"
+  },
+  "clean_installed_cli": {
+    "v36": {
+      "run": "RUN-6bafbe2533314afa91a651fe8db5614c",
+      "exit": 2,
+      "reason": "ValueError:BUILDING_DAG_SNAPSHOT_DEPENDENCIES_CHANGED",
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "receipts": [
+        "floor-opening-source",
+        "raft-contact-source",
+        "raft-punching-source",
+        "raft-column-source",
+        "schema-discovery",
+        "schema",
+        "modal",
+        "quick-geometry",
+        "quick-extra",
+        "vs04-schema",
+        "vs04-numerics",
+        "vs04-readiness",
+        "vs04-pipeline",
+        "vs05-story-drift",
+        "r03-analysis-setup",
+        "column-axial",
+        "column-pmm",
+        "r08-second-order",
+        "building-design"
+      ],
+      "terminal": false,
+      "expected_files": [
+        "g1-contract.json",
+        "g2-contract.json",
+        "g2-verification.json",
+        "g3-contract.json",
+        "g3-verification.json",
+        "g4-contract.json",
+        "g4-expected.json",
+        "g4-verification.json"
+      ],
+      "report": false,
+      "unsealed_inventory": {
+        "persisted_count": 19,
+        "registered_outputs_present": 15,
+        "only_in_disk_inventory": [
+          "floor-opening-source",
+          "raft-contact-source",
+          "raft-punching-source",
+          "raft-column-source"
+        ],
+        "persisted_inventory_sha256": "99ff6f4ca28fd2c0ecf704e6a8cd0b989dca57653462383e7902e1ed93392c5d"
+      }
+    },
+    "g6": {
+      "run": "RUN-8c439d48dd6243bd84267877ed8b8427",
+      "exit": 0,
+      "reason": null,
+      "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+      "receipts": [
+        "schema-discovery",
+        "schema",
+        "modal",
+        "quick-geometry",
+        "quick-extra",
+        "vs04-schema",
+        "vs04-numerics",
+        "vs04-readiness",
+        "vs04-pipeline",
+        "vs05-story-drift",
+        "r03-analysis-setup",
+        "column-axial",
+        "column-pmm",
+        "r08-second-order",
+        "building-design",
+        "engine-results",
+        "live-capture"
+      ],
+      "terminal": true,
+      "expected_files": [
+        "cli-stage-projection.json",
+        "g1-contract.json",
+        "g2-contract.json",
+        "g2-verification.json",
+        "g3-contract.json",
+        "g3-verification.json",
+        "g4-contract.json",
+        "g4-expected.json",
+        "g4-verification.json"
+      ],
+      "report": true,
+      "results_sha256": "6eed51458c6a524a0ced4f819a2e34543415c712c7fbca834d4bc0dde227245e",
+      "stage_plan_sha256": "ae7cbe6f952762cd1417a4e653f31f70b6561b2f1977d356109d01c9aa8d5b44",
+      "snapshot_sha256": "06bb8d19c9d41d601c6235e9fb2e47fbab19a9ca8a4de28f6c445afee1b7a3db",
+      "building_sha256": "b3fffaa31c5e3bf73228e820828761d463b02dabbffff48a952c4cdaa0c4a04a",
+      "print_sha256": "0fec5f5b0b56b22282e96c60b38618b55025a71fc41754579436d37dec7538c1",
+      "report_quantities_present": {
+        "raft_contact": false,
+        "raft_punching": false,
+        "raft_column_inventory": false,
+        "equivalent_storey_forces": true,
+        "floor_opening_area": true
+      },
+      "verified_http": {
+        "run": "RUN-8c439d48dd6243bd84267877ed8b8427",
+        "http": 200,
+        "reason": null,
+        "projection_identical": true,
+        "cli_projection_sha256": "1eb99a8352ada49845a9e6fafc183013ec0deb457e91f6fdc7c9faca34744763",
+        "http_projection_sha256": "1eb99a8352ada49845a9e6fafc183013ec0deb457e91f6fdc7c9faca34744763",
+        "building_sha256": "b3fffaa31c5e3bf73228e820828761d463b02dabbffff48a952c4cdaa0c4a04a",
+        "export_status": 200,
+        "export_matches": true,
+        "print_status": 200,
+        "print_matches": true,
+        "print_sha256": "0fec5f5b0b56b22282e96c60b38618b55025a71fc41754579436d37dec7538c1"
+      }
+    }
+  },
+  "verifier_file_sha256": {
+    "g1_contract.py": "2518963aa61778a5f85c5a0376b517a5dd904bc73825a0b871316b03ffc1baf3",
+    "verify_g2_contract.py": "bc513f92aa62b83e2453bda702718e104faeef09894045cbbeaa8f9a2b451c78",
+    "verify_g3_contract.py": "987e032f8e9d32bcb79c621fba6d82142edb199239acd2981e10386fb07d2fca",
+    "verify_g4_contract.py": "82b127e515bf43d0f35afda068f951b20acbc01092b24c7b064af73c91ce36da",
+    "verify_g5_contract.py": "f306348b7b78fa1cbd01d70eb15b98abb56b1ae5b1624a8faaec478d553c287c",
+    "verify_g6_contract.py": "c7b8b268cad7dd06c1acdcef3b471e368f0e7cd428c6c64642bb5422d4b3243e"
+  },
+  "private_edition_output_inventory": [
+    {
+      "card": "V10",
+      "script": "v10-issue.py",
+      "script_sha256": "e35701040ca6894de96ad6c94ebcfeb51f708c43dc26f2efa30a2fb2f76b47b4",
+      "certificate": "v10-cert.json",
+      "certificate_sha256": "f7530121b656ae64a52b4f6626c618f994cde3f71a8937bcfc032df2cc287fda",
+      "run": "RUN-8463a31972e64b7e8fb77ccfcf0aaa7e",
+      "print_sha256": "1460e91c3de7f52d4200a8e8647a5941fcb7c791faa925999728f437a5734bfb",
+      "cli_projection": false
+    },
+    {
+      "card": "V11",
+      "script": "v11-issue.py",
+      "script_sha256": "73e261151203ae19252878c3f0ce12fc8fa34733896a66b29f09d162de147829",
+      "certificate": "v11-cert.json",
+      "certificate_sha256": "f9da27d72b50e2e452291a2f29cd995e2852d8cdaad6ab533fd22f535ce3f172",
+      "run": "RUN-ec2229427a7442dbb6321e9da22ba330",
+      "print_sha256": "9eab6041600179fcba93d4ade59a121b61dcec4395bca4058d65e6ca59863f1e",
+      "cli_projection": false
+    },
+    {
+      "card": "V14",
+      "script": "v14-issue.py",
+      "script_sha256": "d52f2718d14eae3cfdee577facae5a575dea6f3c84c0b0a60158c41f42e67449",
+      "certificate": "v14-cert.json",
+      "certificate_sha256": "9aa97d3fada366eea19717052907c9ea555a41e3964cf447c810cbd329ed4acf",
+      "run": "RUN-6d53d619918743ac8702544ac328423a",
+      "print_sha256": "2a5fac7154aa59a6a0b8589d7e7cc557eec5b38ed6fb9c6f984a27b0e81ea48e",
+      "cli_projection": false
+    },
+    {
+      "card": "V15",
+      "script": "v15-issue.py",
+      "script_sha256": "a549858dffe21348012c8afc5b50dd923288086c313eff0bcbe985c60e605e0a",
+      "certificate": "v15-cert.json",
+      "certificate_sha256": "14cb464daa0143f4945386de00d32e3d59ac6755ccc13bc43f8facf145d9e744",
+      "run": "RUN-f7b05d18c020414c889151c9ffc6355e",
+      "print_sha256": "da7f3271de85fa00fcf92390a6d91beae6537a4c0ef3bbe52bbb303da703e3ac",
+      "cli_projection": false
+    },
+    {
+      "card": "V16",
+      "script": "v16-issue.py",
+      "script_sha256": "fcad40a0c06e603ada823ab2c7487cbb538db8826d1963bed1a27b55dd86dd28",
+      "certificate": "v16-cert.json",
+      "certificate_sha256": "e1101ee8f2e8079387a63de9b485ef9fe2d762f206a11f7a506639c0afdb96a2",
+      "run": "RUN-460acdec56a0458582e6bab8a1551c79",
+      "print_sha256": "6d64903f84333500932c998b370b2258ce28f23de29ef2843ab377b270b93c9c",
+      "cli_projection": false
+    },
+    {
+      "card": "V17",
+      "script": "v17-issue.py",
+      "script_sha256": "86bded29be9a0b151815c2e52207b01629e2be740c278ca591e897a73918ac1b",
+      "certificate": "v17-cert.json",
+      "certificate_sha256": "a14de8b8adf1160b90a7f5569eecdcda7d91c7c12064c74a435b626350789457",
+      "run": "RUN-486b82e084c44e3cbd494604a1dca275",
+      "print_sha256": "b6207a05064f036d2a5b00ec71a40f2269f407b7716fc9eeb648243700ecce0b",
+      "cli_projection": false
+    },
+    {
+      "card": "V18",
+      "script": "v18-issue.py",
+      "script_sha256": "d5dddd2d9d59738866d74fa60a86ddce2873d8762bfc5886bf7a992c8c68c61e",
+      "certificate": "v18-cert.json",
+      "certificate_sha256": "fbc51ee4c84e22115f57bffe2be7a62268efe119955a07d7b5e0788d8b2ec763",
+      "run": "RUN-40da70f6f5364565b2510f1e3b623190",
+      "print_sha256": "cafee66bca001313a72e36c9984329305039f63a6314a3bda6dcbb3040bcb390",
+      "cli_projection": false
+    },
+    {
+      "card": "V19",
+      "script": "edition.py",
+      "script_sha256": "0554708d536a5b842ec1170cf7c3c60ad3579c80bfa2ad7fa8205ec23d336230",
+      "certificate": "v19-cert.json",
+      "certificate_sha256": "a3c79e1ac31b9e435e38d0f7c275afad756db0d6307c519e98fb0b1cc5353c37",
+      "run": "RUN-f42a2a9cfcd141eaa07987e0d4ac69a0",
+      "print_sha256": "6dfde883beea60348dd7d75056a1b21b4519647686f4a65fe2b5d56132abb942",
+      "cli_projection": false,
+      "calculation_run": "RUN-f0d5d318c9654c6581e19737dac0d99a"
+    },
+    {
+      "card": "V34",
+      "script": "issue.py",
+      "script_sha256": "a7bf1cdf46ce86ea9cdfa5102e049fe2579b955a5d9756a22ab34a613e7ad462",
+      "certificate": "cert.json",
+      "certificate_sha256": "a6b4e2798f26dfe92adec91bb39fdd7f4af273aa3014594f371379d52a71a45b",
+      "run": "RUN-ccbd71f1dcb04631aabb6eb4a2ba1255",
+      "print_sha256": "2d308a740acefa636f3e4ec481d0b79afca254f4a041e1b2de66a695e20696cf",
+      "cli_projection": false
+    },
+    {
+      "card": "V35",
+      "script": "issue.py",
+      "script_sha256": "d58ab90c2091511efed4a6764ea5f6187317049a39415f46413c4f3f4fa6b271",
+      "certificate": "cert.json",
+      "certificate_sha256": "bd2ff8103f8a93733c84b93abeed97d0b8f1e2dd4c1071ac82febc8d2ae4304d",
+      "run": "RUN-3b319e9177bf4c13b494f257d2b07385",
+      "print_sha256": "2dbba2a22a03ebcb73c2f298bedd19723742aadb90aeff7206fc207621f42d5c",
+      "cli_projection": false
+    },
+    {
+      "card": "V36",
+      "script": "issue.py",
+      "script_sha256": "2bab4f925016d103074e74bc540863d24f93e7bd2f5b0eb0b6329bcaec2128a9",
+      "certificate": "cert.json",
+      "certificate_sha256": "b8270aaa4436361b80c6c84ed566fb1df8cb8c0be24a2a32324513024e355c5d",
+      "run": "RUN-29b4e458f445462d8155f9a1b33e9024",
+      "print_sha256": "0cec49876a853a7591a4c6227a25cfa358ff248d488e2f4ffb553fc9ebdd0ea8",
+      "cli_projection": false
+    }
+  ],
+  "v36_vs_clean_run_without_side_inputs": {
+    "stages": {
+      "original_count": 20,
+      "fresh_count": 20,
+      "original_only": [],
+      "fresh_only": [],
+      "changed_common": [
+        "report_evidence"
+      ],
+      "identical_count": 19
+    },
+    "report_quantities": {
+      "original_count": 40,
+      "fresh_count": 34,
+      "original_only": [
+        "drift_report_comparison",
+        "period_report_edition",
+        "project_member_drift",
+        "raft_column_inventory",
+        "raft_contact",
+        "raft_punching"
+      ],
+      "fresh_only": [],
+      "changed_common": [
+        "equivalent_storey_forces",
+        "floor_opening_area",
+        "floor_projections"
+      ],
+      "identical_count": 31
+    }
+  },
+  "archive_integrity": {
+    "original_and_base_run_files": 81,
+    "original_source_blobs": 2,
+    "before_after_manifest_sha256": "c1088f54de706186d6622f69b81c02f40c4bd6720b2e43e21470bc6538480fa8",
+    "content_size_last_write_time_equal": true,
+    "total_distinct_referenced_blobs": 5,
+    "second_read_blob_manifest_sha256": "ed76eaaa4c2ddb984569f60b846caa1d6ab2e474a2c684d7c3de7990b84d4aa7"
+  }
+}

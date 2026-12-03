@@ -21350,6 +21350,35 @@
           "issue.py": "2bab4f925016d103074e74bc540863d24f93e7bd2f5b0eb0b6329bcaec2128a9"
         }
       }
+    },
+    {
+      "id": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+      "observed_at": "2026-12-03",
+      "inspected_base": "d8621141d46cb08aefef038f518b00043e466f52",
+      "status": "REPRODUCED_ON_NORMAL_CLI_AND_HTTP",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-1-results",
+      "manifest": "docs/supervisor/recovery_replay_20261203.json",
+      "manifest_sha256": "43b9ab152d31309b9cf24730b4babb5e74abd25b3e34d486df77f8a9ad9803bf",
+      "evidence": "Same-method V36 rejects equivalent-static-source. On historical G6 the CLI projection, HTTP export and archived print agree. The public fixture reproduces the current same-method failure with a valid floor-opening source.",
+      "verification": {
+        "regression": "python -B tests/test_whole_building_packet_replay.py -v",
+        "expected_and_observed_exit": 1,
+        "observed_http": 422,
+        "required_http": 200,
+        "offline": "python -B tools/test_offline.py",
+        "offline_tests": 1926,
+        "offline_skipped": 1,
+        "offline_expected_failures": 1,
+        "wheel": "python -B tools/test_installed_wheel.py <clean-wheel-directory>",
+        "wheel_tests": 561,
+        "wheel_expected_failures": 1,
+        "tested_file_sha256": {
+          "tests/test_whole_building_packet_replay.py": "2c084205f27995010af50ae4649191fbb7ddb9162b71088e07da9dfeeb664b8b",
+          "tools/test_installed_wheel.py": "c6afd898cbe427b86a97e9d9002e992699715bf19c629a06f0eccafc45050009"
+        }
+      },
+      "engineering_release": "NOT_READY",
+      "next_task": "RESTORE-WHOLE-BUILDING-REPLAY"
     }
   ],
   "new_record_template": {
