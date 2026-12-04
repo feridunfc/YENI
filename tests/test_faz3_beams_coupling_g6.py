@@ -12,6 +12,7 @@ from tbdy_next.engineering.beam_independent_design import evaluate_beam_independ
 from tbdy_next.engineering.c29_joint_detail import (
     HOOP_Z_OFFSETS_MM,
     assign_registered_joint_bars,
+    _fabrication_trial,
     check_joint_3d_congestion,
 )
 from tbdy_next.engineering.coupling_beam_design import evaluate_coupling_beams
@@ -406,6 +407,21 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         pair[1]=("B",True,(0,100),[(0,0,20)])
         out=check_joint_3d_congestion((),pair,is_roof=False,include_hoops=False,continuations=through)
         self.assertEqual(out["min_nonbearing_clearance_mm"],-20)
+
+    def test_fabrication_trial_keeps_different_diameters_and_corner_bend_as_physical_conflicts(self):
+        bars, _, _ = perimeter(800, 800, 40, 10, 16, n2=9, n3=9)
+        entries = [("a", False, (-500,0), [(260,42,20),(-260,-42,20)]),
+                   ("b", False, (0,500), [(260,42,20),(-260,-42,16)])]
+        beams = {u: {"clear_span_mm": 5200} for u in ("a", "b")}
+        trial = _fabrication_trial("joint", entries, beams, bars, False, (435,1.38),
+                                   {"tie_diameter_mm":10}, {"t2_mm":800,"cover_to_tie_mm":40})
+        self.assertEqual(len(trial["proposed_marks"]), 1)
+        self.assertEqual(trial["proposed_marks"][0]["segments"], ["BEAM_a_0", "BEAM_b_0"])
+        self.assertTrue(trial["proposed_marks"][0]["both_clear_spans_fit_proposed_development"])
+        self.assertEqual(set(trial["unpaired_end_segments"]), {"BEAM_a_1", "BEAM_b_1"})
+        self.assertGreater(trial["straight_clash_families"]["BEAM/BEAM"], 0)
+        self.assertAlmostEqual(trial["corner_hook"]["surface_clearance_mm"], 17-(2*17**2)**0.5)
+        self.assertIn("CLOSED_HOOP_CORNER_BEND_INTERFERENCE", trial["outstanding"])
 
     def test_stiffness_defaults_mixed_missing_and_archive_identity(self):
         for mode in ("default","explicit","quarter","missing","mixed","object","stale_export","wrong_source"):

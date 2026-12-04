@@ -40,6 +40,7 @@ from .column_r10_live import (
 from .rebar_selection import (
     evaluate_beam_stirrups,
     normalize_beam_selection_policy,
+    select_continuous_top,
     select_beam_station_rebar,
 )
 
@@ -640,6 +641,9 @@ def project_beam_r10_live(
     }
     scope = "CONNECTED_TO_COLUMN" if (pmm_id and pmm_id in frames) else "ALL_BEAMS"
     beam_policy = normalize_beam_selection_policy(source.get("beam_selection")) if source.get("beam_selection") is not None else None
+    continuity_members = set((beam_policy or {}).get("continuous_top_members", ()))
+    if scope == "ALL_BEAMS" and continuity_members.difference(target_beam_ids):
+        raise ValueError("BEAM_CONTINUOUS_TOP_MEMBER_NOT_IN_MODEL")
 
     beam_records: list[dict[str, Any]] = []
     for uid in target_beam_ids:
@@ -770,6 +774,22 @@ def project_beam_r10_live(
                 eng_mid["midspan_station_count"] = len(interior)
             else:
                 eng_mid = {"selection_status": "MIDSPAN_STATIONS_NOT_IN_SUMMARY"}
+            if uid in continuity_members:
+                targets = {}
+                for end, record in ends.items():
+                    values = record.get("targets_mm2") or {}
+                    if all(values.get(k) is not None for k in ("top_mm2", "bottom_mm2")):
+                        targets[end] = (values["top_mm2"], values["bottom_mm2"])
+                if interior:
+                    targets["span"] = (mid_top, mid_bot)
+                original = {"I": ends["I"].get("engineer_selection"), "J": ends["J"].get("engineer_selection"),
+                            "span": eng_mid}
+                chosen, continuity = select_continuous_top(profile=profile, rho_bounds=rho_bounds,
+                    policy=beam_policy, targets=targets, original=original)
+                for end in ("I", "J"):
+                    ends[end]["engineer_selection"] = chosen[end]
+                eng_mid = {**chosen["span"], "midspan_station_count": len(interior)}
+                eng_extra["continuous_top_review"] = continuity
             # A common conservative depth covers both bending signs and all selected stations.
             selected_stations = [ends[e].get("engineer_selection") or {} for e in ("I", "J")]
             selected_stations.append(eng_mid or {})
@@ -798,11 +818,11 @@ def project_beam_r10_live(
                 ve_total_kn=eng_ve.get("scenario_ve_kn"),
                 policy=beam_policy,
             )
-            eng_extra = {
+            eng_extra.update({
                 "engineer_midspan": eng_mid,
                 "engineer_shear_ve": eng_ve,
                 "engineer_stirrups": eng_stirrups,
-            }
+            })
         both_calc = all(ends[e]["status"] == "BEAM_CANDIDATE_CALCULATED_NOT_PROVEN" for e in ("I", "J"))
         beam_records.append({
             "member_id": uid,

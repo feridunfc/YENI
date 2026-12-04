@@ -194,9 +194,26 @@ def project_support_decisions(result):
                f"Supports: {total if total is not None else 'unknown population'}, {counts.get('FAIL', 0)} failed, "
                f"{counts.get('HOLD', 0)} held, {counts.get('SATISFIED_IN_SCOPE', 0)} satisfied within the recorded scope. "
                f"{result['scope']}. Project {result['engineering_release']}.")
-    return {"headers": headers, "rows": rows, "summary": summary,
+    view = {"headers": headers, "rows": rows, "summary": summary,
             "joint_table": {"headers": joint_headers, "rows": joint_rows},
             "end_table": {"headers": end_headers, "rows": end_rows}}
+    if result.get("beam_continuity"):
+        view["continuity_table"] = {
+            "headers": ["Joint", "Beam / end", "Continuous top bars", "I top (mm²)", "Span top (mm²)",
+                        "J top (mm²)", "Required ¼ (mm²)", "Continuous (mm²)", "Area check"],
+            "rows": [[b["joint"], b["member"] + " / " + b["end"],
+                      f"{b['count']}Ø{b['selected_diameter_mm']}" if b["selected_diameter_mm"] else "—",
+                      *(fmt((b.get("station_top_mm2") or {}).get(n), 2) for n in ("I", "span", "J")),
+                      fmt(b["required_area_mm2"], 2), fmt(b["continuous_area_mm2"], 2), b["status"]]
+                     for b in result["beam_continuity"]]}
+        view["fabrication_table"] = {
+            "headers": ["Joint", "Registered clashes", "Marked straight bars", "Unpaired ends",
+                        "X / Y shank offset (mm)", "Trial straight clashes", "Corner bend clearance (mm)", "Detail"],
+            "rows": [[j["joint"], str(j["clashes"]), str(len(t["proposed_marks"])), str(len(t["unpaired_end_segments"])),
+                      " / ".join(fmt(v, 1) for v in t["shank_offsets_mm"]), str(t["straight_clash_count"]),
+                      fmt(t["corner_hook"]["surface_clearance_mm"]), t["status"]]
+                     for j in result["joints"] if (t := j.get("fabrication_trial"))]}
+    return view
 
 
 def _support_table(headers, rows, css):
@@ -210,9 +227,11 @@ def printable_support_summary(view):
     body = ['<section id="support-disposition-summary"><h3>Physical supports and joint dependencies</h3>',
             '<p>' + escape(view["summary"]) + '</p>',
             _support_table(view["headers"], [r["cells"] for r in view["rows"]], "support-summary-rows")]
-    for key, title in (("joint_table", "Reviewed joint clearances"), ("end_table", "Incident and remote beam ends")):
-        table = view[key]
-        if table["rows"]:
+    for key, title in (("joint_table", "Reviewed joint clearances"), ("end_table", "Incident and remote beam ends"),
+                       ("continuity_table", "Continuous upper beam steel · TBDY 7.4.3.1(a)"),
+                       ("fabrication_table", "C29 fabrication trial · bends and straight bars")):
+        table = view.get(key)
+        if table and table["rows"]:
             body.extend(["<h4>" + title + "</h4>", _support_table(table["headers"], table["rows"], key)])
     return "".join(body) + "</section>"
 

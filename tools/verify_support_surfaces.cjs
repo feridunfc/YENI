@@ -91,17 +91,37 @@ async function verify() {
       linkedCells += (member.physical.dependencies?.rows || []).reduce((n, end) => n + end.length, 0);
     }
     const joints = screen.locator('.joint-dependencies table');
-    for (const [index, key] of ['joint_table', 'end_table'].entries()) {
+    let continuityCells = 0;
+    for (const [index, key] of ['joint_table', 'end_table', 'continuity_table', 'fabrication_table'].entries()) {
       const table = expected[key];
-      if (!table.rows.length) continue;
+      if (!table?.rows.length) continue;
       assert.deepEqual(await headings(joints.nth(index)), table.headers);
       assert.deepEqual(await readRows(joints.nth(index)), table.rows);
       assert.deepEqual(await readRows(summary.locator('.' + key)), table.rows);
+      if (key === 'continuity_table') {
+        assert.equal(table.rows.length, owners.beam_continuity.length);
+        for (const [i, entry] of owners.beam_continuity.entries()) {
+          const row = table.rows[i];
+          assert.deepEqual(row.slice(0, 2), [entry.joint, entry.member + ' / ' + entry.end]);
+          if (entry.selected_diameter_mm != null) {
+            assert.equal(row[2], entry.count + 'Ø' + entry.selected_diameter_mm);
+            const provided = entry.count * Math.PI * entry.selected_diameter_mm ** 2 / 4;
+            const required = Math.max(entry.station_top_mm2.I, entry.station_top_mm2.J) / 4;
+            assert.ok(provided >= required);
+            for (const [j, station] of ['I', 'span', 'J'].entries()) roundedCell(row[3+j], entry.station_top_mm2[station], 2);
+            roundedCell(row[6], required, 2);
+            roundedCell(row[7], provided, 2);
+          }
+          assert.equal(row[8], entry.status);
+          continuityCells += row.length;
+        }
+      }
     }
     fs.writeFileSync(output, JSON.stringify({
       run, report_sha256: printHash, selected_supports: members.length,
       matched_support_cells: supportCells, matched_linked_end_cells: linkedCells,
-      checked_joints: expected.joint_table.rows.length, checked_ends: expected.end_table.rows.length
+      checked_joints: expected.joint_table.rows.length, checked_ends: expected.end_table.rows.length,
+      verified_beam_continuity_cells: continuityCells
     }, null, 2));
   } finally {
     await browser.close();
