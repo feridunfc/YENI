@@ -74,6 +74,15 @@ def main() -> None:
             ],
             cwd=isolated, check=True,
         )
+        fingerprint = ("import json, sys\n"
+                       "if len(sys.argv) == 2: sys.path.insert(0, sys.argv[1])\n"
+                       "from tbdy_next.engineering.pipeline_snapshot import method_fingerprint\n"
+                       "print(json.dumps(method_fingerprint(), sort_keys=True))")
+        installed = subprocess.check_output([python, "-I", "-B", "-c", fingerprint], cwd=isolated)
+        checkout = subprocess.check_output([python, "-I", "-B", "-c", fingerprint, str(TESTS.parent / "src")],
+                                           cwd=isolated)
+        if installed != checkout:
+            raise RuntimeError("Installed wheel and source checkout have different method fingerprints")
         subprocess.run(
             [
                 python, "-I", "-B", "-c",

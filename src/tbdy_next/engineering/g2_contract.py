@@ -101,8 +101,8 @@ def verify_frame_evidence(doc):
         # independent end-to-end replay reproduces every field except producer identity.
         require(_digest(doc) == FRAME_REFERENCE_SHA256
                 and _digest({**doc, "implementation_sha256": current}) in (
-                    FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256, G4_FRAME_REPLAY_SHA256,
-                    G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
+                    FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
+                    G4_FRAME_REPLAY_SHA256, G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
                 "FRAME_IMPLEMENTATION_CHANGED")
     report = doc["positive"]
     require(report["feedback_consumed"] is True and report["terminal"]=="FIXED_POINT_REFERENCE" and report["feasibility"]=="FEASIBLE_REFERENCE"
@@ -195,7 +195,9 @@ G4_FRAME_REPLAY_SHA256="21d0633569e536ee981aa657cd563a2eb370c3bb0918aa02c0844ee2
 # field of the independent evidence except producer identity was reproduced.
 COMPILED_FRAME_REPLAY_SHA256="cbcbec7aed8b97e974837278dd6dfd54695037ec2eea968990d90a3cc760216a"
 # Two-storey frame replay with the signed physical beam-end shear implementation.
-FRAME_REPLAY_SHA256="b529a2ab279903f3cbcf7563f463abe7910e15fa0cf1bee7fdec981a140fe6bc"
+SIGNED_END_SHEAR_FRAME_REPLAY_SHA256="b529a2ab279903f3cbcf7563f463abe7910e15fa0cf1bee7fdec981a140fe6bc"
+# Two-storey frame replay with registered supplemental source contracts before sealing.
+FRAME_REPLAY_SHA256="de347995e547857ea44f358d2c732166fcf1c531a57a178ea3a46c51d5b2d3cb"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"

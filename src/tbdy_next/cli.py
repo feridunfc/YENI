@@ -84,11 +84,17 @@ def main(argv: list[str] | None = None) -> int:
     story_pdelta.add_argument("--input", type=Path, required=True)
     story_pdelta.add_argument("--out", type=Path, required=True)
     actions.add_parser("pipeline-plan", help="Print the single stage registry and its 94-node DAG coverage")
+    reopen = actions.add_parser("reopen-pipeline", help="Verify and reopen a sealed whole-building run by ID")
+    reopen.add_argument("--out", type=Path, required=True, help="Root containing the sealed runs")
+    reopen.add_argument("--run-id", required=True)
+    reopen.add_argument("--case", default="Modal")
     replay = actions.add_parser(
         "run-pipeline",
         help="Replay one archived LIVE_ETABS input.source through the same pipeline the web console runs")
     replay.add_argument("--drift-reference", type=Path, help="Printed effective-drift reference rows for workbench 3.1")
     replay.add_argument("--equivalent-static-tables", type=Path, help="Sealed, same-solution Base Reactions and Story Forces for workbench 2.3")
+    replay.add_argument("--equivalent-static-readback", type=Path, help="Reviewed static-case period readback metadata for an explicitly linked reference solution")
+    replay.add_argument("--equivalent-static-export", type=Path, help="Exported ETABS text deck matching --equivalent-static-readback")
     replay.add_argument("--floor-opening-plan", type=Path, help="Reviewed ETABS storey outline and opening point IDs for A2-I")
     replay.add_argument("--raft-contact-source", type=Path, help="Same-solution mat joint displacements and grounded spring reactions")
     replay.add_argument("--raft-punching-source", type=Path, help="Original static strength step and adopted local mat reinforcement")
@@ -130,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                 copyfileobj(verified, output)
         print(json.dumps({"file": str(args.out), "sha256": digest}))
         return 0
-    if args.action in ("reconcile-live-column", "precheck-story-pdelta", "pipeline-plan", "run-pipeline"):
+    if args.action in ("reconcile-live-column", "precheck-story-pdelta", "pipeline-plan", "run-pipeline", "reopen-pipeline"):
         from .engineering.cli_adapter import run_cli
         return run_cli(args)
     if args.action == "serve":
