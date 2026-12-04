@@ -147,6 +147,10 @@ def _run_pipeline_replay(args) -> int:
     if building:
         summary["building_design"] = {k: building[k] for k in
             ("column_count", "column_status_counts", "beam_count", "beam_status_counts", "storeys", "area_population")}
+        physical = building["support_dispositions"]
+        summary["building_design"]["support_dispositions"] = {
+            key: physical[key] for key in ("status", "scope", "expected_supports", "support_counts", "joint_counts", "end_counts")
+        }
         if building.get("wall_sections"):
             summary["building_design"]["pier_checks"] = {k: building["wall_sections"][k] for k in
                 ("basis", "expected_gravity", "evaluated_gravity", "gravity_exceedances",

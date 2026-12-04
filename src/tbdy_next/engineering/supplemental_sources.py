@@ -227,6 +227,29 @@ def record_supplemental_receipts(run: ReceiptRun, *, input_sha: str, source: Map
     return prepared
 
 
+def evaluate_foundation_sources(source, supplemental, input_sha):
+    """Resolve the recorded foundation loads and geometry before the building makes its decision."""
+    updated = {}
+    contact_payload = supplemental.get("raft-contact-source")
+    punching_payload = supplemental.get("raft-punching-source")
+    raft_columns_payload = supplemental.get("raft-column-source")
+    if contact_payload is not None:
+        from .raft_contact import raft_contact
+
+        updated["raft_contact"] = raft_contact(source, contact_payload, input_sha)
+    if punching_payload is not None:
+        from .raft_punching import raft_punching
+
+        updated["raft_punching"] = raft_punching(source, punching_payload, input_sha)
+    if raft_columns_payload is not None:
+        from .raft_column_inventory import raft_column_inventory
+
+        updated["raft_column_inventory"] = raft_column_inventory(
+            source, raft_columns_payload, punching_payload, updated.get("raft_punching"), input_sha,
+        )
+    return updated
+
+
 def evaluate_supplemental_evidence(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
@@ -263,9 +286,6 @@ def evaluate_supplemental_evidence(
     )
     reconciliation = stages.get("analysis_setup_reconciliation") or {}
     floor_plan_payload = supplemental.get("floor-opening-source")
-    contact_payload = supplemental.get("raft-contact-source")
-    punching_payload = supplemental.get("raft-punching-source")
-    raft_columns_payload = supplemental.get("raft-column-source")
     member_drift_payload = supplemental.get("drift-member-source")
     eq_static_payload = supplemental.get("equivalent-static-source")
 
@@ -278,20 +298,6 @@ def evaluate_supplemental_evidence(
     )
     beam_design = (stages.get("building_design") or {}).get("beam_independent_design")
 
-    if contact_payload is not None:
-        from .raft_contact import raft_contact
-
-        updated["raft_contact"] = raft_contact(source, contact_payload, input_sha)
-    if punching_payload is not None:
-        from .raft_punching import raft_punching
-
-        updated["raft_punching"] = raft_punching(source, punching_payload, input_sha)
-    if raft_columns_payload is not None:
-        from .raft_column_inventory import raft_column_inventory
-
-        updated["raft_column_inventory"] = raft_column_inventory(
-            source, raft_columns_payload, punching_payload, updated.get("raft_punching"), input_sha,
-        )
     if beam_design:
         from .beam_span_flexure import project_span_flexure
 

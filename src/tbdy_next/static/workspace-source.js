@@ -814,6 +814,12 @@
       }
       tables['8.1'].raftColumns = inventory;
     }
+    if (report.support_decision_report) {
+      const physical = report.support_decision_report;
+      if (!tables['8.1']) tables['8.1'] = table(physical.headers, physical.rows.map(r => r.cells),
+        'Physical support disposition', physical.summary);
+      tables['8.1'].supportDecisions = physical;
+    }
     if (wall?.items?.length) tables['7.1'] = table(['Story', 'ETABS Unique ID', 'Section', 'Panel length (m)', 'Thickness (mm)', 'Length/thickness', 'Status'],
       wall.items.map(row => [row.story, row.element_id, row.section, decimals(row.panel_length_m),
         decimals(row.thickness_mm), decimals(row.panel_length_thickness_ratio), row.status]),
@@ -1332,6 +1338,7 @@
           ? ' Wall sections: ' + walls.conditional_seismic_sections + '/' + walls.expected_height_cuts + ' conditional face designs.' : '';
         statusEl.textContent = building
           ? (building.column_status_counts.conditional ?? 0) + ' of ' + building.column_count + ' column designs reached a conditional result.' + wallCount
+            + (building.support_dispositions ? ' Physical support and joint disposition: ' + building.support_dispositions.status + '.' : '')
           : 'Applied policy cleanly. Active run: ' + entry.run_id + ' (NOT_PROVEN).';
       }
       await activateSource(body.run_id);

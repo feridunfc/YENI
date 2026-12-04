@@ -152,7 +152,73 @@ def _diagram(r, mats):
     return "data:image/svg+xml;base64,"+b64encode(raw).decode(),sha256(raw).hexdigest()
 
 
-def project_raft_columns(inv):
+def project_support_decisions(result):
+    """Format recorded decisions once for the building summary, selected support and print."""
+    def percent(ratio):
+        return "—" if ratio is None else fmt(100 * ratio, 2) + "%"
+
+    headers = ["Column / end / node / mat", "Load step", "Gravity punching force",
+               "Moment-transfer corner", "Confinement available / required", "Local interface",
+               "Governing disposition", "Governing reason"]
+    rows = []
+    for support in result["supports"]:
+        layout = support["mat_layout"]
+        pref = result.get("model_slab_preferences") or {}
+        location = (f"{support['label']}/{support['column']} · {support['end']} · {support['node']} · "
+                    f"{support['mat_label'] or '—'}/{support['mat_id']}")
+        case = (f"{support['case']} / {support['step_type']} / {support['step_number']}"
+                if support["case"] is not None else "—")
+        cells = [location, case, percent(support["force_ratio"]), percent(support["corner_ratio"]),
+                 f"{fmt(support['available_mm'], 1)} / {fmt(support['required_mm'], 1)} mm · {support['continuation_status']}",
+                 support["local_status"], support["status"], " · ".join(support["reasons"]) or "Recorded checks satisfied"]
+        note = (f"{support['clause']}. Proposed mat reinforcement: {fmt(layout['cover_mm'], 1)} mm clear cover, "
+                f"Ø{fmt(layout['phi_mm'], 1)} at {fmt(layout['spacing_mm'], 1)} mm, "
+                f"{layout['layers'] or '—'}, {layout['steel_material'] or '—'}. "
+                f"General model slab preferences: top / bottom cover {fmt(pref.get('top_cover_mm'), 1)} / "
+                f"{fmt(pref.get('bottom_cover_mm'), 1)} mm, bar size {pref.get('bar_size') or '—'}, "
+                f"inner layer {pref.get('inner_layer') or '—'}. "
+                f"Column cage / proposed mat revisions: {(support['column_revision_sha256'] or '—')[:12]} / "
+                f"{(support['mat_revision_sha256'] or '—')[:12]}.")
+        rows.append({"key": support["key"], "cells": cells, "note": note, "status": support["status"],
+                     "reason": cells[-1], "linked_joints": support["linked_joints"]})
+    joint_headers = ["Joint", "Columns", "Minimum bar clearance (mm)", "Clashes", "Joint disposition"]
+    joint_rows = [[j["joint"], ", ".join(j["columns"]), fmt(j["clearance_mm"], 1), str(j["clashes"]), j["status"]]
+                  for j in result["joints"]]
+    end_headers = ["Reviewed joint", "Beam", "End", "End node", "Role", "End disposition", "Beam selection", "Reason"]
+    end_rows = [[e["reviewed_joint"], f"{e['label']}/{e['beam']}", e["end"], e["node"], e["role"],
+                 e["status"], e["beam_selection_status"], e["reason"] or "Recorded end check satisfied"]
+                for e in result["beam_ends"]]
+    counts = result["support_counts"]
+    total = result["expected_supports"]
+    summary = (f"Physical support and joint disposition — {result['status']}. "
+               f"Supports: {total if total is not None else 'unknown population'}, {counts.get('FAIL', 0)} failed, "
+               f"{counts.get('HOLD', 0)} held, {counts.get('SATISFIED_IN_SCOPE', 0)} satisfied within the recorded scope. "
+               f"{result['scope']}. Project {result['engineering_release']}.")
+    return {"headers": headers, "rows": rows, "summary": summary,
+            "joint_table": {"headers": joint_headers, "rows": joint_rows},
+            "end_table": {"headers": end_headers, "rows": end_rows}}
+
+
+def _support_table(headers, rows, css):
+    def line(cells, tag):
+        return "<tr>" + "".join(f"<{tag}>{escape(str(c), quote=True)}</{tag}>" for c in cells) + "</tr>"
+    return (f'<table class="{css}"><thead>' + line(headers, "th") + "</thead><tbody>" +
+            "".join(line(row, "td") for row in rows) + "</tbody></table>")
+
+
+def printable_support_summary(view):
+    body = ['<section id="support-disposition-summary"><h3>Physical supports and joint dependencies</h3>',
+            '<p>' + escape(view["summary"]) + '</p>',
+            _support_table(view["headers"], [r["cells"] for r in view["rows"]], "support-summary-rows")]
+    for key, title in (("joint_table", "Reviewed joint clearances"), ("end_table", "Incident and remote beam ends")):
+        table = view[key]
+        if table["rows"]:
+            body.extend(["<h4>" + title + "</h4>", _support_table(table["headers"], table["rows"], key)])
+    return "".join(body) + "</section>"
+
+
+def project_raft_columns(inv, physical=None):
+    support_rows = {r["key"]: r for r in physical["rows"]} if physical else {}
     figure=inv["method_figure"]
     projected=[]
     for row in inv["rows"]:
@@ -198,6 +264,14 @@ def project_raft_columns(inv):
             "source_note":f"Kolon alt kesiti {r['end']} · global Mx/My · özgün çözüm {r['solved_sha256'][:12]}."+
              (f" {len(r['pressure_cells'])} kesilmiş hücrede aynı adımın değişken zemin basıncı." if r['pressure_cells'] else "")+
              (f" Ortak düğümde bağlı alanlar: {', '.join(r['adjacent_areas'])}." if r.get('adjacent_areas') else "")})
+        if r["key"] in support_rows:
+            item = support_rows[r["key"]]
+            projected[-1]["physical"] = {"headers": physical["headers"], "rows": [item["cells"]],
+                                         "note": item["note"], "status": item["status"], "reason": item["reason"]}
+            if item["linked_joints"]:
+                projected[-1]["physical"]["dependencies"] = {
+                    "headers": physical["end_table"]["headers"],
+                    "rows": [e for e in physical["end_table"]["rows"] if e[0] in item["linked_joints"]]}
     return {"headers":HEADERS,"rows":projected,"total":inv["total"],"calculated":inv["calculated"],"missing":inv["missing"],
             "method_title":METHOD_TITLE,"method_note":METHOD_NOTE,"method_image":"data:image/png;base64,"+figure["png"]}
 
@@ -213,13 +287,23 @@ def printable_raft_columns(view):
            '<table><thead>'+tr(["Kolon","Düğüm","Radye","Vpd (kN)","Vpr (kN)","Kullanım (%)","Durum / eksik alan"],"th")+'</thead><tbody>']
     for r in view["rows"]:
         parts.append(f'<tr><td><a href="#{h(r["anchor"])}">{h(r["member"])}</a></td>'+
-                     "".join("<td>"+h(c)+"</td>" for c in (r["joint"],r["mat"],r["cells"][6],r["cells"][8],r["cells"][9]," · ".join(r["missing"]) or r["status"]))+'</tr>')
+                     "".join("<td>"+h(c)+"</td>" for c in (r["joint"],r["mat"],r["cells"][6],r["cells"][8],r["cells"][9],(r["physical"]["status"] + " · " + r["physical"]["reason"]) if r.get("physical") else (" · ".join(r["missing"]) or r["status"])))+'</tr>')
     parts.extend(['</tbody></table></section>','<section class="raft-method" id="raft-column-method"><h3>'+h(view["method_title"])+'</h3>',
                   '<p>'+h(view["method_note"])+'</p><img alt="'+h(view["method_title"])+'" src="'+view["method_image"]+'"></section>'])
     for r in view["rows"]:
+        physical = r.get("physical")
+        decision = ""
+        if physical:
+            decision = ('<section class="support-decision"><h4>Physical support disposition</h4>' +
+                        _support_table(physical["headers"], physical["rows"], "support-checks") +
+                        '<p class="support-layout">' + h(physical["note"]) + '</p>')
+            if physical.get("dependencies"):
+                ends = physical["dependencies"]
+                decision += _support_table(ends["headers"], ends["rows"], "support-ends")
+            decision += '</section>'
         parts.extend([f'<section class="raft-detail" id="{h(r["anchor"])}"><h3>{h(r["title"])}</h3>',
                       '<p>'+h(r["source_note"])+'</p><img alt="'+h(r["title"]+" · plan ve kesit")+'" src="'+r["image"]+'">',
-                      table(view["headers"],tr(r["cells"])),
+                      table(view["headers"],tr(r["cells"])), decision,
                       "".join('<p class="equation">'+h(line)+'</p>' for line in r["formulas"]),
-                      '<p class="scope">'+h(" · ".join(r["missing"]) or r["status"])+'</p></section>'])
+                      '<p class="scope">'+h(("Gravity punching · " if physical else "") + (" · ".join(r["missing"]) or r["status"]))+'</p></section>'])
     return "".join(parts)

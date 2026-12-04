@@ -87,6 +87,12 @@ def column_confinement(uid, member, clear):
         thickness = min(slab["thickness_m"] for slab in mat) * 1000
         row["foundation_continuation"] = {"required_mm": min(sides), "model_depth_mm": thickness,
                                           "gross_depth_sufficient": thickness >= min(sides)}
+        row["foundation_continuation"]["interfaces"] = [
+            {"joint": faces["I"]["joint_id"], "end": "I", "mat_id": slab["floor_id"],
+             "mat_label": slab.get("label"), "available_mm": slab["thickness_m"] * 1000,
+             "required_mm": min(sides), "sufficient": slab["thickness_m"] * 1000 >= min(sides)}
+            for slab in mat if slab.get("floor_id")
+        ]
     fail = mat and not row["foundation_continuation"]["gross_depth_sufficient"]
     return {**row, "status": "NUMERICAL_EXCEEDANCE" if fail else "SCHEDULE_CALCULATED",
             "reason": "FOUNDATION_DEPTH_BELOW_CONTINUATION" if fail else None, "schedule": schedule}

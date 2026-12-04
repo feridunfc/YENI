@@ -166,6 +166,8 @@ STAGES: tuple[StageSpec, ...] = (
     StageSpec("report-evidence", LIVE, "tbdy_next.engineering.pipeline", (), (),
               "Scoped story checks, source controls, design assignments and member evidence", "SUITE",
               method_version="report-evidence.v2"),
+    StageSpec("foundation-results", LIVE, "tbdy_next.engineering.supplemental_sources", (), (),
+              "Signed contact, punching and interface results for the building disposition", "OPTIONAL_SOURCE_PACKET"),
     StageSpec("building-design", LIVE, "tbdy_next.engineering.building_design", ("building-design",), (),
               "Physical building census, selected frame results, known failures and outstanding design scope",
               "BUILDING_DESIGN_POLICY", produces=(ArtifactContract("building_design", "schema", "tbdy.next.building-results.v1"),),
@@ -625,7 +627,7 @@ def run_source_pipeline(payload: Mapping[str, Any], *, case: str, run: ReceiptRu
     if scenario and not any(payload.get(key) is not None for key in POLICIES):
         scenario = None
     from .g4_population import freeze_population
-    from .supplemental_sources import evaluate_supplemental_evidence, record_supplemental_receipts
+    from .supplemental_sources import evaluate_foundation_sources, evaluate_supplemental_evidence, record_supplemental_receipts
     frozen_population = None
     if payload.get("building_design") is not None:
         frozen_population = freeze_population(payload, input_sha)
@@ -869,6 +871,7 @@ def run_source_pipeline(payload: Mapping[str, Any], *, case: str, run: ReceiptRu
             r14_closure["design_dependencies"] = design_dependencies
             r14_closure["design_revisions"] = dependency_revisions
             r14_closure["alpha_iteration"] = alpha_iteration
+    out["report_evidence"].update(evaluate_foundation_sources(payload, supplemental, input_sha))
     out["building_design"] = None
     if building:
         from .building_design import building_results

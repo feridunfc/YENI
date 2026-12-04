@@ -85,6 +85,23 @@ def _model_mats(source, packet, parent, factors, coords):
     return mats,areas
 
 
+def _model_slab_preferences(deck, tokens):
+    """Read general slab design settings from the verified text export in its declared length unit."""
+    units = next((split(line.strip()) for line in deck.splitlines() if line.lstrip().startswith("UNITS ")), [])
+    factor = {"M": 1000., "CM": 10., "MM": 1., "FT": 304.8, "IN": 25.4}.get(units[2].upper()) if len(units) > 2 else None
+    records = [row for row in tokens if row[:2] == ["CONCRETESLABPREFERENCE", "COVERTOP"]]
+    result = {"source": "CONCRETESLABPREFERENCE", "top_cover_mm": None, "bottom_cover_mm": None,
+              "bar_size": None, "inner_layer": None}
+    if len(records) == 1:
+        row = records[0]
+        fields = dict(zip(row[1::2], row[2::2]))
+        for label, field in (("COVERTOP", "top_cover_mm"), ("COVERBOT", "bottom_cover_mm")):
+            if factor and fields.get(label):
+                result[field] = float(fields[label]) * factor
+        result.update(bar_size=fields.get("BARSIZE"), inner_layer=fields.get("INNERLAYER"))
+    return result
+
+
 def raft_column_inventory(source, packet, parent, single, input_sha):
     keys=("input_sha256","solved_sha256","case","step_type","step_number","axes","units")
     if (packet["schema"]!="tbdy.next.raft-column-inventory.v1" or type(packet["step_number"]) is not int
@@ -167,7 +184,8 @@ def raft_column_inventory(source, packet, parent, single, input_sha):
                       and spacing>phi and layout["layers"]=="X_OUTER_Y_INNER_TOUCHING_BOTH_FACES"
                       and h*1000>2*(cover+2*phi))
                 d=h-(cover+phi)/1000 if cage else None
-                row.update(h_m=h,d_m=d,cover_mm=cover,phi_mm=phi,spacing_mm=spacing)
+                row.update(h_m=h,d_m=d,cover_mm=cover,phi_mm=phi,spacing_mm=spacing,
+                           layers=layout.get("layers"), steel_material=packet.get("steel_material"))
                 if not cage:
                     missing.append("Yerel pas payı, çubuk çapı, aralığı ve katman sırası")
                 forces=_observed_cut(frame,end,connected[node],source["column_axial"]["force_source"],case)
@@ -272,7 +290,9 @@ def raft_column_inventory(source, packet, parent, single, input_sha):
     items.sort(key=lambda r:(r["mat_label"],r["label"],r["column"],r["node"]))
     done=sum(r["force_check"] is not None for r in items)
     figure=files("tbdy_next").joinpath("static","ts500-fig-8-2.png").read_bytes()
-    return {"rows":items,"total":len(items),"calculated":done,"missing":len(items)-done,
+    return {"input_sha256":input_sha, "step_type":packet["step_type"], "step_number":packet["step_number"],
+            "model_slab_preferences":{**_model_slab_preferences(deck, tokens), "export_sha256":basis["export_sha256"]},
+            "rows":items,"total":len(items),"calculated":done,"missing":len(items)-done,
             "method_figure":{"sha256":sha256(figure).hexdigest(),"png":b64encode(figure).decode("ascii")},
             "mats":{k:{"label":m["label"],"rings":m["rings"],"segments":m["segments"]} for k,m in mats.items()},
             "solved_sha256":packet["solved_sha256"],"case":case,"engineering_release":"NOT_READY"}
