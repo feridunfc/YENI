@@ -1,0 +1,275 @@
+{
+  "run": "RUN-7b246cafa8344f2ba085f669a2ed3719",
+  "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+  "solved_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+  "results_sha256": "748286745085d4405ae8b9b2b0aa471bb546ee5853a173dfdc9ab61ea9fc3297",
+  "support_sha256": "e7e196148faf2e43da6b08e2e1182705c4284401510187d03ae037592847916c",
+  "previous_unchanged_punching_rows": 32,
+  "counts": {
+    "FAIL": 4,
+    "HOLD": 21,
+    "SATISFIED_IN_SCOPE": 7
+  },
+  "joint_counts": {
+    "FAIL": 3
+  },
+  "end_counts": {
+    "HOLD": 12,
+    "SATISFIED_IN_SCOPE": 12
+  },
+  "key_supports": [
+    {
+      "key": "217/i/926/9A",
+      "label": "C21",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 600.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.5933097144719244,
+      "corner_ratio": null,
+      "status": "FAIL",
+      "local_status": "FAIL",
+      "linked_joints": [],
+      "reasons": [
+        "FOUNDATION_DEPTH_BELOW_CONTINUATION"
+      ],
+      "column_revision_sha256": "48c69f13c4ab5a22d4ef8893a7f41ca39e539b647f6933b817549739bd2b4717",
+      "mat_revision_sha256": "fe1f962d1037d19e2de48e5209c73629c043186dd0f95d8efa72a03058a48e99"
+    },
+    {
+      "key": "218/i/927/9A",
+      "label": "C22",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 600.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.598033559537172,
+      "corner_ratio": null,
+      "status": "FAIL",
+      "local_status": "FAIL",
+      "linked_joints": [],
+      "reasons": [
+        "FOUNDATION_DEPTH_BELOW_CONTINUATION"
+      ],
+      "column_revision_sha256": "ce8438d9acaf28f9745d4604c1ab8f591d61f1738bb337861f090be3fbe69946",
+      "mat_revision_sha256": "7a6ca893250875752c2b8cdc27a241ae6c243301ee47cee43a53cf0c6a1b2042"
+    },
+    {
+      "key": "219/i/928/9A",
+      "label": "C23",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 600.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.6033599595825795,
+      "corner_ratio": null,
+      "status": "FAIL",
+      "local_status": "FAIL",
+      "linked_joints": [],
+      "reasons": [
+        "FOUNDATION_DEPTH_BELOW_CONTINUATION"
+      ],
+      "column_revision_sha256": "8e4f027bcc776c675c1f9e285a94b1f41ffb25e889c9a0de025057c0498e440f",
+      "mat_revision_sha256": "fbd81efde3e718fb1c0f22a51ccf48c01e6c73d0cb891c5d713ce7224e8c72df"
+    },
+    {
+      "key": "220/i/929/9A",
+      "label": "C24",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 600.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.6041061057188934,
+      "corner_ratio": 0.6209595033349272,
+      "status": "FAIL",
+      "local_status": "FAIL",
+      "linked_joints": [],
+      "reasons": [
+        "FOUNDATION_DEPTH_BELOW_CONTINUATION"
+      ],
+      "column_revision_sha256": "6074087a37b53d9a6d126b194f3f5179658be5030642547bacaf449fe02cf94c",
+      "mat_revision_sha256": "dfbd5ca2a90d2c674d7976ce8100a541c016852e47fe14353ae32bdea1e24e5f"
+    },
+    {
+      "key": "231/i/944/2",
+      "label": "C34",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 900.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.29514760382043786,
+      "corner_ratio": null,
+      "status": "SATISFIED_IN_SCOPE",
+      "local_status": "SATISFIED_IN_SCOPE",
+      "linked_joints": [],
+      "reasons": [],
+      "column_revision_sha256": "7b577ce6ddda1a0624a3f51722233324deff532b7bc4f28dc32537e0252dc026",
+      "mat_revision_sha256": "65cd57337b30aa9a9b1b8f1344d7111e7b911acc19c7c72e7de2cb2306632179"
+    },
+    {
+      "key": "225/i/934/2",
+      "label": "C29",
+      "case": "Grav_Ult",
+      "step_type": "Single Value",
+      "step_number": 0,
+      "available_mm": 900.0,
+      "required_mm": 800.0,
+      "force_ratio": 0.40829726760048046,
+      "corner_ratio": null,
+      "status": "HOLD",
+      "local_status": "SATISFIED_IN_SCOPE",
+      "linked_joints": [
+        "40"
+      ],
+      "reasons": [
+        "CONNECTED_JOINT_DETAIL:40"
+      ],
+      "column_revision_sha256": "1544e6f5440d6e24d882236b7ed3dd669335bd6ba6f0d2730e0e6dd550140b96",
+      "mat_revision_sha256": "d7db6db41a375592da259d14a08f1422d756bc2bd957f8e48f49103d305b396a"
+    }
+  ],
+  "joints": [
+    {
+      "joint": "40",
+      "clearance_mm": -24.5,
+      "clashes": 64,
+      "status": "FAIL"
+    },
+    {
+      "joint": "6",
+      "clearance_mm": -23.0,
+      "clashes": 65,
+      "status": "FAIL"
+    },
+    {
+      "joint": "25",
+      "clearance_mm": -22.0,
+      "clashes": 64,
+      "status": "FAIL"
+    }
+  ],
+  "proposed_layout": {
+    "cover_mm": 50,
+    "layers": "X_OUTER_Y_INNER_TOUCHING_BOTH_FACES",
+    "phi_mm": 20,
+    "spacing_mm": 150,
+    "steel_material": "DefaultRebar_500"
+  },
+  "model_preferences": {
+    "bar_size": "18",
+    "bottom_cover_mm": 15.0,
+    "export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+    "inner_layer": "B",
+    "source": "CONCRETESLABPREFERENCE",
+    "top_cover_mm": 15.0
+  },
+  "scope": "Recorded gravity punching, foundation confinement and reviewed joint/end details",
+  "c24_effective_depth_m": 0.53,
+  "stop_decision": "FAIL",
+  "historical_run": "RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b",
+  "api_apply_http": 200,
+  "ui": {
+    "run": "RUN-7b246cafa8344f2ba085f669a2ed3719",
+    "report_sha256": "569dd4f1926fae743184fb3af1cdfd2bb50bbe102fe8647399f718b41790e443",
+    "selected_supports": 32,
+    "matched_support_cells": 256,
+    "matched_linked_end_cells": 64,
+    "checked_joints": 3,
+    "checked_ends": 24
+  },
+  "independent_g2_replay_sha256": "c331efdb5755d2efe0e9937285043a4a89eb41a8e2ffd4b84c0a9939fc594eb4",
+  "cards": {
+    "DELIVERED_SCOPED_RESULT": 24,
+    "HOLD_MISSING_INPUT": 10,
+    "LINKED_REFERENCE": 2
+  },
+  "engineering_release": "NOT_READY",
+  "evidence_id": "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+  "implementation_commit": "8b0a01d73cec381bf78861ee61d75c7a19de9b5c",
+  "verification": {
+    "installed_console_exit": 0,
+    "verified_reopen_exit": 0,
+    "offline_python": {
+      "run": 1936,
+      "skipped": 1
+    },
+    "installed_wheel_python": {
+      "run": 571,
+      "skipped": 0
+    },
+    "physical_regression_tests": 6,
+    "installed_wheel_sha256": "2095f23da89f1eb1dbd78ebc6fa9ad5ef3c131b061f933f75de07db1ecb48fd4",
+    "method_fingerprint": {
+      "schema": "tbdy.next.method-fingerprint.v2",
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "numerical_dependencies": {
+        "numpy": "2.2.6",
+        "scipy": "1.15.3"
+      },
+      "package_sha256": "0d5149f65e35740c7b9df428f7ee0c8eafb909a3660217b4bc6da374037714bd",
+      "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+      "file_count": 224,
+      "configuration_file_count": 17
+    },
+    "gates": {
+      "G1": {
+        "record": "g1-contract.json",
+        "contract_sha256": "070ac74e3b57f7f3b77f8327d0e218aa3b5f09af7766a9f23939ec64868468f2"
+      },
+      "G2": {
+        "record": "g2-verification.json",
+        "contract_sha256": "b742bfb9f35c6d35da3fbc9e7fd2f36347d8394a096251ca2283ba8afe7b7cbb",
+        "verification_sha256": "74c8e8b461b0e765bbad2ba23724b883d3511a99f6da849f9e953b664d769727",
+        "closure_ready": {
+          "GAP-013": true,
+          "GAP-016": true
+        }
+      },
+      "G3": {
+        "record": "g3-verification.json",
+        "contract_sha256": "f5353e755cd327262e227063c257f1f31d61d3fa9c38564d54c67af51558fc91",
+        "verification_sha256": "e1937f3789d50dc228639a320b27000a8c28bbb45ac59042dcd0519f3bd5fd9a",
+        "closure_ready": {
+          "GAP-008": false,
+          "GAP-010": true
+        }
+      },
+      "G4": {
+        "record": "g4-verification.json",
+        "contract_sha256": "12c19803ec084d92c132fdeb7e6b5bcfa3eeb2f31868c81138a4d90e985e601f",
+        "verification_sha256": "ac55123dbb5273d99a32c5ff9cac26962950ab376cc39a81c26c95899cbce25e",
+        "closure_ready": {
+          "GAP-008": true,
+          "GAP-005": true
+        }
+      },
+      "G5": {
+        "record": "g5-verification.json",
+        "contract_sha256": "59ba999f52534b608e8b067b5094bd9488d28d5c1c22b7a62a57904246c12fc7",
+        "verification_sha256": "fc7c5ea605c4506cbbefca16b8aa635c8fac1e0307aaee7b92f3f4a7ed7f5e75",
+        "closure_ready": {
+          "GAP-014": true,
+          "GAP-017": true
+        }
+      },
+      "G6": {
+        "record": "g6-verification.json",
+        "contract_sha256": "0dcddef4885588106c8cbf6c5f26d865fc6f3797affc618fa32b63551bca4422",
+        "verification_sha256": "fa259d1501c2d5d760a2377207980ccd6980ab49ebe58bbff1a09da1c3069ef6",
+        "closure_ready": {
+          "GAP-011": false,
+          "GAP-012": false
+        }
+      }
+    },
+    "g5_exit": 0,
+    "g6_exit": 1
+  },
+  "next_task": "REPAIR-C29-JOINT-DETAIL"
+}

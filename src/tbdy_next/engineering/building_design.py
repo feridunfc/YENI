@@ -4,6 +4,7 @@ from collections import Counter
 from ..etabs_geometry import SLAB_PROPERTIES
 from .beam_independent_design import evaluate_beam_independent_design
 from .c29_joint_detail import evaluate_c29_joint_detail
+from .support_disposition import support_dispositions
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
 from .wall_boundary import wall_boundaries
@@ -201,6 +202,8 @@ def building_results(source, stages, evidence):
     covered_beams = {b["member_id"] for b in beam_independent["beams"] if b["demand_coverage"]["complete"]}
     coupling_beams = evaluate_coupling_beams(source, stages, covered_beams=covered_beams)
     c29_detail = evaluate_c29_joint_detail(source, stages, detailing, covered_beams=covered_beams)
+    supports = support_dispositions(evidence.get("raft_column_inventory"), detailing, c29_detail,
+                                    evidence.get("design_revisions"))
     torsion_reason = (f"ULS {beam_independent['uls_axial_flexure_torsion_status']} "
                       f"({beam_independent['qualified_beam_count']}/{beam_independent['beam_count']} beams, "
                       f"{beam_independent['native_force_vectors_checked']} native rows consumed). "
@@ -223,4 +226,5 @@ def building_results(source, stages, evidence):
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
             "beam_independent_design": beam_independent, "c29_joint_detail": c29_detail,
+            "support_dispositions": supports,
             "engineering_release": "NOT_READY"}

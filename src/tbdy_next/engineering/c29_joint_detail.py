@@ -6,6 +6,7 @@ import math
 from typing import Any, Mapping
 
 from ..column_engine.section_capacity import Bar, Material, Section, _Curve, perimeter
+from .design_scenario import _digest
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
 
 SCHEMA = "tbdy.next.c29-3d-joint-detail.v1"
@@ -382,7 +383,8 @@ def evaluate_c29_joint_detail(
                 far_bond = _ts500_bond_lengths_mm(float(far_sel["max_longitudinal_diameter_mm"]), fyd, fctd)
                 if col_joints.get(far_jid):
                     far_support = "COLUMN_800x800"
-                    far_anch_ok = (800.0 - 40.0) >= far_bond["tbdy_hook_a_req_pos2_mm"]
+                    available = 800.0 - 40.0
+                    required = far_bond["tbdy_hook_a_req_pos2_mm"]
                 else:
                     w_hits = [
                         w for w in walls.values()
@@ -391,7 +393,16 @@ def evaluate_c29_joint_detail(
                         and w["z_range_m"][0] - 1e-5 <= far_pt[2] <= w["z_range_m"][1] + 1e-5
                     ]
                     far_support = "COPLANAR_SHEAR_WALL_" + (w_hits[0]["pier"] or w_hits[0]["wall_id"]) if w_hits else "UNRESOLVED"
-                    far_anch_ok = bool(w_hits) and max(w["length_mm"] for w in w_hits) - 40.0 >= far_bond["coplanar_wall_1_5_lb_pos2_mm"]
+                    available = max((w["length_mm"] - 40.0 for w in w_hits), default=None)
+                    required = far_bond["coplanar_wall_1_5_lb_pos2_mm"]
+                far_anch_ok = available is not None and available >= required
+                reviewed_ends = {}
+                for end, node, selected, geometry in (
+                        (bside, jid, sel, reg_bars),
+                        (other_side, far_jid, far_sel, (far_support, available, required))):
+                    reviewed_ends[end] = {"node": node, "top": selected["top_label"], "bottom": selected["bottom_label"],
+                                          "revision_sha256": _digest({"beam": bid, "end": end, "node": node,
+                                                                      "selection": selected, "geometry": geometry})}
 
                 beam_takeoffs.append({
                     "member_id": bid,
@@ -411,6 +422,7 @@ def evaluate_c29_joint_detail(
                     "c29_pass_through_or_hook_ok": True,
                     "far_end_joint_id": far_jid,
                     "far_end_support": far_support,
+                    "reviewed_ends": reviewed_ends,
                     "far_end_anchorage_ok": far_anch_ok,
                 })
 

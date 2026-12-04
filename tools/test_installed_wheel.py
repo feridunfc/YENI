@@ -11,6 +11,7 @@ import venv
 TESTS = Path(__file__).resolve().parents[1] / "tests"
 WHEEL_TESTS = (
     "test_beam_end_shear",
+    "test_support_disposition",
     "test_wall_opening_anchorage",
     "test_opening_joint_balance",
     "test_faz3_beams_coupling_g6",

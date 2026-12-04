@@ -789,12 +789,13 @@
     }
   }
 
-  function renderRaftColumns(host, inputs, view) {
+  function renderRaftColumns(host, inputs, view, physicalSummary) {
     const run = state.bundle.runId;
     const preferred = state.raftRun === run && view.rows.find(row => row.key === state.raftKey);
     const row = preferred || view.rows.find(item => item.v35) || view.rows[0];
     const count = 'Toplam ' + view.total + ' · Hesaplanan ' + view.calculated + ' · Eksik girdili ' + view.missing;
     host.replaceChildren(node('p', count));
+    if (physicalSummary) host.append(node('p', physicalSummary.summary, 'support-summary'));
     if (!row) return;
     const select = node('select');
     select.id = 'deskRaftColumn';
@@ -819,8 +820,21 @@
     drawTable(numbers, table);
     state.lastTable = table;
     detail.append(node('h3', row.title), node('p', row.source_note), drawing, numbers);
+    if (row.physical) {
+      const physical = node('section', undefined, 'support-decision');
+      const checks = node('div', undefined, 'support-checks');
+      drawTable(checks, row.physical);
+      physical.append(node('h4', 'Physical support disposition'), checks,
+        node('p', row.physical.note, 'support-layout'));
+      if (row.physical.dependencies) {
+        const ends = node('div', undefined, 'support-ends');
+        drawTable(ends, row.physical.dependencies);
+        physical.append(ends);
+      }
+      detail.append(physical);
+    }
     row.formulas.forEach(line => detail.append(node('p', line, 'equation')));
-    detail.append(node('p', row.missing.join(' · ') || row.status, 'scope'));
+    detail.append(node('p', (row.physical ? 'Gravity punching · ' : '') + (row.missing.join(' · ') || row.status), 'scope'));
     const reportLink = node('a', 'Mühürlü raporda bu kolonu aç');
     reportLink.href = '/report/print?' + new URLSearchParams({run_id: run}) + '#' + row.anchor;
     reportLink.target = '_blank';
@@ -829,7 +843,7 @@
     const list = node('details', undefined, 'raft-list');
     const members = node('div');
     drawTable(members, {headers: ['Kolon', 'Düğüm', 'Radye', 'Durum / eksik alan'],
-      rows: view.rows.map(item => [item.member, item.joint, item.mat, item.missing.join(' · ') || item.status])});
+      rows: view.rows.map(item => [item.member, item.joint, item.mat, item.physical ? item.physical.status + ' · ' + item.physical.reason : item.missing.join(' · ') || item.status])});
     list.append(node('summary', 'Birleşim envanteri (' + view.total + ')'), members);
     const method = node('details', undefined, 'raft-method');
     const figure = node('img');
@@ -837,6 +851,16 @@
     figure.src = view.method_image;
     method.append(node('summary', view.method_title), node('p', view.method_note), figure);
     host.append(detail, list, method);
+    if (physicalSummary?.joint_table.rows.length) {
+      const linked = node('details', undefined, 'joint-dependencies');
+      linked.append(node('summary', 'Reviewed joints and beam ends'));
+      for (const data of [physicalSummary.joint_table, physicalSummary.end_table]) {
+        const part = node('div');
+        drawTable(part, data);
+        linked.append(part);
+      }
+      host.append(linked);
+    }
   }
 
   function renderResult() {
@@ -953,7 +977,7 @@
     if (current.id === '3.3') {
       renderIrregularities(host);
     } else if (current.id === '8.1' && table?.raftColumns) {
-      renderRaftColumns(host, inputs, table.raftColumns);
+      renderRaftColumns(host, inputs, table.raftColumns, table.supportDecisions);
       byId('deskResultNote').textContent = '';
     } else if (table?.rows?.length) {
       drawTable(host, table);

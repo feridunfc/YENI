@@ -20,7 +20,8 @@ from .check_labels import display_check, display_check_group
 from .archive_blobs import archive_bytes
 from .history import _MAX_SOURCE_BYTES, _RUN, _read_modal_run, _read_receipt
 from .member_groups import geometry_groups, material_member_groups
-from .raft_punching_report import CSS as raft_css, printable_raft_columns, project_raft_columns
+from .raft_punching_report import (CSS as raft_css, printable_raft_columns, printable_support_summary,
+                                   project_raft_columns, project_support_decisions)
 from .quick_checks import check_registry, evaluate_geometry_capture
 from .wall_design_report import wall_design_calculations
 from .column_magnification_report import column_magnification_tables
@@ -1430,6 +1431,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
     shown_case = modal["payload"]["case"]
     full_projection = snapshot is not None and snapshot["schema"] in SEALED_SCHEMAS
     building = stages.get("building_design", evidence.get("building_design"))
+    physical = (building or {}).get("support_dispositions")
+    support_view = project_support_decisions(physical) if physical else None
     candidate_schedule = _column_candidate_schedule(stages, evidence)
     profile = evidence.get("seismic_project_profile")
     if profile is None and source_mode == "LIVE_ETABS":
@@ -1597,7 +1600,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **({"raft_contact_table": _raft_contact_table(evidence["raft_contact"])}
            if evidence.get("raft_contact") else {}),
         **(_raft_punching_tables(evidence["raft_punching"]) if evidence.get("raft_punching") else {}),
-        **({"raft_column_report": project_raft_columns(evidence["raft_column_inventory"])}
+        **({"support_decision_report": support_view} if support_view else {}),
+        **({"raft_column_report": project_raft_columns(evidence["raft_column_inventory"], support_view)}
            if evidence.get("raft_column_inventory") else {}),
         **({"floor_projection_table": _floor_projection_table(evidence["floor_projections"])}
            if evidence.get("floor_projections") else {}),
@@ -2343,6 +2347,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                       ("hold", "Open"), ("failed", "Numerical failures")), floor_rows)
             + _table((("name", "Calculation"), ("expected", "Expected"), ("evaluated", "Calculated"),
                       ("outcome", "Result or outstanding input")), building["checks"])
+            + (printable_support_summary(report["support_decision_report"]) if report.get("support_decision_report") else "")
             + (("<h3>G1 Supervisor decisions</h3>" + _table((("gap","GAP"),("status","Project status"),
                 ("supervisor_approval","Supervisor decision")), review_rows)) if packet.get("supervisor_acceptance")
                else ("<h3>G1 Supervisor closure candidates</h3>" + _table((("gap","GAP"),("closure_ready","Ready for review"),

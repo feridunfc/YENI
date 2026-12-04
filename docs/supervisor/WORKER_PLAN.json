@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-04",
-  "inspected_base": "fcfcac10181137670760abdd60c2c9147957058d",
+  "inspected_base": "8b0a01d73cec381bf78861ee61d75c7a19de9b5c",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
+  "active_task": "REPAIR-C29-JOINT-DETAIL",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+  "evidence_id": "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -36,12 +36,26 @@
     },
     {
       "id": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
-      "status": "ACTIVE",
+      "status": "DELIVERED_VERIFIED_PROPAGATION",
       "depends_on": "RESTORE-WHOLE-BUILDING-REPLAY",
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#3-propagate-physical-failure-to-the-support-and-building-decision",
       "assignment": "Join mandatory physical failures to the support and building disposition at the same interface and reinforcement revision.",
       "acceptance": [
         "Show the separate gravity punching result and governing confinement failure for C21–C24/F186, including the 600/800 mm C24 check. Demonstrate one unaffected support and preserve the C29 joint and beam-end dependencies in screen, print and building summary."
+      ],
+      "worker_evidence": "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+      "manifest": "docs/supervisor/recovery_support_step3_20261204.json",
+      "result": "32 supports in the sealed gravity step. Four C21–C24/F186 confinement failures govern, 21 supports are held and seven satisfy the recorded scope. At C24, 60.41% punching force and 62.10% corner stress coexist with the 600/800 mm confinement failure. C34/F185 has 900/800 mm and 29.51% punching. Three C29 joints fail, 12 incident ends are held and 12 remote ends satisfy their anchorage check. The paired beam selections remain held.",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-3-results"
+    },
+    {
+      "id": "REPAIR-C29-JOINT-DETAIL",
+      "status": "ACTIVE",
+      "depends_on": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#4-repair-and-verify-c29-then-seek-g6-disposition",
+      "assignment": "Resolve the dimensioned C29 joint reinforcement at 40, 6 and 25 and trace the selected revision to both ends of the 12 affected beams.",
+      "acceptance": [
+        "Check continuous bars, hooks, lanes, layers and development with independent segment distances. Propagate the revisions and replay the affected demands, capacities and G6 contracts before any scoped GAP-011/012 acceptance."
       ]
     },
     {
