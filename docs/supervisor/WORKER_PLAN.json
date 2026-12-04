@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-03",
-  "inspected_base": "d8621141d46cb08aefef038f518b00043e466f52",
+  "as_of": "2026-12-04",
+  "inspected_base": "fcfcac10181137670760abdd60c2c9147957058d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "RESTORE-WHOLE-BUILDING-REPLAY",
+  "active_task": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -23,12 +23,25 @@
     },
     {
       "id": "RESTORE-WHOLE-BUILDING-REPLAY",
-      "status": "ACTIVE",
+      "status": "DELIVERED_VERIFIED_REPLAY",
       "assignment": "Use recovery step 2 to bind supplemental inputs to the existing calculation owners and reopen one fresh, verified run through CLI and HTTP.",
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#2-restore-one-authoritative-run-and-projection",
       "depends_on": "REPRODUCE-WHOLE-BUILDING-REPLAY",
       "acceptance": [
         "Verify the same source, method, rows, coverage and sealed print for one fresh whole-building run. Preserve the recorded physical G6 holds and exercise missing and foreign-generation inputs."
+      ],
+      "worker_evidence": "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+      "manifest": "docs/supervisor/recovery_replay_step2_20261204.json",
+      "result": "RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b: all five source families plus both drift sources sealed together. CLI reopened by ID; HTTP, export and print returned 200. All 36 coverage rows matched. GAP-011 and GAP-012 retain their physical holds."
+    },
+    {
+      "id": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
+      "status": "ACTIVE",
+      "depends_on": "RESTORE-WHOLE-BUILDING-REPLAY",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#3-propagate-physical-failure-to-the-support-and-building-decision",
+      "assignment": "Join mandatory physical failures to the support and building disposition at the same interface and reinforcement revision.",
+      "acceptance": [
+        "Show the separate gravity punching result and governing confinement failure for C21–C24/F186, including the 600/800 mm C24 check. Demonstrate one unaffected support and preserve the C29 joint and beam-end dependencies in screen, print and building summary."
       ]
     },
     {
