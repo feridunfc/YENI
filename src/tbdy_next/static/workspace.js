@@ -855,7 +855,7 @@
       const linked = node('details', undefined, 'joint-dependencies');
       linked.append(node('summary', 'Reviewed joints and beam ends'));
       for (const data of [physicalSummary.joint_table, physicalSummary.end_table,
-        physicalSummary.continuity_table, physicalSummary.fabrication_table].filter(Boolean)) {
+        physicalSummary.continuity_table, physicalSummary.fabrication_table, physicalSummary.corner_table].filter(Boolean)) {
         const part = node('div');
         drawTable(part, data);
         linked.append(part);

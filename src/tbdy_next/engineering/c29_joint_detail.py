@@ -306,17 +306,15 @@ def evaluate_c29_joint_detail(
     design_groups = ((source.get("analysis_basis") or {}).get("design_groups") or {})
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
 
-    col_bars, _, col_clear_mm = perimeter(800.0, 800.0, 40.0, 10.0, 16.0, n2=9, n3=9)
+    column_bars = {}
     def open_detail(reason):
         return {"schema": SCHEMA, "status": "C29_GEOMETRY_OR_CAGE_UNBOUND", "reason": reason,
                 "columns": [], "joints": [], "connected_beams": [], "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
                 "original_project_approval": "NOT_GRANTED"}
-    face_coords = sorted({round(b.x2, 3) for b in col_bars})
     engaged_indices = [0, 2, 4, 6, 8]
-    restrained_spacing_mm = max(
-        face_coords[engaged_indices[k + 1]] - face_coords[engaged_indices[k]]
-        for k in range(len(engaged_indices) - 1)
-    )
+    native_sections = {r["member_id"]: r.get("section_evidence") or {}
+                       for r in (stages.get("column_pmm") or {}).get("members", ())}
+    local_results = (stages.get("r08_local_slenderness") or {}).get("per_member") or {}
 
     fck = 35.0
     fcd = fck / 1.5
@@ -330,6 +328,19 @@ def evaluate_c29_joint_detail(
         sel = r10_cols[cid]["engineer_column_selection"]["selected"]
         tr = sel["selected_transverse"]
         conf = conf_cols[cid]
+        inset = sel.get("corner_inset_mm", 0.0)
+        section = native_sections.get(cid, {})
+        if inset and (section.get("t2_mm"), section.get("t3_mm"), section.get("cover_to_tie_mm")) != (800, 800, 40):
+            return open_detail("C29_SELECTED_CAGE_AND_NATIVE_COVER_UNBOUND:" + cid)
+        bars, _, col_clear_mm = perimeter(800., 800., 40., 10., 16., 9, 9, corner_inset_mm=inset)
+        if inset and [[b.x2, b.x3] for b in bars] != sel.get("bar_positions_mm"):
+            return open_detail("SELECTED_AND_DETAILED_CORNERS_DIFFER:" + cid)
+        column_bars[cid] = bars
+        # The first nine bars on the positive local-3 face include its two inset corners.
+        face_bars = bars[1:18:2]
+        restrained_spacing_mm = max(math.dist((face_bars[i].x2, face_bars[i].x3),
+                                               (face_bars[j].x2, face_bars[j].x3))
+                                     for i, j in zip(engaged_indices, engaged_indices[1:]))
         expected_joints = {"225": ["934","40"], "142": ["40","6"], "64": ["6","25"]}
         if (r10_cols[cid]["engineer_column_selection"]["section_sides_mm"] != [800,800]
                 or (sel["diameter_mm"], sel["bar_count"], sel["num_bars_2_dir"], sel["num_bars_3_dir"]) != (16,32,9,9)
@@ -337,10 +348,24 @@ def evaluate_c29_joint_detail(
                 or not math.isclose(sel["minimum_clear_spacing_mm"], col_clear_mm)
                 or conf.get("face_joints") != expected_joints[cid]):
             return open_detail("COLUMN_CAGE_OR_STACK_IDENTITY:" + cid)
+        corner_layout = {}
+        if inset:
+            static_rows = local_results.get(cid, {}).get("magnified_selected_pmm") or {}
+            cut = static_rows.get("governing_station") or {}
+            corner_layout["corner_layout"] = {
+                "inset_per_axis_mm": inset, "cover_to_tie_mm": section["cover_to_tie_mm"],
+                "corner_centres_mm": [[bars[i].x2, bars[i].x3] for i in (0, 1, 16, 17)],
+                "minimum_clear_spacing_mm": col_clear_mm, "area_mm2": sel["area_mm2"],
+                "static_governing_cut": {k: cut.get(k) for k in (
+                    "combination", "step_type", "step_number", "analysis_element_id", "object_station_m",
+                    "element_station_m", "nd_kn", "magnified_m2_design_knm", "magnified_m3_design_knm",
+                    "radial_capacity_knm", "utilization")},
+            }
         c29_members.append({
             "member_id": cid,
             "story": story,
             "cage_label": sel["label"],
+            **corner_layout,
             "rho": sel["rho"],
             "as_ge_0_01_ac": sel["area_mm2"] >= 0.01 * 800.0 * 800.0,
             "tie_label": tr["confinement_label"],
@@ -383,10 +408,11 @@ def evaluate_c29_joint_detail(
     hoop_pitches = [b - a for a, b in zip(HOOP_Z_OFFSETS_MM, HOOP_Z_OFFSETS_MM[1:])]
     joint_records = []
     beam_takeoffs = []
-    native_sections = {r["member_id"]: r.get("section_evidence") or {}
-                       for r in (stages.get("column_pmm") or {}).get("members", ())}
 
     for jid, story, z_m, col_id, x_w, x_e, y_s, y_n, is_roof in joint_specs:
+        col_bars = column_bars[col_id]
+        if any(column_bars[other] != col_bars for other in col_joints[jid] if other in column_bars):
+            return open_detail("C29_COLUMN_TRANSITION_REQUIRES_A_DIMENSIONED_PATH:" + jid)
         naive_entries = []
         reg_entries = []
         through_bars = {}
@@ -576,7 +602,8 @@ def evaluate_c29_joint_detail(
     return {
         "schema": SCHEMA,
         "column_bay": "C29",
-        "column_clear_bar_spacing_mm": col_clear_mm,
+        "column_clear_bar_spacing_mm": min(r10_cols[c]["engineer_column_selection"]["selected"]["minimum_clear_spacing_mm"]
+                                           for c in column_bars),
         "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
         "original_project_approval": "NOT_GRANTED",
         "mat_foundation_base": mat_base_audit,

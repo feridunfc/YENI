@@ -102,7 +102,7 @@ def _policy(raw: Any, kind: str) -> dict[str, Any] | None:
         return None  # Explicitly no selection; never silently enable a default.
     defaults = DEFAULT_BEAM_SELECTION_POLICY if kind == "beam_selection" else DEFAULT_COLUMN_SELECTION_POLICY
     if raw != "default":
-        scoped = {"continuous_top_members"} if kind == "beam_selection" else set()
+        scoped = {"continuous_top_members"} if kind == "beam_selection" else {"corner_insets_mm"}
         if not isinstance(raw, Mapping) or set(raw) - set(defaults) - scoped:
             raise ValueError("SCENARIO_UNKNOWN_POLICY_FIELD:" + kind)
         for key, value in raw.items():

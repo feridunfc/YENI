@@ -179,6 +179,8 @@ def support_dispositions(inventory, detailing, detail, revisions):
             "expected_supports": None if unseen else inv["total"], "support_counts": counts,
             "joint_counts": joint_counts, "end_counts": end_counts, "supports": supports,
             "joints": list(joints.values()), "beam_ends": beam_ends,
+            **({"column_corners": [{"member": c["member_id"], **c["corner_layout"]} for c in detail["columns"]
+                                   if "corner_layout" in c]} if any("corner_layout" in c for c in detail.get("columns", ())) else {}),
             **({"beam_continuity": [{"joint": b["c29_joint_id"], "member": b["member_id"], "end": b["c29_end"],
                  **b["continuous_top_review"]} for b in detail.get("connected_beams", ()) if "continuous_top_review" in b]}
                if any("continuous_top_review" in b for b in detail.get("connected_beams", ())) else {}),

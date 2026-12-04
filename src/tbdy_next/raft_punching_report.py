@@ -197,6 +197,19 @@ def project_support_decisions(result):
     view = {"headers": headers, "rows": rows, "summary": summary,
             "joint_table": {"headers": joint_headers, "rows": joint_rows},
             "end_table": {"headers": end_headers, "rows": end_rows}}
+    if result.get("column_corners"):
+        view["corner_table"] = {"headers": ["Column", "Corner inset per axis (mm)", "|2| / |3| (mm)",
+            "Cover to hoop (mm)", "Minimum bar gap (mm)", "As (mm²)", "Static case / step", "Element / station (m)",
+            "Nd (kN)", "M2 / M3 (kN·m)", "Radial capacity (kN·m)", "PMM use (%)"], "rows": []}
+        for c in result["column_corners"]:
+            cut = c["static_governing_cut"]
+            x, y = c["corner_centres_mm"][0]
+            view["corner_table"]["rows"].append([c["member"], fmt(c["inset_per_axis_mm"]), f"{abs(x):g} / {abs(y):g}",
+                fmt(c["cover_to_tie_mm"]), fmt(c["minimum_clear_spacing_mm"]), fmt(c["area_mm2"]),
+                " / ".join(str(cut[k]) for k in ("combination", "step_type", "step_number")) if cut["combination"] else "—",
+                f"{cut['analysis_element_id']} / {fmt(cut['element_station_m'])}" if cut["analysis_element_id"] else "—",
+                fmt(cut["nd_kn"]), " / ".join(fmt(cut[k]) for k in ("magnified_m2_design_knm", "magnified_m3_design_knm")),
+                fmt(cut["radial_capacity_knm"]), fmt(100*cut["utilization"] if cut["utilization"] is not None else None)])
     if result.get("beam_continuity"):
         view["continuity_table"] = {
             "headers": ["Joint", "Beam / end", "Continuous top bars", "I top (mm²)", "Span top (mm²)",
@@ -229,7 +242,8 @@ def printable_support_summary(view):
             _support_table(view["headers"], [r["cells"] for r in view["rows"]], "support-summary-rows")]
     for key, title in (("joint_table", "Reviewed joint clearances"), ("end_table", "Incident and remote beam ends"),
                        ("continuity_table", "Continuous upper beam steel · TBDY 7.4.3.1(a)"),
-                       ("fabrication_table", "C29 fabrication trial · bends and straight bars")):
+                       ("fabrication_table", "C29 fabrication trial · bends and straight bars"),
+                       ("corner_table", "Selected column corner coordinates and governing static PMM cut")):
         table = view.get(key)
         if table and table["rows"]:
             body.extend(["<h4>" + title + "</h4>", _support_table(table["headers"], table["rows"], key)])

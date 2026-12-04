@@ -54,7 +54,8 @@ def support_profiles(source, stages, panel):
             n2, n3 = int(counts["NumBars2Dir"]), int(counts["NumBars3Dir"])
             dia, count = detail["longitudinal_bar_diameter_mm"], detail["bar_count"]
             tie, role = detail["tie_diameter_mm"], detail["reinforcement_role"]
-        bars, _, _ = perimeter(detail["t2_mm"], detail["t3_mm"], detail["cover_to_tie_mm"], tie, dia, n2, n3)
+        bars, _, _ = perimeter(detail["t2_mm"], detail["t3_mm"], detail["cover_to_tie_mm"], tie, dia, n2, n3,
+                               corner_inset_mm=(selected or {}).get("corner_inset_mm", 0.0))
         required(len(bars) == count, "COLUMN_LONGITUDINAL_GRID_MISMATCH")
         # At zero rotation the native column local-2 axis is global X.
         angle = radians(support["axis_angle_deg"])

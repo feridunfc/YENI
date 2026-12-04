@@ -422,6 +422,17 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertGreater(trial["straight_clash_families"]["BEAM/BEAM"], 0)
         self.assertAlmostEqual(trial["corner_hook"]["surface_clearance_mm"], 17-(2*17**2)**0.5)
         self.assertIn("CLOSED_HOOP_CORNER_BEND_INTERFERENCE", trial["outstanding"])
+        moved, _, spacing = perimeter(800, 800, 40, 10, 16, 9, 9, corner_inset_mm=7)
+        self.assertEqual(sum(old != new for old,new in zip(bars, moved)), 4)
+        self.assertAlmostEqual(spacing, (78.5**2 + 7**2)**.5 - 16)
+        positive = _fabrication_trial("joint", entries, beams, moved, False, (435,1.38),
+                                      {"tie_diameter_mm":10}, {"t2_mm":800,"cover_to_tie_mm":40})
+        self.assertEqual(positive["corner_hook"]["bar_centre_xy_mm"], [335, 335])
+        self.assertAlmostEqual(positive["corner_hook"]["surface_clearance_mm"], 17-10*2**.5)
+        self.assertNotIn("CLOSED_HOOP_CORNER_BEND_INTERFERENCE", positive["outstanding"])
+        self.assertIn("CROSSTIE_HOOK_RETURN_PATHS", positive["outstanding"])
+        with self.assertRaisesRegex(ValueError, "CORNER_OUTSIDE"):
+            perimeter(800, 800, 40, 10, 16, 9, 9, corner_inset_mm=86)
 
     def test_stiffness_defaults_mixed_missing_and_archive_identity(self):
         for mode in ("default","explicit","quarter","missing","mixed","object","stale_export","wrong_source"):

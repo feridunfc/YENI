@@ -174,6 +174,26 @@ class RebarSelectionUnitTests(unittest.TestCase):
         self.assertTrue(res_phi14["confinement"]["spacing_ok"])
         self.assertEqual(res_phi14["alerts"], [])
 
+    def test_selected_corner_inset_changes_coordinates_and_capacity_at_the_same_demand(self):
+        policy = normalize_column_selection_policy({"corner_insets_mm":{"example":7},
+                                                  "allowed_longitudinal_diameters_mm":[16],
+                                                  "tie_diameter_preference_mm":[10]})
+        args = dict(t2_mm=800., t3_mm=800., cover_mm=40., fck_mpa=35., fcd_mpa=35/1.5,
+                    fyd_mpa=500/1.15, es_mpa=200000., fywk_mpa=500., gamma_c=1.5, gamma_s=1.15,
+                    local_axis_angle_deg=0., demand_vectors=[{"nd_kn":2000., "m2_knm":220., "m3_knm":85.}],
+                    shear_demands=[{"nd_kn":2000., "v2_kn":90., "v3_kn":55.}], policy=policy)
+        regular = select_column_rebar(**args)["selected"]
+        revised = select_column_rebar(**args, corner_inset_mm=policy["corner_insets_mm"]["example"])["selected"]
+        self.assertEqual(revised["bar_count"], regular["bar_count"])
+        self.assertEqual(revised["area_mm2"], regular["area_mm2"])
+        self.assertEqual(len(revised["bar_positions_mm"]), 32)
+        self.assertIn([335., 335.], revised["bar_positions_mm"])
+        self.assertNotIn([342., 342.], revised["bar_positions_mm"])
+        self.assertGreater(revised["pmm_max_utilization"], regular["pmm_max_utilization"])
+        for bad in ({}, {"":7}, {"example":-1}, {"example":True}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                normalize_column_selection_policy({"corner_insets_mm":bad})
+
     def test_column_selection_accepts_exact_one_percent_and_rejects_a_deficit(self):
         four_bar_area = pi * 20**2
         width = 342.0

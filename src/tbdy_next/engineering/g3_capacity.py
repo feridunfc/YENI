@@ -7,6 +7,11 @@ from .frame_geometry import build_frame_catalog
 from .g2_contract import require
 
 
+# The independent replay reproduces all 138 column cuts and 720 beam capacities.
+VERIFIED_REFERENCE_REPLAY = ("08dfc3af3f0a6dbf8becbc1a2a1d7c72d70679f48420f2f4e51df596c4764e31",
+                             "150984cfab816d990f8f9fb1eab074bdb8375939a3d85dae9f340aeaf32faca0")
+
+
 def section_inputs(source, stages, building):
     conditional = {r["member_id"] for r in building["columns"] if r["status"] == "conditional"}
     require(len(conditional) == 69, "EXPECTED_69_CONDITIONAL_COLUMNS")
@@ -17,6 +22,8 @@ def section_inputs(source, stages, building):
         local = stages["r08_local_slenderness"]["per_member"][uid]
         choice = stages["r10_live"]["per_member"][uid]["engineer_column_selection"]["selected"]
         cage = {k:choice[k] for k in ("diameter_mm", "num_bars_2_dir", "num_bars_3_dir", "bar_count", "area_mm2")}
+        if choice.get("corner_inset_mm"):
+            cage["corner_inset_mm"] = choice["corner_inset_mm"]
         cage["selected_transverse"] = {"tie_diameter_mm":choice["selected_transverse"]["tie_diameter_mm"]}
         section = {k:native[uid][k] for k in ("t2_mm","t3_mm","cover_to_tie_mm","fcd_mpa","fck_mpa","fyd_mpa","es_mpa")}
         cuts = {}

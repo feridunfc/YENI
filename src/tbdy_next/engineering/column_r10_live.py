@@ -1425,6 +1425,9 @@ def _evaluate_engineer_column_selection(
     from .rebar_selection import normalize_column_selection_policy, select_column_rebar
 
     col_policy = normalize_column_selection_policy(source.get("column_selection"))
+    corner_inset = col_policy.pop("corner_insets_mm", {}).get(uid, 0.0)
+    if corner_inset:
+        col_policy["corner_insets_mm"] = {uid: corner_inset}
     feature = source.get("column_axial") or {}
     pmm_source = feature.get("pmm_section_source")
     prefs = feature.get("design_preferences")
@@ -1494,7 +1497,7 @@ def _evaluate_engineer_column_selection(
         local_axis_angle_deg=angle_deg,
         demand_vectors=demand_vectors,
         shear_demands=shear_demands,
-        policy=col_policy,
+        policy=col_policy, corner_inset_mm=corner_inset,
     )
     res["member_id"] = uid
     res["policy"] = col_policy
@@ -1509,6 +1512,7 @@ def _evaluate_engineer_column_selection(
             base_sec.t2, base_sec.t3, float(ev["cover_to_tie_mm"]),
             tie_d, float(sel["diameter_mm"]),
             n2=int(sel["num_bars_2_dir"]), n3=int(sel["num_bars_3_dir"]),
+            corner_inset_mm=sel.get("corner_inset_mm", 0.0),
         )
         sel_sec = Section(
             base_sec.t2, base_sec.t3, bars,
@@ -2168,6 +2172,9 @@ def project_column_r10_live(
         for c in axial.get("columns", ())
         if c.get("status") != "NOT_APPLICABLE" and c.get("element_id") in frames
     ]
+    scoped_insets = (source.get("column_selection") or {})
+    if isinstance(scoped_insets, Mapping) and set(scoped_insets.get("corner_insets_mm", ())) - {c["frame_id"] for c in target_cols}:
+        raise ValueError("COLUMN_CORNER_INSET_MEMBER_NOT_IN_MODEL")
     end_rows = [
         _evaluate_joint_end(col, end, frames, points, adjacency, fck_map)
         for col in target_cols

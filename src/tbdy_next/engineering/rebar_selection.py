@@ -156,7 +156,15 @@ def normalize_column_selection_policy(raw: Mapping[str, Any] | str | None) -> di
         raise ValueError("COLUMN_POLICY_CANNOT_RELAX_SUPPORTED_TBDY_REBAR_LIMITS")
     if min_rho >= max_rho:
         raise ValueError("COLUMN_RHO_BOUNDS_INVALID")
+    insets = {}
+    if "corner_insets_mm" in raw:
+        values = raw["corner_insets_mm"]
+        if (not isinstance(values, Mapping) or not values
+                or any(not isinstance(uid, str) or not uid or uid.strip() != uid for uid in values)):
+            raise ValueError("COLUMN_CORNER_INSET_MEMBER_SCOPE_INVALID")
+        insets = {uid: _pos_float(value, "column corner inset") for uid, value in values.items()}
     return {
+        **({"corner_insets_mm": insets} if insets else {}),
         **DEFAULT_COLUMN_SELECTION_POLICY,
         "allowed_longitudinal_diameters_mm": long_diams,
         "tie_diameter_preference_mm": tie_diams,
@@ -661,6 +669,7 @@ def select_column_rebar(
     demand_vectors: Sequence[Mapping[str, Any]],
     shear_demands: Sequence[Mapping[str, float]],
     policy: Mapping[str, Any],
+    corner_inset_mm: float = 0.0,
 ) -> dict[str, Any]:
     """Select rectangular column longitudinal count (14,16,20,22,24,25) and Φ8->Φ10->Φ12 ties/crossties."""
     # Inputs are Section.t2/t3: extents along kernel local-2/local-3, not native CSI T2/T3.
@@ -692,7 +701,8 @@ def select_column_rebar(
                 if not minimum_area_mm2 <= area_mm2 <= maximum_area_mm2:
                     continue
                 try:
-                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(min_legal_tie), float(diam), n2=n2, n3=n3)
+                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(min_legal_tie), float(diam),
+                                                 n2=n2, n3=n3, corner_inset_mm=corner_inset_mm)
                 except ValueError:
                     continue
                 if spacing < min_clear_req - 1e-6:
@@ -726,7 +736,8 @@ def select_column_rebar(
             eff_tie_d = int(selected_tie["tie_diameter_mm"])
             if eff_tie_d != min_legal_tie:
                 try:
-                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(eff_tie_d), float(diam), n2=n2, n3=n3)
+                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(eff_tie_d), float(diam),
+                                                 n2=n2, n3=n3, corner_inset_mm=corner_inset_mm)
                 except ValueError:
                     continue
                 if spacing < min_clear_req - 1e-6:
@@ -742,6 +753,8 @@ def select_column_rebar(
                 "bar_count": total_bars,
                 "num_bars_2_dir": n2,
                 "num_bars_3_dir": n3,
+                **({"corner_inset_mm": corner_inset_mm, "bar_positions_mm": [[b.x2, b.x3] for b in bars]}
+                   if corner_inset_mm else {}),
                 "area_mm2": area_mm2,
                 "rho": rho,
                 "rho_percent": 100.0 * rho,

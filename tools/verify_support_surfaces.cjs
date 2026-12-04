@@ -92,12 +92,28 @@ async function verify() {
     }
     const joints = screen.locator('.joint-dependencies table');
     let continuityCells = 0;
-    for (const [index, key] of ['joint_table', 'end_table', 'continuity_table', 'fabrication_table'].entries()) {
+    let cornerCells = 0;
+    let tableIndex = 0;
+    for (const key of ['joint_table', 'end_table', 'continuity_table', 'fabrication_table', 'corner_table']) {
       const table = expected[key];
       if (!table?.rows.length) continue;
+      const index = tableIndex++;
       assert.deepEqual(await headings(joints.nth(index)), table.headers);
       assert.deepEqual(await readRows(joints.nth(index)), table.rows);
       assert.deepEqual(await readRows(summary.locator('.' + key)), table.rows);
+      if (key === 'corner_table') {
+        assert.equal(table.rows.length, owners.column_corners.length);
+        for (const [i, col] of owners.column_corners.entries()) {
+          const cells = table.rows[i], cut = col.static_governing_cut;
+          assert.equal(cells[0], col.member);
+          roundedCell(cells[1], col.inset_per_axis_mm, 3);
+          if (cut.utilization != null) {
+            roundedCell(cells[10], cut.radial_capacity_knm, 3);
+            roundedCell(cells[11], 100 * Math.hypot(cut.magnified_m2_design_knm, cut.magnified_m3_design_knm) / cut.radial_capacity_knm, 3);
+          }
+          cornerCells += cells.length;
+        }
+      }
       if (key === 'continuity_table') {
         assert.equal(table.rows.length, owners.beam_continuity.length);
         for (const [i, entry] of owners.beam_continuity.entries()) {
@@ -121,7 +137,7 @@ async function verify() {
       run, report_sha256: printHash, selected_supports: members.length,
       matched_support_cells: supportCells, matched_linked_end_cells: linkedCells,
       checked_joints: expected.joint_table.rows.length, checked_ends: expected.end_table.rows.length,
-      verified_beam_continuity_cells: continuityCells
+      verified_beam_continuity_cells: continuityCells, verified_column_corner_cells: cornerCells
     }, null, 2));
   } finally {
     await browser.close();
