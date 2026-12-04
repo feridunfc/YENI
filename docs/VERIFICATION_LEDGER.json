@@ -21426,6 +21426,22 @@
         }
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+      "observed_at": "2026-12-04",
+      "inspected_base": "c13da83621a1cbb429a6356b8e365703495644c1",
+      "implementation_commit": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
+      "status": "SCOPED_NUMERICAL_RESULT_JOINT_FABRICATION_OPEN",
+      "manifest": "docs/supervisor/recovery_c29_steel_20261204.json",
+      "scope": "Twelve beam upper-steel checks satisfy the quarter-area requirement using two continuous bars per member. Four corner bars per C29 member 225, 142 and 64 move 7 mm inward in each axis. Signed nominal hoop bend clearance changes from -7.042 to +2.858 mm. The independent section check covers 27 signed static cuts. The three trial joint layouts still have 19, 18, 18 straight interferences.",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision",
+      "run_id": "RUN-17686645353246198ad72f143f08ff68",
+      "results_sha256": "0ae867c143318d3d6d662f6a6ef5810981247aea3d366074705968d77a109d42",
+      "report_sha256": "0a05977f020d6341d9e1d22ecd768f59275aa889d1984361e4d6f59d44f96fa5",
+      "v17_run": "RUN-ca07773568aa43fabc3b0ce2be9dd5d7",
+      "remaining": "Route and dimension the unmatched beam end bars and their anchorage or approved transitions, including the remote terminations. Detail both crosstie hooks around the longitudinal steel and outer hoop. Recheck swept bends, installation clearance and the complete cage at all three joints.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

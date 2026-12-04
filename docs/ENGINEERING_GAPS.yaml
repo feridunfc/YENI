@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-04T07:21:23+00:00",
+  "updated_at_utc": "2026-12-04T08:46:36+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
   "local_reconciled": true,
-  "scope_note": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. C29 joints 40, 6 and 25 have proposed physical bar overlaps of 24.5, 23 and 22 mm. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
+  "scope_note": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. The previous C29 joints had 24.5, 23 and 22 mm nominal overlaps. Twelve beams and three column cages now have a selected revision. The corner hoop gap is +2.858 mm. The straight-bar fabrication trial retains 19, 18, 18 interferences. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
   "status_policy": {
     "allowed": [
       "OPEN",
@@ -31,6 +31,8 @@
     "GAP-018"
   ],
   "active_task": "REPAIR-C29-JOINT-DETAIL",
+  "c29_reinforcement_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+  "c29_reinforcement_implementation": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
   "product_acceptance": {
     "checklist": "docs/supervisor/ROADMAP.md",
     "open_evidence": [

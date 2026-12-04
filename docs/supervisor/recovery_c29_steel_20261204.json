@@ -1,0 +1,1610 @@
+{
+  "run": "RUN-17686645353246198ad72f143f08ff68",
+  "historical_run": "RUN-7b246cafa8344f2ba085f669a2ed3719",
+  "lineage": {
+    "previous_input": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+    "new_input": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+    "native_parent": "703e202fc8b08f60043c571d9970945b6307e5cee99e8a45e6377c8446da56fc",
+    "old_scenario": "04845529442a4d5da0f8e33b005c60ef92da9fbfb35d5401aa25960c3bd62ee7",
+    "new_scenario": "3878f9242c7716dd1826dfc03ee5aee5d3f86be167830150d797f8e5aca604ed",
+    "member_ids": [
+      "354",
+      "361",
+      "362",
+      "364",
+      "533",
+      "541",
+      "542",
+      "545",
+      "778",
+      "788",
+      "789",
+      "791"
+    ],
+    "column_policy": {
+      "142": 7.0,
+      "225": 7.0,
+      "64": 7.0
+    },
+    "reissued": {
+      "raft-contact-source": {
+        "prior_sha256": "67ed5005821a5782a6d0f0aaa70e4209dc6ef47e46c3beb4c6311204523a6010",
+        "new_sha256": "a6e66abd1ca81ea7caa7094d8773bc1896d2b1e6b1a086ee89eafa3401a1853b",
+        "source_fields_sha256": "70c0b22aa7e59607a3e50545cc800f006e63aefdd085f6b5aaa2e4253be04246",
+        "solved_sha256": "317a70729bd6c160fcd1aa6a7803d781bc35f7d9a31aa6693680f6995161b38f"
+      },
+      "raft-punching-source": {
+        "prior_sha256": "817628b1bf7612cd8c9ab19bae3222a458132d7e24d330a3e30acbc362ca7f06",
+        "new_sha256": "911d8f830fba667d3c4563aa1395bff48326c4bea1514debbdd5247a7ef907b2",
+        "source_fields_sha256": "21250570bb9d93674625a9d64d3eda2d6c612d193048b3c4938ebbccd2aa9c65",
+        "solved_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
+      },
+      "raft-column-source": {
+        "prior_sha256": "75ccb1f1dd370c3025c0908cffa1ebeae031deb402fa95a6501cc368211608da",
+        "new_sha256": "7677e5c0975a863dee1d35b76d4ed772160b3856a21ad31b48cc2afa86678678",
+        "source_fields_sha256": "322f6981409f1691f03feab8471cb4569a9156447f2cac43d68297a96290557e",
+        "solved_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
+      }
+    }
+  },
+  "results_sha256": "0ae867c143318d3d6d662f6a6ef5810981247aea3d366074705968d77a109d42",
+  "surface_verification": {
+    "run": "RUN-17686645353246198ad72f143f08ff68",
+    "report_sha256": "0a05977f020d6341d9e1d22ecd768f59275aa889d1984361e4d6f59d44f96fa5",
+    "selected_supports": 32,
+    "matched_support_cells": 256,
+    "matched_linked_end_cells": 64,
+    "checked_joints": 3,
+    "checked_ends": 24,
+    "verified_beam_continuity_cells": 108,
+    "verified_column_corner_cells": 36
+  },
+  "columns": [
+    {
+      "member": "225",
+      "corners_inset_per_axis_mm": 7,
+      "cover_mm": 40.0,
+      "bar_count": 32,
+      "corner_positions_mm": [
+        [
+          -335.0,
+          -335.0
+        ],
+        [
+          -335.0,
+          335.0
+        ],
+        [
+          335.0,
+          -335.0
+        ],
+        [
+          335.0,
+          335.0
+        ]
+      ],
+      "area_mm2": 6433.981754551896,
+      "minimum_spacing_mm": 62.81148393476677,
+      "same_cut": [
+        "Grav_Ult",
+        "225",
+        0.0,
+        0.0,
+        "Single Value",
+        0.0
+      ],
+      "before": {
+        "nd_kn": 3240.4657836269826,
+        "first_order_m2_knm": -153.47077613953087,
+        "first_order_m3_knm": 6.780614771860561,
+        "magnified_m2_design_knm": -257.2013695879914,
+        "magnified_m3_design_knm": 199.15842808145996,
+        "radial_capacity_knm": 1523.8504111282186,
+        "utilization": 0.21346890100317067
+      },
+      "after": {
+        "nd_kn": 3240.4657836269826,
+        "first_order_m2_knm": -153.47077613953087,
+        "first_order_m3_knm": 6.780614771860561,
+        "magnified_m2_design_knm": -257.2013695879914,
+        "magnified_m3_design_knm": 199.15842808145996,
+        "radial_capacity_knm": 1522.1301130049408,
+        "utilization": 0.21371016168557644
+      },
+      "static_cuts_verified": 9,
+      "maximum_independent_radial_difference_knm": 8.658766091684811e-05,
+      "spectral_corner_reference": {
+        "capacity_knm": 1488.3050323788548,
+        "production_knm": 1488.3049145530997,
+        "difference_knm": 0.00011782575506913417,
+        "axial_residual_n": 4.656612873077393e-10,
+        "perpendicular_residual_nmm": 3.516674041748047e-06,
+        "utilization": 0.3574077624210361
+      }
+    },
+    {
+      "member": "142",
+      "corners_inset_per_axis_mm": 7,
+      "cover_mm": 40.0,
+      "bar_count": 32,
+      "corner_positions_mm": [
+        [
+          -335.0,
+          -335.0
+        ],
+        [
+          -335.0,
+          335.0
+        ],
+        [
+          335.0,
+          -335.0
+        ],
+        [
+          335.0,
+          335.0
+        ]
+      ],
+      "area_mm2": 6433.981754551896,
+      "minimum_spacing_mm": 62.81148393476677,
+      "same_cut": [
+        "Grav_Ult",
+        "142",
+        0.0,
+        0.0,
+        "Single Value",
+        0.0
+      ],
+      "before": {
+        "nd_kn": 2158.045264325103,
+        "first_order_m2_knm": 393.69521830201575,
+        "first_order_m3_knm": 53.7427540637933,
+        "magnified_m2_design_knm": 426.43295520411004,
+        "magnified_m3_design_knm": 91.74355212732797,
+        "radial_capacity_knm": 1476.2584173839307,
+        "utilization": 0.2954701269355598
+      },
+      "after": {
+        "nd_kn": 2158.045264325103,
+        "first_order_m2_knm": 393.69521830201575,
+        "first_order_m3_knm": 53.7427540637933,
+        "magnified_m2_design_knm": 426.43295520411004,
+        "magnified_m3_design_knm": 91.74355212732797,
+        "radial_capacity_knm": 1474.14264872728,
+        "utilization": 0.29589420152161605
+      },
+      "static_cuts_verified": 9,
+      "maximum_independent_radial_difference_knm": 0.00017810485201152915,
+      "spectral_corner_reference": {
+        "capacity_knm": 1335.8350239425695,
+        "production_knm": 1335.8350015731478,
+        "difference_knm": 2.2369421685652924e-05,
+        "axial_residual_n": 1.1874362826347351e-08,
+        "perpendicular_residual_nmm": 3.0994415283203125e-06,
+        "utilization": 0.3544210925957591
+      }
+    },
+    {
+      "member": "64",
+      "corners_inset_per_axis_mm": 7,
+      "cover_mm": 40.0,
+      "bar_count": 32,
+      "corner_positions_mm": [
+        [
+          -335.0,
+          -335.0
+        ],
+        [
+          -335.0,
+          335.0
+        ],
+        [
+          335.0,
+          -335.0
+        ],
+        [
+          335.0,
+          335.0
+        ]
+      ],
+      "area_mm2": 6433.981754551896,
+      "minimum_spacing_mm": 62.81148393476677,
+      "same_cut": [
+        "Grav_Ult",
+        "64",
+        3.8,
+        3.8,
+        "Single Value",
+        0.0
+      ],
+      "before": {
+        "nd_kn": 1025.1952884361244,
+        "first_order_m2_knm": -376.2508017120263,
+        "first_order_m3_knm": -51.25190737783113,
+        "magnified_m2_design_knm": -391.39958907655,
+        "magnified_m3_design_knm": -53.530226081945024,
+        "radial_capacity_knm": 1245.5718417380226,
+        "utilization": 0.31715809447584875
+      },
+      "after": {
+        "nd_kn": 1025.1952884361244,
+        "first_order_m2_knm": -376.2508017120263,
+        "first_order_m3_knm": -51.25190737783113,
+        "magnified_m2_design_knm": -391.39958907655,
+        "magnified_m3_design_knm": -53.530226081945024,
+        "radial_capacity_knm": 1242.8799915385566,
+        "utilization": 0.3178450007626096
+      },
+      "static_cuts_verified": 9,
+      "maximum_independent_radial_difference_knm": 0.00010954435606436164,
+      "spectral_corner_reference": {
+        "capacity_knm": 1159.5602618474936,
+        "production_knm": 1159.560144895967,
+        "difference_knm": 0.00011695152670654352,
+        "axial_residual_n": 5.9371814131736755e-09,
+        "perpendicular_residual_nmm": 2.3543834686279297e-06,
+        "utilization": 0.41950891379695865
+      }
+    }
+  ],
+  "other_column_selection_matches": 84,
+  "beam_only_run": "RUN-14a8a2cd11c34c358840f82adf6cd97e",
+  "beam_population": 180,
+  "untargeted_beam_records_unchanged": 168,
+  "members": [
+    {
+      "member": "354",
+      "joint": "25",
+      "near_end": "J",
+      "diameter_mm": 14,
+      "original_quarter_mm2": 282.7433388230814,
+      "continuity_area_mm2": 307.8760800517997,
+      "new_quarter_mm2": 278.0309498426967,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "ba8849e34f8542b88598cace039f9a2fdb60b3f5a5b037d683282672fecb9697",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 388.4280677492155,
+          "utilization": 0.3998997228971781
+        },
+        "J": {
+          "ve_kn": 369.38767880325076,
+          "utilization": 0.3802970038983497
+        }
+      }
+    },
+    {
+      "member": "361",
+      "joint": "25",
+      "near_end": "J",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 436.68137884898124,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "74db303b8b80f74ffa34a2049fb7575bd779a741806bd5a6e7cfb8285a6d20ec",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 489.88761362185846,
+          "utilization": 0.5043557281360669
+        },
+        "J": {
+          "ve_kn": 440.3433854703012,
+          "utilization": 0.4533482836334873
+        }
+      }
+    },
+    {
+      "member": "362",
+      "joint": "25",
+      "near_end": "I",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 436.68137884898124,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "e2f3885f66e8983a3af608d26da90364609035ae42bb759ef4a783920fb00913",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 467.62538478086117,
+          "utilization": 0.48143601691083093
+        },
+        "J": {
+          "ve_kn": 483.3697837154316,
+          "utilization": 0.4976454036516017
+        }
+      }
+    },
+    {
+      "member": "364",
+      "joint": "25",
+      "near_end": "I",
+      "diameter_mm": 12,
+      "original_quarter_mm2": 207.34511513692635,
+      "continuity_area_mm2": 226.1946710584651,
+      "new_quarter_mm2": 207.34511513692635,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "4d9ad22301161fcdec42fd68eabfa846e3c7ffbd79343b52075ce0704eadf4b5",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 318.13909750643325,
+          "utilization": 0.32753487067191467
+        },
+        "J": {
+          "ve_kn": 215.5468275358703,
+          "utilization": 0.2219126879847742
+        }
+      }
+    },
+    {
+      "member": "533",
+      "joint": "6",
+      "near_end": "J",
+      "diameter_mm": 16,
+      "original_quarter_mm2": 341.64820107789,
+      "continuity_area_mm2": 402.1238596594935,
+      "new_quarter_mm2": 326.7256359733385,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "40115e1553f7915cd56f1686014f27f4c111085e32b54010c4b5bd101f62b904",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 374.0240324899605,
+          "utilization": 0.3850702855134301
+        },
+        "J": {
+          "ve_kn": 390.16340563157576,
+          "utilization": 0.4016863114470481
+        }
+      }
+    },
+    {
+      "member": "541",
+      "joint": "6",
+      "near_end": "J",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 449.2477494633404,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "8097f3c549a1d909ede29e82eac205eb2c37c6fea1b4d6966c31db33f6f9729f",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 467.76525274951365,
+          "utilization": 0.4815800156754682
+        },
+        "J": {
+          "ve_kn": 480.1452680804626,
+          "utilization": 0.49432565666119044
+        }
+      }
+    },
+    {
+      "member": "542",
+      "joint": "6",
+      "near_end": "I",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 436.68137884898124,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "6721cb1f2831326d5020ead283390168a6196085dbeab789ace261459a16062a",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 466.803408039946,
+          "utilization": 0.48058976428849953
+        },
+        "J": {
+          "ve_kn": 467.4648028953666,
+          "utilization": 0.4812706924740988
+        }
+      }
+    },
+    {
+      "member": "545",
+      "joint": "6",
+      "near_end": "I",
+      "diameter_mm": 14,
+      "original_quarter_mm2": 246.61502330679878,
+      "continuity_area_mm2": 307.8760800517997,
+      "new_quarter_mm2": 227.76546738526,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "8f9655ee0cec496cf303638e3b20debb93b242ff776f1781dbe85c1d4b6c021d",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 268.29288357594737,
+          "utilization": 0.2762165216818911
+        },
+        "J": {
+          "ve_kn": 252.14098043735441,
+          "utilization": 0.2595875956961519
+        }
+      }
+    },
+    {
+      "member": "778",
+      "joint": "40",
+      "near_end": "J",
+      "diameter_mm": 16,
+      "original_quarter_mm2": 341.64820107789,
+      "continuity_area_mm2": 402.1238596594935,
+      "new_quarter_mm2": 336.15041393410786,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "f61b21d12d928cf3af8c1ab125a8bbf1a02504297595fdb0a01ddf69fa29a7ca",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 388.0176881061263,
+          "utilization": 0.3994772232912538
+        },
+        "J": {
+          "ve_kn": 403.89289495872936,
+          "utilization": 0.41582128117069156
+        }
+      }
+    },
+    {
+      "member": "788",
+      "joint": "40",
+      "near_end": "J",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 424.70405685717014,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "abc8e8189abc1668e71d57d33c072d6005473142db67d08329b67063b396df6d",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 455.4074293547245,
+          "utilization": 0.4688572220322984
+        },
+        "J": {
+          "ve_kn": 483.75426835885787,
+          "utilization": 0.4980412434869034
+        }
+      }
+    },
+    {
+      "member": "789",
+      "joint": "40",
+      "near_end": "I",
+      "diameter_mm": 20,
+      "original_quarter_mm2": 424.70405685717014,
+      "continuity_area_mm2": 628.3185307179587,
+      "new_quarter_mm2": 442.1791659927634,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "08e333da3df142aea928fb392f51c2b4f8ce392edcf5dad5d6ae8567d20a1374",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 452.4486622928141,
+          "utilization": 0.46581107211056
+        },
+        "J": {
+          "ve_kn": 460.4015408404155,
+          "utilization": 0.47399882729995607
+        }
+      }
+    },
+    {
+      "member": "791",
+      "joint": "40",
+      "near_end": "I",
+      "diameter_mm": 12,
+      "original_quarter_mm2": 169.64600329384882,
+      "continuity_area_mm2": 226.1946710584651,
+      "new_quarter_mm2": 169.64600329384882,
+      "scope": "I, span and J, selected upper bar area",
+      "selected_section_sha256": "19d915337004c395d2a5c6fe8f6df5871ca58406725ae8d041ec6fa8ef2cc1de",
+      "near_and_far_shear": {
+        "I": {
+          "ve_kn": 284.4394380521204,
+          "utilization": 0.2928399410402848
+        },
+        "J": {
+          "ve_kn": 215.13208290054024,
+          "utilization": 0.22148569447294417
+        }
+      }
+    }
+  ],
+  "joints": [
+    {
+      "joint": "40",
+      "previous": {
+        "hits": {
+          "BEAM/BEAM": 10,
+          "HOOP/CT": 54
+        },
+        "minimum": -24.5,
+        "pairs": 11935,
+        "critical": {
+          "first": "BEAM_788_2",
+          "second": "BEAM_789_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            12.5,
+            12.0
+          ]
+        }
+      },
+      "registered": {
+        "hits": {
+          "BEAM/BEAM": 9,
+          "HOOP/CT": 54
+        },
+        "minimum": -23.5,
+        "pairs": 11781,
+        "critical": {
+          "first": "BEAM_788_2",
+          "second": "BEAM_789_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            12.5
+          ]
+        }
+      },
+      "fabrication_trial": {
+        "hits": {
+          "BEAM/CT": 12,
+          "BEAM/BEAM": 7
+        },
+        "minimum": -23.5,
+        "pairs": 11781,
+        "critical": {
+          "first": "BEAM_788_2",
+          "second": "BEAM_789_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            12.5
+          ]
+        }
+      },
+      "marked_bar_count": 6,
+      "unpaired_ends": 20,
+      "shank_offsets_mm": [
+        -12.0,
+        12.0
+      ],
+      "corner": {
+        "arc_centre_xy_mm": [
+          325.0,
+          325.0
+        ],
+        "bar_centre_xy_mm": [
+          335.0,
+          335.0
+        ],
+        "bar_diameter_mm": 16.0,
+        "centreline_radius_mm": 30.0,
+        "clear_cover_mm": 40.0,
+        "diagonal_tangency_coordinate_mm": 337.0208152801713,
+        "inside_bend_diameter_mm": 50.0,
+        "surface_clearance_mm": 2.857864376269049
+      },
+      "four_checked_quadrants": [
+        {
+          "corner_centre_mm": [
+            335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        }
+      ],
+      "outstanding": [
+        "UNPAIRED_BAR_TERMINATION_AND_DEVELOPMENT",
+        "CROSSTIE_HOOK_RETURN_PATHS",
+        "SPAN_CUTOFF_AND_REMOTE_TERMINATIONS"
+      ]
+    },
+    {
+      "joint": "6",
+      "previous": {
+        "hits": {
+          "BEAM/BEAM": 11,
+          "HOOP/CT": 54
+        },
+        "minimum": -23.0,
+        "pairs": 12720,
+        "critical": {
+          "first": "BEAM_533_4",
+          "second": "BEAM_545_2",
+          "first_segment_mm": [
+            [
+              42.75,
+              -500.0,
+              -145
+            ],
+            [
+              42.75,
+              0.0,
+              -145
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              42.75,
+              0.0,
+              -145
+            ],
+            [
+              42.75,
+              500.0,
+              -145
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            12.0
+          ]
+        }
+      },
+      "registered": {
+        "hits": {
+          "BEAM/BEAM": 9,
+          "HOOP/CT": 54
+        },
+        "minimum": -22.0,
+        "pairs": 12090,
+        "critical": {
+          "first": "BEAM_541_2",
+          "second": "BEAM_542_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            11.0
+          ]
+        }
+      },
+      "fabrication_trial": {
+        "hits": {
+          "BEAM/CT": 12,
+          "BEAM/BEAM": 6
+        },
+        "minimum": -20.0,
+        "pairs": 12090,
+        "critical": {
+          "first": "BEAM_541_7",
+          "second": "BEAM_542_7",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -611
+            ],
+            [
+              0.0,
+              -128.25,
+              -611
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -611
+            ],
+            [
+              500.0,
+              -128.25,
+              -611
+            ]
+          ],
+          "radii_mm": [
+            8.0,
+            12.0
+          ]
+        }
+      },
+      "marked_bar_count": 7,
+      "unpaired_ends": 20,
+      "shank_offsets_mm": [
+        -12.0,
+        12.0
+      ],
+      "corner": {
+        "arc_centre_xy_mm": [
+          325.0,
+          325.0
+        ],
+        "bar_centre_xy_mm": [
+          335.0,
+          335.0
+        ],
+        "bar_diameter_mm": 16.0,
+        "centreline_radius_mm": 30.0,
+        "clear_cover_mm": 40.0,
+        "diagonal_tangency_coordinate_mm": 337.0208152801713,
+        "inside_bend_diameter_mm": 50.0,
+        "surface_clearance_mm": 2.857864376269049
+      },
+      "four_checked_quadrants": [
+        {
+          "corner_centre_mm": [
+            335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        }
+      ],
+      "outstanding": [
+        "UNPAIRED_BAR_TERMINATION_AND_DEVELOPMENT",
+        "CROSSTIE_HOOK_RETURN_PATHS",
+        "SPAN_CUTOFF_AND_REMOTE_TERMINATIONS"
+      ]
+    },
+    {
+      "joint": "25",
+      "previous": {
+        "hits": {
+          "BEAM/BEAM": 10,
+          "HOOP/CT": 54
+        },
+        "minimum": -22.0,
+        "pairs": 12720,
+        "critical": {
+          "first": "BEAM_361_2",
+          "second": "BEAM_362_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            11.0
+          ]
+        }
+      },
+      "registered": {
+        "hits": {
+          "BEAM/BEAM": 11,
+          "HOOP/CT": 54
+        },
+        "minimum": -22.0,
+        "pairs": 12720,
+        "critical": {
+          "first": "BEAM_361_2",
+          "second": "BEAM_362_2",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -89
+            ],
+            [
+              0.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -89
+            ],
+            [
+              500.0,
+              -128.25,
+              -89
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            11.0
+          ]
+        }
+      },
+      "fabrication_trial": {
+        "hits": {
+          "BEAM/CT": 12,
+          "BEAM/BEAM": 6
+        },
+        "minimum": -19.0,
+        "pairs": 12720,
+        "critical": {
+          "first": "BEAM_361_7",
+          "second": "BEAM_362_7",
+          "first_segment_mm": [
+            [
+              -500.0,
+              -128.25,
+              -611
+            ],
+            [
+              0.0,
+              -128.25,
+              -611
+            ]
+          ],
+          "second_segment_mm": [
+            [
+              0.0,
+              -128.25,
+              -611
+            ],
+            [
+              500.0,
+              -128.25,
+              -611
+            ]
+          ],
+          "radii_mm": [
+            11.0,
+            8.0
+          ]
+        }
+      },
+      "marked_bar_count": 9,
+      "unpaired_ends": 20,
+      "shank_offsets_mm": [
+        -12.0,
+        12.0
+      ],
+      "corner": {
+        "arc_centre_xy_mm": [
+          325.0,
+          325.0
+        ],
+        "bar_centre_xy_mm": [
+          335.0,
+          335.0
+        ],
+        "bar_diameter_mm": 16.0,
+        "centreline_radius_mm": 30.0,
+        "clear_cover_mm": 40.0,
+        "diagonal_tangency_coordinate_mm": 337.0208152801713,
+        "inside_bend_diameter_mm": 50.0,
+        "surface_clearance_mm": 2.857864376269049
+      },
+      "four_checked_quadrants": [
+        {
+          "corner_centre_mm": [
+            335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            -335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        },
+        {
+          "corner_centre_mm": [
+            335.0,
+            -335.0
+          ],
+          "nominal_gap_mm": 2.8578643762690508
+        }
+      ],
+      "outstanding": [
+        "UNPAIRED_BAR_TERMINATION_AND_DEVELOPMENT",
+        "CROSSTIE_HOOK_RETURN_PATHS",
+        "SPAN_CUTOFF_AND_REMOTE_TERMINATIONS"
+      ]
+    }
+  ],
+  "joint_and_column_dependencies": {
+    "scwb:40": {
+      "verified_near_ends": 4,
+      "revision_sha256": "437093d06fd19ddf3ab73d1e81b5d9b9e46bee172f6ad97d7e5efa529f6a0bbf"
+    },
+    "scwb:6": {
+      "verified_near_ends": 4,
+      "revision_sha256": "eb720d67dc5cc06a1741f996884b06dd57a928a466bc51a16204d88906a4866d"
+    },
+    "scwb:25": {
+      "verified_near_ends": 4,
+      "revision_sha256": "e7f3a8cc2875ac7822744d304f03cd6f60be85789b7d598c5620521b272091bb"
+    },
+    "ve-review:225": {
+      "verified_inputs": 6,
+      "revision_sha256": "0fee7fb20791dd23859b5583201a0908b89a82c633fe04a4f3f8836ecf55ea6f"
+    },
+    "r14-input:225": {
+      "verified_inputs": 2,
+      "revision_sha256": "448b27727430aec8992a06878251e6fc2ed490f41a7c0fd5ff77952dbf0de408"
+    },
+    "ve-review:142": {
+      "verified_inputs": 6,
+      "revision_sha256": "c51ca4aa58ba525a16d7daf85c9a71bba39e687a2bd77dbdc4064575836c0882"
+    },
+    "r14-input:142": {
+      "verified_inputs": 2,
+      "revision_sha256": "6395307b7f263166067acdc4e9e25272cc7fb0821da6cd5f421b2d815cda5872"
+    },
+    "ve-review:64": {
+      "verified_inputs": 6,
+      "revision_sha256": "8d5be6bf1833cefe332a44eb0c2d410bc3fa9c449817d554935e90dee183f1ed"
+    },
+    "r14-input:64": {
+      "verified_inputs": 2,
+      "revision_sha256": "ca16605276fb5a49bf11d46ab78b456801f2525a46c453cae27b7a43e33ab4fc"
+    }
+  },
+  "remote_embedded_lengths": [
+    {
+      "member": "788",
+      "node": "709",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "141",
+        "224"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "787",
+          "J"
+        ]
+      ]
+    },
+    {
+      "member": "789",
+      "node": "713",
+      "end": "J",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "143",
+        "226"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "790",
+          "I"
+        ]
+      ]
+    },
+    {
+      "member": "778",
+      "node": "110",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "136",
+        "219"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "770",
+          "J"
+        ]
+      ]
+    },
+    {
+      "member": "791",
+      "node": "716",
+      "end": "J",
+      "diameter_mm": 24,
+      "lb_mm": 1269.9361323225014,
+      "role": "COPLANAR_WALL_STRAIGHT_LENGTH",
+      "support_ids": [
+        "468"
+      ],
+      "horizontal_available_mm": 4359.999999999998,
+      "minimum_horizontal_mm": 1904.9041984837522,
+      "observed_wall_bar_path": null,
+      "opposite_collinear_ends": []
+    },
+    {
+      "member": "541",
+      "node": "438",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "63",
+        "141"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "540",
+          "J"
+        ]
+      ]
+    },
+    {
+      "member": "542",
+      "node": "442",
+      "end": "J",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "65",
+        "143"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "543",
+          "I"
+        ]
+      ]
+    },
+    {
+      "member": "533",
+      "node": "426",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "58",
+        "136"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "519",
+          "J"
+        ]
+      ]
+    },
+    {
+      "member": "545",
+      "node": "446",
+      "end": "J",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COPLANAR_WALL_STRAIGHT_LENGTH",
+      "support_ids": [
+        "426"
+      ],
+      "horizontal_available_mm": 4359.999999999998,
+      "minimum_horizontal_mm": 1746.1621819434395,
+      "observed_wall_bar_path": null,
+      "opposite_collinear_ends": []
+    },
+    {
+      "member": "361",
+      "node": "255",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "63"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "360",
+          "J"
+        ]
+      ]
+    },
+    {
+      "member": "362",
+      "node": "258",
+      "end": "J",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "65"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": [
+        [
+          "363",
+          "I"
+        ]
+      ]
+    },
+    {
+      "member": "354",
+      "node": "234",
+      "end": "I",
+      "diameter_mm": 22,
+      "lb_mm": 1164.1081212956262,
+      "role": "COLUMN_HORIZONTAL_HOOK_COMPONENT_ONLY",
+      "support_ids": [
+        "58"
+      ],
+      "horizontal_available_mm": 760.0,
+      "minimum_horizontal_mm": 465.6432485182505,
+      "minimum_vertical_leg_mm": 404.10812129562623,
+      "observed_hook_return_path": null,
+      "opposite_collinear_ends": []
+    },
+    {
+      "member": "364",
+      "node": "261",
+      "end": "J",
+      "diameter_mm": 24,
+      "lb_mm": 1269.9361323225014,
+      "role": "COPLANAR_WALL_STRAIGHT_LENGTH",
+      "support_ids": [
+        "415"
+      ],
+      "horizontal_available_mm": 4359.999999999998,
+      "minimum_horizontal_mm": 1904.9041984837522,
+      "observed_wall_bar_path": null,
+      "opposite_collinear_ends": []
+    }
+  ],
+  "support_counts": {
+    "FAIL": 4,
+    "HOLD": 21,
+    "SATISFIED_IN_SCOPE": 7
+  },
+  "joint_counts": {
+    "FAIL": 3
+  },
+  "end_counts": {
+    "HOLD": 12,
+    "SATISFIED_IN_SCOPE": 12
+  },
+  "physical_disposition": "FAIL",
+  "rebar_selection_http": 200,
+  "engineering_release": "NOT_READY",
+  "id": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+  "date": "2026-12-04",
+  "scope": "Twelve selected beams, both ends and span, and four revised corner bars in each of three selected columns. Nominal bend clearance and section capacity comparisons. Construction acceptance remains outstanding.",
+  "implementation_commit": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
+  "recovery_base": "c13da83621a1cbb429a6356b8e365703495644c1",
+  "beam_only_commit": "5eb2379ddbca91e21d385ffb1b60212e7b1605e8",
+  "candidate_role": "ALGORITHM_SELECTED_CANDIDATE",
+  "beam_only_revision": {
+    "run": "RUN-14a8a2cd11c34c358840f82adf6cd97e",
+    "input": "821d54187e334ba067a16d7aabd863b41a1e963ac45ea01e08eca8797105afc3",
+    "results_sha256": "23bbe64ce3639403431f3a3464396f8bb8388bcb5d894953783df283d1dfc936",
+    "report_sha256": "5077859851549fc54a26b49d87df406af9b42b852c7115b6170a11d1590a488b"
+  },
+  "sections_example_v17": {
+    "old_run": "RUN-486b82e084c44e3cbd494604a1dca275",
+    "run": "RUN-ca07773568aa43fabc3b0ce2be9dd5d7",
+    "input_sha256": "f8f1db57368136f0ef4a0897469972f417860076410d0a4c84bf07b84ffe7a80",
+    "results_sha256": "bab4337fab29deeefd6be0dad0a7469053e76d640a968009bdbf3079e9dc7266",
+    "print_sha256": "9dca25768dbfeaa78b0fed5f2427727629fd3a380d88c92c01d9afd1c37314fc",
+    "member": "142",
+    "joint_face": "142-1 / UPPER / ObjSta 0 / ElmSta 0",
+    "combination": "Grav_Ult",
+    "native_case": "C29G_U_F",
+    "step": "Step 1",
+    "model_sha256": "685f5f45e7448c8c471a2c041c65c681447cc02175846bbf82ae172139a8c283",
+    "generation": "b207f87b19b6a7b4887102926dbd775907477175a82ef4559714e421d036c11e",
+    "n_kn": 2159.888730635459,
+    "before": {
+      "ts500_m2_knm": 240.56604162576903,
+      "ts500_m3_knm": 87.66321064811387,
+      "ts500_radial_capacity_knm": 1450.877456983611,
+      "ts500_utilization": 0.17647302708815113
+    },
+    "after": {
+      "ts500_m2_knm": 240.56604162576903,
+      "ts500_m3_knm": 87.66321064811387,
+      "ts500_radial_capacity_knm": 1448.9300076475286,
+      "ts500_utilization": 0.1767102174821835
+    },
+    "oracle": {
+      "capacity_knm": 1448.9297873838811,
+      "production_knm": 1448.9300076475286,
+      "difference_knm": 0.00022026364740668214,
+      "axial_residual_n": 1.3969838619232178e-09,
+      "perpendicular_residual_nmm": 3.2782554626464844e-06,
+      "utilization": 0.1767102443453465
+    },
+    "coverage": {
+      "evaluated": 120,
+      "expected": 120,
+      "failed": 0,
+      "unresolved": 0
+    },
+    "report_export_http": 200,
+    "report_print_http": 200,
+    "matched_point_cells": 10,
+    "sealed_table": [
+      "142 / Column_80x80 / +4.50",
+      "Grav_Ult / C29G_U_F / Step 1",
+      "142-1 / UPPER / 0.000 / 0.000",
+      "32Φ16 · Ø10 / 90 mm",
+      "+2159.888731",
+      "+240.566042",
+      "+87.663211",
+      "1448.930008",
+      "17.671022",
+      "WITHIN_SCENARIO_SURFACE"
+    ]
+  },
+  "verification": {
+    "offline_python": {
+      "tests_run": 1940,
+      "seconds": 664.508,
+      "skipped": 1
+    },
+    "installed_wheel_python": {
+      "tests_run": 575,
+      "seconds": 329.045,
+      "skipped": 0
+    },
+    "wheel_sha256": "ef94562a57861c68afef51a5d460beec1f559b077fbe7f5b66f996b011469973",
+    "method": {
+      "schema": "tbdy.next.method-fingerprint.v2",
+      "python_implementation": "CPython",
+      "python_version": "3.12.10",
+      "numerical_dependencies": {
+        "numpy": "2.2.6",
+        "scipy": "1.15.3"
+      },
+      "package_sha256": "7288221c7bd88b84fbc238aeaa3f8f4d6f3b2892c1529a3dd8cc63bc5585eaf0",
+      "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+      "file_count": 224,
+      "configuration_file_count": 17
+    },
+    "independent_two_storey": {
+      "canonical_replay_sha256": "15012cba0f7d705037d3d8d5d9d2d635b06fbf9262d95ce6196cef28c1e67b7e"
+    },
+    "historical_G3_independent_replay": {
+      "columns": 69,
+      "column_cuts": 138,
+      "beams": 180,
+      "signed_end_capacities": 720,
+      "canonical_replay_sha256": "150984cfab816d990f8f9fb1eab074bdb8375939a3d85dae9f340aeaf32faca0"
+    },
+    "gates": {
+      "G1": {
+        "decision": "AWAITING_SUPERVISOR",
+        "contract_sha256": "cda9bca6df2635fbba8927db22bd7109fa2591242091eb60f5800eeb37d2baeb",
+        "closure_ready": {
+          "GAP-001": true,
+          "GAP-002": true,
+          "GAP-003": true,
+          "GAP-004": true,
+          "GAP-007": true
+        },
+        "unresolved": {}
+      },
+      "G2": {
+        "decision": "SUPERVISOR_REVIEW",
+        "contract_sha256": "d8af4cb174e1edae0db5663ff6e473422cab17f81ce774201d4ba59bfd1ed097",
+        "closure_ready": {
+          "GAP-013": false,
+          "GAP-016": false
+        },
+        "verification_sha256": "18234cb1efc56992acdf6f114a064f30c65938e61b150494b75b4097cb20e821",
+        "unresolved": {}
+      },
+      "G3": {
+        "decision": "SUPERVISOR_REVIEW",
+        "contract_sha256": "dfc52040c9c950073da91fd2e68f7377957ecf78af30b79bc288d3e95d4946b3",
+        "closure_ready": {
+          "GAP-008": false,
+          "GAP-010": false
+        },
+        "verification_sha256": "aa424f7e356532541d26e9c805002182cf858e8876ccb9e94910407142260a5b",
+        "unresolved": {
+          "GAP-008": [
+            "ACCEPTED_PARENT_CONTRACT_REQUIRED"
+          ],
+          "GAP-010": [
+            "ACCEPTED_PARENT_CONTRACT_REQUIRED"
+          ]
+        }
+      },
+      "G4": {
+        "decision": "SUPERVISOR_REVIEW",
+        "contract_sha256": "08f4b40bc9208b01c28129eba098c9547ce1fc5b4ecbe0f99d5bdec999cd639b",
+        "closure_ready": {
+          "GAP-008": false,
+          "GAP-005": false
+        },
+        "verification_sha256": "2ddd4789828903f65dc951f474bd3f58b935e84ff9cddb22626867ec866ca0bf",
+        "unresolved": {
+          "GAP-008": [
+            "G4_APPROVED_SECTION_CONTRACT_REQUIRED"
+          ],
+          "GAP-005": [
+            "G4_APPROVED_SECTION_CONTRACT_REQUIRED"
+          ]
+        }
+      },
+      "G5": {
+        "decision": "SUPERVISOR_REVIEW",
+        "contract_sha256": "157fbea43d73605c664174c36283816ce2ea4cfd206e24e4086743b7e2b90757",
+        "closure_ready": {
+          "GAP-014": false,
+          "GAP-017": false
+        },
+        "verification_sha256": "f662577a0b1705381e5b872f0234c9aad8471fc2e593f6f6b1e4c3537b3d41e0",
+        "unresolved": {
+          "GAP-014": [
+            "G5_ACCEPTED_G4_INVENTORY_REQUIRED"
+          ],
+          "GAP-017": [
+            "G5_ACCEPTED_G4_INVENTORY_REQUIRED"
+          ]
+        }
+      },
+      "G6": {
+        "decision": "SUPERVISOR_REVIEW",
+        "contract_sha256": "d561db62bb3c14ed15bcef738e3610c6bbeaaaa786b23dddd046b1dfafe621fd",
+        "closure_ready": {
+          "GAP-011": false,
+          "GAP-012": false
+        },
+        "verification_sha256": "f0a062b15b627475abb1e510f907a48e6bd4a4c64b157320bf9ac17d4a317f54",
+        "unresolved": {
+          "GAP-011": [
+            "G6_ACCEPTED_G5_PARENT_REQUIRED"
+          ],
+          "GAP-012": [
+            "G6_ACCEPTED_G5_PARENT_REQUIRED"
+          ]
+        }
+      }
+    },
+    "g5_exit": 1,
+    "g6_exit": 1,
+    "revised_g3_sections": {
+      "columns": 69,
+      "beams": 180,
+      "measured": {
+        "input_basis_sha256": "b26812011063b442ab09cfa46fea1a2f40cdae0f7cd17014e28148e4036ae105",
+        "reference_sha256": "a2739c452b65112a61568761d2973b8c127746114055645ab0e695362ba6a126",
+        "independent_methods_sha256": {
+          "tests/g2_section_oracle.py": "99f13caf330abea7f3452cd0895458ea99fd173178078a233a1b6ebc365c5054",
+          "tools/verify_g3_sections.py": "04cb9bc3f72251330e5bfea0820ae6625147933d9b705c7b1d03a44558c910a2"
+        },
+        "columns": 69,
+        "static_sections": 69,
+        "spectral_governing_corners": 69,
+        "axial_limits": 138,
+        "beams": 180,
+        "physical_beam_ends": 360,
+        "signed_beam_capacities": 720,
+        "maximum_residuals": {
+          "column_capacity_knm": 0.000283974884609961,
+          "beam_capacity_knm": 0.00029301041973894826,
+          "axial_limit_kn": 0.0
+        },
+        "capacity_tolerance_knm": 0.01,
+        "axial_limit_tolerance_kn": 1e-07,
+        "scope": "Selected independent columns and zero-axial selected beam end sections"
+      },
+      "canonical_replay_sha256": "a2739c452b65112a61568761d2973b8c127746114055645ab0e695362ba6a126"
+    },
+    "independent_frame_shear_and_confinement": {
+      "totals": {
+        "conditional_columns": 69,
+        "beams": 180,
+        "static_axis_cases": 414,
+        "spectral_axis_cases": 1104,
+        "joint_axes": 232,
+        "foundation_failures": 4
+      },
+      "foundation_failures": {
+        "C21": [
+          600.0,
+          800.0
+        ],
+        "C22": [
+          600.0,
+          800.0
+        ],
+        "C23": [
+          600.0,
+          800.0
+        ],
+        "C24": [
+          600.0,
+          800.0
+        ]
+      },
+      "issues": [],
+      "audit_sha256": "b42a600a6037b7849ee6365143fe48abb128a6a84eb25748d8bbc79b27f5c3a2"
+    }
+  },
+  "commands": [
+    "tbdy-next run-pipeline --whole-building --source <archived-input> --case Modal --beam-selection <12-beam-policy> --column-selection <3-column-policy> <original drift, static load, geometry and rebound raft packets> --out <new receipts>",
+    "tbdy-next reopen-pipeline --out <new receipts> --run-id <run>",
+    "tbdy-next run-pipeline --source <archived V17 input> --case Modal --beam-selection <12-beam-policy> --column-selection <3-column-policy> --out <separate V17 receipts>",
+    "python -B tools/test_offline.py",
+    "python -B tools/test_installed_wheel.py <wheel directory>",
+    "python -B tools/verify_g2_frame.py --work <new directory> --output <frame.json>",
+    "python -B tools/verify_g3_sections.py <original building>",
+    "python -B tools/verify_g5_contract.py <run> --source-run <id> --seal",
+    "python -B tools/verify_g6_contract.py <run> --source-run <id> --seal",
+    "node tools/verify_support_surfaces.cjs <local service> <run> <summary>"
+  ],
+  "original_project_approval": "NOT_GRANTED"
+}

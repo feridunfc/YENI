@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-04",
-  "inspected_base": "8b0a01d73cec381bf78861ee61d75c7a19de9b5c",
+  "inspected_base": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "REPAIR-C29-JOINT-DETAIL",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+  "evidence_id": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -56,7 +56,12 @@
       "assignment": "Resolve the dimensioned C29 joint reinforcement at 40, 6 and 25 and trace the selected revision to both ends of the 12 affected beams.",
       "acceptance": [
         "Check continuous bars, hooks, lanes, layers and development with independent segment distances. Propagate the revisions and replay the affected demands, capacities and G6 contracts before any scoped GAP-011/012 acceptance."
-      ]
+      ],
+      "worker_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+      "manifest": "docs/supervisor/recovery_c29_steel_20261204.json",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision",
+      "result": "Twelve beam upper-steel checks satisfy the quarter-area requirement using two continuous bars per member. Four corner bars per C29 member 225, 142 and 64 move 7 mm inward in each axis. Signed nominal hoop bend clearance changes from -7.042 to +2.858 mm. The independent section check covers 27 signed static cuts. The three trial joint layouts still have 19, 18, 18 straight interferences.",
+      "remaining": "Route and dimension the unmatched beam end bars and their anchorage or approved transitions, including the remote terminations. Detail both crosstie hooks around the longitudinal steel and outer hoop. Recheck swept bends, installation clearance and the complete cage at all three joints."
     },
     {
       "id": "REPORT-3.1",
@@ -259,7 +264,15 @@
       ],
       "work_order": "docs/supervisor/report_sprints/03.md#v17-project",
       "worker_evidence": "EV-REPORT-V17-C29-FIXED-N-20261203",
-      "result": "C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%."
+      "result": "C29/142 · Grav_Ult · 142-1 UPPER · Step 1. Nd = +2159.888731 kN, M2/M3 = +240.566042/+87.663211 kN·m. Demand = 256.040737 kN·m, radial capacity = 1450.877457 kN·m and utilization = 17.647303%.",
+      "corner_layout_comparison": {
+        "evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+        "same_native_cut": "142-1 / UPPER / 0 / 0 · Grav_Ult / C29G_U_F / Step 1",
+        "run": "RUN-ca07773568aa43fabc3b0ce2be9dd5d7",
+        "capacity_knm": 1448.9300076475286,
+        "utilization": 0.1767102174821835,
+        "scope": "Revised four-corner placement on the archived V17 model"
+      }
     },
     {
       "id": "REPORT-5.2-BEAM-SPAN-FLEXURE",
