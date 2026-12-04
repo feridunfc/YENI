@@ -110,7 +110,7 @@ class Section:
         return all((s2*b.x2, s3*b.x3, b.area) in points for b in self.bars for s2 in (-1, 1) for s3 in (-1, 1))
 
 
-def perimeter(t2, t3, cover, tie, diameter, n2=5, n3=5):
+def perimeter(t2, t3, cover, tie, diameter, n2=5, n3=5, *, corner_inset_mm=0.0):
     """Physical local-2/local-3 extents; cover is clear to OUTSIDE of the tie.
 
     These t2/t3 arguments are coordinate extents, not CSI's native T2/T3.
@@ -130,6 +130,20 @@ def perimeter(t2, t3, cover, tie, diameter, n2=5, n3=5):
         raise ValueError("PMM_BARS_OVERLAP")
     area = math.pi*diameter**2/4
     bars = tuple(Bar(u, v, area) for u in x for v in (-b, b)) + tuple(Bar(u, v, area) for v in y[1:-1] for u in (-a, a))
+    inset = number(corner_inset_mm, "corner_inset_mm")
+    if inset < 0:
+        raise ValueError("PMM_INVALID_CORNER_INSET")
+    if inset:
+        # Keep each corner in its own face interval and leave every straight-face bar fixed.
+        if min(n2, n3) < 3 or inset >= min(a, b, x[1]-x[0], y[1]-y[0]):
+            raise ValueError("PMM_CORNER_OUTSIDE_ITS_FACE_INTERVAL")
+        corners = {0, 1, 2*n2-2, 2*n2-1}
+        bars = tuple(Bar(math.copysign(a-inset, bar.x2), math.copysign(b-inset, bar.x3), area)
+                     if i in corners else bar for i, bar in enumerate(bars))
+        spacing = min(math.hypot(u.x2-v.x2, u.x3-v.x3) - diameter
+                      for i, u in enumerate(bars) for v in bars[i+1:])
+        if spacing < 0:
+            raise ValueError("PMM_BARS_OVERLAP")
     return bars, center, spacing
 
 

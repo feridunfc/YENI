@@ -115,6 +115,13 @@ def normalize_beam_selection_policy(raw: Mapping[str, Any] | str | None) -> dict
     if isinstance(max_rows, bool) or not isinstance(max_rows, int) or not 1 <= max_rows <= 4:
         raise ValueError(f"BEAM_MAX_ROWS_INVALID:{max_rows!r}")
     merged["max_rows_per_face"] = max_rows
+    if "continuous_top_members" in raw:
+        members = raw["continuous_top_members"]
+        if (not isinstance(members, list) or not members
+                or any(not isinstance(uid, str) or not uid.strip() or uid.strip() != uid for uid in members)
+                or len(set(members)) != len(members)):
+            raise ValueError("BEAM_CONTINUOUS_TOP_MEMBER_SCOPE_INVALID")
+        merged["continuous_top_members"] = sorted(members)
     return merged
 
 
@@ -149,7 +156,15 @@ def normalize_column_selection_policy(raw: Mapping[str, Any] | str | None) -> di
         raise ValueError("COLUMN_POLICY_CANNOT_RELAX_SUPPORTED_TBDY_REBAR_LIMITS")
     if min_rho >= max_rho:
         raise ValueError("COLUMN_RHO_BOUNDS_INVALID")
+    insets = {}
+    if "corner_insets_mm" in raw:
+        values = raw["corner_insets_mm"]
+        if (not isinstance(values, Mapping) or not values
+                or any(not isinstance(uid, str) or not uid or uid.strip() != uid for uid in values)):
+            raise ValueError("COLUMN_CORNER_INSET_MEMBER_SCOPE_INVALID")
+        insets = {uid: _pos_float(value, "column corner inset") for uid, value in values.items()}
     return {
+        **({"corner_insets_mm": insets} if insets else {}),
         **DEFAULT_COLUMN_SELECTION_POLICY,
         "allowed_longitudinal_diameters_mm": long_diams,
         "tie_diameter_preference_mm": tie_diams,
@@ -318,6 +333,44 @@ def select_beam_station_rebar(
         "alternative_valid_count": 0,
         "rejected_count": len(rejected),
     }
+
+
+def select_continuous_top(*, profile, rho_bounds, policy, targets, original):
+    """Choose one top bar diameter across I, the span and J (TBDY 7.4.3.1a)."""
+    names = ("I", "span", "J")
+    specified = policy["top_continuous"]
+    decision = {"clause": "TBDY 2018 §7.4.3.1(a)", "count": specified["count"],
+                "previous_diameter_mm": specified["diameter_mm"], "trials": [],
+                "selected_diameter_mm": None, "continuous_area_mm2": None, "required_area_mm2": None}
+    blocked = {"selection_status": "ENGINEER_REBAR_SELECTION_BLOCKED", "reason": "CONTINUOUS_TOP_LAYOUT_UNRESOLVED"}
+    if any(targets.get(n) is None for n in names):
+        return {n: dict(blocked) for n in names}, {**decision, "status": "MISSING_DESIGN_STATION"}
+    for diameter in SELECTED_LONG_DIAMETERS:
+        if diameter < specified["diameter_mm"]:
+            continue
+        bars = {**specified, "diameter_mm": diameter}
+        area = bars["count"] * _bar_area(diameter)
+        # Every selected end must separately provide at least its design demand.
+        lower = max(targets["I"][0], targets["J"][0]) / 4
+        if area < lower:
+            decision["trials"].append({"diameter_mm": diameter, "area_mm2": area,
+                                       "minimum_required_mm2": lower, "status": "BELOW_DEMAND_BOUND"})
+            continue
+        selected = original if diameter == specified["diameter_mm"] else {
+            n: select_beam_station_rebar(profile=profile, rho_bounds=rho_bounds,
+                    top_req_mm2=targets[n][0], bot_req_mm2=targets[n][1],
+                    policy={**policy, "top_continuous": bars}, is_support=n != "span") for n in names}
+        valid = all((selected.get(n) or {}).get("selection_status") == "ENGINEER_REBAR_SELECTED_NOT_PROVEN"
+                    for n in names)
+        required = max(selected[n]["area_top_mm2"] for n in ("I", "J")) / 4 if valid else None
+        meets = valid and area >= required
+        decision["trials"].append({"diameter_mm": diameter, "area_mm2": area, "required_mm2": required,
+                                   "status": "SATISFIED" if meets else "BELOW_PROVIDED_SUPPORT_QUARTER" if valid else "SECTION_LAYOUT_BLOCKED"})
+        if meets:
+            return selected, {**decision, "status": "AREA_SATISFIED", "selected_diameter_mm": diameter,
+                              "continuous_area_mm2": area, "required_area_mm2": required,
+                              "station_top_mm2": {n: selected[n]["area_top_mm2"] for n in names}}
+    return {n: dict(blocked) for n in names}, {**decision, "status": "CATALOG_EXHAUSTED"}
 
 
 def evaluate_beam_stirrups(
@@ -616,6 +669,7 @@ def select_column_rebar(
     demand_vectors: Sequence[Mapping[str, Any]],
     shear_demands: Sequence[Mapping[str, float]],
     policy: Mapping[str, Any],
+    corner_inset_mm: float = 0.0,
 ) -> dict[str, Any]:
     """Select rectangular column longitudinal count (14,16,20,22,24,25) and Φ8->Φ10->Φ12 ties/crossties."""
     # Inputs are Section.t2/t3: extents along kernel local-2/local-3, not native CSI T2/T3.
@@ -647,7 +701,8 @@ def select_column_rebar(
                 if not minimum_area_mm2 <= area_mm2 <= maximum_area_mm2:
                     continue
                 try:
-                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(min_legal_tie), float(diam), n2=n2, n3=n3)
+                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(min_legal_tie), float(diam),
+                                                 n2=n2, n3=n3, corner_inset_mm=corner_inset_mm)
                 except ValueError:
                     continue
                 if spacing < min_clear_req - 1e-6:
@@ -681,7 +736,8 @@ def select_column_rebar(
             eff_tie_d = int(selected_tie["tie_diameter_mm"])
             if eff_tie_d != min_legal_tie:
                 try:
-                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(eff_tie_d), float(diam), n2=n2, n3=n3)
+                    bars, _, spacing = perimeter(t2_mm, t3_mm, cover_mm, float(eff_tie_d), float(diam),
+                                                 n2=n2, n3=n3, corner_inset_mm=corner_inset_mm)
                 except ValueError:
                     continue
                 if spacing < min_clear_req - 1e-6:
@@ -697,6 +753,8 @@ def select_column_rebar(
                 "bar_count": total_bars,
                 "num_bars_2_dir": n2,
                 "num_bars_3_dir": n3,
+                **({"corner_inset_mm": corner_inset_mm, "bar_positions_mm": [[b.x2, b.x3] for b in bars]}
+                   if corner_inset_mm else {}),
                 "area_mm2": area_mm2,
                 "rho": rho,
                 "rho_percent": 100.0 * rho,

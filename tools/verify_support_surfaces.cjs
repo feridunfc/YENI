@@ -91,17 +91,53 @@ async function verify() {
       linkedCells += (member.physical.dependencies?.rows || []).reduce((n, end) => n + end.length, 0);
     }
     const joints = screen.locator('.joint-dependencies table');
-    for (const [index, key] of ['joint_table', 'end_table'].entries()) {
+    let continuityCells = 0;
+    let cornerCells = 0;
+    let tableIndex = 0;
+    for (const key of ['joint_table', 'end_table', 'continuity_table', 'fabrication_table', 'corner_table']) {
       const table = expected[key];
-      if (!table.rows.length) continue;
+      if (!table?.rows.length) continue;
+      const index = tableIndex++;
       assert.deepEqual(await headings(joints.nth(index)), table.headers);
       assert.deepEqual(await readRows(joints.nth(index)), table.rows);
       assert.deepEqual(await readRows(summary.locator('.' + key)), table.rows);
+      if (key === 'corner_table') {
+        assert.equal(table.rows.length, owners.column_corners.length);
+        for (const [i, col] of owners.column_corners.entries()) {
+          const cells = table.rows[i], cut = col.static_governing_cut;
+          assert.equal(cells[0], col.member);
+          roundedCell(cells[1], col.inset_per_axis_mm, 3);
+          if (cut.utilization != null) {
+            roundedCell(cells[10], cut.radial_capacity_knm, 3);
+            roundedCell(cells[11], 100 * Math.hypot(cut.magnified_m2_design_knm, cut.magnified_m3_design_knm) / cut.radial_capacity_knm, 3);
+          }
+          cornerCells += cells.length;
+        }
+      }
+      if (key === 'continuity_table') {
+        assert.equal(table.rows.length, owners.beam_continuity.length);
+        for (const [i, entry] of owners.beam_continuity.entries()) {
+          const row = table.rows[i];
+          assert.deepEqual(row.slice(0, 2), [entry.joint, entry.member + ' / ' + entry.end]);
+          if (entry.selected_diameter_mm != null) {
+            assert.equal(row[2], entry.count + 'Ø' + entry.selected_diameter_mm);
+            const provided = entry.count * Math.PI * entry.selected_diameter_mm ** 2 / 4;
+            const required = Math.max(entry.station_top_mm2.I, entry.station_top_mm2.J) / 4;
+            assert.ok(provided >= required);
+            for (const [j, station] of ['I', 'span', 'J'].entries()) roundedCell(row[3+j], entry.station_top_mm2[station], 2);
+            roundedCell(row[6], required, 2);
+            roundedCell(row[7], provided, 2);
+          }
+          assert.equal(row[8], entry.status);
+          continuityCells += row.length;
+        }
+      }
     }
     fs.writeFileSync(output, JSON.stringify({
       run, report_sha256: printHash, selected_supports: members.length,
       matched_support_cells: supportCells, matched_linked_end_cells: linkedCells,
-      checked_joints: expected.joint_table.rows.length, checked_ends: expected.end_table.rows.length
+      checked_joints: expected.joint_table.rows.length, checked_ends: expected.end_table.rows.length,
+      verified_beam_continuity_cells: continuityCells, verified_column_corner_cells: cornerCells
     }, null, 2));
   } finally {
     await browser.close();

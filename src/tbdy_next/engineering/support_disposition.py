@@ -38,10 +38,13 @@ def _joint_dependencies(detail, columns, revisions):
         failed = (clearance is not None and clearance < 0) or (clash is not None and clash > 0)
         ids = sorted(set(adjacent[jid]) | {joint["column_id"]})
         cages = {uid: (candidates.get(uid) or {}).get("candidate_revision_sha256") for uid in ids}
-        proved = collision_free is True and clearance is not None and clash == 0 and all(cages.values())
+        trial = joint.get("fabrication_trial") or {}
+        proved = (collision_free is True and clearance is not None and clash == 0 and all(cages.values())
+                  and not trial.get("outstanding"))
         joints[jid] = {"joint": jid, "columns": ids, "status": _outcome(failed, not proved),
                        "reason": "JOINT_BAR_CLASH" if failed else None if proved else "JOINT_DETAIL_OR_REVISION_MISSING",
                        "clearance_mm": clearance, "clashes": clash, "column_revisions": cages,
+                       **({"fabrication_trial": trial} if trial else {}),
                        "revision_sha256": _digest({"geometry": joint, "cages": cages})}
     ends = []
     for beam in detail.get("connected_beams", ()):
@@ -176,5 +179,10 @@ def support_dispositions(inventory, detailing, detail, revisions):
             "expected_supports": None if unseen else inv["total"], "support_counts": counts,
             "joint_counts": joint_counts, "end_counts": end_counts, "supports": supports,
             "joints": list(joints.values()), "beam_ends": beam_ends,
+            **({"column_corners": [{"member": c["member_id"], **c["corner_layout"]} for c in detail["columns"]
+                                   if "corner_layout" in c]} if any("corner_layout" in c for c in detail.get("columns", ())) else {}),
+            **({"beam_continuity": [{"joint": b["c29_joint_id"], "member": b["member_id"], "end": b["c29_end"],
+                 **b["continuous_top_review"]} for b in detail.get("connected_beams", ()) if "continuous_top_review" in b]}
+               if any("continuous_top_review" in b for b in detail.get("connected_beams", ())) else {}),
             "model_slab_preferences": inv.get("model_slab_preferences"),
             "engineering_release": "NOT_READY", "original_project_approval": "NOT_GRANTED"}

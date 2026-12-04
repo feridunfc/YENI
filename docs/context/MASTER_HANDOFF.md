@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Current dispatch · recovery step 4.** Repair the C29 details at joints 40, 6 and 25. The sealed building report carries the four F186 confinement failures and distinguishes the 12 incident from the 12 remote beam ends. GAP-011 and GAP-012 remain open for physical acceptance. [Step 3 evidence](../supervisor/RECOVERY_AFTER_V36.md#step-3-results).
+**Current dispatch · recovery step 4.** C29 has revised upper steel on 12 beams and revised corner coordinates in three 32Ø16 columns. Nominal hoop bend clearance is +2.858 mm. The joint fabrication trial retains 19, 18, 18 straight clashes at 40, 6, 25. Next are bar terminations and crosstie hook routes. [Measured comparison](../supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision).
 
 **V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. V37 is deferred under the recovery plan. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
 

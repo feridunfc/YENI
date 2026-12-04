@@ -22,11 +22,16 @@ def unique(rows, key):
 
 
 @lru_cache(maxsize=16384)
-def principal_mr(width, depth, across, along, radius, cover, fcd, fyd, es, nd):
+def principal_mr(width, depth, across, along, radius, cover, fcd, fyd, es, nd, corner_inset_mm=0.):
     """C35 rectangular stress block, exact displaced bar segments, axial bisection."""
     area = pi * radius**2
     levels = [(depth/2-cover-radius)*(2*i/(along-1)-1) for i in range(along)]
     counts = [across] + [2]*(along-2) + [across]
+    if corner_inset_mm:
+        counts[0] -= 2
+        counts[-1] -= 2
+        levels.extend([levels[0]+corner_inset_mm, levels[-1]-corner_inset_mm])
+        counts.extend([2, 2])
     stress = .85*fcd
     low, high = 0., 16*depth
     for _ in range(47):
@@ -232,7 +237,8 @@ def column_check(record, section, cage, conf, native, gravity, seismic, beam_map
         gs = section["gamma_s"]
         vw = ties/t["confinement_spacing_mm"]*owner["fywk_mpa"]/gs*d/1000
         def mr(nd):
-            return principal_mr(width,depth,nw,nh,cage["diameter_mm"]/2,cover,fcd,section["fyd_mpa"],section["es_mpa"],nd)
+            return principal_mr(width,depth,nw,nh,cage["diameter_mm"]/2,cover,fcd,section["fyd_mpa"],section["es_mpa"],nd,
+                                cage.get("corner_inset_mm", 0.))
         static = unique(ve["axes"][axis]["cases"],"combination")
         spectral = unique(ve["assigned_spectral"]["axes"][axis]["cases"],"combination")
         require(set(static)==gravity and set(spectral)==seismic,"Column axis combination census")

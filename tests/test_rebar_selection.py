@@ -22,6 +22,7 @@ from tbdy_next.engineering.rebar_selection import (
     normalize_beam_selection_policy,
     normalize_column_selection_policy,
     select_beam_station_rebar,
+    select_continuous_top,
     select_column_rebar,
 )
 import test_beam_r10_live
@@ -51,6 +52,34 @@ def _beam_profile(*, b_mm: float = 300.0, h_mm: float = 500.0, cover_mm: float =
 
 
 class RebarSelectionUnitTests(unittest.TestCase):
+    def test_member_continuity_uses_final_end_areas_and_one_diameter_at_three_stations(self):
+        targets = {"I": (1650, 975), "span": (1100, 1400), "J": (1590, 1020)}
+        profile = _beam_profile(b_mm=600, h_mm=700)
+        prior = normalize_beam_selection_policy("default")
+        base = {n: select_beam_station_rebar(profile=profile, rho_bounds=_BEAM_RHO_BOUNDS,
+                policy=prior, top_req_mm2=ab[0], bot_req_mm2=ab[1], is_support=n != "span") for n,ab in targets.items()}
+        chosen, result = select_continuous_top(profile=profile, rho_bounds=_BEAM_RHO_BOUNDS, policy=prior,
+                                               targets=targets, original=base)
+        diameter = result["selected_diameter_mm"]
+        self.assertGreater(diameter, 12)
+        self.assertTrue(all(s["top_continuous"] == {"count": 2, "diameter_mm": diameter} for s in chosen.values()))
+        self.assertTrue(all(s["top_continuous"]["diameter_mm"] == 12 for s in base.values()))
+        self.assertEqual(result["required_area_mm2"], max(chosen[n]["area_top_mm2"] for n in ("I","J"))/4)
+        self.assertGreaterEqual(2*pi*diameter**2/4, result["required_area_mm2"])
+        self.assertTrue(all(t["status"] != "SATISFIED" for t in result["trials"][:-1]))
+        no_mid, report = select_continuous_top(profile=profile, rho_bounds=_BEAM_RHO_BOUNDS, policy=prior,
+                                               targets={"I": targets["I"], "J": targets["J"]}, original=base)
+        self.assertIsNone(report["selected_diameter_mm"])
+        self.assertTrue(all(s["selection_status"] == "ENGINEER_REBAR_SELECTION_BLOCKED" for s in no_mid.values()))
+
+    def test_continuity_member_scope_preserves_historical_policy_and_rejects_ambiguous_ids(self):
+        self.assertNotIn("continuous_top_members", normalize_beam_selection_policy("default"))
+        policy = normalize_beam_selection_policy({"continuous_top_members": ["b", "a"]})
+        self.assertEqual(policy["continuous_top_members"], ["a", "b"])
+        for bad in ([], "a", [4], ["a", "a"], [" a"]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                normalize_beam_selection_policy({"continuous_top_members": bad})
+
     def test_beam_defaults_include_montage_2phi12_2phi14_and_12_to_25_selectable(self):
         policy = normalize_beam_selection_policy("default")
         self.assertEqual(policy["top_continuous"], {"count": 2, "diameter_mm": 12})
@@ -144,6 +173,26 @@ class RebarSelectionUnitTests(unittest.TestCase):
         )
         self.assertTrue(res_phi14["confinement"]["spacing_ok"])
         self.assertEqual(res_phi14["alerts"], [])
+
+    def test_selected_corner_inset_changes_coordinates_and_capacity_at_the_same_demand(self):
+        policy = normalize_column_selection_policy({"corner_insets_mm":{"example":7},
+                                                  "allowed_longitudinal_diameters_mm":[16],
+                                                  "tie_diameter_preference_mm":[10]})
+        args = dict(t2_mm=800., t3_mm=800., cover_mm=40., fck_mpa=35., fcd_mpa=35/1.5,
+                    fyd_mpa=500/1.15, es_mpa=200000., fywk_mpa=500., gamma_c=1.5, gamma_s=1.15,
+                    local_axis_angle_deg=0., demand_vectors=[{"nd_kn":2000., "m2_knm":220., "m3_knm":85.}],
+                    shear_demands=[{"nd_kn":2000., "v2_kn":90., "v3_kn":55.}], policy=policy)
+        regular = select_column_rebar(**args)["selected"]
+        revised = select_column_rebar(**args, corner_inset_mm=policy["corner_insets_mm"]["example"])["selected"]
+        self.assertEqual(revised["bar_count"], regular["bar_count"])
+        self.assertEqual(revised["area_mm2"], regular["area_mm2"])
+        self.assertEqual(len(revised["bar_positions_mm"]), 32)
+        self.assertIn([335., 335.], revised["bar_positions_mm"])
+        self.assertNotIn([342., 342.], revised["bar_positions_mm"])
+        self.assertGreater(revised["pmm_max_utilization"], regular["pmm_max_utilization"])
+        for bad in ({}, {"":7}, {"example":-1}, {"example":True}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                normalize_column_selection_policy({"corner_insets_mm":bad})
 
     def test_column_selection_accepts_exact_one_percent_and_rejects_a_deficit(self):
         four_bar_area = pi * 20**2

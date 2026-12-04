@@ -41,6 +41,9 @@ def independent_capacity(native, chosen, cut):
     xs=stations(chosen["num_bars_2_dir"],width)
     ys=stations(chosen["num_bars_3_dir"],depth)
     bars=[(x,y) for x in xs for y in (ys[0],ys[-1])]+[(x,y) for x in (xs[0],xs[-1]) for y in ys[1:-1]]
+    if inset := chosen.get("corner_inset_mm"):
+        bars = [(x - (inset if x > 0 else -inset), y - (inset if y > 0 else -inset))
+                if x in (xs[0], xs[-1]) and y in (ys[0], ys[-1]) else (x, y) for x, y in bars]
     if len(set(bars))!=chosen["bar_count"] or abs(len(bars)*area-chosen["area_mm2"])>1e-6:
         raise ValueError("Independent perimeter steel census")
     m2,m3=(cut["magnified_"+k+"_design_knm"] for k in ("m2","m3"))
