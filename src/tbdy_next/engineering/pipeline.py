@@ -147,12 +147,32 @@ STAGES: tuple[StageSpec, ...] = (
     StageSpec("column-r14-closure", LIVE, "tbdy_next.engineering.column_r14_closure", (), (),
               "Member design and building column census after the final beam, joint and alpha results",
               "COLUMN_PMM_MEMBER", consumes=(_PMM_RESULT,), method_version="column-r14.building-beams.v3"),
+    StageSpec("supplemental-drift-sources", LIVE, "tbdy_next.verification.drift_report",
+              ("drift-reference-source", "drift-member-source"), ("STORY_DRIFT",),
+              "Optional published drift reference rows and member endpoint drift request",
+              "OPTIONAL_SOURCE_PACKET", method_version="supplemental-drift-sources.v1"),
+    StageSpec("supplemental-static-source", LIVE, "tbdy_next.engineering.equivalent_storey_forces",
+              ("equivalent-static-source",), ("BASE_SHEAR",),
+              "Optional same-solution or explicitly linked static base and storey force tables",
+              "OPTIONAL_SOURCE_PACKET", method_version="supplemental-static-source.v1"),
+    StageSpec("supplemental-floor-source", LIVE, "tbdy_next.engineering.floor_openings",
+              ("floor-opening-source",), (),
+              "Optional reviewed storey outline and opening inventory for A2-I and A3",
+              "OPTIONAL_SOURCE_PACKET", method_version="supplemental-floor-source.v1"),
+    StageSpec("supplemental-raft-sources", LIVE, "tbdy_next.engineering.raft_column_inventory",
+              ("raft-contact-source", "raft-punching-source", "raft-column-source"), (),
+              "Optional solved mat contact, local punching and raft-column interface sources",
+              "OPTIONAL_SOURCE_PACKET", method_version="supplemental-raft-sources.v1"),
     StageSpec("report-evidence", LIVE, "tbdy_next.engineering.pipeline", (), (),
-              "Scoped story checks, source controls, design assignments and member evidence", "SUITE"),
+              "Scoped story checks, source controls, design assignments and member evidence", "SUITE",
+              method_version="report-evidence.v2"),
     StageSpec("building-design", LIVE, "tbdy_next.engineering.building_design", ("building-design",), (),
               "Physical building census, selected frame results, known failures and outstanding design scope",
               "BUILDING_DESIGN_POLICY", produces=(ArtifactContract("building_design", "schema", "tbdy.next.building-results.v1"),),
               method_version="building-design.v2"),
+    StageSpec("derived-report-quantities", LIVE, "tbdy_next.engineering.supplemental_sources", (), (),
+              "Bind available floor, static, drift and foundation sources to domain results before sealing",
+              "REPORT_EVIDENCE", method_version="derived-report-quantities.v1"),
     StageSpec("engine-results", LIVE, "tbdy_next.engineering.pipeline_snapshot", ("engine-results",), (),
               "Sealed returned-stage snapshot with source, method, registry and result hashes"),
     StageSpec("live-capture", LIVE, "tbdy_next.engineering.pipeline", ("live-capture",), (),
@@ -605,14 +625,21 @@ def run_source_pipeline(payload: Mapping[str, Any], *, case: str, run: ReceiptRu
     if scenario and not any(payload.get(key) is not None for key in POLICIES):
         scenario = None
     from .g4_population import freeze_population
+    from .supplemental_sources import evaluate_supplemental_evidence, record_supplemental_receipts
     frozen_population = None
     if payload.get("building_design") is not None:
         frozen_population = freeze_population(payload, input_sha)
-        from .g4_contract import ACCEPTED_POPULATION
-        if frozen_population["population_sha256"] == ACCEPTED_POPULATION:
+        pmm_req = ((payload.get("column_axial") or {}).get("request") or {}).get("pmm_member")
+        full_building_sources = (
+            suite and ("vs05_delta_source" in payload or "vs05_delta_capture_error" in payload)
+            and "vs04_basis_probe" in payload and "column_axial" in payload and bool(pmm_req)
+            and ("r08_second_order_source" in payload or "r08_second_order_capture_error" in payload)
+        )
+        if full_building_sources:
             from .building_stage_graph import BuildingStageGraph
-            run.stage_graph = BuildingStageGraph(stage_registry(), input_sha)
+            run.stage_graph = BuildingStageGraph(stage_registry(), input_sha, source=payload)
         (run.root/"g4-expected.json").write_text(json.dumps(frozen_population,ensure_ascii=False),encoding="utf-8")
+    supplemental = record_supplemental_receipts(run, input_sha=input_sha, source=payload)
     def evaluate(receipt, owner, *args, **kwargs):
         if run.stage_graph is not None:
             run.stage_graph.before(receipt)
@@ -876,6 +903,9 @@ def run_source_pipeline(payload: Mapping[str, Any], *, case: str, run: ReceiptRu
     out["report_evidence"]["seismic_project_profile"] = project_profile
     if profile_lineage is not None and scenario is None:
         out["report_evidence"]["design_scenario"] = profile_lineage
+    out["report_evidence"] = evaluate_supplemental_evidence(
+        payload, out, out["report_evidence"], supplemental, run=run, input_sha=input_sha,
+    )
     snapshot = record_snapshot(run, input_sha=input_sha, results=out, registry=stage_registry())
     meta = payload.get("capture_metadata") or {}
     import ntpath

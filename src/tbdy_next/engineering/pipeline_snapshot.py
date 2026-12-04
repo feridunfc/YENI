@@ -33,23 +33,67 @@ def _digest(value: Any) -> str:
     return sha256(raw).hexdigest()
 
 
+DISPLAY_ONLY_MODULES = frozenset((
+    "beam_report.py",
+    "column_magnification_report.py",
+    "column_overview_report.py",
+    "column_quality_report.py",
+    "raft_punching_report.py",
+    "reporting.py",
+    "scenario_report.py",
+    "scwb_report.py",
+    "spectral_design_report.py",
+    "spectral_report.py",
+    "wall_design_report.py",
+))
+
+
+def _normalized_bytes(path: Path) -> bytes:
+    raw = path.read_bytes()
+    if path.suffix.lower() in (".py", ".json", ".yaml", ".yml"):
+        return raw.replace(b"\r\n", b"\n")
+    return raw
+
+
 def method_fingerprint() -> dict[str, Any]:
-    """Content, not mtime/path: moving an identical checkout preserves identity."""
+    """Hash numerical code, adapters, units and packaged config identically across LF/CRLF and wheels."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    dependencies = {}
+    for name in ("numpy", "scipy"):
+        try:
+            dependencies[name] = version(name)
+        except PackageNotFoundError:
+            dependencies[name] = None
     package = Path(__file__).resolve().parents[1]
-    files = {str(p.relative_to(package)): sha256(p.read_bytes()).hexdigest()
-             for p in sorted(package.rglob("*.py"))}
-    config = package.parent.parent / "config"
-    configs = {"repository/" + str(p.relative_to(config)): sha256(p.read_bytes()).hexdigest()
-               for p in sorted(config.rglob("*")) if p.is_file()
-               and p.suffix.lower() in (".json", ".yaml", ".yml")}
+    files = {
+        p.relative_to(package).as_posix(): sha256(_normalized_bytes(p)).hexdigest()
+        for p in sorted(package.rglob("*.py"))
+        if p.relative_to(package).as_posix() not in DISPLAY_ONLY_MODULES
+    }
     internal_config = package / "config"
-    configs.update({"package/" + str(p.relative_to(internal_config)): sha256(p.read_bytes()).hexdigest()
-                    for p in sorted(internal_config.rglob("*")) if p.is_file()
-                    and p.suffix.lower() in (".json", ".yaml", ".yml")})
-    return {"python_implementation": platform.python_implementation(),
-            "python_version": platform.python_version(),
-            "package_sha256": _digest(files), "configuration_sha256": _digest(configs),
-            "file_count": len(files), "configuration_file_count": len(configs)}
+    configs = {
+        "package/" + p.relative_to(internal_config).as_posix(): sha256(_normalized_bytes(p)).hexdigest()
+        for p in sorted(internal_config.rglob("*"))
+        if p.is_file() and p.suffix.lower() in (".json", ".yaml", ".yml")
+    }
+    verification_data = package / "verification" / "data"
+    if verification_data.is_dir():
+        configs.update({
+            "verification/" + p.relative_to(verification_data).as_posix(): sha256(_normalized_bytes(p)).hexdigest()
+            for p in sorted(verification_data.rglob("*"))
+            if p.is_file() and p.suffix.lower() in (".json", ".zip")
+        })
+    return {
+        "schema": "tbdy.next.method-fingerprint.v2",
+        "python_implementation": platform.python_implementation(),
+        "python_version": platform.python_version(),
+        "numerical_dependencies": dependencies,
+        "package_sha256": _digest(files),
+        "configuration_sha256": _digest(configs),
+        "file_count": len(files),
+        "configuration_file_count": len(configs),
+    }
 
 
 def read_receipts(directory: Path, *, input_sha: str) -> dict[str, dict[str, Any]]:
@@ -73,87 +117,7 @@ def record_snapshot(run: ReceiptRun, *, input_sha: str, results: Mapping[str, An
                     registry: list[dict[str, Any]]) -> dict[str, str]:
     if set(results) != REQUIRED_KEYS or not isinstance(results["report_evidence"], Mapping):
         raise ValueError("PIPELINE_SNAPSHOT_RESULT_KEYS_INCOMPLETE")
-    screening = results["report_evidence"].get("r08_second_order")
-    if screening and screening.get("execution_status") == "SOURCE_NUMERICAL_ONLY":
-        from .story_pdelta import directional_beta_references
-
-        evidence = {**results["report_evidence"], "storey_theta_factors": directional_beta_references(screening)}
-        results = {**results, "report_evidence": evidence}
-    if run.drift_reference_comparison is not None:
-        evidence = {**results["report_evidence"], "drift_report_comparison": run.drift_reference_comparison}
-        results = {**results, "report_evidence": evidence}
-    axial = results.get("column_axial") or {}
-    plan = axial.get("combination_plan") or {}
-    assigned = plan.get("source") == "ASSIGNED_DESIGN" and (plan.get("design_assignment") or {}).get("groups", {}).get("ductile")
-    reconciliation = results.get("analysis_setup_reconciliation") or {}
     receipts = read_receipts(run.root, input_sha=input_sha)
-    floor_plan_record = receipts.get("floor-opening-source")
-    contact_record = receipts.get("raft-contact-source")
-    punching_record = receipts.get("raft-punching-source")
-    raft_columns = receipts.get("raft-column-source")
-    physical_scope = results["report_evidence"].get("physical_story_scope")
-    detail_requested = run.drift_member_request is not None or assigned or reconciliation.get("archived_analysis_order") or floor_plan_record
-    beam_design = (results.get("building_design") or {}).get("beam_independent_design")
-    if detail_requested or physical_scope or beam_design or contact_record or punching_record or raft_columns:
-        from ..column_engine.native_archive import decode
-
-        raw = archive_bytes(run.root / "input.source")
-        if sha256(raw).hexdigest() != input_sha:
-            raise ValueError("PIPELINE_SOURCE_HASH_MISMATCH")
-        source = decode(raw)
-        evidence = dict(results["report_evidence"])
-        if contact_record:
-            from .raft_contact import raft_contact
-
-            evidence["raft_contact"] = raft_contact(source, contact_record["payload"], input_sha)
-        if punching_record:
-            from .raft_punching import raft_punching
-
-            evidence["raft_punching"] = raft_punching(source, punching_record["payload"], input_sha)
-        if raft_columns:
-            from .raft_column_inventory import raft_column_inventory
-
-            evidence["raft_column_inventory"] = raft_column_inventory(
-                source, raft_columns["payload"], (punching_record or {}).get("payload"), evidence.get("raft_punching"), input_sha)
-        if beam_design:
-            from .beam_span_flexure import project_span_flexure
-
-            beam_point = project_span_flexure(source, results)
-            if beam_point:
-                evidence["beam_span_flexure"] = beam_point
-        if physical_scope:
-            from .vertical_supports import vertical_support_paths
-
-            evidence["vertical_support_paths"] = vertical_support_paths(source.get("vs05_delta_source"), physical_scope)
-        if detail_requested and (floor_plan_record is not None or (source.get("vs06_b1_geometry_source") and physical_scope)):
-            from .floor_openings import reviewed_floor_plan
-            from .floor_projections import floor_projections
-
-            opening, outline = reviewed_floor_plan(
-                source, evidence.get("physical_story_scope"), (floor_plan_record or {}).get("payload"))
-            evidence["floor_opening_area"] = opening
-            evidence["floor_projections"] = floor_projections(outline, opening)
-        if reconciliation.get("archived_analysis_order") and evidence.get("seismic_project_profile"):
-            from .equivalent_period import equivalent_periods
-            periods = equivalent_periods(source, evidence["seismic_project_profile"], reconciliation)
-            if periods is not None:
-                evidence["equivalent_periods"] = periods
-                from .equivalent_storey_forces import project_storey_forces
-                forces = project_storey_forces(source, evidence, results.get("r08_second_order"),
-                                               current_export=run.equivalent_static_export,
-                                               packet=run.equivalent_static_tables)
-                if forces is not None:
-                    evidence["equivalent_storey_forces"] = forces
-        if run.drift_member_request is not None:
-            from ..effective_drift_readiness import inspect_member_drift
-            evidence["project_member_drift"] = inspect_member_drift(
-                source, run.drift_member_request, evidence.get("vs06_physical_source_review"),
-                evidence.get("seismic_project_profile"), input_sha)
-        if assigned:
-            from .column_live_gates import project_seismic_axial
-            evidence["project_seismic_axial"] = project_seismic_axial(
-                source, axial, evidence.get("column_pmm_expected_instances"))
-        results = {**results, "report_evidence": evidence}
     if not receipts or STAGE in receipts or TERMINAL in receipts:
         raise ValueError("PIPELINE_UNEXPECTED_STAGE_INVENTORY")
     snapshot = {"schema": SCHEMA, "input_sha256": input_sha,

@@ -38,6 +38,7 @@ class ReceiptRun:
         self.listing_steps = []
         self.modal_timestamp = None
         self.stage_graph = None
+        self.supplemental_inputs: dict[str, Any] | None = None
         self.drift_reference_comparison: dict | None = None
         self.drift_member_request: dict | None = None
         self.equivalent_static_tables: dict | None = None

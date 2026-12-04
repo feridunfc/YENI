@@ -1,0 +1,508 @@
+{
+  "evidence_id": "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+  "date": "2026-12-04",
+  "implementation_commit": "fcfcac10181137670760abdd60c2c9147957058d",
+  "input_archive_run": "RUN-29b4e458f445462d8155f9a1b33e9024",
+  "run_id": "RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b",
+  "case": "Modal",
+  "execution": "Installed console script, empty output root, archived parent and model inputs; no result copying or live analysis",
+  "entry_points": {
+    "calculate": "tbdy-next run-pipeline --whole-building",
+    "verify": "tbdy-next reopen-pipeline --out <root> --run-id <run>",
+    "web": "POST /api/apply-rebar-selection (base_run_id = verified_run_id = run_id; whole_building = true)",
+    "export": "GET /api/export-checks?run_id=<run>",
+    "print": "GET /report/print?run_id=<run>"
+  },
+  "source_flags": [
+    [
+      "--equivalent-static-tables",
+      "--equivalent-static-readback",
+      "--equivalent-static-export"
+    ],
+    [
+      "--floor-opening-plan"
+    ],
+    [
+      "--raft-contact-source"
+    ],
+    [
+      "--raft-punching-source"
+    ],
+    [
+      "--raft-column-source"
+    ]
+  ],
+  "additional_flags": [
+    "--drift-reference",
+    "--drift-member"
+  ],
+  "source_roles": {
+    "equivalent-static-source": "Linked December 2 solution, matched to original export by readback and gravity deck",
+    "floor-opening-source": "Reviewed outline and openings bound to original model export",
+    "raft-contact-source": "Original solution, Grav_Service / Single Value / 0",
+    "raft-punching-source": "Original solution, Grav_Ult / Single Value / 0",
+    "raft-column-source": "Original solution, Grav_Ult / Single Value / 0",
+    "drift-reference-source": "Printed example comparison, separate from the physical model",
+    "drift-member-source": "Named member and same captured drift source"
+  },
+  "numbered_receipts": 24,
+  "source_payload_sha256": {
+    "drift-member-source": "7e1fa929aa0b39dc8da978178de5ae56165913a1091ae1815c7a5b0014b28c6f",
+    "drift-reference-source": "4a7c9154cc8ddab47686597da2ddc4dcee27cedc6c5609315b354968cd16b3d4",
+    "equivalent-static-source": "f829780f9d18c06a00b125bde77e9340ed725b9768857f5ef1295b780f706147",
+    "floor-opening-source": "32f280430013ed624d5f7672c8d40f7fd96a85f6887d1176043f0573f3dab9cb",
+    "raft-column-source": "75ccb1f1dd370c3025c0908cffa1ebeae031deb402fa95a6501cc368211608da",
+    "raft-contact-source": "67ed5005821a5782a6d0f0aaa70e4209dc6ef47e46c3beb4c6311204523a6010",
+    "raft-punching-source": "817628b1bf7612cd8c9ab19bae3222a458132d7e24d330a3e30acbc362ca7f06"
+  },
+  "method": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "2e6561f84ef3c671560e47a9d97bbc66136f2728e6f6a86f45d976fa01d24e3d",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 223,
+    "configuration_file_count": 17
+  },
+  "source_equals_wheel": true,
+  "wheel_sha256": "f2f126ae76045ed112814bb3d9012f0c961c67d7aeffe6b85695cd1243bc4d20",
+  "cli_exit": 0,
+  "reopen_exit": 0,
+  "same_run_http": {
+    "http": 200,
+    "export": 200,
+    "print": 200,
+    "input_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+    "building_sha256": "b3fffaa31c5e3bf73228e820828761d463b02dabbffff48a952c4cdaa0c4a04a",
+    "results_sha256": "9ef539ce019f44ce5f90825a1c7425b08604afef52e7ed3847da5afe07091d88",
+    "projection_sha256": "123eead57df34ea851991915418210f71bd8ef1d3287ae9b0aa069f8da008542",
+    "report_sha256": "682e43c3444e0638c8f43bb5f41c5c64eaede2c8865e145fffe6400a1770b93d",
+    "coverage_sha256": "cbbddd871249ab05dcd7a154cd432507d7e3e59e62fc7a0509f8dce791b01fe0",
+    "public_evidence_blocks_compared": [
+      "drift_report_comparison",
+      "project_member_drift",
+      "equivalent_periods",
+      "period_report_edition",
+      "equivalent_storey_forces",
+      "floor_opening_area",
+      "floor_projections",
+      "beam_span_flexure",
+      "raft_contact",
+      "raft_punching",
+      "raft_column_inventory",
+      "project_seismic_axial",
+      "vertical_support_paths",
+      "storey_theta_factors",
+      "v01_v36_accounting"
+    ],
+    "print_coverage_rows": 36,
+    "identical": true
+  },
+  "historical_v36_matching_results": {
+    "floor_opening_area": "627140de0803ebb6bad31a1f16b3e73224401ac7eb96da2f585c77552f1cec13",
+    "floor_projections": "9acfa495f9250ba237a93e01c749a23edf9ed9178ff4d76d87ce154fd8812b74",
+    "equivalent_storey_forces": "e2331c1655c719e11e97940edf86b293948906bba6102d0d0097c5ff955f4e4f",
+    "raft_contact": "18cf5e2029171d5d4e4ac5fef7d86a0bd1517ed7e30750232bc70979ce6b5024",
+    "raft_punching": "e6bacc4415c2a3000da029a893e0c7bb684418912e6c125dccee8912934e0fd9",
+    "raft_column_inventory": "a6a7e362f1a88a5bfb2c02de6c44fb04dbcaee2315d206f41c9e2821c32ac0ac",
+    "beam_span_flexure": "b923e9035a8f94ecec7f7949bbacb52591242cf6f388f537915a85a22ba4a429",
+    "project_seismic_axial": "3038ff2197a971275f66b6ccf97a9c4fd31cab45966563b9522b96416a554070",
+    "storey_theta_factors": "63a00b396a01b036afbae6440161b35f37a6ef97a2ac612891d56a4bcf614c22",
+    "project_member_drift": "f4f7c4d236acf389a14f387ced0048ae79d7c2e9e16f0b15fc7711ab8e053f98"
+  },
+  "cards": {
+    "counts": {
+      "DELIVERED_SCOPED_RESULT": 24,
+      "HOLD_MISSING_INPUT": 10,
+      "LINKED_REFERENCE": 2
+    },
+    "rows": [
+      {
+        "card": "V01",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 6,
+        "expected": 6,
+        "source": "input.source",
+        "detail": "Primary ETABS storey–direction maxima"
+      },
+      {
+        "card": "V02",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 957,
+        "expected": 957,
+        "source": "input.source",
+        "detail": "Assigned TS 500 member–combination pairs"
+      },
+      {
+        "card": "V03",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 87,
+        "expected": 87,
+        "source": "input.source",
+        "detail": "Columns with an assigned seismic compression ratio"
+      },
+      {
+        "card": "V04",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 3,
+        "expected": 3,
+        "source": "input.source",
+        "detail": "Storeys with a seismic weight"
+      },
+      {
+        "card": "V05",
+        "disposition": "LINKED_REFERENCE",
+        "evaluated": 2,
+        "expected": 2,
+        "source": "equivalent-static-source",
+        "detail": "Directional periods and any explicitly linked static readback"
+      },
+      {
+        "card": "V06",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 2,
+        "expected": 2,
+        "source": "input.source",
+        "detail": "Horizontal directions reaching the cumulative effective-mass threshold"
+      },
+      {
+        "card": "V07",
+        "disposition": "LINKED_REFERENCE",
+        "evaluated": 6,
+        "expected": 6,
+        "source": "equivalent-static-source",
+        "detail": "Storey forces with a signed ETABS comparison"
+      },
+      {
+        "card": "V08",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": null,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Requires modal shear at the design cut and the applied scale history"
+      },
+      {
+        "card": "V09",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 6,
+        "expected": 6,
+        "source": "input.source",
+        "detail": "A1 source storey–direction rows"
+      },
+      {
+        "card": "V10",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 1,
+        "expected": 1,
+        "source": "floor-opening-source",
+        "detail": "Reviewed storey opening ratio"
+      },
+      {
+        "card": "V11",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 2,
+        "expected": 2,
+        "source": "floor-opening-source",
+        "detail": "Reviewed outline projections"
+      },
+      {
+        "card": "V12",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 4,
+        "expected": 4,
+        "source": "input.source",
+        "detail": "Conditional B1 adjacent-storey comparisons"
+      },
+      {
+        "card": "V13",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 8,
+        "expected": 8,
+        "source": "input.source",
+        "detail": "Conditional B2 directed comparisons"
+      },
+      {
+        "card": "V14",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 64,
+        "expected": 64,
+        "source": "input.source",
+        "detail": "Above-base interfaces with a recorded path review"
+      },
+      {
+        "card": "V15",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 6,
+        "expected": 6,
+        "source": "input.source",
+        "detail": "Storey–direction second-order indicators"
+      },
+      {
+        "card": "V16",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 657,
+        "expected": 657,
+        "source": "input.source",
+        "detail": "Selected cuts with first-order moment, magnification factor and magnified moment"
+      },
+      {
+        "card": "V17",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 657,
+        "expected": 657,
+        "source": "input.source",
+        "detail": "Selected cuts with signed demand and a radial capacity at fixed axial force"
+      },
+      {
+        "card": "V18",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 1,
+        "expected": 1,
+        "source": "input.source",
+        "detail": "Span cut with required and provided tension steel"
+      },
+      {
+        "card": "V19",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 360,
+        "expected": 360,
+        "source": "input.source",
+        "detail": "Beam ends with their own demand and shear resistance"
+      },
+      {
+        "card": "V20",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 180,
+        "expected": 180,
+        "source": "input.source",
+        "detail": "Beams with a torsion classification"
+      },
+      {
+        "card": "V21",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 252,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Joint rows with a selected-reinforcement strong-column ratio"
+      },
+      {
+        "card": "V22",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": null,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Requires qualified beam–column face offsets and effective joint width"
+      },
+      {
+        "card": "V23",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 192,
+        "expected": 192,
+        "source": "input.source",
+        "detail": "Assigned pier axial–moment interval checks"
+      },
+      {
+        "card": "V24",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 4,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Pier schedules with horizontal and vertical web ratios"
+      },
+      {
+        "card": "V25",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": null,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Requires the primary capacity-moment shear candidate at the same base section"
+      },
+      {
+        "card": "V26",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 4,
+        "expected": 4,
+        "source": "input.source",
+        "detail": "Beams evaluated for coupling action"
+      },
+      {
+        "card": "V27",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 84,
+        "source": "input.source",
+        "detail": "Slab flexural strip actions required for this population"
+      },
+      {
+        "card": "V28",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 84,
+        "source": "input.source",
+        "detail": "Slab service deflections and span limits required for this population"
+      },
+      {
+        "card": "V29",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 180,
+        "source": "input.source",
+        "detail": "Beam service deflections and span limits required for this population"
+      },
+      {
+        "card": "V30",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 180,
+        "source": "input.source",
+        "detail": "Beam service crack width required for this population"
+      },
+      {
+        "card": "V31",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 84,
+        "source": "input.source",
+        "detail": "Slab service crack width required for this population"
+      },
+      {
+        "card": "V32",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": 0,
+        "expected": 3,
+        "source": "input.source",
+        "detail": "Diaphragm collector and chord transfer actions required for this population"
+      },
+      {
+        "card": "V33",
+        "disposition": "HOLD_MISSING_INPUT",
+        "evaluated": null,
+        "expected": null,
+        "source": "input.source",
+        "detail": "Requires a bound, six-component support-to-mat transfer and reference point"
+      },
+      {
+        "card": "V34",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 1,
+        "expected": 1,
+        "source": "raft-contact-source",
+        "detail": "Contact patch with signed pressure extrema and a reaction resultant"
+      },
+      {
+        "card": "V35",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 1,
+        "expected": 1,
+        "source": "raft-punching-source",
+        "detail": "Punching perimeter with a measured reaction and corner utilization"
+      },
+      {
+        "card": "V36",
+        "disposition": "DELIVERED_SCOPED_RESULT",
+        "evaluated": 12,
+        "expected": 32,
+        "source": "raft-column-source",
+        "detail": "Mat connections with a TS 500 force check for the recorded step"
+      }
+    ]
+  },
+  "verification": {
+    "offline_python": {
+      "run": 1930,
+      "skipped": 1
+    },
+    "installed_wheel_python": {
+      "run": 565,
+      "skipped": 0
+    },
+    "strict_packet_regression": "Five passing tests, including multi-input, alternate/missing generation, altered receipt, presentation/calculation mutation and CLI/HTTP reopen",
+    "isolated_g2_frame": {
+      "replay_sha256": "de347995e547857ea44f358d2c732166fcf1c531a57a178ea3a46c51d5b2d3cb",
+      "outcomes": [
+        "FIXED_POINT_REFERENCE",
+        "NO_FEASIBLE_CANDIDATE"
+      ]
+    },
+    "historical_raw_seals": {
+      "RUN-29b4e458f445462d8155f9a1b33e9024": {
+        "results_sha256": "7b9b3f0e017e50731d7145bdddaf12e65e7cfc5d3bfabf2f876304df70af7850",
+        "method_schema": null,
+        "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "same_method_rejected": true
+      },
+      "RUN-874ab1d306634dde81a11c3ae1434341": {
+        "results_sha256": "bbb9ae4b73d83468ba1625776e527fb072e4d47aa7c3459881be3146fc0bf750",
+        "method_schema": null,
+        "source_sha256": "10b2a06edbc656bc6e8972ec542209f8dd904cc9ee088165ab3c92f87a043033",
+        "same_method_rejected": true
+      }
+    },
+    "gates": {
+      "G1": {
+        "record": "g1-contract.json",
+        "contract_sha256": "070ac74e3b57f7f3b77f8327d0e218aa3b5f09af7766a9f23939ec64868468f2",
+        "decision": "SUPERVISOR_ACCEPTED"
+      },
+      "G2": {
+        "record": "g2-verification.json",
+        "contract_sha256": "b742bfb9f35c6d35da3fbc9e7fd2f36347d8394a096251ca2283ba8afe7b7cbb",
+        "verification_sha256": "74c8e8b461b0e765bbad2ba23724b883d3511a99f6da849f9e953b664d769727",
+        "closure_ready": {
+          "GAP-013": true,
+          "GAP-016": true
+        }
+      },
+      "G3": {
+        "record": "g3-verification.json",
+        "contract_sha256": "f5353e755cd327262e227063c257f1f31d61d3fa9c38564d54c67af51558fc91",
+        "verification_sha256": "e1937f3789d50dc228639a320b27000a8c28bbb45ac59042dcd0519f3bd5fd9a",
+        "closure_ready": {
+          "GAP-008": false,
+          "GAP-010": true
+        }
+      },
+      "G4": {
+        "record": "g4-verification.json",
+        "contract_sha256": "12c19803ec084d92c132fdeb7e6b5bcfa3eeb2f31868c81138a4d90e985e601f",
+        "verification_sha256": "ac55123dbb5273d99a32c5ff9cac26962950ab376cc39a81c26c95899cbce25e",
+        "closure_ready": {
+          "GAP-008": true,
+          "GAP-005": true
+        }
+      },
+      "G5": {
+        "record": "g5-verification.json",
+        "contract_sha256": "9f90cb00c68eeeba7422ac86711934d73851d74a8dd963b8e3517ce54cccacd9",
+        "verification_sha256": "4753bcb19ab5b36dd401ff5b3822c199f51ddaae4885c19a5d05ba5c140afc5b",
+        "closure_ready": {
+          "GAP-014": true,
+          "GAP-017": true
+        }
+      },
+      "G6": {
+        "record": "g6-verification.json",
+        "contract_sha256": "b26549a49a24c2de85c2cb3f7e83363aa5f27e3b2f83c5eb3748112e96a6927e",
+        "verification_sha256": "7639db47578577a5a7f71b2c9715719e5267db3d0c239006dc43c9f9374bd362",
+        "closure_ready": {
+          "GAP-011": false,
+          "GAP-012": false
+        }
+      }
+    },
+    "g5_exit": 0,
+    "g6_exit": 1,
+    "historical_g6": {
+      "run": "RUN-874ab1d306634dde81a11c3ae1434341",
+      "http": 200,
+      "projection_sha256": "c983647f8bd131017df2d4869c50af9a75c2d8996deb7e527814c0785a735a5e",
+      "report_sha256": "92c2ccf1189a98e145a69b750042743909f6a3efa2a753afc4a8ec2f8e046685"
+    }
+  },
+  "engineering_release": "NOT_READY",
+  "next_task": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE"
+}

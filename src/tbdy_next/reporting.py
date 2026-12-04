@@ -2862,6 +2862,13 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
     if report.get("raft_column_report"):
         vs04_sections.append(printable_raft_columns(report["raft_column_report"]))
 
+    accounting = report.get("v01_v36_accounting")
+    if accounting:
+        columns = (("card", "Card"), ("detail", "Check scope"), ("evaluated", "Evaluated"),
+                   ("expected", "Expected"), ("disposition", "Disposition"), ("source", "Source"))
+        vs04_sections.append('<section class="percheck" id="building-card-coverage"><h2>V01–V36 · '
+                             'Coverage of this run</h2>' + _table(columns, accounting["cards"]) + '</section>')
+
     readiness = report.get("vs06_effective_drift_readiness")
     if isinstance(readiness, Mapping):
         vs04_sections.append(

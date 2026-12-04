@@ -1,6 +1,6 @@
 # Recovery after V36 · single-worker dispatch
 
-Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Start with recovery step 1 in a clean worktree. Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
+Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1 and 2 have measured results below. Step 3 is active. Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
 
 ## Evidence that changes the order
 
@@ -52,6 +52,35 @@ For the private comparison, use `tbdy-next run-pipeline --whole-building --case 
 **Output.** Bind each optional input to a typed, versioned source contract with its source/generation/case and applicability. Compute report quantities once in the existing engineering owners, with explicit dependencies before sealing. Derive both report and whole-building coverage from those results. Sealing serializes and validates them. A real source of another generation can be an identified reference, never a silent substitution into the physical run. Retire private receipt copying from the production path while preserving historical evidence.
 
 **Accept.** From an empty output directory, one documented installed-package `run-pipeline --whole-building` invocation produces a fresh run. Its run ID resolves through CLI reopen and HTTP projection, and both return the same engineering rows, stage/source hashes and denominators. Account for V01–V36 with result, missing input, inapplicability or explicitly linked reference; one run can legitimately contain holds. Run G1–G6 verifiers on this run or explicit bound artifacts, retaining the expected G6 physical holds until step 4. Include missing, foreign-generation and altered-input regression cases. Historical raw seals remain verifiable with their recorded method. Any new fingerprint schema covers numerical code, adapters, units, configuration and transitive dependencies; test calculation-change invalidation separately from display-only changes.
+
+### Step 2 results
+
+The runner records supplied sources before their consumers. After building design, the derived-report stage calls the domain owners with the prepared model and the validated packets. The snapshot writer checks the receipt inventory, serializes the returned results and binds their hashes. Reopening by ID verifies the archived source, method, case, registry and receipt hashes.
+
+| Quantities formerly populated while sealing | Calculation owner and scope |
+| --- | --- |
+| Directional second-order factors, drift reference, member drift | Story P–Δ, printed drift comparison and effective-drift owners, each with its own source |
+| Assigned seismic column compression, beam span flexure | Column axial and beam flexure owners consume the assigned groups or the selected beam design |
+| Vertical interfaces, opening area, plan projections | Geometry owners consume the physical storey scope and reviewed floor boundary |
+| Equivalent periods and distributed storey forces | Period and storey-force owners use the analysis archive. A revised static solution also requires its readback, export and matching prior export |
+| Raft service pressure, strength punching and connection inventory | Three foundation owners consume their own solution, combination and step. The inventory can use the checked punching result at its matching cut |
+| V01–V36 coverage | Counts, source roles and missing inputs come from this run's owner results. The printed table and JSON export consume the same sealed rows |
+
+On 4 December 2026, `RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b` sealed 24 numbered receipts in a fresh output root. The calculation and CLI reopen both exited 0. HTTP verification, JSON export and print returned 200. The CLI and HTTP stage projections matched, as did 15 sealed evidence blocks and all 36 printed coverage rows. The cards contain 24 scoped numerical results, two linked static references and ten missing-input entries. For V36 the inventory contains 32 mat–column connections, of which 12 have a force check. Ten engineering result blocks also match the historical V36 edition by digest, including the two plan checks, distributed storey forces, contact pressure and both punching outputs.
+
+The installed command accepts the existing file flags together:
+
+```powershell
+$inputs = @(
+    '--equivalent-static-tables', $tables, '--equivalent-static-readback', $readback, '--equivalent-static-export', $revisedDeck,
+    '--floor-opening-plan', $floor, '--raft-contact-source', $contact, '--raft-punching-source', $punching,
+    '--raft-column-source', $connections, '--drift-reference', $printedDrift, '--drift-member', $memberRequest
+)
+tbdy-next run-pipeline --whole-building --case Modal --source $source --out $emptyRoot @inputs
+tbdy-next reopen-pipeline --out $emptyRoot --run-id $runId --case Modal
+```
+
+For the HTTP check, use that run ID for both `base_run_id` and `verified_run_id` in a whole-building POST to `/api/apply-rebar-selection`. Export from `/api/export-checks` and print from `/report/print` with the same `run_id`. The [Step 2 manifest](recovery_replay_step2_20261204.json) records the exact inputs by hash, source roles, numerical method, report and gate outcomes.
 
 ## 3. Propagate physical failure to the support and building decision
 

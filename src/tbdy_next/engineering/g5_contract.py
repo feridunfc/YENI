@@ -54,10 +54,16 @@ def supervisor_decision(candidate):
 def graph_faults(records, projection):
     registry=stage_registry()
     source=projection["input_sha256"]
+    supplemental = projection.get("supplemental_sources") or {}
+    for name, digest in supplemental.items():
+        require(_digest(records[name]["payload"]) == digest, "G5_SUPPLEMENTAL_RECEIPT_CHANGED:" + name)
     probes=[]
     for victim in CONTRACTS:
         for cause in ("missing","wrong_schema","wrong_source","invalid_content"):
             graph=BuildingStageGraph(registry,source)
+            for opt_name,opt_sha in supplemental.items():
+                graph.validate(opt_name,records[opt_name]["payload"],source)
+                graph.optional_outputs[opt_name]=opt_sha
             blocked=[]
             for name in graph.order:
                 value=records[name]["payload"]

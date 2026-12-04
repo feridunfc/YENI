@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -21379,6 +21379,27 @@
       },
       "engineering_release": "NOT_READY",
       "next_task": "RESTORE-WHOLE-BUILDING-REPLAY"
+    },
+    {
+      "id": "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+      "observed_at": "2026-12-04",
+      "inspected_base": "f2bbea1815635a0589b2dda3d8eec01cbecf063f",
+      "implementation_commit": "fcfcac10181137670760abdd60c2c9147957058d",
+      "status": "VERIFIED_INSTALLED_CLI_AND_HTTP",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-2-results",
+      "manifest": "docs/supervisor/recovery_replay_step2_20261204.json",
+      "scope": "RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b: all five source families plus both drift sources sealed together. CLI reopened by ID; HTTP, export and print returned 200. All 36 coverage rows matched. GAP-011 and GAP-012 retain their physical holds.",
+      "verification": {
+        "run_id": "RUN-d3cb88aab5f04ce6a44d07f5c8a89a8b",
+        "results_sha256": "9ef539ce019f44ce5f90825a1c7425b08604afef52e7ed3847da5afe07091d88",
+        "numbered_receipts": 24,
+        "sealed_card_rows": 36,
+        "g6_closure_ready": {
+          "GAP-011": false,
+          "GAP-012": false
+        }
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

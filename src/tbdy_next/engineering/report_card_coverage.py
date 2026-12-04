@@ -1,0 +1,132 @@
+"""V01–V36 coverage of one run. Count only the results supplied by the calculation owners."""
+from collections import Counter
+
+
+def report_card_coverage(stages, evidence, supplemental):
+    building = stages["building_design"]
+    checks = {row["name"]: row for row in building.get("checks", ())}
+    physical = evidence.get("physical_story_scope") or {}
+    stories = physical.get("physical_story_count") if physical.get("source_inventory_complete") else None
+    areas = building.get("area_population") or {}
+    cards = []
+
+    def add(card, path, detail, evaluated=None, expected=None, *, source="input.source", linked=False):
+        status = "HOLD_MISSING_INPUT"
+        if evaluated is not None and evaluated > 0:
+            status = "LINKED_REFERENCE" if linked else "DELIVERED_SCOPED_RESULT"
+        elif expected == 0:
+            status = "NOT_APPLICABLE"
+        cards.append({"card": card, "result_path": path, "source": source, "detail": detail,
+                      "evaluated": evaluated, "expected": expected, "disposition": status})
+
+    drift = (evidence.get("story_drift") or {}).get("items", ())
+    primary = {(row["story"], row["direction"]) for row in drift
+               if row.get("primary_direction") and row.get("etabs_derived_delta_mm") is not None}
+    add("V01", "report_evidence.story_drift.items", "Primary ETABS storey–direction maxima",
+        len(primary), 2 * stories if stories is not None else None)
+    axial = stages.get("column_axial") or {}
+    add("V02", "column_axial.columns", "Assigned TS 500 member–combination pairs",
+        axial.get("evaluated_member_combination_count"), axial.get("expected_member_combination_count"))
+    seismic = evidence.get("project_seismic_axial") or {}
+    add("V03", "report_evidence.project_seismic_axial.columns", "Columns with an assigned seismic compression ratio",
+        sum(row.get("ratio") is not None for row in seismic.get("columns", ())), axial.get("expected_column_count"))
+    r08 = evidence.get("r08_second_order") or {}
+    weights = {row["story"] for row in r08.get("results", ()) if row.get("individual_seismic_weight_kn_candidate") is not None}
+    add("V04", "report_evidence.r08_second_order.results", "Storeys with a seismic weight",
+        len(weights), stories)
+    periods = evidence.get("equivalent_periods") or {}
+    reference = (evidence.get("period_report_edition") or {}).get("current_native_readback")
+    static_source = "equivalent-static-source" if "equivalent-static-source" in supplemental else "input.source"
+    add("V05", "report_evidence.equivalent_periods", "Directional periods and any explicitly linked static readback",
+        len((reference or periods).get("rows", ())), 2, source=static_source, linked=bool(reference))
+    modal = stages.get("result") or {}
+    add("V06", "result", "Horizontal directions reaching the cumulative effective-mass threshold",
+        sum(modal.get(key) is not None for key in ("first_95_mode_x", "first_95_mode_y")), 2)
+    forces = evidence.get("equivalent_storey_forces") or {}
+    measured = sum(row.get("etabs_fi_kn") is not None for axis in forces.get("directions", ()) for row in axis["rows"])
+    add("V07", "report_evidence.equivalent_storey_forces", forces.get("source_issue") or "Storey forces with a signed ETABS comparison",
+        measured, forces.get("expected_rows"), source=static_source, linked=bool(reference))
+    add("V08", "vs04_numerics", "Requires modal shear at the design cut and the applied scale history")
+    a1 = [checks.get("a1_torsion_" + axis) or {} for axis in ("x", "y")]
+    add("V09", "building_design.checks", "A1 source storey–direction rows",
+        sum(row.get("evaluated") or 0 for row in a1),
+        sum(row["expected"] for row in a1) if all(row.get("expected") is not None for row in a1) else None)
+    opening = evidence.get("floor_opening_area") or {}
+    plan_source = "floor-opening-source" if "floor-opening-source" in supplemental else "input.source"
+    add("V10", "report_evidence.floor_opening_area", opening.get("reason") or "Reviewed storey opening ratio",
+        int(opening.get("exceeds_one_third") is not None), 1, source=plan_source)
+    outline = evidence.get("floor_projections") or {}
+    add("V11", "report_evidence.floor_projections", outline.get("reason") or "Reviewed outline projections",
+        outline.get("measured_count"), outline.get("candidate_count"), source=plan_source)
+    b1 = (evidence.get("vs06_b1_result") or {}).get("b1_numerical") or {}
+    add("V12", "report_evidence.vs06_b1_result.b1_numerical", "Conditional B1 adjacent-storey comparisons",
+        b1.get("computed_story_direction_pairs"), b1.get("expected_story_direction_pairs"))
+    b2 = (evidence.get("soft_story_b2") or {}).get("comparison_coverage") or {}
+    add("V13", "report_evidence.soft_story_b2.comparison_coverage", "Conditional B2 directed comparisons",
+        b2.get("resolved"), b2.get("expected"))
+    vertical = evidence.get("vertical_support_paths") or {}
+    add("V14", "report_evidence.vertical_support_paths.rows", "Above-base interfaces with a recorded path review",
+        len(vertical.get("rows", ())), vertical.get("expected_interfaces"))
+    add("V15", "report_evidence.r08_second_order.results", "Storey–direction second-order indicators",
+        r08.get("evaluated_story_direction_count"), r08.get("expected_story_direction_count"))
+    members = (stages.get("r08_local_slenderness") or {}).get("per_member") or {}
+    cuts = [cut for member in members.values() for cut in (member.get("magnified_selected_pmm") or {}).get("rows", ())]
+    expected_cuts = [member["magnified_selected_pmm"]["expected_row_count"] for member in members.values()
+                     if (member.get("magnified_selected_pmm") or {}).get("expected_row_count") is not None]
+    expected = sum(expected_cuts) if expected_cuts else None
+    cut_path = "r08_local_slenderness.per_member.*.magnified_selected_pmm.rows"
+    add("V16", cut_path, "Selected cuts with first-order moment, magnification factor and magnified moment",
+        sum(all(c.get(k) is not None for k in ("first_order_m2_knm", "beta_m2", "magnified_m2_design_knm",
+                                                "first_order_m3_knm", "beta_m3", "magnified_m3_design_knm")) for c in cuts), expected)
+    add("V17", cut_path, "Selected cuts with signed demand and a radial capacity at fixed axial force",
+        sum(all(c.get(k) is not None for k in ("nd_kn", "magnified_m2_design_knm", "magnified_m3_design_knm",
+                                                "radial_capacity_knm", "utilization")) for c in cuts), expected)
+    span = evidence.get("beam_span_flexure") or {}
+    add("V18", "report_evidence.beam_span_flexure", "Span cut with required and provided tension steel",
+        int(span.get("required_mm2") is not None and span.get("provided_mm2") is not None), 1)
+    beam_count = building.get("beam_count")
+    beam_r10 = stages.get("beam_r10") or {}
+    ends = [end.get("capacity_shear") or {} for beam in beam_r10.get("beams", ()) for end in beam.get("ends", {}).values()]
+    add("V19", "beam_r10.beams.*.ends.*.capacity_shear", "Beam ends with their own demand and shear resistance",
+        sum(c.get("ve_kn") is not None and c.get("vr_kn") is not None for c in ends),
+        2 * beam_count if beam_count is not None else None)
+    beam_uls = building.get("beam_independent_design") or {}
+    add("V20", "building_design.beam_independent_design.beams", "Beams with a torsion classification",
+        sum(bool(b.get("torsion_classification")) for b in beam_uls.get("beams", ())), beam_count)
+    joints = (stages.get("r10_live") or {}).get("scwb_joints", ())
+    add("V21", "r10_live.scwb_joints", "Joint rows with a selected-reinforcement strong-column ratio",
+        sum(any(c.get("normalized_reference_ratio") is not None for c in (j.get("engineer_selected_scwb") or {}).get("cases", ())) for j in joints))
+    add("V22", "r10_live.narrow_beam_joints", "Requires qualified beam–column face offsets and effective joint width")
+    walls = building.get("wall_sections") or {}
+    add("V23", "building_design.wall_sections.piers", "Assigned pier axial–moment interval checks",
+        walls.get("evaluated_pmm_boxes"), walls.get("expected_seismic"))
+    piers = walls.get("piers", ())
+    add("V24", "building_design.wall_sections.piers.*.reinforcement", "Pier schedules with horizontal and vertical web ratios",
+        sum(all((pier.get("reinforcement") or {}).get(k) is not None for k in ("rho_web_horizontal", "rho_web_vertical")) for pier in piers))
+    add("V25", "building_design.wall_sections.piers", "Requires the primary capacity-moment shear candidate at the same base section")
+    coupling = building.get("coupling_beams") or {}
+    add("V26", "building_design.coupling_beams.beams", "Beams evaluated for coupling action",
+        coupling.get("evaluated_count"), coupling.get("role_review_count"))
+    for card, population, total, reason in (
+        ("V27", "slab", areas.get("slab"), "Slab flexural strip actions"),
+        ("V28", "slab", areas.get("slab"), "Slab service deflections and span limits"),
+        ("V29", "beam_count", beam_count, "Beam service deflections and span limits"),
+        ("V30", "beam_count", beam_count, "Beam service crack width"),
+        ("V31", "slab", areas.get("slab"), "Slab service crack width"),
+        ("V32", "diaphragm", areas.get("diaphragm"), "Diaphragm collector and chord transfer actions"),
+    ):
+        path = "building_design." + (population if population == "beam_count" else "area_population." + population)
+        add(card, path, reason + " required for this population", 0, total)
+    add("V33", None, "Requires a bound, six-component support-to-mat transfer and reference point")
+    contact = evidence.get("raft_contact") or {}
+    add("V34", "report_evidence.raft_contact", "Contact patch with signed pressure extrema and a reaction resultant",
+        int(contact.get("qmax_kpa") is not None and bool(contact.get("reaction_resultant"))), 1, source="raft-contact-source")
+    punching = evidence.get("raft_punching") or {}
+    add("V35", "report_evidence.raft_punching", "Punching perimeter with a measured reaction and corner utilization",
+        int(punching.get("vnet_kn") is not None and punching.get("utilization") is not None), 1, source="raft-punching-source")
+    inventory = evidence.get("raft_column_inventory") or {}
+    add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",
+        inventory.get("calculated"), inventory.get("total"), source="raft-column-source")
+    return {"schema": "tbdy.next.v01-v36-run-accounting.v1", "card_count": len(cards),
+            "disposition_counts": dict(sorted(Counter(c["disposition"] for c in cards).items())),
+            "supplemental_sources_supplied": list(supplemental), "cards": cards}

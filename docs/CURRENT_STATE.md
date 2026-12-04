@@ -1,6 +1,6 @@
 # Original building calculation and local handoff
 
-**Current dispatch · recovery step 2.** The historical G6 run reopens with matching outputs. The current V36 edition rejects its first supplementary receipt, and a fresh offline CLI input reproduces the defect through HTTP. The next task is one integrated production run with verified CLI and web outputs. V37 is parked. [Measured replay and repair criteria](supervisor/RECOVERY_AFTER_V36.md#step-1-results).
+**Current dispatch · recovery step 3.** The installed whole-building run sealed all five input families. CLI, HTTP and print agree on the 36 report-card rows. The next task is to propagate C21–C24 support failures and the C29 dependencies into the building decision. V37 is parked. [Step 2 evidence](supervisor/RECOVERY_AFTER_V36.md#step-2-results).
 
 ## 3 December 2026 · Raft–column punching reports (V36)
 

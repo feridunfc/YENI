@@ -11,10 +11,14 @@ from .live_column import review_live_column
 from .story_pdelta import review_story_pdelta
 
 
-def _read(path: Path) -> dict:
+def _read_bytes_safe(path: Path) -> bytes:
     if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 8_000_000:
         raise ValueError("SOURCE_PATH_MISSING_OR_UNSAFE:" + str(path))
-    data = decode(path.read_bytes())
+    return path.read_bytes()
+
+
+def _read(path: Path) -> dict:
+    data = decode(_read_bytes_safe(path))
     if not isinstance(data, dict):
         raise ValueError("SOURCE_JSON_MUST_BE_OBJECT:" + str(path))
     return data
@@ -92,25 +96,20 @@ def _run_pipeline_replay(args) -> int:
     raw, payload = prepared.raw, prepared.payload
     scenario = validate_design_scenario(payload)
     input_sha = sha256(raw).hexdigest()
-    reference = getattr(args, "drift_reference", None)
-    if reference is not None:
-        from ..verification.drift_report import compare_drift_reports
-        reference = compare_drift_reports(_read(reference))
+    from .supplemental_sources import normalize_supplemental_inputs
+    supplemental_raw = {}
+    for flag in ("drift_reference", "drift_member", "equivalent_static_tables", "equivalent_static_readback",
+                 "floor_opening_plan", "raft_contact_source", "raft_punching_source", "raft_column_source"):
+        path_arg = getattr(args, flag, None)
+        if path_arg is not None:
+            supplemental_raw[flag] = _read(path_arg)
+    export_arg = getattr(args, "equivalent_static_export", None)
+    if export_arg is not None:
+        supplemental_raw["equivalent_static_export"] = _read_bytes_safe(export_arg)
+    packets = normalize_supplemental_inputs(supplemental_raw, input_sha=input_sha, source=payload)
     run = ReceiptRun(args.out)
-    run.drift_reference_comparison = reference
-    if getattr(args, "equivalent_static_tables", None) is not None:
-        run.equivalent_static_tables = _read(args.equivalent_static_tables)
-    if getattr(args, "drift_member", None) is not None:
-        run.drift_member_request = _read(args.drift_member)
+    run.supplemental_inputs = packets
     run.archive_input(raw, expected_sha256=input_sha)
-    if getattr(args, "floor_opening_plan", None) is not None:
-        run.record("floor-opening-source", _read(args.floor_opening_plan), input_sha256=input_sha)
-    if getattr(args, "raft_contact_source", None) is not None:
-        run.record("raft-contact-source", _read(args.raft_contact_source), input_sha256=input_sha)
-    if getattr(args, "raft_punching_source", None) is not None:
-        run.record("raft-punching-source", _read(args.raft_punching_source), input_sha256=input_sha)
-    if getattr(args, "raft_column_source", None) is not None:
-        run.record("raft-column-source", _read(args.raft_column_source), input_sha256=input_sha)
     prepared.archive_parent(run.root)
     suite = "geometry_capture" in payload or "analysis_sources" in payload
     from .pipeline_snapshot import _digest
@@ -169,6 +168,25 @@ def run_cli(args) -> int:
             from .pipeline import dag_coverage, stage_registry
             print(json.dumps({"stages": stage_registry(), "dag_coverage": dag_coverage(),
                               "engineering_release": "NOT_READY"}, ensure_ascii=False, indent=2))
+            return 0
+        if args.action == "reopen-pipeline":
+            import re
+            from ..archive_blobs import _direct, copy_archive
+            from .building_stage_graph import verified_projection
+
+            if not re.fullmatch(r"RUN-[0-9a-f]{32}", args.run_id):
+                raise ValueError("EXACT_VERIFIED_BUILDING_RUN_REQUIRED")
+            directory = args.out / args.run_id
+            if not _direct(directory) or not directory.is_dir():
+                raise ValueError("VERIFIED_BUILDING_RUN_UNAVAILABLE")
+            snapshots = []
+            digest = copy_archive(directory / "input.source")
+            projection = verified_projection(directory, digest, args.case, on_verified_snapshot=snapshots.append)
+            sealed = snapshots[0]
+            print(json.dumps({"run_id": args.run_id, "input_sha256": digest,
+                              "stage_projection": projection, "results_sha256": sealed["results_sha256"],
+                              "v01_v36_accounting": sealed["results"]["report_evidence"]["v01_v36_accounting"]},
+                             ensure_ascii=False))
             return 0
         if args.action == "run-pipeline":
             return _run_pipeline_replay(args)
