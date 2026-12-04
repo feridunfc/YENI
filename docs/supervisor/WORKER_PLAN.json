@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-04",
-  "inspected_base": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
+  "inspected_base": "99af75e5aa7c5014be7a9d2b04b9583ad1612530",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPAIR-C29-JOINT-DETAIL",
+  "active_task": "CHK-149",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+  "evidence_id": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -49,8 +49,19 @@
       "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-3-results"
     },
     {
-      "id": "REPAIR-C29-JOINT-DETAIL",
+      "id": "CHK-149",
       "status": "ACTIVE",
+      "assignment": "Calculate the TS 500 Eq. 11.1 minimum thickness of a four-edge beam-supported two-way slab and display the same row in the slab workbench and sealed report.",
+      "work_order": "docs/supervisor/report_sprints/06.md#chk-149",
+      "worker_evidence": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+      "acceptance": [
+        "Read each panel and edge from its own model. Reproduce the conditional D101 example and the F35/67 and F37/69 archive targets. Show the reason when the geometric branch cannot be decided."
+      ],
+      "result": "Source selection and independent targets measured. Production implementation and report comparison pending."
+    },
+    {
+      "id": "REPAIR-C29-JOINT-DETAIL",
+      "status": "PARKED_BY_OPERATOR",
       "depends_on": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#4-repair-and-verify-c29-then-seek-g6-disposition",
       "assignment": "Resolve the dimensioned C29 joint reinforcement at 40, 6 and 25 and trace the selected revision to both ends of the 12 affected beams.",

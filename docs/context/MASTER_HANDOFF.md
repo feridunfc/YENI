@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Current dispatch · recovery step 4.** C29 has revised upper steel on 12 beams and revised corner coordinates in three 32Ø16 columns. Nominal hoop bend clearance is +2.858 mm. The joint fabrication trial retains 19, 18, 18 straight clashes at 40, 6, 25. Next are bar terminations and crosstie hook routes. [Measured comparison](../supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision).
+**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](../supervisor/report_sprints/06.md#chk-149).
 
 **V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. V37 is deferred under the recovery plan. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
 
