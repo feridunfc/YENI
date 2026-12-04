@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**Current dispatch · recovery step 4.** C29 has revised upper steel on 12 beams and revised corner coordinates in three 32Ø16 columns. Nominal hoop bend clearance is +2.858 mm. The joint fabrication trial retains 19, 18, 18 straight clashes at 40, 6, 25. Next are bar terminations and crosstie hook routes. [Measured comparison](RECOVERY_AFTER_V36.md#step-4-reinforcement-revision).
+**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](report_sprints/06.md#chk-149).
 
 **V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 resumes under the recovery plan. [V36 results](report_sprints/07.md#v36-project).
 

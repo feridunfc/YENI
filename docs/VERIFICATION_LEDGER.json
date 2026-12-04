@@ -21442,6 +21442,20 @@
       "v17_run": "RUN-ca07773568aa43fabc3b0ce2be9dd5d7",
       "remaining": "Route and dimension the unmatched beam end bars and their anchorage or approved transitions, including the remote terminations. Detail both crosstie hooks around the longitudinal steel and outer hoop. Recheck swept bends, installation clearance and the complete cage at all three joints.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+      "observed_at": "2026-12-04",
+      "inspected_base": "99af75e5aa7c5014be7a9d2b04b9583ad1612530",
+      "status": "SOURCE_AND_REFERENCE_ARITHMETIC_VERIFIED",
+      "scope": "CHK-149 project input qualification for two archived slab panels at +9.00 m and GE-S02, PDF page 35.",
+      "acceptance_ref": "docs/supervisor/report_sprints/06.md#chk-149",
+      "run_id": "RUN-17686645353246198ad72f143f08ff68",
+      "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+      "example_pdf_sha256": "dfd8ea48fbb56a3d4f3525b1e7aae7f8de9f05fec341b1c742951db2738e6a31",
+      "result": "F35/67 requires 92.818 mm and F37/69 requires 98.261 mm under the modelled continuity. Both assign 150 mm. At zero continuity credit both require 123.757 mm.",
+      "remaining": "Production calculation and workbench to sealed report comparison.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

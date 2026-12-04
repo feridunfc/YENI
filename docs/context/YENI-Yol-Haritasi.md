@@ -1,6 +1,6 @@
 # YENI — Hangi hesabı teslim ediyoruz?
 
-**Current dispatch · recovery step 4.** C29 has revised upper steel on 12 beams and revised corner coordinates in three 32Ø16 columns. Nominal hoop bend clearance is +2.858 mm. The joint fabrication trial retains 19, 18, 18 straight clashes at 40, 6, 25. Next are bar terminations and crosstie hook routes. [Measured comparison](../supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision).
+**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](../supervisor/report_sprints/06.md#chk-149).
 
 **Ürün:** Mühendis bir bina seçer, bir kontrolü açar ve “hangi katta, hangi elemanda, hangi yükte, hangi sınır ne kadar sağlandı veya aşıldı?” sorusunun cevabını görür. Aynı satır, girdisi ve hesabıyla yazdırılabilir rapora geçer. Bir veri eksikse eleman ve eksik alan raporda görünür.
 

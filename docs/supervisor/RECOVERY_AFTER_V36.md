@@ -1,6 +1,6 @@
 # Recovery after V36 · single-worker dispatch
 
-Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1–3 have measured results below. Step 4 is active. Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
+Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1–3 have measured results below. Step 4 is parked at the recorded joint trial. The worker moved to [two-way slab minimum thickness](report_sprints/06.md#chk-149). Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
 
 ## Evidence that changes the order
 

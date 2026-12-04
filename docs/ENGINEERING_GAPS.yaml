@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPAIR-C29-JOINT-DETAIL",
+  "active_task": "CHK-149",
   "c29_reinforcement_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
   "c29_reinforcement_implementation": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
   "product_acceptance": {
