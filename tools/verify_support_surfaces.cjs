@@ -12,6 +12,12 @@ const readRows = locator => locator.locator('tbody tr').evaluateAll(lines =>
   lines.map(line => Array.from(line.cells, cell => cell.textContent)));
 const headings = locator => locator.locator('thead th').allTextContents();
 
+function roundedCell(text, raw, digits, scale = 1) {
+  if (raw == null) return assert.equal(text, '—');
+  const value = Number(text.replaceAll('.', '').replace(',', '.').replace('%', ''));
+  assert.ok(Math.abs(value - raw * scale) <= 0.5 * 10 ** -digits + 1e-10, text + ' vs ' + raw);
+}
+
 async function verify() {
   const browser = await chromium.launch({headless: true, executablePath: process.env.BROWSER_EXECUTABLE});
   try {
@@ -26,6 +32,9 @@ async function verify() {
     const expected = result.support_decision_report;
     const members = result.raft_column_report.rows;
     const byKey = new Map(expected.rows.map(row => [row.key, row]));
+    const owners = result.building_design.support_dispositions;
+    const rawByKey = new Map(owners.supports.map(row => [row.key, row]));
+    assert.equal(rawByKey.size, byKey.size);
     const screen = await context.newPage();
     const paper = await context.newPage();
     const [, printed] = await Promise.all([
@@ -47,6 +56,23 @@ async function verify() {
     for (const member of members) {
       const row = byKey.get(member.key);
       assert.ok(row, member.key);
+      const raw = rawByKey.get(member.key), cells = row.cells;
+      assert.equal(cells[0], [raw.label + '/' + raw.column, raw.end, raw.node, raw.mat_label + '/' + raw.mat_id].join(' · '));
+      assert.equal(cells[1], raw.case == null ? '—' : [raw.case, raw.step_type, raw.step_number].join(' / '));
+      roundedCell(cells[2], raw.force_ratio, 2, 100);
+      roundedCell(cells[3], raw.corner_ratio, 2, 100);
+      const [dimensions, continuation] = cells[4].split(' mm · ');
+      const [available, required] = dimensions.split(' / ');
+      roundedCell(available, raw.available_mm, 1);
+      roundedCell(required, raw.required_mm, 1);
+      assert.equal(continuation, raw.continuation_status);
+      assert.deepEqual(cells.slice(5, 7), [raw.local_status, raw.status]);
+      if (raw.reasons.length) assert.equal(cells[7], raw.reasons.join(' · '));
+      assert.deepEqual(row.linked_joints, raw.linked_joints);
+      assert.ok(row.note.includes(raw.clause));
+      for (const revision of [raw.column_revision_sha256, raw.mat_revision_sha256]) {
+        if (revision) assert.ok(row.note.includes(revision.slice(0, 12)), member.key);
+      }
       await selector.selectOption(member.key);
       const shown = screen.locator('.raft-detail'), saved = paper.locator('#' + member.anchor);
       assert.equal(await shown.getAttribute('id'), member.anchor);

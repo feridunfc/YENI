@@ -1,6 +1,6 @@
 # Engineering delivery roadmap · 3 December 2026
 
-**Current dispatch · recovery step 3.** The installed whole-building run sealed all five input families. CLI, HTTP and print agree on the 36 report-card rows. The next task is to propagate C21–C24 support failures and the C29 dependencies into the building decision. V37 is parked. [Step 2 evidence](RECOVERY_AFTER_V36.md#step-2-results).
+**Current dispatch · recovery step 4.** Repair the C29 details at joints 40, 6 and 25. The sealed building report carries the four F186 confinement failures and distinguishes the 12 incident from the 12 remote beam ends. GAP-011 and GAP-012 remain open for physical acceptance. [Step 3 evidence](RECOVERY_AFTER_V36.md#step-3-results).
 
 **V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 resumes under the recovery plan. [V36 results](report_sprints/07.md#v36-project).
 

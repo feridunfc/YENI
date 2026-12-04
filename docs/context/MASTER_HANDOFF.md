@@ -1,6 +1,6 @@
 # YENI master handoff · 3 December 2026
 
-**Current dispatch · recovery step 3.** The installed whole-building run sealed all five input families. CLI, HTTP and print agree on the 36 report-card rows. The next task is to propagate C21–C24 support failures and the C29 dependencies into the building decision. V37 is parked. [Step 2 evidence](../supervisor/RECOVERY_AFTER_V36.md#step-2-results).
+**Current dispatch · recovery step 4.** Repair the C29 details at joints 40, 6 and 25. The sealed building report carries the four F186 confinement failures and distinguishes the 12 incident from the 12 remote beam ends. GAP-011 and GAP-012 remain open for physical acceptance. [Step 3 evidence](../supervisor/RECOVERY_AFTER_V36.md#step-3-results).
 
 **V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. V37 is deferred under the recovery plan. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
 

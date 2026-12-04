@@ -1,6 +1,6 @@
 # YENI — Hangi hesabı teslim ediyoruz?
 
-**Current dispatch · recovery step 3.** The installed whole-building run sealed all five input families. CLI, HTTP and print agree on the 36 report-card rows. The next task is to propagate C21–C24 support failures and the C29 dependencies into the building decision. V37 is parked. [Step 2 evidence](../supervisor/RECOVERY_AFTER_V36.md#step-2-results).
+**Current dispatch · recovery step 4.** Repair the C29 details at joints 40, 6 and 25. The sealed building report carries the four F186 confinement failures and distinguishes the 12 incident from the 12 remote beam ends. GAP-011 and GAP-012 remain open for physical acceptance. [Step 3 evidence](../supervisor/RECOVERY_AFTER_V36.md#step-3-results).
 
 **Ürün:** Mühendis bir bina seçer, bir kontrolü açar ve “hangi katta, hangi elemanda, hangi yükte, hangi sınır ne kadar sağlandı veya aşıldı?” sorusunun cevabını görür. Aynı satır, girdisi ve hesabıyla yazdırılabilir rapora geçer. Bir veri eksikse eleman ve eksik alan raporda görünür.
 

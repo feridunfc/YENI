@@ -1,8 +1,10 @@
 # Recovery after V36 · single-worker dispatch
 
-Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1 and 2 have measured results below. Step 3 is active. Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
+Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1–3 have measured results below. Step 4 is active. Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
 
 ## Evidence that changes the order
+
+These initial observations refer to the 3 December decision baseline. The results under each recovery step record the subsequent changes.
 
 - In `engineering/building_stage_graph.py`, `verified_projection` visits every persisted receipt. The frozen graph has 16 registered output contracts. Passing `equivalent-static-source` to its dependency lookup on this baseline raises `KeyError`. Nine of 24 pipeline stages lack direct candidate-DAG links. Neither a link count nor report rendering establishes replay parity.
 - `engineering/pipeline_snapshot.py::record_snapshot` invokes calculation functions after building evaluation, including raft contact, punching and column inventory, floor geometry, beam span flexure and equivalent-storey forces. The CLI already accepts several supplemental inputs. Preserve those public entry points and attach the inputs to their calculation owners.
@@ -89,6 +91,25 @@ For the HTTP check, use that run ID for both `base_run_id` and `verified_run_id`
 **Output.** Show the individual gravity punching result, confinement reason, geometry and governing overall disposition together in 8.1, print and building summary. Display calculation scope separately from support acceptance. Distinguish failed checks, missing inputs and proposed reinforcement. At C24 retain the computed gravity ratios and the recorded 600 mm available versus 800 mm required. Block an overall accepted support while a mandatory applicable check fails. Record the 50 mm / Ø20 at 150 mm layout as the proposed revision and keep original model preferences traceable.
 
 **Accept.** Automated assertions on C24 and the unaffected support agree across reopened JSON, screen, print and summary. A known failure cannot be lifted by a passing gravity check. A missing input remains a hold. Positive and adverse fixtures exercise propagation without falsely failing unaffected members. Link this implementation to TBDY §7.3.4.1 (confinement continuation); §7.3.4.2 describes the column middle region.
+
+### Step 3 results
+
+The compact model run produced 32 support decisions for `Grav_Ult / Single Value / 0`. Four supports fail foundation confinement, 21 are held and seven satisfy the recorded checks. All 32 punching rows reproduce the previous run. Each support uses its own column end, node, mat, load step and reinforcement revisions.
+
+| Support · I end | Gravity force use | Corner stress use | Mat depth / required | Governing support result |
+| --- | ---: | ---: | ---: | --- |
+| C21/217 · 926 · F186/9A | 59.33% | — | 600 / 800 mm | FAIL |
+| C22/218 · 927 · F186/9A | 59.80% | — | 600 / 800 mm | FAIL |
+| C23/219 · 928 · F186/9A | 60.34% | — | 600 / 800 mm | FAIL |
+| C24/220 · 929 · F186/9A | 60.41% | 62.10% | 600 / 800 mm | FAIL |
+| C34/231 · 944 · F185/2 | 29.51% | — | 900 / 800 mm | SATISFIED_IN_SCOPE |
+| C29/225 · 934 · F185/2 | 40.83% | — | 900 / 800 mm | HOLD · upper joint 40 |
+
+At C24 the proposed mat layout has 50 mm clear cover and Ø20 bars at 150 mm in both directions on both faces. It gives a punching depth of 530 mm. Confinement requires the transverse reinforcement to continue into the foundation by at least the smallest column dimension. For this 800 mm column the recorded 600 mm mat is 200 mm short. The source model's general slab preferences specify 15 mm top and bottom cover, size 18 and inner layer B. These settings and the proposed layout have separate provenance. [TBDY 2018 §7.3.4.1](https://web.itu.edu.tr/yamanhak/ders/uyg/e-deprem.pdf#page=136).
+
+At the three C29 joints the signed minimum bar clearances are 40 (-24.5 mm), 6 (-23.0 mm), 25 (-22.0 mm). The 12 incident ends are held on their joint detail. At the 12 opposite ends the recorded anchorage checks pass within scope. The corresponding beam selections remain held. C29/225 meets the foundation checks at 934 and inherits a separate hold from its upper joint 40. The building physical disposition is `FAIL` and project release is `NOT_READY`.
+
+The installed CLI sealed and reopened the run. The verified HTTP endpoint returned 200. Headless Chromium selected all 32 supports in screen 8.1 and checked the eight support fields against the sealed calculation records, the printed report and the building summary (256 cells). It also matched all three joints and 24 beam ends. The independent two-storey frame replay passed. G6 retains both physical holds. [Run, selected revisions, surface and gate evidence](recovery_support_step3_20261204.json).
 
 ## 4. Repair and verify C29, then seek G6 disposition
 

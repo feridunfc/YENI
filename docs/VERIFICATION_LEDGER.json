@@ -21400,6 +21400,32 @@
         }
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+      "observed_at": "2026-12-04",
+      "inspected_base": "d434c7d8efd5b64f9b1f492f0beedf43897cc60b",
+      "implementation_commit": "8b0a01d73cec381bf78861ee61d75c7a19de9b5c",
+      "status": "VERIFIED_SUPPORT_PROPAGATION",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-3-results",
+      "manifest": "docs/supervisor/recovery_support_step3_20261204.json",
+      "scope": "32 supports in the sealed gravity step. Four C21–C24/F186 confinement failures govern, 21 supports are held and seven satisfy the recorded scope. At C24, 60.41% punching force and 62.10% corner stress coexist with the 600/800 mm confinement failure. C34/F185 has 900/800 mm and 29.51% punching. Three C29 joints fail, 12 incident ends are held and 12 remote ends satisfy their anchorage check. The paired beam selections remain held.",
+      "verification": {
+        "run_id": "RUN-7b246cafa8344f2ba085f669a2ed3719",
+        "results_sha256": "748286745085d4405ae8b9b2b0aa471bb546ee5853a173dfdc9ab61ea9fc3297",
+        "report_sha256": "569dd4f1926fae743184fb3af1cdfd2bb50bbe102fe8647399f718b41790e443",
+        "support_counts": {
+          "FAIL": 4,
+          "HOLD": 21,
+          "SATISFIED_IN_SCOPE": 7
+        },
+        "matched_support_cells": 256,
+        "g6_closure_ready": {
+          "GAP-011": false,
+          "GAP-012": false
+        }
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
