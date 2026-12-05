@@ -1,0 +1,154 @@
+{
+  "evidence_id": "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205",
+  "source_evidence_id": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+  "date": "2026-12-05",
+  "inspected_base": "b57ec27959247d21c402abbbae070587851dbd29",
+  "implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
+  "tested_git_subtrees": {
+    "src": "df0db059d04d0ab80d45167bb579f3245b41b144",
+    "tests": "f1d6f51fd7881c4b8228e000959b9e4931eb8829",
+    "tools": "ebf21d14e52bb32bec82d78e502c7dc8cee1b18b"
+  },
+  "run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
+  "case": "Modal",
+  "dag_node": "SLAB_THICKNESS",
+  "stage_key": "building-design",
+  "stage_method_version": "building-design.v3",
+  "dag_bound_nodes_total": 31,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "56f14659fc59a63c813fea92eb912a1fbbbbe66fe082c19498676f92f8aab5b0",
+  "engine_results_receipt_sha256": "ba4ec159161cd66dfb032aee5d44a957474e1b6679aeceaf82390139cca6d8f4",
+  "report_sha256": "9f00cdcb0faa2096101197544566e33b334d109606a40d04c40a25ec27546c32",
+  "surface_8_2_sha256": "0e3af0776b55498c8ab7d009d49400bbcbf3c9aacc3889ee685499e9f937dc9e",
+  "wheel_sha256": "99b8b9f046909cff93ebecc7e616c8b7c44bc06084a5003922febe7695c9f6ac",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "928cf3ec0cbe93d9af019e7066e2bf81d080503033a9509a0bed651a66479b36",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 225,
+    "configuration_file_count": 17
+  },
+  "source_equals_wheel": true,
+  "reopen_exit": 0,
+  "same_run_http": {
+    "apply_rebar_selection": 200,
+    "export_checks": 200,
+    "report_print": 200,
+    "print_matches_saved": true,
+    "cli_projection_equals_http": true
+  },
+  "surface_8_2": {
+    "workbench_check": "8.2",
+    "print_section": "#slab-minimum-thickness",
+    "selector_label": "Slab panel",
+    "selected_panels": 84,
+    "headers": [
+      "Storey",
+      "Slab / ETABS ID",
+      "Edge beam IDs",
+      "Long / short axes (m)",
+      "Short clear span (m)",
+      "Continuous / perimeter (m)",
+      "Required h (mm)",
+      "Assigned h (mm)",
+      "Decision"
+    ],
+    "matched_cells": 756
+  },
+  "slab_population": {
+    "expected": 84,
+    "evaluated": 5,
+    "counts": {
+      "Meets minimum": 5,
+      "Outside scope": 27,
+      "Missing input": 52
+    },
+    "missing_input_reasons": {
+      "Full beam support of uniform width required on each edge": 16,
+      "Incomplete or overlapping beam support on a panel edge": 10,
+      "Interior support or dividing frame within the slab": 9,
+      "Panel is not a rectangular bay": 9,
+      "Opening intersects the panel": 5,
+      "Shared panel corner at F35 requires qualification": 2,
+      "Uniform gravity slab loading not found": 1
+    },
+    "evaluated_rows": [
+      [
+        "+0.00",
+        "F35 / 286",
+        "787, 793, 796, 792",
+        "7.000 / 3.800",
+        "3.200",
+        "21.600 / 21.600",
+        "92.818",
+        "150.000",
+        "Meets minimum"
+      ],
+      [
+        "+4.50",
+        "F35 / 170",
+        "540, 548, 554, 547",
+        "7.000 / 3.800",
+        "3.200",
+        "21.600 / 21.600",
+        "92.818",
+        "150.000",
+        "Meets minimum"
+      ],
+      [
+        "+4.50",
+        "F37 / 172",
+        "543, 550, 557, 549",
+        "7.000 / 3.800",
+        "3.200",
+        "17.800 / 21.600",
+        "98.261",
+        "150.000",
+        "Meets minimum"
+      ],
+      [
+        "+9.00",
+        "F35 / 67",
+        "360, 367, 372, 366",
+        "7.000 / 3.800",
+        "3.200",
+        "21.600 / 21.600",
+        "92.818",
+        "150.000",
+        "Meets minimum"
+      ],
+      [
+        "+9.00",
+        "F37 / 69",
+        "363, 369, 375, 368",
+        "7.000 / 3.800",
+        "3.200",
+        "17.800 / 21.600",
+        "98.261",
+        "150.000",
+        "Meets minimum"
+      ]
+    ],
+    "reference_example_d101_mm": 117.5
+  },
+  "verification": {
+    "focused_slab_thickness_tests": 6,
+    "offline_python": {
+      "run": 1946,
+      "skipped": 1
+    },
+    "installed_wheel_python": {
+      "run": 581,
+      "skipped": 0
+    },
+    "isolated_g2_frame_replay_sha256": "2eae8f1154d1c3fbbafb200dde4b96636c7e67564f790b4314752161493323b3"
+  },
+  "engineering_release": "NOT_READY",
+  "next_task": "REPORT-CHK-150-SLAB-FLEXURE"
+}

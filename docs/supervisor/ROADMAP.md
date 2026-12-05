@@ -1,6 +1,6 @@
-# Engineering delivery roadmap · 3 December 2026
+# Engineering delivery roadmap · 5 December 2026
 
-**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](report_sprints/06.md#chk-149).
+**Current task · V27 / CHK-150.** Verify the DB212 and principal-strip flexural benchmark and record the 84-slab missing-source disposition in the report workflow. `CHK-149` is delivered across all 84 compact-model slabs in workbench 8.2 and `#slab-minimum-thickness` (five `Meets minimum`, 27 `Outside scope` at `m > 2`, 52 `Missing input`). The C29 detailing trial remains parked. [V27 card](report_sprints/06.md#v27) · [CHK-149 manifest](chk149_slab_thickness_20261205.json).
 
 **V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 resumes under the recovery plan. [V36 results](report_sprints/07.md#v36-project).
 
@@ -36,7 +36,7 @@ V01 delivers six project drift maxima and V02 delivers 957 TS 500 axial pairs. V
 | 6 · Döşeme, servis ve diyafram | [V27–V32](report_sprints/06.md) | Döşeme şerit donatısı |
 | 7 · Temel | [V33–V37](report_sprints/07.md) | Kolon ve perde yükünün temele aktarımı |
 
-The ordered cards implement the seven requested report families. Supporting cards in the 73-card recipe remain available as prerequisites or later extensions. No blanket coverage claim applies to those cards. Remaining identifiers: CHK-001, CHK-002, CHK-003, CHK-007, CHK-009, CHK-010, CHK-011, CHK-112, CHK-114, CHK-115, CHK-116, CHK-117, CHK-118, CHK-121, CHK-122, CHK-123, CHK-124, CHK-126, CHK-127, CHK-129, CHK-130, CHK-132, CHK-133, CHK-134, CHK-136, CHK-139, CHK-140, CHK-142, CHK-146, CHK-147, CHK-148, CHK-149, CHK-154, SRC-001, SRC-002, SRC-003, SRC-004, SRC-005. The 12 adapter cases are verification aids. Service deflection and crack width have separate deliverables under their shared recipe IDs.
+The ordered cards implement the seven requested report families. Supporting cards in the 73-card recipe remain available as prerequisites or later extensions. No blanket coverage claim applies to those cards. Remaining identifiers: CHK-001, CHK-002, CHK-003, CHK-007, CHK-009, CHK-010, CHK-011, CHK-112, CHK-114, CHK-115, CHK-116, CHK-117, CHK-118, CHK-121, CHK-122, CHK-123, CHK-124, CHK-126, CHK-127, CHK-129, CHK-130, CHK-132, CHK-133, CHK-134, CHK-136, CHK-139, CHK-140, CHK-142, CHK-146, CHK-147, CHK-148, CHK-154, SRC-001, SRC-002, SRC-003, SRC-004, SRC-005. The 12 adapter cases are verification aids. Service deflection and crack width have separate deliverables under their shared recipe IDs.
 
 Use the physical PDF page numbers below. The examples describe their own buildings. Their results are comparison targets only for their own inputs. For each project freeze the applicable population from geometry and assignments before reading successful results. Keep a missing row in that population. Publish the worst passing and every failing or unavailable result with its cause. A failed structural check can be a correctly delivered calculation.
 

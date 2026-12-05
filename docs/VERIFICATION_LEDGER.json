@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-04",
+  "updated_on": "2026-12-05",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -12,66 +12,45 @@
     "integration_base_branch": "baseline/local_import",
     "integration_base_role": "LOGICAL_MAIN",
     "work_branch_pattern": "work/<scope>",
-    "active_local_branch": "work/opening-w22-w23-anchorage",
+    "active_local_branch": "baseline/local_import",
     "integration_policy": "Keep baseline/local_import current at each completed, reviewed and verified milestone. New scoped work starts from current baseline; unfinished work remains separate.",
     "publication_policy": "USER_STANDING_REQUEST_TO_KEEP_BASELINE_CURRENT; NORMAL_PUSH_ONLY; VERIFY_REMOTE_HEAD; REPORT_PENDING_PUBLICATION",
     "standing_instruction_date": "2026-11-19",
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "HOLD_DIMENSIONED_ANCHORAGES_AND_LOCAL_TRANSFER",
-    "work_branch": "work/opening-w22-w23-anchorage",
+    "status": "DELIVERED_CHK149_SLAB_MINIMUM_THICKNESS_RECOVERY_STEPS_1_TO_3_ACTIVE_V27",
+    "work_branch": "work/slab-minimum-thickness",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "685678cfb7efa630fe10dd3e01257923d67983d2",
-    "calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+    "inspected_base_commit": "b57ec27959247d21c402abbbae070587851dbd29",
+    "calculation_implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
     "tested_git_subtrees": {
-      "src": "d75600e462d98a1b72625dfda173a018916417f0",
-      "tools": "45b1c640a4b449fe0657473b92f59c504069c869",
-      "tests": "6f60b8944937ad288bf377a1aa7006d31ce11a61"
+      "src": "df0db059d04d0ab80d45167bb579f3245b41b144",
+      "tests": "f1d6f51fd7881c4b8228e000959b9e4931eb8829",
+      "tools": "ebf21d14e52bb32bec82d78e502c7dc8cee1b18b"
     },
-    "production_run_id": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
-    "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
-    "snapshot_sha256": "f2c81756aa27c186bd70346a2f0dacdd03e52ed57a569f8e180404ff5eaf5c31",
-    "scope": "Original-building stepped W22 and W23 returns, dedicated transfer steel and signed physical cuts. The proposed dimensions and held equilibrium are projected to the sealed print. The previous G6/C104 checkpoint is retained in checkpoint_history.",
+    "production_run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
+    "input_sha256": "56f14659fc59a63c813fea92eb912a1fbbbbe66fe082c19498676f92f8aab5b0",
+    "engine_results_receipt_sha256": "ba4ec159161cd66dfb032aee5d44a957474e1b6679aeceaf82390139cca6d8f4",
+    "report_sha256": "9f00cdcb0faa2096101197544566e33b334d109606a40d04c40a25ec27546c32",
+    "scope": "TS 500 §11.4.2 Eq. 11.1 two-way slab minimum thickness bound to SLAB_THICKNESS (building-design.v3, 31/94 DAG nodes) and projected identically to workbench 8.2 and #slab-minimum-thickness across all 84 compact-model slabs (5 Meets minimum, 27 Outside scope, 52 Missing input; 756/756 cells matched). Preserves PR #42 single-command 24-receipt replay, PR #43 32-support physical failure propagation (4 FAIL, 21 HOLD, 7 SATISFIED_IN_SCOPE), and PR #44 parked C29 reinforcement trial.",
     "verification": [
-      "EV-G6-REPLAY-WORKER-20261130",
-      "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
-      "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
-      "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
-      "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
-      "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
-      "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
-      "EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201",
-      "EV-OPENING-C104-PAIRED-FORCES-20261201",
-      "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
-      "EV-OPENING-W22-1106-DESIGN-20261201",
-      "EV-OPENING-W23-920-DESIGN-20261201",
-      "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
-      "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
-      "EV-OPENING-W22-1106-DETAIL-20261201",
-      "EV-OPENING-W23-920-DETAIL-20261201",
-      "EV-OPENING-W23-920-MAT-CORNERS-20261201",
-      "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201"
+      "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+      "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+      "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+      "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+      "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+      "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205"
     ],
-    "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
     "engineering_release": "NOT_READY",
-    "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
-    "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713",
-    "local_calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
-    "opening_local_equilibrium": {
-      "work_branch": "work/opening-local-free-body",
-      "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
-      "evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
-      "report": "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
-      "result": "INCOMPLETE_GENERATED_LINE_ACTIONS"
-    }
+    "next_action": "Advance V27 (REPORT-CHK-150-SLAB-FLEXURE) under the single-worker dispatch rule while keeping C29 detailing parked and compact-model vs full-building acquisition governed by RECOVERY_AFTER_V36.md."
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "2cf342d93a772d40c43e137349588cdf47108a2c",
-    "git_tree_sha": "47b0e92587e81b2f018ba6e50d07c71bf672339a",
-    "observed_on": "2026-11-30",
-    "scope": "Observed immediately before sharing the G6 recovery script. The sealed building calculation producer is recorded separately."
+    "commit_sha": "b57ec27959247d21c402abbbae070587851dbd29",
+    "git_tree_sha": "a1f11e5d29c72b9b4fd84b6b898724dac8616ca5",
+    "observed_on": "2026-12-05",
+    "scope": "Verified origin/baseline/local_import tip (Merge PR #45) immediately prior to integrating work/slab-minimum-thickness (5600f0c0)."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -21456,6 +21435,68 @@
       "result": "F35/67 requires 92.818 mm and F37/69 requires 98.261 mm under the modelled continuity. Both assign 150 mm. At zero continuity credit both require 123.757 mm.",
       "remaining": "Production calculation and workbench to sealed report comparison.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205",
+      "observed_at": "2026-12-05",
+      "recorded_at_utc": "2026-12-05T10:20:00+00:00",
+      "inspected_base": "b57ec27959247d21c402abbbae070587851dbd29",
+      "implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
+      "tested_git_subtrees": {
+        "src": "df0db059d04d0ab80d45167bb579f3245b41b144",
+        "tests": "f1d6f51fd7881c4b8228e000959b9e4931eb8829",
+        "tools": "ebf21d14e52bb32bec82d78e502c7dc8cee1b18b"
+      },
+      "dirty_worktree": false,
+      "status": "DELIVERED_MODEL_TWO_WAY_SLAB_THICKNESS_SCREEN_AND_PRINT_VERIFIED",
+      "acceptance_ref": "docs/supervisor/report_sprints/06.md#chk-149",
+      "manifest": "docs/supervisor/chk149_slab_thickness_20261205.json",
+      "manifest_sha256": "07076ccc26b0766ad0b41f3b7d6f3128d3a09ca6336ebe59c47c92055979c1ef",
+      "scope": "TS 500 §11.4.2 Eq. 11.1 minimum thickness for four-edge beam-supported two-way slabs bound to SLAB_THICKNESS (building-design.v3). Evaluates all 84 compact-model slabs in RUN-92db4817e3f948f095889e8de24d07ae: 5 Meets minimum (F35/286 +0.00 92.818 mm, F35/170 +4.50 92.818 mm, F37/172 +4.50 98.261 mm, F35/67 +9.00 92.818 mm, F37/69 +9.00 98.261 mm against 150.000 mm assigned), 27 Outside scope (m > 2), and 52 Missing input. Reproduces D101 = 117.5 mm.",
+      "verification": {
+        "run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
+        "input_sha256": "56f14659fc59a63c813fea92eb912a1fbbbbe66fe082c19498676f92f8aab5b0",
+        "engine_results_receipt_sha256": "ba4ec159161cd66dfb032aee5d44a957474e1b6679aeceaf82390139cca6d8f4",
+        "report_sha256": "9f00cdcb0faa2096101197544566e33b334d109606a40d04c40a25ec27546c32",
+        "surface_8_2_sha256": "0e3af0776b55498c8ab7d009d49400bbcbf3c9aacc3889ee685499e9f937dc9e",
+        "private_surface_artifact": ".receipts/slab-minimum-verified-20261204/surface-8.2.json",
+        "reopen_exit": 0,
+        "http_statuses": {
+          "apply": 200,
+          "export": 200,
+          "print": 200
+        },
+        "selected_panels": 84,
+        "matched_cells": 756,
+        "focused_tests": 6,
+        "offline_python_run": 1946,
+        "offline_python_skipped": 1,
+        "installed_wheel_python_run": 581,
+        "wheel_sha256": "99b8b9f046909cff93ebecc7e616c8b7c44bc06084a5003922febe7695c9f6ac",
+        "source_equals_wheel": true,
+        "method_fingerprint": {
+          "schema": "tbdy.next.method-fingerprint.v2",
+          "python_implementation": "CPython",
+          "python_version": "3.12.10",
+          "numerical_dependencies": {
+            "numpy": "2.2.6",
+            "scipy": "1.15.3"
+          },
+          "package_sha256": "928cf3ec0cbe93d9af019e7066e2bf81d080503033a9509a0bed651a66479b36",
+          "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+          "file_count": 225,
+          "configuration_file_count": 17
+        }
+      },
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli reopen-pipeline --out .receipts/slab-minimum-verified-20261204 --run-id RUN-92db4817e3f948f095889e8de24d07ae --case Modal",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_slab_thickness.py -v",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-build-isolation --no-index --no-deps --disable-pip-version-check --wheel-dir <temp-wheels> <clean-source>",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py <temp-wheels>"
+      ],
+      "engineering_release": "NOT_READY",
+      "next_task": "REPORT-CHK-150-SLAB-FLEXURE"
     }
   ],
   "new_record_template": {
@@ -21480,7 +21521,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-01T21:27:55.514156+00:00",
+  "updated_at_utc": "2026-12-05T10:20:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
@@ -22586,6 +22627,54 @@
         "engineering_release": "NOT_READY",
         "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
         "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713"
+      }
+    },
+    {
+      "status": "HOLD_DIMENSIONED_ANCHORAGES_AND_LOCAL_TRANSFER",
+      "work_branch": "work/opening-w22-w23-anchorage",
+      "integration_base_branch": "baseline/local_import",
+      "inspected_base_commit": "685678cfb7efa630fe10dd3e01257923d67983d2",
+      "calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+      "tested_git_subtrees": {
+        "src": "d75600e462d98a1b72625dfda173a018916417f0",
+        "tools": "45b1c640a4b449fe0657473b92f59c504069c869",
+        "tests": "6f60b8944937ad288bf377a1aa7006d31ce11a61"
+      },
+      "production_run_id": "RUN-622bb526b6ba4472ba50e1c2130c2b1e",
+      "results_sha256": "000ba81f141e2e88148ecfdf4b6bd2a9cd01c7bccf09f14b358a0537dad213ab",
+      "snapshot_sha256": "f2c81756aa27c186bd70346a2f0dacdd03e52ed57a569f8e180404ff5eaf5c31",
+      "scope": "Original-building stepped W22 and W23 returns, dedicated transfer steel and signed physical cuts. The proposed dimensions and held equilibrium are projected to the sealed print. The previous G6/C104 checkpoint is retained in checkpoint_history.",
+      "verification": [
+        "EV-G6-REPLAY-WORKER-20261130",
+        "EV-OPENING-PANEL-EDGES-AND-PRIVATE-SOLVER-20261130",
+        "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+        "EV-OPENING-C104-HORIZONTAL-SIGNED-CAPTURE-20261201",
+        "EV-OPENING-C104-VERTICAL-START-MESH-20261201",
+        "EV-OPENING-C104-VERTICAL-EXPORT-IDENTITY-20261201",
+        "EV-OPENING-C104-NATIVE-VERTICAL-STEM-20261201",
+        "EV-OPENING-C104-VERTICAL-BINARY-REOPEN-20261201",
+        "EV-OPENING-C104-PAIRED-FORCES-20261201",
+        "EV-OPENING-C104-COMBINATION-DIAGNOSIS-20261201",
+        "EV-OPENING-W22-1106-DESIGN-20261201",
+        "EV-OPENING-W23-920-DESIGN-20261201",
+        "EV-OPENING-C104-OWNER-COMBINATION-REREADS-20261201",
+        "EV-WINDOWS-ARCHIVE-KEY-CONTENT-20261201",
+        "EV-OPENING-W22-1106-DETAIL-20261201",
+        "EV-OPENING-W23-920-DETAIL-20261201",
+        "EV-OPENING-W23-920-MAT-CORNERS-20261201",
+        "EV-OPENING-CI-P0-HTTP-LIFETIME-20261201"
+      ],
+      "opening_candidate_commit": "8292a6bcfe79d7e4590c07873269cfeec4b90fa2",
+      "engineering_release": "NOT_READY",
+      "opening_published_handoff": "226a33311b8d27b0072e2de0f13418ef7a230713",
+      "opening_diagnosis_base": "226a33311b8d27b0072e2de0f13418ef7a230713",
+      "local_calculation_implementation_commit": "ebe216cbdc4f33946c5364270822dc6c917f6fe1",
+      "opening_local_equilibrium": {
+        "work_branch": "work/opening-local-free-body",
+        "inspected_base": "8f4dd2eb0e07a9475067674dd041c9db4833e9cf",
+        "evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "report": "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
+        "result": "INCOMPLETE_GENERATED_LINE_ACTIONS"
       }
     }
   ],

@@ -1,6 +1,10 @@
-# YENI master handoff · 3 December 2026
+# YENI master handoff · 5 December 2026
 
-**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](../supervisor/report_sprints/06.md#chk-149).
+**Current task · V27 / CHK-150.** Verify the DB212 and principal-strip flexural benchmark in `06.md#v27` and expose the 84-slab missing-source disposition cleanly in the report workflow. [V27 work order](../supervisor/report_sprints/06.md#v27).
+
+**CHK-149 · Two-way slab minimum thickness.** Workbench 8.2 and `#slab-minimum-thickness` evaluate all 84 compact-model slabs in `RUN-92db4817e3f948f095889e8de24d07ae`: five satisfy TS 500 Eq. 11.1 (`F35/67 = 92.818 mm`, `F37/69 = 98.261 mm` at `+9.00 m` against 150 mm assigned), 27 exceed aspect ratio 2 (`Outside scope`), and 52 report their exact geometric or loading blocker (`Missing input`). All 84 panel selections match 756/756 cells between screen and print. [Manifest](../supervisor/chk149_slab_thickness_20261205.json).
+
+**Recovery steps 1–4 (`PR #41–#44`).** Single-command 24-receipt whole-building replay and `reopen-pipeline` return HTTP 200 across all supplemental sources; 32 mat supports carry physical failure propagation (`4 FAIL` at `C21–C24/F186` 600/800 mm confinement continuation, `21 HOLD`, `7 SATISFIED_IN_SCOPE`); the C29 corner/beam continuity revision is parked at 19, 18 and 18 straight-bar clashes. [Recovery record](../supervisor/RECOVERY_AFTER_V36.md).
 
 **V36 · Raft–column inventory.** Workbench 8.1 selects any of the 32 interfaces and opens its sealed drawing and calculation. Twelve interior force ratios are available for the original gravity strength step. Six edge resistances and 14 coupled interfaces carry specific missing inputs. C24 at 929 governs at 60.41%. V37 is deferred under the recovery plan. [Accepted scope and comparison](../supervisor/report_sprints/07.md#v36-project).
 

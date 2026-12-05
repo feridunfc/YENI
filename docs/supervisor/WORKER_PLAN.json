@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-04",
-  "inspected_base": "99af75e5aa7c5014be7a9d2b04b9583ad1612530",
+  "as_of": "2026-12-05",
+  "inspected_base": "b57ec27959247d21c402abbbae070587851dbd29",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "CHK-149",
+  "active_task": "REPORT-CHK-150-SLAB-FLEXURE",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+  "evidence_id": "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -50,14 +50,29 @@
     },
     {
       "id": "CHK-149",
-      "status": "ACTIVE",
+      "check": "CHK-149",
+      "status": "DELIVERED_MODEL_TWO_WAY_SLAB_THICKNESS",
       "assignment": "Calculate the TS 500 Eq. 11.1 minimum thickness of a four-edge beam-supported two-way slab and display the same row in the slab workbench and sealed report.",
       "work_order": "docs/supervisor/report_sprints/06.md#chk-149",
-      "worker_evidence": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+      "source_evidence": "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+      "worker_evidence": "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205",
+      "manifest": "docs/supervisor/chk149_slab_thickness_20261205.json",
+      "run": "RUN-92db4817e3f948f095889e8de24d07ae",
       "acceptance": [
         "Read each panel and edge from its own model. Reproduce the conditional D101 example and the F35/67 and F37/69 archive targets. Show the reason when the geometric branch cannot be decided."
       ],
-      "result": "Source selection and independent targets measured. Production implementation and report comparison pending."
+      "result": "84 compact-model slabs evaluated in building_design.slab_thickness (SLAB_THICKNESS, building-design.v3): 5 Meets minimum (F35/286 +0.00 92.818 mm, F35/170 +4.50 92.818 mm, F37/172 +4.50 98.261 mm, F35/67 +9.00 92.818 mm, F37/69 +9.00 98.261 mm against 150.000 mm assigned), 27 Outside scope (aspect ratio > 2), and 52 Missing input with explicit geometric or loading causes. D101 reproduces 117.5 mm. Workbench 8.2 and sealed print #slab-minimum-thickness match across all 84 panel selections and 756 cells."
+    },
+    {
+      "id": "REPORT-CHK-150-SLAB-FLEXURE",
+      "card": "V27",
+      "check": "CHK-150",
+      "status": "ACTIVE",
+      "assignment": "Inspect existing slab flexure coverage on F15/160 and the 84-slab inventory, verify the DB212 and BENCH-SLAB-TENSOR-01 calculations on their declared inputs, and record or expose the missing shell/strip action hold cleanly before advancing through V28–V32.",
+      "work_order": "docs/supervisor/report_sprints/06.md#v27",
+      "acceptance": [
+        "Reconcile sign and width, compare DB212 and BENCH-SLAB-TENSOR-01 on their own inputs, check opposite face, and preserve the 84-slab denominator when shell/strip forces are absent."
+      ]
     },
     {
       "id": "REPAIR-C29-JOINT-DETAIL",
@@ -774,8 +789,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "c776bddc8cc8345f4f4c7d4e0dfa987724d0a146",
-    "active_card": null,
+    "basis_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
+    "active_card": "V27",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [

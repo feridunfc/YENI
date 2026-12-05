@@ -1,9 +1,9 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-04T08:46:36+00:00",
+  "updated_at_utc": "2026-12-05T10:20:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "e17c33a400a944063af144e1e1e4604cebd9b5e6",
+  "baseline_implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
   "local_reconciled": true,
   "scope_note": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. The previous C29 joints had 24.5, 23 and 22 mm nominal overlaps. Twelve beams and three column cages now have a selected revision. The corner hoop gap is +2.858 mm. The straight-bar fabrication trial retains 19, 18, 18 interferences. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
   "status_policy": {
@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "CHK-149",
+  "active_task": "REPORT-CHK-150-SLAB-FLEXURE",
   "c29_reinforcement_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
   "c29_reinforcement_implementation": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
   "product_acceptance": {
@@ -43,7 +43,7 @@
       "1.5: the assembled-minus-weight difference is -0.0153 t for self mass and +11.5699 t for the specified loads. The physical origin of the net +11.5546 t requires further source evidence.",
       "4.4 and 4.5: first-order forces tied to the analysis generation, physical cuts, actual restraints and section/cage",
       "Beams, joints and walls: applicable end, joint and panel populations with independent demand/capacity and physical detail",
-      "Slabs, service loads, diaphragm and mat: complete strip, transfer cut, contact and punching populations with project inputs",
+      "Slabs, service loads, diaphragm and mat: 8.2 delivers TS 500 Eq. 11.1 two-way slab minimum thickness across 84 model slabs (5 Meets minimum, 27 aspect ratio > 2, 52 missing input); 8.1 propagates physical failures across 32 mat supports (4 C21–C24/F186 confinement FAIL, 21 HOLD, 7 SATISFIED_IN_SCOPE); 9.1 reports F186 service contact pressures; complete strip, service deflection/crack, diaphragm transfer and seismic punching populations still require full-model inputs",
       "Generality: repeat the supported workflow on an unrelated project with an independent comparison",
       "3.2: V15 reproduces all six project indicators and the reference directional factors. The code-level mean, design base, spectrum scaling and seismic weights remain unresolved."
     ],

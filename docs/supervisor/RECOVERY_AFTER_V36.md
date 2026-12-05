@@ -1,6 +1,6 @@
 # Recovery after V36 · single-worker dispatch
 
-Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1–3 have measured results below. Step 4 is parked at the recorded joint trial. The worker moved to [two-way slab minimum thickness](report_sprints/06.md#chk-149). Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
+Decision baseline: `d8621141`, 3 December 2026. V37 is parked. Steps 1–3 have measured results below. Step 4 is parked at the recorded joint trial. [Two-way slab minimum thickness](report_sprints/06.md#chk-149) (`CHK-149`) is delivered in workbench 8.2 and `#slab-minimum-thickness` (`RUN-92db4817e3f948f095889e8de24d07ae`, 84/84 panels, 756/756 cells); the worker advances to [V27 · slab strip flexure](report_sprints/06.md#v27). Product release stays `NOT_READY`. The 24 delivered report cards keep their original cases, populations and receipts. One worker completes or records the blocker on one step at a time.
 
 ## Evidence that changes the order
 

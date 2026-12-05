@@ -1,6 +1,6 @@
 # YENI — Hangi hesabı teslim ediyoruz?
 
-**Current task · CHK-149.** Calculate the minimum thickness of a two-way beam-supported slab from the model. F35 and F37 supply the first two comparison rows for the workbench and sealed report. The C29 detailing trial is parked. [Inputs and measured targets](../supervisor/report_sprints/06.md#chk-149).
+**Current task · V27 / CHK-150.** `CHK-149` (TS 500 §11.4.2 çift doğrultulu plak minimum kalınlığı) `8.2` ekranında ve mühürlü raporda 84 döşemenin tamamı için teslim edildi (`5` uygun, `27` `m > 2` kapsam dışı, `52` eksik girdi; `756/756` hücre uyumu). Sıradaki kart [V27 · Döşeme şerit donatısı](../supervisor/report_sprints/06.md#v27); `C29` düğüm detay denemesi parkta.
 
 **Ürün:** Mühendis bir bina seçer, bir kontrolü açar ve “hangi katta, hangi elemanda, hangi yükte, hangi sınır ne kadar sağlandı veya aşıldı?” sorusunun cevabını görür. Aynı satır, girdisi ve hesabıyla yazdırılabilir rapora geçer. Bir veri eksikse eleman ve eksik alan raporda görünür.
 
