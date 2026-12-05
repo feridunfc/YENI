@@ -802,6 +802,10 @@
       const contact = report.raft_contact_table;
       tables['9.1'] = table(contact.headers, contact.rows, 'Soil contact pressure', contact.note);
     }
+    if (report.slab_thickness_table) {
+      const slab = report.slab_thickness_table;
+      tables['8.2'] = table(slab.headers, slab.rows, slab.status, slab.note);
+    }
     if (report.raft_punching_table) {
       const punching = report.raft_punching_table;
       tables['8.1'] = table(punching.headers, punching.rows, 'Raft punching shear', punching.note);

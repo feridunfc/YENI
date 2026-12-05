@@ -5,6 +5,7 @@ from ..etabs_geometry import SLAB_PROPERTIES
 from .beam_independent_design import evaluate_beam_independent_design
 from .c29_joint_detail import evaluate_c29_joint_detail
 from .support_disposition import support_dispositions
+from .slab_thickness import slab_thickness
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
 from .wall_boundary import wall_boundaries
@@ -118,6 +119,7 @@ def building_results(source, stages, evidence):
     add("End-to-end column design", column_count, states["conditional"] + states["failed"],
         "NUMERICAL_EXCEEDANCE" if states["failed"] else "HOLD" if columns is None or states["hold"] else "CONDITIONAL_DESIGN_CALCULATED")
     areas = _area_population(source)
+    archive_order = (stages.get("analysis_setup_reconciliation") or {}).get("archived_analysis_order") or {}
     detailing = frame_confinement(source, columns, beams, stages)
     section_table = (source.get("vs06_b1_geometry_source") or {}).get("table_reads", {})
     assignments = _inventory(section_table.get("Area Assignments - Section Properties"), "UniqueName")
@@ -223,6 +225,7 @@ def building_results(source, stages, evidence):
             "frame_sway_bounds": {s:r["frame_sway_bound"] for s,r in frames.get("storeys",{}).items() if "frame_sway_bound" in r},
             "column_status_counts": dict(states), "columns": column_rows, "storeys": storeys,
             "beam_count": beam_count, "beam_status_counts": dict(beam_counts), "governing_beam": governing,
+            "slab_thickness": slab_thickness(source, archive_order),
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
             "beam_independent_design": beam_independent, "c29_joint_detail": c29_detail,

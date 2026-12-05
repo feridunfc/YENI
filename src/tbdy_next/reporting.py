@@ -1009,6 +1009,31 @@ def _raft_contact_table(result):
     }
 
 
+def _slab_thickness_table(result):
+    def measure(row, key, digits=3):
+        value = row.get(key)
+        return "—" if value is None else f"{value:.{digits}f}"
+
+    rows = []
+    for row in result["rows"]:
+        rows.append([row["story"], f"{row['label']} / {row['uid']}", ", ".join(" + ".join(ids) for ids in row.get("edge_beam_ids", ())) or "—",
+                     measure(row, "axis_long_m") + " / " + measure(row, "axis_short_m"), measure(row, "clear_short_m"),
+                     measure(row, "continuous_m") + " / " + measure(row, "perimeter_m"),
+                     measure(row, "required_mm"), measure(row, "assigned_mm"),
+                     row["status"] + (" · " + row["reason"] if row.get("reason") else "")])
+    counts = result["counts"]
+    population = result["expected"] if result["expected"] is not None else "unknown"
+    summary = (f"{result['evaluated']} calculated / {population} slab objects. "
+               f"{counts.get('Below minimum', 0)} below minimum, {counts.get('Outside scope', 0)} outside this branch, "
+               f"{counts.get('Missing input', 0)} with unresolved geometry or loading.")
+    return {"title": "8.2 · Two-way slab minimum thickness", "headers": ["Storey", "Slab / ETABS ID", "Edge beam IDs",
+            "Long / short axes (m)", "Short clear span (m)", "Continuous / perimeter (m)", "Required h (mm)",
+            "Assigned h (mm)", "Decision"], "rows": rows, "status": summary,
+            "note": summary + " " + (result.get("missing_input") or
+                "TS 500 Eq. 11.1. Required h = max(80 mm, ℓsn × (1 − αs/4)/(15 + 20/m)). "
+                "Use ℓsn in mm, m = long / short beam-axis span and αs = continuous edge length / perimeter.")}
+
+
 def _floor_opening_table(result):
     def display(key, places, scale=1):
         if result.get(key) is None:
@@ -1619,6 +1644,8 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("project_member_drift") else {}),
         **({"drift_reference_table": _drift_reference_table(evidence["drift_report_comparison"])}
            if evidence.get("drift_report_comparison") else {}),
+        **({"slab_thickness_table": _slab_thickness_table(building["slab_thickness"])}
+           if building and "slab_thickness" in building else {}),
         **({"building_design": building} if building is not None else {}),
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
@@ -2847,6 +2874,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
+                            ("slab-minimum-thickness", "slab_thickness_table"),
                             ("raft-contact-pressure", "raft_contact_table"),
                             ("raft-punching", "raft_punching_table"),
                             ("raft-punching-inputs", "raft_punching_inputs"),

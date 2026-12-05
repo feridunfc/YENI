@@ -90,7 +90,8 @@
       ['7.21', 'Opening panel loads and transfer', 'Loads and connection actions', 'Signed panel equilibrium', 13],
       ['7.22', 'Wall shell membrane, bending and shear', 'Element corners', 'Horizontal and vertical plate actions per metre', 13]]],
     ['Slabs and punching shear', [
-      ['8.1', 'Column–slab punching shear', 'TS 500', 'TS 500 §8.3 · Punching shear strength and reinforcement', 10]]],
+      ['8.1', 'Column–slab punching shear', 'TS 500', 'TS 500 §8.3 · Punching shear strength and reinforcement', 10],
+      ['8.2', 'Two-way slab minimum thickness', 'TS 500', 'TS 500 §11.4.2 · Eq. 11.1, beam-supported slabs', 10]]],
     ['Foundations', [
       ['9.1', 'Raft soil contact pressure', 'CHK-155', 'Signed contact stress and support resultant', 15]]]
   ];
@@ -881,17 +882,22 @@
       field.append(node('span', label), input);
       inputs.append(field);
     }
-    if (current.id === '7.14' && table?.rows.length) {
+    const choice = (name, label, options, initial) => {
       byId('deskInputCard').hidden = false;
-      const choice = (name, label, options, initial) => {
-        const field = node('label', undefined, 'desk-field'), select = node('select');
-        const selected = state[name] === undefined || !options.some(([key]) => key === state[name]) ? initial : state[name];
-        setOptions(select, options, selected);
-        select.addEventListener('change', () => { state[name] = select.value; render(); });
-        field.append(node('span', label), select);
-        inputs.append(field);
-        return selected;
-      };
+      const field = node('label', undefined, 'desk-field'), select = node('select');
+      const selected = options.some(([key]) => key === state[name]) ? state[name] : initial;
+      setOptions(select, options, selected);
+      select.addEventListener('change', () => { state[name] = select.value; render(); });
+      field.append(node('span', label), select);
+      inputs.append(field);
+      return selected;
+    };
+    if (current.id === '8.2' && table?.rows.length) {
+      const choices = table.rows.map(row => [row[1], row[0] + ' · ' + row[1]]);
+      const slab = choice('thicknessPanel', 'Slab panel', [['', 'All panels'], ...choices], '');
+      if (slab) table = {...table, rows: table.rows.filter(row => row[1] === slab)};
+    }
+    if (current.id === '7.14' && table?.rows.length) {
       const cases = [...new Set(table.rows.map(row => row[3]))];
       const combination = choice('wallCombination', 'Load combination',
         [['', 'All combinations'], ...cases.map(c => [c,c])], cases.includes('Cap_SeisX') ? 'Cap_SeisX' : cases[0]);
