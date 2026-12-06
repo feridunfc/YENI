@@ -21497,6 +21497,80 @@
       ],
       "engineering_release": "NOT_READY",
       "next_task": "REPORT-CHK-150-SLAB-FLEXURE"
+    },
+    {
+      "id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+      "observed_at": "2026-12-05",
+      "recorded_at_utc": "2026-12-06T04:54:37+00:00",
+      "inspected_base": "f24c9c2b52c250c98580d9e0151aa5a192f29e9f",
+      "implementation_commit": "62c78cb73214293ef0ac16a44c1c911a32083dfd",
+      "tested_git_subtrees": {
+        "src": "49858e7bbccb957b8b23b842283683c9d1324da8",
+        "tests": "994397e4ad84f3dda0b5955c6ee2773f52fd09c9",
+        "tools": "ee47e2329c31844d696e073f3094e3efb64bbb79"
+      },
+      "dirty_worktree": true,
+      "status": "DELIVERED_V27_V32_OWNER_BINDING_AND_ARCHIVE_SOURCE_HOLD",
+      "acceptance_ref": "docs/supervisor/report_sprints/06.md#v27",
+      "manifest": "docs/supervisor/sprint06_v27_v32_20261205.json",
+      "manifest_sha256": "2671a48462a842ccda79eea7795e2f9668d298656e3284be035b0f9cfd45d1f9",
+      "scope": "Sprint 06 Phase 1C: slab_flexure (DB212 + BENCH-SLAB-TENSOR-01), serviceability_checks (GE-CHK-152/138) and diaphragm_linkage transfer cut (GE-CHK-153) bound to building-design.v4 (37/94 DAG nodes). The compact archive replay RUN-b071d56cf1f3489da9ad1eebb7398323 reuses the exact CHK-149 input 0df7e68d and seals explicit HOLD_MISSING_INPUT rows: 0/84 slab flexure, 0/84 slab SLS, 0/180 beam SLS, 0/3 diaphragm transfer. V27-V32 leave PLANNED; the 84-slab and 180-beam denominators stay frozen. CHK-149 thickness scope (5/27/52) is preserved. G2 frame gate re-verified by independent replay.",
+      "verification": {
+        "run_id": "RUN-b071d56cf1f3489da9ad1eebb7398323",
+        "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+        "engine_results_receipt_sha256": "ad3a8a8ea9a6be2f26248e560b454e47728551118643718606c537b7baef1174",
+        "building_results_sha256": "9c8f36bfa205b77134f1c5731765f4f48e54c871a32e491c41ba97c7fb8a4768",
+        "report_sha256": "087229bec11f6a43da7fd0e3619c46b5572ee81c6631eee71cedaa08fd7f7b13",
+        "reopen_exit": 0,
+        "focused_tests": 37,
+        "offline_python_run": 1976,
+        "offline_python_skipped": 1,
+        "installed_wheel_python_run": 611,
+        "wheel_sha256": "fe8c42fb0b538e8cffb5127685b5c43a7b475f9e3b076fc16366083a930d3482",
+        "source_equals_wheel": true,
+        "method_fingerprint": {
+          "schema": "tbdy.next.method-fingerprint.v2",
+          "python_implementation": "CPython",
+          "python_version": "3.12.10",
+          "numerical_dependencies": {
+            "numpy": "2.2.6",
+            "scipy": "1.15.3"
+          },
+          "package_sha256": "a1283bb564ec1125eae1b4f73b166e6d1be2a9c502a81ec299497f3be65d4f34",
+          "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+          "file_count": 227,
+          "configuration_file_count": 17
+        },
+        "g2_frame_replay_sha256": "d1f507be47f8024a22ea1dbcbf5f3f689550ad7e87b3457dfe872724ce2bdeb2",
+        "card_dispositions": {
+          "V27": "HOLD_MISSING_INPUT",
+          "V28": "HOLD_MISSING_INPUT",
+          "V29": "HOLD_MISSING_INPUT",
+          "V30": "HOLD_MISSING_INPUT",
+          "V31": "HOLD_MISSING_INPUT",
+          "V32": "HOLD_MISSING_INPUT"
+        },
+        "accounting_counts": {
+          "DELIVERED_SCOPED_RESULT": 24,
+          "HOLD_MISSING_INPUT": 10,
+          "LINKED_REFERENCE": 2
+        }
+      },
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/verify_g2_frame.py (independent replay; packet archived under .receipts/sprint06-v27-v32-20261205)",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_slab_flexure.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_serviceability_checks.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_diaphragm_transfer.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_sprint06_report.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_bridge_g2 -v",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-build-isolation --no-index --no-deps --disable-pip-version-check --wheel-dir <temp-wheels> <clean-source>",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py <temp-wheels>",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-pipeline --source .receipts/slab-minimum-verified-20261204/RUN-92db4817e3f948f095889e8de24d07ae/input.source --case Modal --out .receipts/sprint06-v27-v32-20261205/compact-run --whole-building --drift-reference <payload> --drift-member <payload> --equivalent-static-tables <payload> --floor-opening-plan <payload> --raft-contact-source <payload> --raft-punching-source <payload> --raft-column-source <payload> (seven payloads extracted from the sealed CHK-149 supplemental receipts)",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli reopen-pipeline --out .receipts/sprint06-v27-v32-20261205/compact-run --run-id RUN-b071d56cf1f3489da9ad1eebb7398323 --case Modal"
+      ],
+      "engineering_release": "NOT_READY",
+      "next_task": "REPORT-CHK-128-JOINT-SHEAR"
     }
   ],
   "new_record_template": {

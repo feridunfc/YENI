@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-05",
-  "inspected_base": "b57ec27959247d21c402abbbae070587851dbd29",
+  "inspected_base": "f24c9c2b52c250c98580d9e0151aa5a192f29e9f",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-150-SLAB-FLEXURE",
+  "active_task": "REPORT-CHK-128-JOINT-SHEAR",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205",
+  "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -67,11 +67,28 @@
       "id": "REPORT-CHK-150-SLAB-FLEXURE",
       "card": "V27",
       "check": "CHK-150",
-      "status": "ACTIVE",
+      "status": "DELIVERED_OWNER_BINDING_SOURCE_HOLD",
       "assignment": "Inspect existing slab flexure coverage on F15/160 and the 84-slab inventory, verify the DB212 and BENCH-SLAB-TENSOR-01 calculations on their declared inputs, and record or expose the missing shell/strip action hold cleanly before advancing through V28–V32.",
       "work_order": "docs/supervisor/report_sprints/06.md#v27",
       "acceptance": [
         "Reconcile sign and width, compare DB212 and BENCH-SLAB-TENSOR-01 on their own inputs, check opposite face, and preserve the 84-slab denominator when shell/strip forces are absent."
+      ],
+      "worker_evidence": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+      "manifest": "docs/supervisor/sprint06_v27_v32_20261205.json",
+      "run": "RUN-b071d56cf1f3489da9ad1eebb7398323",
+      "result": "DB212 and BENCH-SLAB-TENSOR-01 verified on their own inputs (9 tests). slab_flexure, slab/beam serviceability and diaphragm transfer bound to building-design.v4 (37/94 DAG nodes). The compact-archive replay reuses the exact CHK-149 input 0df7e68d and seals 0/84 slab flexure, 0/84 slab SLS, 0/180 beam SLS and 0/3 diaphragm transfer as explicit HOLD_MISSING_INPUT rows in 8.3/8.4/5.5/8.5 and the sealed print; V27–V32 leave PLANNED with frozen denominators. CHK-149 5/27/52 scope preserved. 37 focused, 1,976 offline and 611 isolated-wheel tests pass; CLI reopen exit 0.",
+      "missing_input": "Same-generation shell M11/M22/M12 or design-strip actions, SLS combinations and diaphragm collector/chord section cuts from the approved full-building model (Phase 2 single acquisition).",
+      "resume_condition": "Feed the Phase 2 packet to the sealed owners; the hold rows and denominators are already in the report."
+    },
+    {
+      "id": "REPORT-CHK-128-JOINT-SHEAR",
+      "card": "V22",
+      "check": "CHK-128",
+      "status": "ACTIVE",
+      "assignment": "Close the V22 partial card offline: read the real beam–column face offsets of beams 511, 512 and 517 at column 128's roof joint 413 from the archived .e2k, bind the effective joint width bj and enclosure into joint_kernel.py with physical_geometry_proven=true, and recheck the existing two-sway Ve/Vmax row. The V25 P2/472 primary capacity-moment shear candidate follows on the same offline route.",
+      "work_order": "docs/supervisor/report_sprints/04.md#v22",
+      "acceptance": [
+        "Match the physical face offsets to joint 413, check bj and the enclosure coefficient against the existing Ve = 1284.125997 kN / Vmax = 3786.291061 kN row, and preserve other special joints as separate holds."
       ]
     },
     {
@@ -789,8 +806,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
-    "active_card": "V27",
+    "basis_commit": "62c78cb73214293ef0ac16a44c1c911a32083dfd",
+    "active_card": "V22",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1466,90 +1483,144 @@
         "check": "CHK-150",
         "title": "Döşeme şerit donatısı",
         "card": "docs/supervisor/report_sprints/06.md#v27",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "src/tbdy_next/engineering/g4_population.py",
+          "inspect_first": "src/tbdy_next/engineering/slab_flexure.py",
           "gap": "0/84 slab design coverage in the documented archive. F15/160 has geometry; required design actions are missing.",
           "input": "F15 axes, spans/supports, same-state strip or shell actions including twist, design method and selected bars.",
           "output": "One strip at one support/span: governing face/direction, Md, As required/provided.",
           "acceptance": "Reconcile sign and width, compare DB212 on its own inputs. Check opposite face. Extend to the 84-slab inventory only with applicable sources."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the 84-slab archive source hold",
+          "result": "DB212 support cage and BENCH-SLAB-TENSOR-01 principal strip with M12 reproduce on their declared inputs; opposite face and the Phi12/150 counterexample checked. The compact replay seals 0/84 evaluated; all 84 rows report Missing input (shell M11/M22/M12, design-strip moments and selected cage).",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 8.3 #slab-strip-flexure",
+          "date": "2026-12-05"
+        },
+        "missing_input": "Same-state shell M11/M22/M12 or design-strip moments and a selected cage for each slab (Phase 2 single acquisition).",
+        "resume_condition": "Feed the Phase 2 shell/strip packet to building_design.slab_flexure; the 84-slab denominator and hold rows are already sealed."
       },
       {
         "id": "V28",
         "check": "CHK-152",
         "title": "Döşeme servis sehimi",
         "card": "docs/supervisor/report_sprints/06.md#v28",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "src/tbdy_next/engineering/g4_population.py",
+          "inspect_first": "src/tbdy_next/engineering/serviceability_checks.py",
           "gap": "Slab service deflection needs a service state, duration and stiffness.",
           "input": "One slab span and service combination, sustained/live components, reinforcement, cracked stiffness and duration.",
           "output": "Instant and long-term deflection, applicable limits, governing span and case.",
           "acceptance": "Separately match DB315 deflection components and check one project service row. ULS-only input leaves the project deflection open."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the 84-slab archive source hold",
+          "result": "DB315 instant and long-term deflection components and BENCH-CRACK-01 reproduce; ULS-only input keeps deflection unavailable. The compact replay seals 0/84 deflection checks; 84 rows await SLS evidence.",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 8.4 #slab-serviceability",
+          "date": "2026-12-05"
+        },
+        "missing_input": "One slab service combination with sustained/live components, reinforcement, cracked stiffness and duration (Phase 2 single acquisition).",
+        "resume_condition": "Feed the Phase 2 SLS packet to building_design.slab_serviceability; the 84-slab denominator and hold rows are already sealed."
       },
       {
         "id": "V29",
         "check": "CHK-138",
         "title": "Kiriş servis sehimi",
         "card": "docs/supervisor/report_sprints/06.md#v29",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "inspect_first": "src/tbdy_next/engineering/serviceability_checks.py",
           "gap": "Beam 566 has a ULS result; recorded beam serviceability coverage is 0/180.",
           "input": "566 clear span, G/Q service load or deformation, duration, reinforcement and stiffness.",
           "output": "Immediate and total deflection, applicable limit, member and service case.",
           "acceptance": "Use the service example and a qualified 566 row, with consistent units and duration. Preserve the 180-beam denominator."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the 180-beam archive source hold",
+          "result": "GE-CHK-138 cracked-inertia deflection reproduces with its source row; the uncracked branch and invalid geometry checked. The compact replay seals 0/180 deflection checks; 180 rows await SLS evidence.",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 5.5 #beam-serviceability",
+          "date": "2026-12-05"
+        },
+        "missing_input": "Beam service load or deformation, duration, reinforcement and cracked stiffness for the 180-beam population (Phase 2 single acquisition).",
+        "resume_condition": "Feed the Phase 2 SLS packet to building_design.beam_serviceability; the 180-beam denominator and hold rows are already sealed."
       },
       {
         "id": "V30",
         "check": "CHK-138",
         "title": "Kiriş servis çatlak genişliği",
         "card": "docs/supervisor/report_sprints/06.md#v30",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "inspect_first": "src/tbdy_next/engineering/serviceability_checks.py",
           "gap": "The beam crack column requires service steel stress, cover and bar spacing. Acquire the common SLS packet once for V29/V30.",
           "input": "One beam service face, steel stress, bar layout, cover, crack limit and load duration as applicable.",
           "output": "Crack width in mm, limit and governing face/case; show source and calculation assumptions.",
           "acceptance": "Trace the printed service row and the distinct benchmark. Missing steel stress holds the row. Existing ULS utilization cannot supply crack width."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the 180-beam archive source hold",
+          "result": "GE-CHK-138 crack width reproduces; missing steel stress or cover holds the row and a strength combination cannot supply crack evidence. The compact replay seals 0/180 crack checks.",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 5.5 #beam-serviceability",
+          "date": "2026-12-05"
+        },
+        "missing_input": "Service steel stress, bar layout, cover and adopted crack limit per beam face (shared Phase 2 SLS packet with V29).",
+        "resume_condition": "Feed the Phase 2 SLS packet to building_design.beam_serviceability; the 180-beam denominator and hold rows are already sealed."
       },
       {
         "id": "V31",
         "check": "CHK-152",
         "title": "Döşeme servis çatlak genişliği",
         "card": "docs/supervisor/report_sprints/06.md#v31",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "inspect_first": "src/tbdy_next/engineering/serviceability_checks.py",
           "gap": "DB315 deflection and the independent crack benchmark cover distinct outputs. A real slab crack row requires face-specific service evidence.",
           "input": "Reuse V28 service case; add one slab face, steel stress, bar layout, cover and adopted crack limit.",
           "output": "One named slab crack result and limit in mm with controlling face and service case.",
           "acceptance": "Compare BENCH-CRACK-01 and the real slab separately. A missing cover or stress leaves the crack row open."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the 84-slab archive source hold",
+          "result": "BENCH-CRACK-01 and the slab crack branch reproduce separately from DB315 deflection; missing cover or stress leaves the row open. The compact replay seals 0/84 crack checks.",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 8.4 #slab-serviceability",
+          "date": "2026-12-05"
+        },
+        "missing_input": "Face-specific slab service steel stress, bar layout, cover and adopted crack limit (shared Phase 2 SLS packet with V28).",
+        "resume_condition": "Feed the Phase 2 SLS packet to building_design.slab_serviceability; the 84-slab denominator and hold rows are already sealed."
       },
       {
         "id": "V32",
         "check": "CHK-153",
         "title": "Diyaframdan perdeye kuvvet aktarımı",
         "card": "docs/supervisor/report_sprints/06.md#v32",
-        "entry_status": "PLANNED_VERIFY_EXISTING_FIRST",
+        "entry_status": "BENCHMARK_VERIFIED_SOURCE_HOLD",
         "work_order": {
           "dispatch": "WAIT_FOR_SOURCE",
-          "inspect_first": "docs/supervisor/audit_20261130/REMAINING_SCOPES.md",
+          "inspect_first": "src/tbdy_next/diaphragm_linkage.py",
           "gap": "D1–D3 have nodal force observations; the archived 0/3 design scope lacks collector/chord equilibrium and capacity.",
           "input": "Start at D1. Same-generation signed external actions, collector/chord cuts, supports, reinforcement and capacity.",
           "output": "One D1 transfer path and free body: cut demands, resistance, utilization and equilibrium residual.",
           "acceptance": "Balance the full cut at a common point under one compatible state; compare with adopted tolerances. A nodal Max alone cannot close D1."
-        }
+        },
+        "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+        "completion": {
+          "scope": "Benchmark verification and the three-diaphragm archive source hold",
+          "result": "GE-CHK-153 transfer cut R = 2*Asa*fyd + mu*Asb*fyd reproduces; consumed interface bars fail and already-D-amplified forces are not scaled again. The compact replay seals 0/3; D1/D2/D3 rows await collector/chord section-cut equilibrium and dedicated transfer steel.",
+          "report_ref": "RUN-b071d56cf1f3489da9ad1eebb7398323 / 8.5 #diaphragm-transfer",
+          "date": "2026-12-05"
+        },
+        "missing_input": "Same-generation shell F11/F22/F12 collector/chord section-cut equilibrium and dedicated transfer steel for D1–D3 (Phase 2 single acquisition).",
+        "resume_condition": "Feed the Phase 2 section-cut packet to building_design.diaphragm_transfer; the three-diaphragm denominator and hold rows are already sealed."
       },
       {
         "id": "V33",

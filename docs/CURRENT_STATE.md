@@ -1,6 +1,10 @@
 # Original building calculation and local handoff
 
-**Current task · V27 / CHK-150.** Verify the DB212 and principal-strip flexural benchmark in `06.md#v27` and expose the 84-slab archive missing-source disposition cleanly before moving through V28–V32. `CHK-149` is delivered in workbench 8.2 and the sealed report; the C29 detailing trial remains parked. [V27 work order](supervisor/report_sprints/06.md#v27) · [CHK-149 manifest](supervisor/chk149_slab_thickness_20261205.json).
+**Current task · V22 / CHK-128.** Bind the archived `.e2k` beam–column face offsets at roof joint 413 into `joint_kernel.py` and close the V22 partial card; the V25 P2/472 primary capacity-moment shear candidate follows on the same offline route. V27–V32 are owner-bound with sealed source holds; `CHK-149` remains delivered. [V22 work order](supervisor/report_sprints/04.md#v22) · [Sprint 06 manifest](supervisor/sprint06_v27_v32_20261205.json).
+
+## 5 December 2026 · Sprint 06 slab, serviceability and diaphragm owners (V27–V32)
+
+`slab_flexure`, `serviceability_checks` and the `diaphragm_linkage` transfer cut run inside `building-design.v4` (37/94 candidate DAG nodes bound). GE-CHK-150 (DB212 + BENCH-SLAB-TENSOR-01), GE-CHK-152 (DB315 + BENCH-CRACK-01), GE-CHK-138 and GE-CHK-153 reproduce in 26 focused unit tests. The compact-archive replay `RUN-b071d56cf1f3489da9ad1eebb7398323` reuses the exact CHK-149 input `0df7e68d` and seals explicit holds: 0/84 slab strip flexure, 0/84 slab SLS, 0/180 beam SLS and 0/3 diaphragm transfer, every row naming its missing shell/SLS/section-cut source in workbench 8.3, 8.4, 5.5, 8.5 and the sealed print. V27–V32 leave `PLANNED` as `HOLD_MISSING_INPUT` with frozen denominators; the CHK-149 5/27/52 thickness scope is preserved. The G2 frame gate is re-verified by independent replay (`SPRINT06_FRAME_REPLAY_SHA256`; every numerical field reproduces). 37 focused tests, 1,976 offline tests (one skip) and 611 isolated-wheel tests pass; CLI reopen exits 0. Engineering release remains `NOT_READY`; project design awaits the Phase 2 single full-building acquisition. [Sprint 06](supervisor/report_sprints/06.md#v27) · [Manifest](supervisor/sprint06_v27_v32_20261205.json).
 
 ## 5 December 2026 · Two-way slab minimum thickness (CHK-149)
 

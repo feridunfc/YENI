@@ -1,0 +1,135 @@
+{
+  "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+  "date": "2026-12-05",
+  "inspected_base": "f24c9c2b52c250c98580d9e0151aa5a192f29e9f",
+  "implementation_commit": "62c78cb73214293ef0ac16a44c1c911a32083dfd",
+  "dirty_worktree_at_test": true,
+  "tested_files": {
+    "src/tbdy_next/diaphragm_linkage.py": "c284f0d8f66c8e83a8b75c9468ef7faeb8c4e0ee5df39cf33ac563ad0bda99f6",
+    "src/tbdy_next/engineering/building_design.py": "fe1840da02956cd5f3b3c3428dc82e6ff4a3cb2229e004a7c36d21e96771dd8c",
+    "src/tbdy_next/engineering/g2_contract.py": "69d6fdf9ed59a08426ff1aa1940692015d288faaea424457248a1927f2f33ed8",
+    "src/tbdy_next/engineering/pipeline.py": "56efbef1e5c4860fc0757e0cea2bae893e7cd922c98b2bbae5468f043b4b186c",
+    "src/tbdy_next/engineering/report_card_coverage.py": "b1b0275df7ad08b85bd72bcd0556de3668a2833c1c15d0ff47944ee5429cf984",
+    "src/tbdy_next/engineering/serviceability_checks.py": "e59685b69e21e2571bd522b0b8aba4c7ac50347b69bfba2f5da1a3936d63a12c",
+    "src/tbdy_next/engineering/slab_flexure.py": "23889c945069d9e5fa3d307d336fd9d8d7798ba208bc384c97abdd0de775cd5f",
+    "src/tbdy_next/engineering/slab_thickness.py": "7ec39091fd660b72d9d245a4c5f1b65ea625f7578ad72300ea580b661048590d",
+    "src/tbdy_next/reporting.py": "fe8c71ba340f7b681a5e5078cc12ed9f9324c31c82f48a72378313ff23a16011",
+    "src/tbdy_next/static/workspace-source.js": "6348273fa246328e5f938b52e5f29ef963f67f2f0bf59db860eae7665f135c36",
+    "src/tbdy_next/static/workspace.js": "a352ee7d0382c8d34dfc710c259bdfdf2f18afc61686e97ccb9c1f63b6b55056",
+    "tests/test_bridge_g2.py": "ad9163dc09ef229fce9ce7d5ca4fbefe6bc2df03c970e447afbceff8d173a554",
+    "tests/test_diaphragm_transfer.py": "d0505c343c6bae828925d71862a9474ad2837ee8db8414b2ef7f5d42ba4d578f",
+    "tests/test_serviceability_checks.py": "45c32fad7d0fee22b0ebf140bb65870839aa6ad773236f390a8af0f5995a2ade",
+    "tests/test_slab_flexure.py": "dbc5c5250277ef63974af4aadff185c463bcbbf65dabc946c9fa1c0c98e7b5e4",
+    "tests/test_sprint06_report.py": "e7d7aa54b436c760436448b8dca79d4b7487751625a7e441b270ff199d52bae4",
+    "tools/test_installed_wheel.py": "677baf250278eb4e8133b28acfc2906026aa68bd7ed650c4d39a663a76fa9bd4"
+  },
+  "tested_git_subtrees": {
+    "src": "49858e7bbccb957b8b23b842283683c9d1324da8",
+    "tests": "994397e4ad84f3dda0b5955c6ee2773f52fd09c9",
+    "tools": "ee47e2329c31844d696e073f3094e3efb64bbb79"
+  },
+  "run_id": "RUN-b071d56cf1f3489da9ad1eebb7398323",
+  "case": "Modal",
+  "source_run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
+  "dag_nodes": [
+    "SLAB_FLEXURE",
+    "SLAB_REBAR",
+    "SLAB_DEFLECTION",
+    "BEAM_DEFLECTION",
+    "BEAM_CRACK",
+    "DIAPHRAGM_TRANSFER"
+  ],
+  "stage_key": "building-design",
+  "stage_method_version": "building-design.v4",
+  "dag_bound_nodes_total": 37,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+  "engine_results_receipt_sha256": "ad3a8a8ea9a6be2f26248e560b454e47728551118643718606c537b7baef1174",
+  "building_results_sha256": "9c8f36bfa205b77134f1c5731765f4f48e54c871a32e491c41ba97c7fb8a4768",
+  "report_sha256": "087229bec11f6a43da7fd0e3619c46b5572ee81c6631eee71cedaa08fd7f7b13",
+  "wheel_sha256": "fe8c42fb0b538e8cffb5127685b5c43a7b475f9e3b076fc16366083a930d3482",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "a1283bb564ec1125eae1b4f73b166e6d1be2a9c502a81ec299497f3be65d4f34",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 227,
+    "configuration_file_count": 17
+  },
+  "source_equals_wheel": true,
+  "reopen_exit": 0,
+  "benchmarks": {
+    "GE-CHK-150": "DB212 support cage and BENCH-SLAB-TENSOR-01 principal strip with M12 reproduced; opposite face, Phi12/150 counterexample and compression limit checked (tests/test_slab_flexure.py, 9 tests).",
+    "GE-CHK-152": "DB315 instant and long-term deflection components and BENCH-CRACK-01 reproduced; ULS-only input keeps deflection unavailable (tests/test_serviceability_checks.py).",
+    "GE-CHK-138": "Cracked-inertia beam deflection and crack width with the source row reproduced; uncracked branch and missing-evidence holds checked (tests/test_serviceability_checks.py, 10 tests total).",
+    "GE-CHK-153": "TBDY 7.11.5 / Fig. 7.15 transfer cut R = 2*Asa*fyd + mu*Asb*fyd reproduced; consumed interface bars fail and already-D-amplified forces are not scaled again (tests/test_diaphragm_transfer.py, 7 tests)."
+  },
+  "archive_hold": {
+    "slab_flexure": {
+      "expected": 84,
+      "evaluated": 0
+    },
+    "slab_serviceability": {
+      "expected": 84,
+      "evaluated_deflection": 0,
+      "evaluated_crack": 0
+    },
+    "beam_serviceability": {
+      "expected": 180,
+      "evaluated_deflection": 0,
+      "evaluated_crack": 0
+    },
+    "diaphragm_transfer": {
+      "expected": 3,
+      "evaluated": 0
+    },
+    "slab_flexure_reason": "Missing input - Shell M11/M22/M12 or design-strip moments and selected cage required (84/84 rows)",
+    "diaphragm_reason": "Shell F11/F22/F12 collector/chord section-cut equilibrium and dedicated transfer steel required (D1/D2/D3)",
+    "card_dispositions": {
+      "V27": "HOLD_MISSING_INPUT",
+      "V28": "HOLD_MISSING_INPUT",
+      "V29": "HOLD_MISSING_INPUT",
+      "V30": "HOLD_MISSING_INPUT",
+      "V31": "HOLD_MISSING_INPUT",
+      "V32": "HOLD_MISSING_INPUT"
+    },
+    "accounting_counts": {
+      "DELIVERED_SCOPED_RESULT": 24,
+      "HOLD_MISSING_INPUT": 10,
+      "LINKED_REFERENCE": 2
+    },
+    "chk149_scope_preserved": {
+      "Meets minimum": 5,
+      "Outside scope": 27,
+      "Missing input": 52
+    }
+  },
+  "report_sections": {
+    "8.3": "slab-strip-flexure",
+    "8.4": "slab-serviceability",
+    "5.5": "beam-serviceability",
+    "8.5": "diaphragm-transfer"
+  },
+  "g2_frame_replay": {
+    "sprint06_frame_replay_sha256": "d1f507be47f8024a22ea1dbcbf5f3f689550ad7e87b3457dfe872724ce2bdeb2",
+    "packet": ".receipts/sprint06-v27-v32-20261205/g2_frame_replay_sprint06.json",
+    "packet_sha256": "56f03121dfc71058726417ca15128d7fd97e1b9acfcbad42a11cb019b042cba1",
+    "note": "Both two-storey examples reproduce every numerical field; only implementation_sha256 and the already-committed g2_section_oracle.py fingerprint differ from the frozen reference."
+  },
+  "focused_tests": {
+    "test_slab_flexure": 9,
+    "test_serviceability_checks": 10,
+    "test_diaphragm_transfer": 7,
+    "test_sprint06_report": 4,
+    "test_bridge_g2": 7
+  },
+  "offline_python_run": 1976,
+  "offline_python_skipped": 1,
+  "installed_wheel_python_run": 611,
+  "engineering_release": "NOT_READY"
+}
