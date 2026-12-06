@@ -806,6 +806,22 @@
       const slab = report.slab_thickness_table;
       tables['8.2'] = table(slab.headers, slab.rows, slab.status, slab.note);
     }
+    if (report.slab_flexure_table) {
+      const flexure = report.slab_flexure_table;
+      tables['8.3'] = table(flexure.headers, flexure.rows, flexure.status, flexure.note);
+    }
+    if (report.slab_serviceability_table) {
+      const service = report.slab_serviceability_table;
+      tables['8.4'] = table(service.headers, service.rows, service.status, service.note);
+    }
+    if (report.beam_serviceability_table) {
+      const service = report.beam_serviceability_table;
+      tables['5.5'] = table(service.headers, service.rows, service.status, service.note);
+    }
+    if (report.diaphragm_transfer_table) {
+      const transfer = report.diaphragm_transfer_table;
+      tables['8.5'] = table(transfer.headers, transfer.rows, transfer.status, transfer.note);
+    }
     if (report.raft_punching_table) {
       const punching = report.raft_punching_table;
       tables['8.1'] = table(punching.headers, punching.rows, 'Raft punching shear', punching.note);

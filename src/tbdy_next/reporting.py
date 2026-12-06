@@ -1034,6 +1034,121 @@ def _slab_thickness_table(result):
                 "Use ℓsn in mm, m = long / short beam-axis span and αs = continuous edge length / perimeter.")}
 
 
+def _slab_flexure_table(result):
+    def measure(row, key, digits=3):
+        value = row.get(key)
+        return "—" if value is None else f"{value:.{digits}f}"
+
+    def pair(row, first, second, digits=3):
+        return measure(row, first, digits) + " / " + measure(row, second, digits)
+
+    rows = []
+    for row in result["rows"]:
+        strip = " · ".join(str(v) for v in (row.get("strip_or_cut"), row.get("face")) if v) or "—"
+        rows.append([row["story"], f"{row['label']} / {row['uid']}", measure(row, "thickness_mm", 1),
+                     row.get("combination_id") or "—", strip,
+                     " / ".join(measure(row, k, 2) for k in ("m11_knm_m", "m22_knm_m", "m12_knm_m")),
+                     pair(row, "principal_m1_knm_m", "principal_m2_knm_m", 2),
+                     measure(row, "principal_angle_deg", 2),
+                     pair(row, "as1_required_mm2_m", "as2_required_mm2_m", 1),
+                     pair(row, "as1_provided_mm2_m", "as2_provided_mm2_m", 1),
+                     pair(row, "mr1_selected_knm_m", "mr2_selected_knm_m", 2),
+                     row["status"] + (" · " + row["reason"] if row.get("reason") else "")])
+    population = result["expected"] if result["expected"] is not None else "unknown"
+    summary = (f"{result['evaluated']} calculated / {population} slab objects. "
+               f"{result['counts'].get('Missing input', 0)} await shell M11/M22/M12, design strips and a selected cage.")
+    return {"title": "8.3 · Slab strip flexural reinforcement", "headers": ["Storey", "Slab / ETABS ID", "h (mm)",
+            "Combination", "Strip · face", "M11 / M22 / M12 (kN·m/m)", "m1 / m2 (kN·m/m)", "θ (°)",
+            "As1 / As2 required (mm²/m)", "As1 / As2 provided (mm²/m)", "Mr1 / Mr2 (kN·m/m)", "Decision"],
+            "rows": rows, "status": summary,
+            "note": summary + " " + (result.get("missing_input") or
+                "TS 500 §§7.1, 11.4.2. Principal moments retain M12; the rectangular block uses 0.85 fcd. "
+                "The GE-CHK-150 DB212 and BENCH-SLAB-TENSOR-01 examples are separate declared benchmarks, "
+                "not project shell results. Fixed X/Y cages in general shells need Wood-Armer or another accepted method.")}
+
+
+def _slab_serviceability_table(result):
+    def measure(row, key, digits=3):
+        value = row.get(key)
+        return "—" if value is None else f"{value:.{digits}f}"
+
+    rows = []
+    for row in result["rows"]:
+        rows.append([row["story"], f"{row['label']} / {row['uid']}", measure(row, "assigned_mm", 1),
+                     row.get("combination_id") or "—", measure(row, "ln_mm", 1),
+                     measure(row, "delta_iq_mm") + " / " + measure(row, "instant_limit_mm"),
+                     measure(row, "delta_total_mm") + " / " + measure(row, "total_limit_mm"),
+                     measure(row, "crack_width_mm", 4) + " / " + measure(row, "crack_limit_mm", 2),
+                     row["deflection_status"], row["crack_status"],
+                     row.get("reason") or "—"])
+    population = result["expected"] if result["expected"] is not None else "unknown"
+    summary = (f"{result['evaluated_deflection']} deflection and {result['evaluated_crack']} crack checks / "
+               f"{population} slab objects. {result['counts'].get('Missing input', 0)} await SLS evidence.")
+    return {"title": "8.4 · Slab serviceability", "headers": ["Storey", "Slab / ETABS ID", "h (mm)", "Combination",
+            "ln (mm)", "δiq / limit (mm)", "δtotal / limit (mm)", "ω / limit (mm)", "Deflection", "Crack", "Open evidence"],
+            "rows": rows, "status": summary,
+            "note": summary + " " + (result.get("missing_input") or
+                "TS 500 §13.3. δt = δig + δiq + λδig against ln/360 and ln/240; ω = 1.3 (At c)^(1/3) σs × 10⁻⁵. "
+                "Strength combinations never produce a service result. GE-CHK-152 and BENCH-CRACK-01 are "
+                "separate declared benchmarks; λ is not derived from stiffness or creep here.")}
+
+
+def _beam_serviceability_table(result):
+    def measure(row, key, digits=3):
+        value = row.get(key)
+        return "—" if value is None else f"{value:.{digits}f}"
+
+    rows = []
+    for row in result["rows"]:
+        section = row.get("section_name") or "—"
+        dims = measure(row, "width_mm", 0) + " × " + measure(row, "height_mm", 0)
+        rows.append([row["story"], f"{row['label']} / {row['uid']}", section, dims,
+                     measure(row, "clear_span_mm", 1), row.get("combination_id") or "—",
+                     measure(row, "i_eff_mm4", 0),
+                     measure(row, "delta_q_mm") + " / " + measure(row, "instant_limit_mm"),
+                     measure(row, "delta_total_mm") + " / " + measure(row, "total_limit_mm"),
+                     measure(row, "omega_mm", 4) + " / " + measure(row, "crack_limit_mm", 2),
+                     row["deflection_status"], row["crack_status"],
+                     row.get("reason") or "—"])
+    summary = (f"{result['evaluated_deflection']} deflection and {result['evaluated_crack']} crack checks / "
+               f"{result['expected']} beams. {result['counts'].get('Missing input', 0)} await SLS evidence.")
+    return {"title": "5.5 · Beam serviceability", "headers": ["Storey", "Beam / ETABS ID", "Section", "b × h (mm)",
+            "Clear span (mm)", "Combination", "Ieff (mm⁴)", "δQ / limit (mm)", "δtotal / limit (mm)",
+            "ω / limit (mm)", "Deflection", "Crack", "Open evidence"],
+            "rows": rows, "status": summary,
+            "note": summary + " TS 500 §§13.2–13.3. Cracked inertia uses Mcr/Mmax; δt = δG + δQ + λδG with "
+                "λ = γt/(1 + 50ρ′). The declared GE-CHK-138 benchmark uses L/360 and the conservative project "
+                "L/480 total limit; crack width uses the permitted 0.7 fyd approximation without surplus-area "
+                "reduction. Strength combinations never produce a service result."}
+
+
+def _diaphragm_transfer_table(result):
+    def measure(row, key, digits=3):
+        value = row.get(key)
+        return "—" if value is None else f"{value:.{digits}f}"
+
+    rows = []
+    for row in result["rows"]:
+        state = " · ".join(str(v) for v in (row.get("direction"), row.get("load_state_id")) if v) or "—"
+        rows.append([row["story"], row["diaphragm"], row.get("rigidity") or "—",
+                     f"{row['area_count']} / {row['joint_count']}", row.get("interface_id") or "—", state,
+                     measure(row, "transfer_demand_kn", 2), measure(row, "two_asa_resistance_kn", 2),
+                     measure(row, "friction_asb_resistance_kn", 2), measure(row, "transfer_capacity_kn", 2),
+                     measure(row, "utilization", 4),
+                     row["status"] + (" · " + row["reason"] if row.get("reason") else "")])
+    population = result["expected"] if result["expected"] is not None else "unknown"
+    summary = (f"{result['evaluated']} calculated / {population} story-diaphragm pairs. "
+               f"{result['counts'].get('Missing input', 0)} await section-cut equilibrium and transfer steel.")
+    return {"title": "8.5 · Diaphragm-to-wall force transfer", "headers": ["Storey", "Diaphragm", "Rigidity",
+            "Areas / joints", "Interface", "Direction · load state", "ΔV demand (kN)", "2Asa fyd (kN)",
+            "μAsb fyd (kN)", "Capacity (kN)", "Utilization", "Decision"], "rows": rows, "status": summary,
+            "note": summary + " " + (result.get("missing_input") or
+                "TBDY 2018 §7.11.5, Figure 7.15. ΔV = D(Vlower − Vupper) from both sides of the same case; "
+                "R = 2Asa fyd + μAsb fyd with the two transfer arms and the distinct connection group counted "
+                "separately. Forces already containing D are never amplified again; flexure-consumed interface "
+                "bars give Asb = 0. GE-CHK-153 is a declared benchmark, not a source-building result.")}
+
+
 def _floor_opening_table(result):
     def display(key, places, scale=1):
         if result.get(key) is None:
@@ -1646,6 +1761,14 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
            if evidence.get("drift_report_comparison") else {}),
         **({"slab_thickness_table": _slab_thickness_table(building["slab_thickness"])}
            if building and "slab_thickness" in building else {}),
+        **({"slab_flexure_table": _slab_flexure_table(building["slab_flexure"])}
+           if building and "slab_flexure" in building else {}),
+        **({"slab_serviceability_table": _slab_serviceability_table(building["slab_serviceability"])}
+           if building and "slab_serviceability" in building else {}),
+        **({"beam_serviceability_table": _beam_serviceability_table(building["beam_serviceability"])}
+           if building and "beam_serviceability" in building else {}),
+        **({"diaphragm_transfer_table": _diaphragm_transfer_table(building["diaphragm_transfer"])}
+           if building and "diaphragm_transfer" in building else {}),
         **({"building_design": building} if building is not None else {}),
         "seismic_project_profile": profile, "seismic_profile_origin": profile_origin,
         "wall_design_calculations": wall_design_calculations((building or {}).get("wall_sections")),
@@ -2875,6 +2998,10 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
                             ("slab-minimum-thickness", "slab_thickness_table"),
+                            ("slab-strip-flexure", "slab_flexure_table"),
+                            ("slab-serviceability", "slab_serviceability_table"),
+                            ("beam-serviceability", "beam_serviceability_table"),
+                            ("diaphragm-transfer", "diaphragm_transfer_table"),
                             ("raft-contact-pressure", "raft_contact_table"),
                             ("raft-punching", "raft_punching_table"),
                             ("raft-punching-inputs", "raft_punching_inputs"),

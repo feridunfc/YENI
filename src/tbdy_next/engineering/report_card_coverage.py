@@ -107,16 +107,25 @@ def report_card_coverage(stages, evidence, supplemental):
     coupling = building.get("coupling_beams") or {}
     add("V26", "building_design.coupling_beams.beams", "Beams evaluated for coupling action",
         coupling.get("evaluated_count"), coupling.get("role_review_count"))
-    for card, population, total, reason in (
-        ("V27", "slab", areas.get("slab"), "Slab flexural strip actions"),
-        ("V28", "slab", areas.get("slab"), "Slab service deflections and span limits"),
-        ("V29", "beam_count", beam_count, "Beam service deflections and span limits"),
-        ("V30", "beam_count", beam_count, "Beam service crack width"),
-        ("V31", "slab", areas.get("slab"), "Slab service crack width"),
-        ("V32", "diaphragm", areas.get("diaphragm"), "Diaphragm collector and chord transfer actions"),
+    slab_flex = building.get("slab_flexure") or {}
+    slab_svc = building.get("slab_serviceability") or {}
+    beam_svc = building.get("beam_serviceability") or {}
+    transfer = building.get("diaphragm_transfer") or {}
+    for card, path, owner, key, total, reason in (
+        ("V27", "building_design.slab_flexure.rows", slab_flex, "evaluated", areas.get("slab"),
+         "Slab strips with principal shell demand and selected bars"),
+        ("V28", "building_design.slab_serviceability.rows", slab_svc, "evaluated_deflection", areas.get("slab"),
+         "Slabs with SLS deflection against both span limits"),
+        ("V29", "building_design.beam_serviceability.rows", beam_svc, "evaluated_deflection", beam_count,
+         "Beams with cracked-inertia SLS deflection"),
+        ("V30", "building_design.beam_serviceability.rows", beam_svc, "evaluated_crack", beam_count,
+         "Beams with SLS crack width"),
+        ("V31", "building_design.slab_serviceability.rows", slab_svc, "evaluated_crack", areas.get("slab"),
+         "Slabs with SLS crack width"),
+        ("V32", "building_design.diaphragm_transfer.rows", transfer, "evaluated", areas.get("diaphragm"),
+         "Diaphragm–wall interfaces with transfer demand and resistance"),
     ):
-        path = "building_design." + (population if population == "beam_count" else "area_population." + population)
-        add(card, path, reason + " required for this population", 0, total)
+        add(card, path, reason, owner.get(key, 0), total)
     add("V33", None, "Requires a bound, six-component support-to-mat transfer and reference point")
     contact = evidence.get("raft_contact") or {}
     add("V34", "report_evidence.raft_contact", "Contact patch with signed pressure extrema and a reaction resultant",

@@ -1,0 +1,668 @@
+"""Serviceability (SLS) checks for slabs and beams (TS 500 style evidence)."""
+
+from collections import Counter
+import math
+from typing import Any, Mapping
+
+from ..etabs_geometry import SLAB_PROPERTIES
+
+SLAB_SERVICE_SCHEMA = "tbdy.next.slab-serviceability.v1"
+BEAM_SERVICE_SCHEMA = "tbdy.next.beam-serviceability.v1"
+
+
+def _inventory(table: Any, key: str) -> dict[str, Any] | None:
+    if not isinstance(table, Mapping):
+        return None
+    if table.get("status") != "CAPTURED":
+        return None
+    rows = table.get("rows")
+    if not isinstance(rows, list):
+        return None
+    if table.get("row_count") != len(rows):
+        return None
+    seen: dict[str, Any] = {}
+    for r in rows:
+        if not isinstance(r, Mapping):
+            return None
+        ident = r.get(key)
+        if not isinstance(ident, str) or not ident:
+            return None
+        if ident in seen:
+            return None
+        seen[ident] = r
+    return seen
+
+
+def ts500_crack_width_mm(
+    at_mm2: Any, cover_c_mm: Any, sigma_s_mpa: Any
+) -> float | None:
+    if at_mm2 is None or cover_c_mm is None or sigma_s_mpa is None:
+        return None
+    if at_mm2 <= 0 or cover_c_mm <= 0 or sigma_s_mpa < 0:
+        return None
+    return (
+        1.3
+        * ((float(at_mm2) * float(cover_c_mm)) ** (1.0 / 3.0))
+        * float(sigma_s_mpa)
+        * 1e-5
+    )
+
+
+def slab_serviceability_check(
+    *,
+    ln_mm: Any,
+    combination_role: str = "SLS",
+    delta_ig_mm: Any = None,
+    delta_iq_mm: Any = None,
+    lambda_delta_ig_mm: Any = None,
+    instant_span_divisor: float = 360.0,
+    total_span_divisor: float = 240.0,
+    crack_at_mm2: Any = None,
+    crack_c_mm: Any = None,
+    crack_sigma_s_mpa: Any = None,
+    crack_limit_mm: float = 0.30,
+) -> dict[str, Any]:
+    if not (ln_mm > 0):
+        raise ValueError("ln_mm must be positive")
+    if not (instant_span_divisor > 0):
+        raise ValueError("instant_span_divisor must be positive")
+    if not (total_span_divisor > 0):
+        raise ValueError("total_span_divisor must be positive")
+    if not (crack_limit_mm > 0):
+        raise ValueError("crack_limit_mm must be positive")
+
+    instant_limit_mm = float(ln_mm) / float(instant_span_divisor)
+    total_limit_mm = float(ln_mm) / float(total_span_divisor)
+
+    if combination_role != "SLS":
+        return {
+            "combination_role": combination_role,
+            "ln_mm": float(ln_mm),
+            "instant_limit_mm": instant_limit_mm,
+            "total_limit_mm": total_limit_mm,
+            "delta_ig_mm": None,
+            "delta_iq_mm": None,
+            "lambda_delta_ig_mm": None,
+            "delta_total_mm": None,
+            "instant_ok": None,
+            "total_ok": None,
+            "deflection_status": "Unavailable",
+            "crack_width_mm": None,
+            "crack_limit_mm": float(crack_limit_mm),
+            "crack_ok": None,
+            "crack_status": "Unavailable",
+            "reason": "Serviceability check requires an unfactored SLS combination",
+        }
+
+    if (
+        delta_ig_mm is not None
+        and delta_iq_mm is not None
+        and lambda_delta_ig_mm is not None
+    ):
+        delta_total_mm = (
+            float(delta_ig_mm) + float(delta_iq_mm) + float(lambda_delta_ig_mm)
+        )
+        instant_ok = float(delta_iq_mm) <= instant_limit_mm + 1e-12
+        total_ok = delta_total_mm <= total_limit_mm + 1e-12
+        deflection_status = (
+            "Within limit" if (instant_ok and total_ok) else "Exceeds limit"
+        )
+    else:
+        delta_total_mm = instant_ok = total_ok = None
+        deflection_status = "Unavailable"
+
+    crack_width_mm = ts500_crack_width_mm(
+        crack_at_mm2, crack_c_mm, crack_sigma_s_mpa
+    )
+    if crack_width_mm is not None:
+        crack_ok = crack_width_mm <= float(crack_limit_mm) + 1e-12
+        crack_status = "Within limit" if crack_ok else "Exceeds limit"
+    else:
+        crack_ok = None
+        crack_status = "Unavailable"
+
+    return {
+        "combination_role": combination_role,
+        "ln_mm": float(ln_mm),
+        "instant_limit_mm": instant_limit_mm,
+        "total_limit_mm": total_limit_mm,
+        "delta_ig_mm": delta_ig_mm,
+        "delta_iq_mm": delta_iq_mm,
+        "lambda_delta_ig_mm": lambda_delta_ig_mm,
+        "delta_total_mm": delta_total_mm,
+        "instant_ok": instant_ok,
+        "total_ok": total_ok,
+        "deflection_status": deflection_status,
+        "crack_width_mm": crack_width_mm,
+        "crack_limit_mm": float(crack_limit_mm),
+        "crack_ok": crack_ok,
+        "crack_status": crack_status,
+        "reason": None,
+    }
+
+
+def beam_serviceability_check(
+    *,
+    b_mm: Any,
+    h_mm: Any,
+    d_mm: Any,
+    length_mm: Any,
+    as_mm2: Any,
+    ec_mpa: float = 32000.0,
+    es_mpa: float = 200000.0,
+    fck_mpa: float = 30.0,
+    fyk_mpa: float = 420.0,
+    w_g_n_per_mm: Any = None,
+    w_q_n_per_mm: Any = None,
+    rho_prime: float = 0.0,
+    gamma_t: float = 2.0,
+    combination_role: str = "SLS",
+    instant_span_divisor: float = 360.0,
+    total_span_divisor: float = 480.0,
+    crack_a_mm: Any = None,
+    crack_c_mm: Any = None,
+    crack_bar_count: Any = None,
+    crack_sigma_s_mpa: Any = None,
+    use_approx_07_fyd: bool = False,
+    crack_limit_mm: float = 0.40,
+    source_reported_omega_mm: Any = None,
+) -> dict[str, Any]:
+    for name, value in (
+        ("b_mm", b_mm),
+        ("h_mm", h_mm),
+        ("d_mm", d_mm),
+        ("length_mm", length_mm),
+        ("as_mm2", as_mm2),
+        ("ec_mpa", ec_mpa),
+        ("es_mpa", es_mpa),
+        ("fck_mpa", fck_mpa),
+        ("fyk_mpa", fyk_mpa),
+    ):
+        if not (value > 0):
+            raise ValueError(f"{name} must be positive")
+
+    ln_over_15_mm = float(length_mm) / 15.0
+    h_exceeds_ln_over_15 = float(h_mm) > ln_over_15_mm
+    source_omega_ratio = (
+        (float(source_reported_omega_mm) / float(crack_limit_mm))
+        if source_reported_omega_mm is not None
+        else None
+    )
+    instant_limit_mm = float(length_mm) / float(instant_span_divisor)
+    total_limit_mm = float(length_mm) / float(total_span_divisor)
+
+    if combination_role != "SLS":
+        return {
+            "combination_role": combination_role,
+            "ln_over_15_mm": ln_over_15_mm,
+            "h_exceeds_ln_over_15": h_exceeds_ln_over_15,
+            "source_omega_ratio": source_omega_ratio,
+            "instant_limit_mm": instant_limit_mm,
+            "total_limit_mm": total_limit_mm,
+            "crack_limit_mm": float(crack_limit_mm),
+            "x_cr_mm": None,
+            "i_cr_mm4": None,
+            "i_c_mm4": None,
+            "m_cr_nmm": None,
+            "m_max_nmm": None,
+            "i_eff_mm4": None,
+            "delta_g_mm": None,
+            "delta_q_mm": None,
+            "lambda_long_term": None,
+            "delta_total_mm": None,
+            "instant_ok": None,
+            "total_ok": None,
+            "deflection_status": "Unavailable",
+            "crack_at_mm2": None,
+            "crack_sigma_s_mpa": None,
+            "omega_mm": None,
+            "crack_ok": None,
+            "crack_status": "Unavailable",
+            "reason": "Serviceability check requires an unfactored SLS combination",
+        }
+
+    n_e = float(es_mpa) / float(ec_mpa)
+    x_cr_mm = (
+        -n_e * as_mm2
+        + math.sqrt((n_e * as_mm2) ** 2 + 2.0 * b_mm * n_e * as_mm2 * d_mm)
+    ) / b_mm
+    i_cr_mm4 = b_mm * (x_cr_mm**3) / 3.0 + n_e * as_mm2 * ((d_mm - x_cr_mm) ** 2)
+    i_c_mm4 = b_mm * (h_mm**3) / 12.0
+    fctd_mpa = 0.35 * math.sqrt(fck_mpa) / 1.5
+    m_cr_nmm = 2.5 * fctd_mpa * i_c_mm4 / (0.5 * h_mm)
+
+    if w_g_n_per_mm is not None and w_q_n_per_mm is not None:
+        m_max_nmm = (w_g_n_per_mm + w_q_n_per_mm) * (length_mm**2) / 8.0
+        if m_max_nmm <= m_cr_nmm:
+            i_eff_mm4 = i_c_mm4
+        else:
+            ratio3 = (m_cr_nmm / m_max_nmm) ** 3
+            i_eff_mm4 = ratio3 * i_c_mm4 + (1.0 - ratio3) * i_cr_mm4
+        delta_g_mm = 5.0 * w_g_n_per_mm * (length_mm**4) / (
+            384.0 * ec_mpa * i_eff_mm4
+        )
+        delta_q_mm = 5.0 * w_q_n_per_mm * (length_mm**4) / (
+            384.0 * ec_mpa * i_eff_mm4
+        )
+        lambda_long_term = gamma_t / (1.0 + 50.0 * rho_prime)
+        delta_total_mm = delta_g_mm + delta_q_mm + lambda_long_term * delta_g_mm
+        instant_ok = delta_q_mm <= instant_limit_mm + 1e-12
+        total_ok = delta_total_mm <= total_limit_mm + 1e-12
+        deflection_status = (
+            "Within limit" if (instant_ok and total_ok) else "Exceeds limit"
+        )
+    else:
+        m_max_nmm = i_eff_mm4 = delta_g_mm = delta_q_mm = None
+        lambda_long_term = delta_total_mm = instant_ok = total_ok = None
+        deflection_status = "Unavailable"
+
+    fyd_mpa = fyk_mpa / 1.15
+    sigma_used = (
+        float(crack_sigma_s_mpa)
+        if crack_sigma_s_mpa is not None
+        else (0.7 * fyd_mpa if use_approx_07_fyd else None)
+    )
+    if (
+        crack_a_mm is not None
+        and crack_c_mm is not None
+        and crack_bar_count
+        and crack_bar_count > 0
+        and sigma_used is not None
+    ):
+        crack_at_mm2 = 2.0 * float(crack_a_mm) * float(b_mm) / int(crack_bar_count)
+        omega_mm = ts500_crack_width_mm(crack_at_mm2, crack_c_mm, sigma_used)
+        crack_ok = (
+            (omega_mm <= float(crack_limit_mm) + 1e-12)
+            if omega_mm is not None
+            else None
+        )
+        crack_status = (
+            "Within limit"
+            if crack_ok
+            else ("Exceeds limit" if crack_ok is False else "Unavailable")
+        )
+    else:
+        crack_at_mm2 = omega_mm = crack_ok = None
+        crack_status = "Unavailable"
+
+    return {
+        "combination_role": combination_role,
+        "ln_over_15_mm": ln_over_15_mm,
+        "h_exceeds_ln_over_15": h_exceeds_ln_over_15,
+        "source_omega_ratio": source_omega_ratio,
+        "instant_limit_mm": instant_limit_mm,
+        "total_limit_mm": total_limit_mm,
+        "crack_limit_mm": float(crack_limit_mm),
+        "x_cr_mm": x_cr_mm,
+        "i_cr_mm4": i_cr_mm4,
+        "i_c_mm4": i_c_mm4,
+        "m_cr_nmm": m_cr_nmm,
+        "m_max_nmm": m_max_nmm,
+        "i_eff_mm4": i_eff_mm4,
+        "delta_g_mm": delta_g_mm,
+        "delta_q_mm": delta_q_mm,
+        "lambda_long_term": lambda_long_term,
+        "delta_total_mm": delta_total_mm,
+        "instant_ok": instant_ok,
+        "total_ok": total_ok,
+        "deflection_status": deflection_status,
+        "crack_at_mm2": crack_at_mm2,
+        "crack_sigma_s_mpa": sigma_used,
+        "omega_mm": omega_mm,
+        "crack_ok": crack_ok,
+        "crack_status": crack_status,
+        "reason": None,
+    }
+
+
+_EVALUATED = ("Within limit", "Exceeds limit")
+
+
+def _pick(row: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        value = row.get(key)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def _merge_status(deflection_status: str, crack_status: str) -> str:
+    if deflection_status in _EVALUATED and crack_status in _EVALUATED:
+        if deflection_status == "Within limit" and crack_status == "Within limit":
+            return "Within limit"
+        return "Exceeds limit"
+    if deflection_status in _EVALUATED:
+        return deflection_status
+    if crack_status in _EVALUATED:
+        return crack_status
+    return "Unavailable"
+
+
+def _slab_properties(source: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Native slab property definitions keyed by property name."""
+    r10 = ((source.get("column_axial") or {}).get("r10_source") or {}).get("table_reads", {})
+    return _inventory(r10.get(SLAB_PROPERTIES), "Name")
+
+
+def _slab_thickness_mm(props: Mapping[str, Any]) -> float | None:
+    raw = _pick(props, "Thickness", "thickness", "thickness_mm", "t_mm")
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if value <= 0:
+        return None
+    return value * 1000.0
+
+
+def _slab_assignments(source: Mapping[str, Any]) -> dict[str, Any] | None:
+    key = "Area Assignments - Section Properties"
+    area = (source.get("vs06_b1_geometry_source") or {}).get("table_reads", {})
+    r10 = ((source.get("column_axial") or {}).get("r10_source") or {}).get("table_reads", {})
+    return _inventory(area.get(key), "UniqueName") or _inventory(r10.get(key), "UniqueName")
+
+
+def evaluate_slab_serviceability(
+    source: Mapping[str, Any], stages: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    assignments = _slab_assignments(source)
+    if assignments is None:
+        return {"schema": SLAB_SERVICE_SCHEMA, "expected": None, "evaluated_deflection": 0,
+                "evaluated_crack": 0, "evaluated": 0, "counts": {}, "rows": [],
+                "missing_input": "Area Assignments - Section Properties table required"}
+    properties = _slab_properties(source)
+    props = properties or {}
+    packets = (source.get("slab_serviceability_inputs") or {}).get("panels") or {}
+
+    slabs = [r for r in assignments.values() if r.get("PropType") == "Slab"]
+    frozen: list[tuple[str, str, str, str, float | None]] = []
+    for row in slabs:
+        section = row.get("SectProp")
+        prop = props.get(section) or {}
+        if prop.get("PropType") == "Mat":
+            continue
+        uid = row["UniqueName"]
+        frozen.append((str(row.get("Story") or ""), str(row.get("Label") or uid), uid,
+                       section, _slab_thickness_mm(prop)))
+    frozen.sort(key=lambda item: (item[0], item[1], item[2]))
+    complete = properties is not None and all(
+        (props.get(r.get("SectProp")) or {}).get("PropType") in {"Slab", "Mat", "Ribbed", "Waffle", "Drop"}
+        for r in slabs)
+
+    rows: list[dict[str, Any]] = []
+    for story, label, uid, section, assigned_mm in frozen:
+        packet = packets.get(uid)
+        base = {
+            "story": story,
+            "label": label,
+            "uid": uid,
+            "section": section,
+            "assigned_mm": assigned_mm,
+            "combination_id": None,
+            "ln_mm": None,
+            "delta_iq_mm": None,
+            "instant_limit_mm": None,
+            "delta_total_mm": None,
+            "total_limit_mm": None,
+            "crack_width_mm": None,
+            "crack_limit_mm": None,
+            "deflection_status": "Missing input",
+            "crack_status": "Missing input",
+            "status": "Missing input",
+            "reason": (
+                "SLS service combination displacements, sustained-load factor "
+                "and cover/stress evidence required"
+            ),
+        }
+        if not isinstance(packet, Mapping):
+            rows.append(base)
+            continue
+
+        base["combination_id"] = packet.get("combination_id")
+        ln_mm = packet.get("ln_mm")
+        try:
+            result = slab_serviceability_check(
+                ln_mm=ln_mm,
+                combination_role=packet.get("combination_role", "SLS"),
+                delta_ig_mm=packet.get("delta_ig_mm"),
+                delta_iq_mm=packet.get("delta_iq_mm"),
+                lambda_delta_ig_mm=packet.get("lambda_delta_ig_mm"),
+                instant_span_divisor=packet.get("instant_span_divisor", 360.0),
+                total_span_divisor=packet.get("total_span_divisor", 240.0),
+                crack_at_mm2=packet.get("crack_at_mm2"),
+                crack_c_mm=packet.get("crack_c_mm"),
+                crack_sigma_s_mpa=packet.get("crack_sigma_s_mpa"),
+                crack_limit_mm=packet.get("crack_limit_mm", 0.30),
+            )
+        except (TypeError, ValueError, ZeroDivisionError):
+            rows.append(base)
+            continue
+
+        base.update(
+            {
+                "ln_mm": result["ln_mm"],
+                "delta_iq_mm": result["delta_iq_mm"],
+                "instant_limit_mm": result["instant_limit_mm"],
+                "delta_total_mm": result["delta_total_mm"],
+                "total_limit_mm": result["total_limit_mm"],
+                "crack_width_mm": result["crack_width_mm"],
+                "crack_limit_mm": result["crack_limit_mm"],
+                "deflection_status": result["deflection_status"],
+                "crack_status": result["crack_status"],
+                "status": _merge_status(
+                    result["deflection_status"], result["crack_status"]
+                ),
+                "reason": result["reason"],
+            }
+        )
+        rows.append(base)
+
+    expected = len(rows) if complete else None
+    evaluated_deflection = sum(r["deflection_status"] in _EVALUATED for r in rows)
+    evaluated_crack = sum(r["crack_status"] in _EVALUATED for r in rows)
+    evaluated = sum(r["status"] in _EVALUATED for r in rows)
+    return {
+        "schema": SLAB_SERVICE_SCHEMA,
+        "expected": expected,
+        "evaluated_deflection": evaluated_deflection,
+        "evaluated_crack": evaluated_crack,
+        "evaluated": evaluated,
+        "counts": dict(Counter(r["status"] for r in rows)),
+        "rows": rows,
+    }
+
+
+def _beam_geometry(
+    uid: str,
+    conn: Mapping[str, Any],
+    r10: Mapping[str, Any],
+    frame_assignments: Mapping[str, Any] | None,
+    rectangular: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    geom: dict[str, Any] = {
+        "section_name": None,
+        "width_mm": None,
+        "height_mm": None,
+        "clear_span_mm": None,
+        "d_mm": None,
+    }
+    beam = r10.get(uid)
+    if isinstance(beam, Mapping):
+        geom["section_name"] = _pick(beam, "section_name", "section")
+        geom["width_mm"] = _pick(beam, "width_mm", "b_mm")
+        geom["height_mm"] = _pick(beam, "height_mm", "h_mm")
+        length = _pick(beam, "length_mm")
+        offsets = beam.get("end_offsets_mm")
+        if length is not None and isinstance(offsets, Mapping):
+            try:
+                geom["clear_span_mm"] = (
+                    float(length)
+                    - float(offsets.get("I") or 0.0)
+                    - float(offsets.get("J") or 0.0)
+                )
+            except (TypeError, ValueError):
+                geom["clear_span_mm"] = None
+        stirrups = beam.get("engineer_stirrups")
+        if isinstance(stirrups, Mapping):
+            geom["d_mm"] = stirrups.get("effective_depth_mm")
+    if geom["section_name"] is None or geom["width_mm"] is None or geom["height_mm"] is None:
+        assignment = (frame_assignments or {}).get(uid)
+        section = None
+        if isinstance(assignment, Mapping):
+            section = _pick(assignment, "AnalysisSect", "Section", "Property", "SectionProp")
+        if geom["section_name"] is None:
+            geom["section_name"] = section
+        props = (rectangular or {}).get(section) if isinstance(section, str) else None
+        if isinstance(props, Mapping):
+            try:
+                if geom["width_mm"] is None and props.get("t2") is not None:
+                    geom["width_mm"] = float(props["t2"]) * 1000.0
+                if geom["height_mm"] is None and props.get("t3") is not None:
+                    geom["height_mm"] = float(props["t3"]) * 1000.0
+            except (TypeError, ValueError):
+                pass
+    if geom["clear_span_mm"] is None:
+        length = _pick(conn, "Length", "length_mm", "ClearSpan", "clear_span_mm")
+        if length is not None:
+            try:
+                value = float(length)
+                geom["clear_span_mm"] = value * 1000.0 if value <= 100.0 else value
+            except (TypeError, ValueError):
+                pass
+    return geom
+
+
+def evaluate_beam_serviceability(
+    source: Mapping[str, Any], stages: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    tables = (source.get("geometry_capture") or {}).get("tables", {})
+    connectivity = _inventory(tables.get("BEAM_CONNECTIVITY"), "UniqueName")
+    if connectivity is None:
+        return {
+            "schema": BEAM_SERVICE_SCHEMA,
+            "expected": None,
+            "evaluated_deflection": 0,
+            "evaluated_crack": 0,
+            "evaluated": 0,
+            "counts": {},
+            "rows": [],
+        }
+
+    r10 = {
+        b["member_id"]: b
+        for b in ((stages or {}).get("beam_r10") or {}).get("beams", ())
+        if isinstance(b, Mapping) and b.get("member_id")
+    }
+    frame_assignments = _inventory(tables.get("FRAME_ASSIGNMENTS"), "UniqueName")
+    rectangular = _inventory(tables.get("RECTANGULAR_SECTIONS"), "Name")
+    packets = (source.get("beam_serviceability_inputs") or {}).get("beams") or {}
+
+    frozen: list[tuple[str, str, str]] = []
+    for uid, conn in connectivity.items():
+        story = _pick(conn, "Story", "story") or ""
+        label = _pick(conn, "BeamBay", "Label", "label") or uid
+        frozen.append((str(story), str(label), uid))
+    frozen.sort(key=lambda item: (item[0], item[1], item[2]))
+
+    rows: list[dict[str, Any]] = []
+    for story, label, uid in frozen:
+        conn = connectivity[uid]
+        geom = _beam_geometry(uid, conn, r10, frame_assignments, rectangular)
+        packet = packets.get(uid) if isinstance(packets.get(uid), Mapping) else None
+        base = {
+            "story": story,
+            "label": label,
+            "uid": uid,
+            "section_name": geom["section_name"],
+            "width_mm": geom["width_mm"],
+            "height_mm": geom["height_mm"],
+            "clear_span_mm": geom["clear_span_mm"],
+            "ln_over_15_mm": (float(geom["clear_span_mm"]) / 15.0
+                              if geom["clear_span_mm"] else None),
+            "combination_id": None,
+            "i_eff_mm4": None,
+            "delta_q_mm": None,
+            "instant_limit_mm": None,
+            "delta_total_mm": None,
+            "total_limit_mm": None,
+            "omega_mm": None,
+            "crack_limit_mm": None,
+            "deflection_status": "Missing input",
+            "crack_status": "Missing input",
+            "status": "Missing input",
+            "reason": (
+                "Unfactored SLS service combination moments/loads, sustained-load "
+                "duration and cover/stress evidence required"
+            ),
+        }
+        if packet is None:
+            rows.append(base)
+            continue
+
+        base["combination_id"] = packet.get("combination_id")
+        clear_span = packet.get("clear_span_mm", geom["clear_span_mm"])
+        d_mm = packet.get("d_mm", geom["d_mm"])
+        base["clear_span_mm"] = clear_span
+        try:
+            result = beam_serviceability_check(
+                b_mm=packet.get("b_mm", geom["width_mm"]),
+                h_mm=packet.get("h_mm", geom["height_mm"]),
+                d_mm=d_mm,
+                length_mm=clear_span,
+                as_mm2=packet.get("as_mm2"),
+                ec_mpa=packet.get("ec_mpa", 32000.0),
+                es_mpa=packet.get("es_mpa", 200000.0),
+                fck_mpa=packet.get("fck_mpa", 30.0),
+                fyk_mpa=packet.get("fyk_mpa", 420.0),
+                w_g_n_per_mm=packet.get("w_g_n_per_mm"),
+                w_q_n_per_mm=packet.get("w_q_n_per_mm"),
+                rho_prime=packet.get("rho_prime", 0.0),
+                gamma_t=packet.get("gamma_t", 2.0),
+                combination_role=packet.get("combination_role", "SLS"),
+                instant_span_divisor=packet.get("instant_span_divisor", 360.0),
+                total_span_divisor=packet.get("total_span_divisor", 480.0),
+                crack_a_mm=packet.get("crack_a_mm"),
+                crack_c_mm=packet.get("crack_c_mm"),
+                crack_bar_count=packet.get("crack_bar_count"),
+                crack_sigma_s_mpa=packet.get("crack_sigma_s_mpa"),
+                use_approx_07_fyd=packet.get("use_approx_07_fyd", False),
+                crack_limit_mm=packet.get("crack_limit_mm", 0.40),
+                source_reported_omega_mm=packet.get("source_reported_omega_mm"),
+            )
+        except (TypeError, ValueError, ZeroDivisionError):
+            rows.append(base)
+            continue
+
+        base.update(
+            {
+                "ln_over_15_mm": result["ln_over_15_mm"],
+                "i_eff_mm4": result["i_eff_mm4"],
+                "delta_q_mm": result["delta_q_mm"],
+                "instant_limit_mm": result["instant_limit_mm"],
+                "delta_total_mm": result["delta_total_mm"],
+                "total_limit_mm": result["total_limit_mm"],
+                "omega_mm": result["omega_mm"],
+                "crack_limit_mm": result["crack_limit_mm"],
+                "deflection_status": result["deflection_status"],
+                "crack_status": result["crack_status"],
+                "status": _merge_status(
+                    result["deflection_status"], result["crack_status"]
+                ),
+                "reason": result["reason"],
+            }
+        )
+        rows.append(base)
+
+    return {
+        "schema": BEAM_SERVICE_SCHEMA,
+        "expected": len(rows),
+        "evaluated_deflection": sum(
+            r["deflection_status"] in _EVALUATED for r in rows
+        ),
+        "evaluated_crack": sum(r["crack_status"] in _EVALUATED for r in rows),
+        "evaluated": sum(r["status"] in _EVALUATED for r in rows),
+        "counts": dict(Counter(r["status"] for r in rows)),
+        "rows": rows,
+    }

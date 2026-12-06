@@ -6,6 +6,9 @@ from .beam_independent_design import evaluate_beam_independent_design
 from .c29_joint_detail import evaluate_c29_joint_detail
 from .support_disposition import support_dispositions
 from .slab_thickness import slab_thickness
+from .slab_flexure import evaluate_slab_flexure
+from .serviceability_checks import evaluate_beam_serviceability, evaluate_slab_serviceability
+from ..diaphragm_linkage import evaluate_building_diaphragm_transfer
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
 from .wall_boundary import wall_boundaries
@@ -226,6 +229,11 @@ def building_results(source, stages, evidence):
             "column_status_counts": dict(states), "columns": column_rows, "storeys": storeys,
             "beam_count": beam_count, "beam_status_counts": dict(beam_counts), "governing_beam": governing,
             "slab_thickness": slab_thickness(source, archive_order),
+            # Sprint 06 owners. Their G4 families stay BLOCKED until a source packet supplies demand.
+            "slab_flexure": evaluate_slab_flexure(source, stages),
+            "slab_serviceability": evaluate_slab_serviceability(source, stages),
+            "beam_serviceability": evaluate_beam_serviceability(source, stages),
+            "diaphragm_transfer": evaluate_building_diaphragm_transfer(source, stages),
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
             "beam_independent_design": beam_independent, "c29_joint_detail": c29_detail,

@@ -60,7 +60,8 @@
       ['5.1', 'Section dimensions', '§7.4.1', 'TBDY 2018 §7.4.1.1(a)–(b) · Beam section dimensions', 11],
       ['5.2', 'Flexural reinforcement', '§7.4.2', 'TBDY 2018 §7.4.2', 11],
       ['5.3', 'Confinement ties', '§7.4.4', 'TBDY 2018 §7.4.4', 11],
-      ['5.4', 'Capacity design shear · Ve', '§7.4.5', 'TBDY 2018 §7.4.5', 11]]],
+      ['5.4', 'Capacity design shear · Ve', '§7.4.5', 'TBDY 2018 §7.4.5', 11],
+      ['5.5', 'Serviceability · deflection and crack width', 'CHK-138', 'TS 500 §§13.2–13.3 · Eqs. 13.1–13.5, cracked inertia and crack width', 11]]],
     ['Beam–column joints', [
       ['6.1', 'Confined and unconfined joints', '§7.5', 'TBDY 2018 §7.5.1 · Joint confinement classification', 14],
       ['6.2', 'Joint shear · Ve', '§7.5', 'TBDY 2018 §7.5.2.1 · Eq. (7.11) · Joint shear demand', 14],
@@ -91,7 +92,10 @@
       ['7.22', 'Wall shell membrane, bending and shear', 'Element corners', 'Horizontal and vertical plate actions per metre', 13]]],
     ['Slabs and punching shear', [
       ['8.1', 'Column–slab punching shear', 'TS 500', 'TS 500 §8.3 · Punching shear strength and reinforcement', 10],
-      ['8.2', 'Two-way slab minimum thickness', 'TS 500', 'TS 500 §11.4.2 · Eq. 11.1, beam-supported slabs', 10]]],
+      ['8.2', 'Two-way slab minimum thickness', 'TS 500', 'TS 500 §11.4.2 · Eq. 11.1, beam-supported slabs', 10],
+      ['8.3', 'Slab strip flexural reinforcement', 'CHK-150', 'TS 500 §§7.1, 11.4.2 · DB212 support cage and principal-strip benchmark', 10],
+      ['8.4', 'Slab serviceability', 'CHK-152', 'TS 500 §13.3 · Eqs. 13.3, 13.5, deflection and crack width', 10],
+      ['8.5', 'Diaphragm-to-wall force transfer', 'CHK-153', 'TBDY 2018 §7.11.5 · Fig. 7.15 transfer resistance', 10]]],
     ['Foundations', [
       ['9.1', 'Raft soil contact pressure', 'CHK-155', 'Signed contact stress and support resultant', 15]]]
   ];

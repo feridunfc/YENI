@@ -165,6 +165,9 @@ class _Floor:
             if native["PropType"] == "Wall":
                 self.supports.extend(pairs(ring))
                 continue
+            if native["PropType"] == "Deck":
+                # Composite deck areas are outside the TS 500 Eq. 11.1 cast-in-place panel branch.
+                continue
             if native["PropType"] not in ("Slab", "Opening"):
                 raise ValueError(f"Unresolved area role at {label}")
             if any(v != "0" for v in shape[4 + n:]) or any(self.z[k] for k in nodes):

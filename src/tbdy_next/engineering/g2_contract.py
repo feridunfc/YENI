@@ -101,7 +101,7 @@ def verify_frame_evidence(doc):
         # independent end-to-end replay reproduces every field except producer identity.
         require(_digest(doc) == FRAME_REFERENCE_SHA256
                 and _digest({**doc, "implementation_sha256": current}) in (
-                    FRAME_REPLAY_SHA256, COLUMN_CORNER_FRAME_REPLAY_SHA256, CONTINUOUS_BEAM_FRAME_REPLAY_SHA256, SUPPORT_FRAME_REPLAY_SHA256, STEP2_FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
+                    SPRINT06_FRAME_REPLAY_SHA256, FRAME_REPLAY_SHA256, COLUMN_CORNER_FRAME_REPLAY_SHA256, CONTINUOUS_BEAM_FRAME_REPLAY_SHA256, SUPPORT_FRAME_REPLAY_SHA256, STEP2_FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
                     G4_FRAME_REPLAY_SHA256, G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
                 "FRAME_IMPLEMENTATION_CHANGED")
     report = doc["positive"]
@@ -204,6 +204,10 @@ CONTINUOUS_BEAM_FRAME_REPLAY_SHA256="e3d12a5236878c28f16cd3ca95e659a71d23902a896
 COLUMN_CORNER_FRAME_REPLAY_SHA256="9cb757845ac849c4b2aa9b3c1d40e831eced36d0fc3ff222fa8f0636829edfab"
 # Frame replay after adding the slab-thickness stage binding.
 FRAME_REPLAY_SHA256="2eae8f1154d1c3fbbafb200dde4b96636c7e67564f790b4314752161493323b3"
+# Frame replay after binding the Sprint 06 slab-flexure, serviceability and
+# diaphragm-transfer stages (building-design.v4). Both two-storey examples
+# reproduced every numerical field; only producer fingerprints differ.
+SPRINT06_FRAME_REPLAY_SHA256="d1f507be47f8024a22ea1dbcbf5f3f689550ad7e87b3457dfe872724ce2bdeb2"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"

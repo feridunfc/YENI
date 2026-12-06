@@ -8,7 +8,7 @@ import unittest
 from tbdy_next.engineering.design_scenario import _digest
 from tbdy_next.engineering.design_dependencies import _uncredited_directions
 from tbdy_next.engineering.g2_contract import (
-    FRAME_REPLAY_SHA256, _c29, _golden, _reference, frame_implementation_sha256,
+    SPRINT06_FRAME_REPLAY_SHA256, _c29, _golden, _reference, frame_implementation_sha256,
     verification_record, verify_frame_evidence,
 )
 from tbdy_next.engineering.wall_bridge_layout import series_interface_checks
@@ -91,7 +91,7 @@ class ClosureEvidence(unittest.TestCase):
         doc,_=_reference("g2_frame_examples.json")
         self.assertTrue(verify_frame_evidence(doc)["positive"]["cage_changes"])
         replay = {**doc, "implementation_sha256": frame_implementation_sha256()}
-        self.assertEqual(_digest(replay), FRAME_REPLAY_SHA256)
+        self.assertEqual(_digest(replay), SPRINT06_FRAME_REPLAY_SHA256)
         self.assertEqual(verify_frame_evidence(doc)["positive"], verify_frame_evidence(replay)["positive"])
         with self.assertRaisesRegex(ValueError, "FRAME_IMPLEMENTATION_CHANGED"):
             verify_frame_evidence({**doc, "implementation_sha256":"0"*64})

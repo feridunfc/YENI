@@ -267,3 +267,259 @@ def review_vs04h_source(
                 "TBDY_NORMATIVE_DRIFT_AND_BASE_SHEAR_NOT_EXECUTED",
             ],
            }
+
+
+# ---------------------------------------------------------------------------
+# V32 / CHK-153 (GE-CHK-153): TBDY 2018 §7.11.5 diaphragm-to-wall force transfer
+# ---------------------------------------------------------------------------
+import math
+from collections import Counter as _Counter
+
+DIAPHRAGM_TRANSFER_SCHEMA = "tbdy.next.diaphragm-transfer.v1"
+
+
+def bar_group_area_mm2(bar_count: int, diameter_mm: float) -> float:
+    """Total cross-sectional area (mm²) of ``bar_count`` bars of ``diameter_mm``."""
+    count = int(bar_count)
+    diameter = float(diameter_mm)
+    if count < 0:
+        raise ValueError("bar_count must be >= 0")
+    if not diameter > 0.0:
+        raise ValueError("diameter_mm must be > 0")
+    return count * math.pi * (diameter ** 2) / 4.0
+
+
+def evaluate_diaphragm_transfer_cut(
+    *,
+    v_lower_kn: float,
+    v_upper_kn: float,
+    d_overstrength: float = 1.0,
+    already_d_amplified: bool = False,
+    asa_each_mm2: float,
+    asb_mm2: float,
+    fyd_mpa: float,
+    mu: float = 1.0,
+    asb_consumed_by_flexure: bool = False,
+) -> dict:
+    """TBDY 2018 §7.11.5 / Figure 7.15 diaphragm-to-wall transfer cut check.
+
+    The storey shear discontinuity ``|V_lower - V_upper|`` must be carried into
+    the vertical element by the two dedicated Figure 7.15 arms (``2*Asa``) plus
+    the shear-friction contribution of the interface steel (``mu*Asb``).
+
+    Boundary guards:
+      * ``already_d_amplified=True`` means the supplied section-cut forces
+        already contain the overstrength factor ``D``; it is never re-applied.
+      * ``asb_consumed_by_flexure=True`` means the interface bars are already
+        fully mobilised by wall flexure and cannot be double-counted as
+        shear-friction steel.
+    """
+    v_lower = float(v_lower_kn)
+    v_upper = float(v_upper_kn)
+    d_factor = float(d_overstrength)
+    asa_each = float(asa_each_mm2)
+    asb = float(asb_mm2)
+    fyd = float(fyd_mpa)
+    friction_coeff = float(mu)
+    d_amplified = bool(already_d_amplified)
+    consumed = bool(asb_consumed_by_flexure)
+
+    if not d_factor > 0.0:
+        raise ValueError("d_overstrength must be > 0")
+    if not asa_each >= 0.0:
+        raise ValueError("asa_each_mm2 must be >= 0")
+    if not asb >= 0.0:
+        raise ValueError("asb_mm2 must be >= 0")
+    if not fyd > 0.0:
+        raise ValueError("fyd_mpa must be > 0")
+    if not friction_coeff >= 0.0:
+        raise ValueError("mu must be >= 0")
+
+    applied_d = 1.0 if d_amplified else d_factor
+    raw_delta_v_kn = abs(v_lower - v_upper)
+    transfer_demand_kn = applied_d * raw_delta_v_kn
+
+    effective_asb_mm2 = 0.0 if consumed else asb
+
+    asa_arm_1_mm2 = asa_each
+    asa_arm_2_mm2 = asa_each
+    two_asa_resistance_kn = 2.0 * asa_each * fyd / 1000.0
+    friction_asb_resistance_kn = friction_coeff * effective_asb_mm2 * fyd / 1000.0
+    transfer_capacity_kn = two_asa_resistance_kn + friction_asb_resistance_kn
+
+    utilization = (
+        transfer_demand_kn / transfer_capacity_kn
+        if transfer_capacity_kn > 0.0
+        else math.inf
+    )
+    satisfied = transfer_capacity_kn > 0.0 and utilization <= 1.0 + 1e-12
+
+    return {
+        "v_lower_kn": v_lower,
+        "v_upper_kn": v_upper,
+        "raw_delta_v_kn": raw_delta_v_kn,
+        "d_overstrength": d_factor,
+        "already_d_amplified": d_amplified,
+        "applied_d": applied_d,
+        "transfer_demand_kn": transfer_demand_kn,
+        "asa_arm_1_mm2": asa_arm_1_mm2,
+        "asa_arm_2_mm2": asa_arm_2_mm2,
+        "asb_declared_mm2": asb,
+        "asb_consumed_by_flexure": consumed,
+        "effective_asb_mm2": effective_asb_mm2,
+        "fyd_mpa": fyd,
+        "mu": friction_coeff,
+        "two_asa_resistance_kn": two_asa_resistance_kn,
+        "friction_asb_resistance_kn": friction_asb_resistance_kn,
+        "transfer_capacity_kn": transfer_capacity_kn,
+        "utilization": utilization,
+        "satisfied": satisfied,
+    }
+
+
+def evaluate_building_diaphragm_transfer(
+    source: Mapping[str, Any],
+    stages: Mapping[str, Any] | None = None,
+) -> dict:
+    """Building-wide TBDY 2018 §7.11.5 diaphragm transfer inventory + checks.
+
+    Physical ``(story, diaphragm)`` pairs are harvested from the captured
+    VS04 diaphragm probe using the same population rule as
+    ``building_design._area_population``.  Numerical evaluation requires an
+    explicit ``diaphragm_transfer_inputs.interfaces`` packet (section-cut
+    equilibrium + dedicated transfer steel); otherwise the row is reported as
+    ``Missing input`` rather than silently assumed satisfied.
+    """
+
+    def _inventory(table: Any, key: str) -> dict | None:
+        if not isinstance(table, Mapping):
+            return None
+        if table.get("status") != "CAPTURED":
+            return None
+        rows = table.get("rows")
+        if not isinstance(rows, list):
+            return None
+        if table.get("row_count") != len(rows):
+            return None
+        inventory: dict = {}
+        for row in rows:
+            if not isinstance(row, Mapping):
+                return None
+            name = row.get(key)
+            if not isinstance(name, str) or not name:
+                return None
+            if name in inventory:
+                return None
+            inventory[name] = row
+        return inventory
+
+    probe = source.get("vs04_diaphragm_probe") or {}
+    diaphragms = probe.get("diaphragm_tables", {}) if isinstance(probe, Mapping) else {}
+    if not isinstance(diaphragms, Mapping):
+        diaphragms = {}
+
+    area_asg = _inventory(diaphragms.get("Area Assignments - Diaphragms"), "UniqueName")
+    joint_asg = _inventory(diaphragms.get("Joint Assignments - Diaphragms"), "UniqueName")
+    definitions = _inventory(diaphragms.get("Diaphragm Definitions"), "Name")
+
+    if definitions is None or area_asg is None or joint_asg is None:
+        return {
+            "schema": DIAPHRAGM_TRANSFER_SCHEMA,
+            "expected": None,
+            "evaluated": 0,
+            "counts": {},
+            "rows": [],
+            "missing_input": (
+                "Diaphragm Definitions and Area/Joint Diaphragm Assignments required"
+            ),
+        }
+
+    pairs: dict[tuple[str, str], dict[str, int]] = {}
+    for bucket, field in ((area_asg, "area_count"), (joint_asg, "joint_count")):
+        for row in bucket.values():
+            diaphragm = row.get("Diaphragm")
+            if diaphragm not in definitions:
+                continue
+            story = row.get("Story") or ""
+            entry = pairs.setdefault((story, diaphragm), {"area_count": 0, "joint_count": 0})
+            entry[field] += 1
+
+    transfer_inputs = source.get("diaphragm_transfer_inputs") or {}
+    packets = transfer_inputs.get("interfaces") or {} if isinstance(transfer_inputs, Mapping) else {}
+    if not isinstance(packets, Mapping):
+        packets = {}
+
+    rows: list[dict] = []
+    for story, diaphragm in sorted(pairs):
+        definition = definitions[diaphragm]
+        rigidity = definition.get("Rigidity") or definition.get("Type")
+        counts_pair = pairs[(story, diaphragm)]
+
+        packet = packets.get(f"{story}:{diaphragm}")
+        if packet is None:
+            packet = packets.get(diaphragm)
+
+        row: dict[str, Any] = {
+            "story": story,
+            "diaphragm": diaphragm,
+            "rigidity": rigidity,
+            "area_count": counts_pair["area_count"],
+            "joint_count": counts_pair["joint_count"],
+        }
+
+        if isinstance(packet, Mapping):
+            calc = evaluate_diaphragm_transfer_cut(
+                v_lower_kn=packet.get("v_lower_kn"),
+                v_upper_kn=packet.get("v_upper_kn"),
+                d_overstrength=packet.get("d_overstrength", 1.0),
+                already_d_amplified=packet.get("already_d_amplified", False),
+                asa_each_mm2=packet.get("asa_each_mm2"),
+                asb_mm2=packet.get("asb_mm2"),
+                fyd_mpa=packet.get("fyd_mpa"),
+                mu=packet.get("mu", 1.0),
+                asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
+            )
+            row.update(
+                {
+                    "interface_id": packet.get("interface_id"),
+                    "direction": packet.get("direction"),
+                    "load_state_id": packet.get("load_state_id"),
+                    "status": "Within capacity" if calc["satisfied"] else "Exceeds capacity",
+                    "reason": None,
+                    "transfer_demand_kn": calc["transfer_demand_kn"],
+                    "two_asa_resistance_kn": calc["two_asa_resistance_kn"],
+                    "friction_asb_resistance_kn": calc["friction_asb_resistance_kn"],
+                    "transfer_capacity_kn": calc["transfer_capacity_kn"],
+                    "utilization": calc["utilization"],
+                }
+            )
+        else:
+            row.update(
+                {
+                    "interface_id": None,
+                    "direction": None,
+                    "load_state_id": None,
+                    "status": "Missing input",
+                    "reason": (
+                        "Shell F11/F22/F12 collector/chord section-cut equilibrium "
+                        "and dedicated transfer steel required"
+                    ),
+                    "transfer_demand_kn": None,
+                    "two_asa_resistance_kn": None,
+                    "friction_asb_resistance_kn": None,
+                    "transfer_capacity_kn": None,
+                    "utilization": None,
+                }
+            )
+        rows.append(row)
+
+    counts = dict(_Counter(r["status"] for r in rows))
+    evaluated = sum(counts.get(k, 0) for k in ("Within capacity", "Exceeds capacity"))
+
+    return {
+        "schema": DIAPHRAGM_TRANSFER_SCHEMA,
+        "expected": len(rows),
+        "evaluated": evaluated,
+        "counts": counts,
+        "rows": rows,
+    }
