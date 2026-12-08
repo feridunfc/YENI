@@ -1,0 +1,189 @@
+{
+  "evidence_id": "EV-REPORT-V22-JOINT-SHEAR-20261208",
+  "date": "2026-12-08",
+  "inspected_base": "adbc7a14560cb274f0bf9909667e17775c0dfae8",
+  "implementation_commit": "f88a1805a1fd9982e1c17757fa9ccd909ee9f63d",
+  "dirty_worktree_at_test": true,
+  "tested_files": {
+    "src/tbdy_next/column_engine/joint_kernel.py": "6abd21dec620fe0e39cbb3ba798a09de0eb993dba71e5419947843a2bfd0084e",
+    "src/tbdy_next/engineering/column_r10_live.py": "373ccce0c960131c6607bcadf0e8337dc13e0657e5efdd2cee48d7951f12887a",
+    "src/tbdy_next/engineering/g2_contract.py": "6ffd3793b40917863960ef12bf6ac25f714a6ec9029cd3a69a8c3e49c80d3fcd",
+    "src/tbdy_next/engineering/pipeline.py": "9b1401766737a80b61b7c7e4ba11f6bd5b4e2b91b3f5c0c9e3121ec633e1d65f",
+    "src/tbdy_next/engineering/report_card_coverage.py": "e42120cb5976d8fb5d30083437816a8dbb16fe6b3323361567d4555f3802e4c7",
+    "src/tbdy_next/reporting.py": "5992cb76bf3fdc8ab8cb76a64c9b9417f8cacf1d60c50054560bf6aad4876f74",
+    "src/tbdy_next/static/workspace-source.js": "9778ffddbbd5995156a22bdd1197c03a173b211f0850d03f0711765eacecbe4e",
+    "src/tbdy_next/static/workspace.js": "e4519498b83475d5d59f95b45b2736147f45a48758c7e7d7efff92462d389cc8",
+    "tests/test_bridge_g2.py": "c8b9facbd4a2cf75d3cbd7fd12e639c98bebdc73470898efc70f7b1bf6e2bc75",
+    "tests/test_r10_live.py": "3019008d362a6fb8e69801c5d25a83885e886efe9f5ac601c2188e7f138a434f",
+    "tests/test_vs17_column_joints.py": "74617ef214881ebafb74183428eb1deb48f1dbd71f4e9ebd264f7b9bb4874ca0",
+    "tests/test_v22_joint_report.py": "046d66c8bcee7825ea3d71190d4a32a4feeec7ab3f2871f217c00ab68b2466ec",
+    "tools/test_installed_wheel.py": "58b7decc325d39357e3239f778d472d152b09b24a70c06dfa14b4514e6c1ec5d"
+  },
+  "tested_git_subtrees": {
+    "src": "67c2d7af1d7995a8b1851a56f0d717c18d89c502",
+    "tests": "8a41178ed7621327fcd0b34c3226ef408dee5e38",
+    "tools": "aeb0b610d6c0f1ed61872b1ec883c8dba4fb7051"
+  },
+  "run_id": "RUN-82f60d975fd44641a61b170b9e1de2c7",
+  "case": "Modal",
+  "source_run_id": "RUN-b071d56cf1f3489da9ad1eebb7398323",
+  "dag_nodes": [
+    "JOINT_CENSUS_GATE",
+    "JOINT_TOPOLOGY_CHECK",
+    "JOINT_SHEAR"
+  ],
+  "stage_key": "column-r10",
+  "stage_method_version": "column-r10-joint-geometry.v9",
+  "dag_bound_nodes_total": 38,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+  "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+  "observed_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+  "engine_results_receipt_sha256": "212dff7651354fff8d288b05b4feb1e18a6f448b8772b3ffa84a271a5c424640",
+  "results_sha256": "f2806b7928c623f09c36411e9fa030f8131abef2694bf2e7050b6c7497dc3453",
+  "building_results_sha256": "9c8f36bfa205b77134f1c5731765f4f48e54c871a32e491c41ba97c7fb8a4768",
+  "report_sha256": "9c71ff581289106a14f0eb7344aae25f71a6a202a9a325d66abd5d834dd4d8c6",
+  "export_checks_sha256": "e9a3d2d6521a97c0f6742c177a507e04989f656a50368feadc0544d7cad5f543",
+  "wheel_sha256": "59671c92f7379efbbc47dd0191318ba000e118f013fe21c9d55658f9b5022617",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "96860ab1e2545c1719fbf317d22d46fc8422b2c187ad02b6d556f94be6495b04",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 227,
+    "configuration_file_count": 17
+  },
+  "source_equals_wheel": true,
+  "reopen_exit": 0,
+  "same_run_http": {
+    "apply_rebar_selection": 200,
+    "export_checks": 200,
+    "report_print": 200,
+    "print_matches_saved": true,
+    "cli_projection_equals_http": true
+  },
+  "benchmarks": {
+    "GE-CHK-128": "SB201 (ex_Hesap_Raporu6.pdf, p.86): Vj_from_printed_inputs = 53.20333202469753 tf, Vj_source = 53.22 tf, Vmax = 139.4069843965977 tf, utilization = 0.38175166774262964; two-sided As2 = 1206 mm2 counterexample = 117.76666404939507 tf and 1.7 enclosed limit verified (tests/test_vs17_column_joints.py)."
+  },
+  "joint_population": {
+    "column_count": 87,
+    "total_column_ends": 174,
+    "beamless_column_ends": 38,
+    "beam_connected_ends": 136,
+    "standalone_centered_proven_ends": 114,
+    "wall_panel_held_ends": 22,
+    "total_joint_axis_checks": 252,
+    "standalone_proven_joint_axis_checks": 228,
+    "wall_panel_held_joint_axis_checks": 24,
+    "roof_complete_vkol_proven_axis_checks": 64,
+    "interior_incomplete_vkol_screening_axis_checks": 164,
+    "c29_bar_clash_held_joints": [
+      "40",
+      "6",
+      "25"
+    ]
+  },
+  "target_joint_413": {
+    "story": "+4.50",
+    "column": "C104 / 128",
+    "end": "J",
+    "joint_id": "413",
+    "plan_point": "264",
+    "coordinates_m": [
+      74.0,
+      0.4,
+      4.5
+    ],
+    "wall_incidence_note": "Basement shear walls W21 and W22 at plan point 264 are assigned on +0.00 and terminate at lower joint 1045 (Z = 0.00 m); no wall panel reaches +4.50 (Z = 4.50 m).",
+    "column_section": "Column_80x80 (800 x 800 mm, C35/45, centered, zero offset)",
+    "incident_beams": {
+      "2+": "511 / B219, J end, B60x70 (600 x 700 mm, CARDINALPT 8 top-center, zero offset, bw/b = 0.75)",
+      "2-": "512 / B220, I end, B60x70 (600 x 700 mm, CARDINALPT 8 top-center, zero offset, bw/b = 0.75)",
+      "3-": "517 / B225, I end, B60x70 (600 x 700 mm, CARDINALPT 8 top-center, zero offset, bw/b = 0.75)",
+      "3+": null
+    },
+    "enclosure_scenario": "UNENCLOSED",
+    "enclosure_coefficient": 1.0,
+    "physical_geometry_proven": true,
+    "axes": {
+      "V2": {
+        "bj_mm": 800.0,
+        "h_mm": 800.0,
+        "as1_plus_as2_mm2": 2054.601595,
+        "sway_a_ve_kn": 1284.125997154828,
+        "sway_b_ve_kn": 1284.125997154828,
+        "v_kol_used_kn": 0.0,
+        "v_kol_basis": "ROOF_JOINT_NO_UPPER_COLUMN_VKOL_ZERO (8/8 seismic cases)",
+        "governing_ve_kn": 1284.125997154828,
+        "geometric_limit_kn": 3786.291061183754,
+        "utilization": 0.3391514219071568
+      },
+      "V3": {
+        "bj_mm": 800.0,
+        "h_mm": 800.0,
+        "sway_a_ve_kn": 667.5884388878311,
+        "sway_b_ve_kn": 616.5375582669969,
+        "v_kol_used_kn": 0.0,
+        "v_kol_basis": "ROOF_JOINT_NO_UPPER_COLUMN_VKOL_ZERO (8/8 seismic cases)",
+        "governing_ve_kn": 667.5884388878311,
+        "geometric_limit_kn": 3786.291061183754,
+        "utilization": 0.17631725297925585
+      }
+    }
+  },
+  "cdp_ui_print_parity": {
+    "surface_6_1": {
+      "workbench_check": "6.1",
+      "print_section": "#joint-confinement",
+      "rows": 136,
+      "headers": 8,
+      "matched_cells": 1088,
+      "selector_options": 137,
+      "table_sha256": "5edbcf79ac2c81f8fd5934cb1281b2c77912262900b118c1105bb9be193ad9ba"
+    },
+    "surface_6_2_6_3": {
+      "workbench_checks": [
+        "6.2",
+        "6.3"
+      ],
+      "print_section": "#beam-column-joint-shear",
+      "rows": 252,
+      "headers": 13,
+      "matched_cells_per_check": 3276,
+      "selector_options": 253,
+      "table_sha256": "73769302f737e84719db15160b9b0cf452c9e2b3c021dfc7116d2f52aeeb979e"
+    }
+  },
+  "v22_card": {
+    "evaluated": 64,
+    "expected": 252,
+    "disposition": "DELIVERED_SCOPED_RESULT"
+  },
+  "accounting_counts": {
+    "DELIVERED_SCOPED_RESULT": 25,
+    "HOLD_MISSING_INPUT": 9,
+    "LINKED_REFERENCE": 2
+  },
+  "g2_frame_replay": {
+    "v22_frame_replay_sha256": "f5782514fdd33c4a275180f5c6e26a03d11ccc6e8a420c97d4ff78ec25f80f00",
+    "packet": ".receipts/v22-joint413-20261207/g2_frame_replay_v22.json",
+    "packet_sha256": "f5bda6c6dec92233805aef9b78fa6fee820e9fe992f59c561d472798e4308c05",
+    "note": "Both two-storey examples reproduce every numerical field; only implementation_sha256 and the already-committed g2_section_oracle.py fingerprint differ from the frozen reference."
+  },
+  "focused_tests": {
+    "test_vs17_column_joints": 7,
+    "test_r10_live": 11,
+    "test_v22_joint_report": 2,
+    "test_bridge_g2": 7
+  },
+  "offline_python_run": 1985,
+  "offline_python_skipped": 1,
+  "installed_wheel_python_run": 613,
+  "engineering_release": "NOT_READY",
+  "next_task": "REPORT-CHK-144-WALL-SHEAR"
+}

@@ -21571,6 +21571,76 @@
       ],
       "engineering_release": "NOT_READY",
       "next_task": "REPORT-CHK-128-JOINT-SHEAR"
+    },
+    {
+      "id": "EV-REPORT-V22-JOINT-SHEAR-20261208",
+      "observed_at": "2026-12-08",
+      "recorded_at_utc": "2026-12-08T05:38:00+00:00",
+      "inspected_base": "adbc7a14560cb274f0bf9909667e17775c0dfae8",
+      "implementation_commit": "f88a1805a1fd9982e1c17757fa9ccd909ee9f63d",
+      "tested_git_subtrees": {
+        "src": "67c2d7af1d7995a8b1851a56f0d717c18d89c502",
+        "tests": "8a41178ed7621327fcd0b34c3226ef408dee5e38",
+        "tools": "aeb0b610d6c0f1ed61872b1ec883c8dba4fb7051"
+      },
+      "dirty_worktree": true,
+      "status": "DELIVERED_V22_PROVEN_ROOF_JOINT_SCOPE_AND_6_1_6_3_PARITY",
+      "acceptance_ref": "docs/supervisor/report_sprints/04.md#v22-project",
+      "manifest": "docs/supervisor/v22_joint_shear_20261208.json",
+      "manifest_sha256": "4ce0f555819b956305f8baae9f8cc26364d900e97ce670e2d2d54a605267c05f",
+      "scope": "V22 / CHK-128 offline closure: archived .e2k face offsets and 3D shear-wall PANEL incidence verified in column-r10-joint-geometry.v9 (JOINT_CENSUS_GATE, 38/94 DAG nodes). At C104/128 J roof joint 413 (+4.50 m, plan point 264; basement walls W21/W22 terminate at 0.00 m), centered B60x70 roof beams 511/J (2+), 512/I (2-) and 517/I (3-) prove UNENCLOSED (1.0), bj = h = 800 mm and physical_geometry_proven = true, reproducing V2 Ve = 1284.125997 / Vmax = 3786.291061 kN (33.92%, 8/8 roof Vkol = 0) and V3 Ve = 667.588439 / 3786.291061 kN (17.63%). Across 136 beam-connected ends (252 axes) in RUN-82f60d975fd44641a61b170b9e1de2c7, 64/252 roof axes close in V22 (DELIVERED_SCOPED_RESULT), 164 interior axes retain Vkol screening holds, 24 wall-coupled axes hold with WALL_PANEL_AT_JOINT, and C29 joints 40/6/25 retain bar-clash holds. Headless Chrome CDP matches 6.1 (1,088/1,088 cells) and 6.2/6.3 (3,276/3,276 cells each) to sealed print.",
+      "verification": {
+        "run_id": "RUN-82f60d975fd44641a61b170b9e1de2c7",
+        "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+        "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+        "engine_results_receipt_sha256": "212dff7651354fff8d288b05b4feb1e18a6f448b8772b3ffa84a271a5c424640",
+        "results_sha256": "f2806b7928c623f09c36411e9fa030f8131abef2694bf2e7050b6c7497dc3453",
+        "building_results_sha256": "9c8f36bfa205b77134f1c5731765f4f48e54c871a32e491c41ba97c7fb8a4768",
+        "report_sha256": "9c71ff581289106a14f0eb7344aae25f71a6a202a9a325d66abd5d834dd4d8c6",
+        "reopen_exit": 0,
+        "focused_tests": 27,
+        "offline_python_run": 1985,
+        "offline_python_skipped": 1,
+        "installed_wheel_python_run": 613,
+        "wheel_sha256": "59671c92f7379efbbc47dd0191318ba000e118f013fe21c9d55658f9b5022617",
+        "source_equals_wheel": true,
+        "method_fingerprint": {
+          "schema": "tbdy.next.method-fingerprint.v2",
+          "python_implementation": "CPython",
+          "python_version": "3.12.10",
+          "numerical_dependencies": {
+            "numpy": "2.2.6",
+            "scipy": "1.15.3"
+          },
+          "package_sha256": "96860ab1e2545c1719fbf317d22d46fc8422b2c187ad02b6d556f94be6495b04",
+          "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+          "file_count": 227,
+          "configuration_file_count": 17
+        },
+        "g2_frame_replay_sha256": "f5782514fdd33c4a275180f5c6e26a03d11ccc6e8a420c97d4ff78ec25f80f00",
+        "card_dispositions": {
+          "V22": "DELIVERED_SCOPED_RESULT"
+        },
+        "accounting_counts": {
+          "DELIVERED_SCOPED_RESULT": 25,
+          "HOLD_MISSING_INPUT": 9,
+          "LINKED_REFERENCE": 2
+        }
+      },
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/verify_g2_frame.py --output .receipts/v22-joint413-20261207/g2_frame_replay_v22.json",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_vs17_column_joints.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_r10_live.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_v22_joint_report.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_bridge_g2.py -v",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel . --no-build-isolation --no-deps -w .receipts/v22-joint413-20261207/wheel",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/v22-joint413-20261207/wheel",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-pipeline --whole-building --source .receipts/v22-joint413-20261207/staged-inputs/input.source --case Modal --out .receipts/v22-joint413-20261207/compact-run --drift-reference <payload> --drift-member <payload> --equivalent-static-tables <payload> --floor-opening-plan <payload> --raft-contact-source <payload> --raft-punching-source <payload> --raft-column-source <payload>",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli reopen-pipeline --out .receipts/v22-joint413-20261207/compact-run --run-id RUN-82f60d975fd44641a61b170b9e1de2c7 --case Modal"
+      ],
+      "engineering_release": "NOT_READY",
+      "next_task": "REPORT-CHK-144-WALL-SHEAR"
     }
   ],
   "new_record_template": {

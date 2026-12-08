@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-05",
-  "inspected_base": "f24c9c2b52c250c98580d9e0151aa5a192f29e9f",
+  "as_of": "2026-12-08",
+  "inspected_base": "adbc7a14560cb274f0bf9909667e17775c0dfae8",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-128-JOINT-SHEAR",
+  "active_task": "REPORT-CHK-144-WALL-SHEAR",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SPRINT06-V27-V32-OWNER-BINDING-20261205",
+  "evidence_id": "EV-REPORT-V22-JOINT-SHEAR-20261208",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -84,11 +84,27 @@
       "id": "REPORT-CHK-128-JOINT-SHEAR",
       "card": "V22",
       "check": "CHK-128",
-      "status": "ACTIVE",
+      "status": "DELIVERED_PROVEN_ROOF_JOINT_SCOPE",
       "assignment": "Close the V22 partial card offline: read the real beam–column face offsets of beams 511, 512 and 517 at column 128's roof joint 413 from the archived .e2k, bind the effective joint width bj and enclosure into joint_kernel.py with physical_geometry_proven=true, and recheck the existing two-sway Ve/Vmax row. The V25 P2/472 primary capacity-moment shear candidate follows on the same offline route.",
       "work_order": "docs/supervisor/report_sprints/04.md#v22",
       "acceptance": [
         "Match the physical face offsets to joint 413, check bj and the enclosure coefficient against the existing Ve = 1284.125997 kN / Vmax = 3786.291061 kN row, and preserve other special joints as separate holds."
+      ],
+      "worker_evidence": "EV-REPORT-V22-JOINT-SHEAR-20261208",
+      "manifest": "docs/supervisor/v22_joint_shear_20261208.json",
+      "run": "RUN-82f60d975fd44641a61b170b9e1de2c7",
+      "acceptance_ref": "docs/supervisor/report_sprints/04.md#v22-project",
+      "result": "Archived .e2k face offsets and 3D wall PANEL incidence verified in column-r10-joint-geometry.v9 (JOINT_CENSUS_GATE, 38/94 DAG nodes). At C104/128 J roof joint 413 (+4.50 m, plan point 264; basement walls W21/W22 terminate at 0.00 m), centered B60x70 beams 511/J (2+), 512/I (2-) and 517/I (3-) prove UNENCLOSED (1.0), bj = h = 800 mm and physical_geometry_proven=true: V2 Ve = 1284.125997 / Vmax = 3786.291061 kN (33.92%, 8/8 roof Vkol = 0) and V3 Ve = 667.588439 / 3786.291061 kN (17.63%). Across 136 beam-connected ends (252 axes), 114 standalone ends prove geometry, 22 wall-coupled ends hold (WALL_PANEL_AT_JOINT), 64/252 roof axes deliver V22 (DELIVERED_SCOPED_RESULT), 164 interior axes keep Vkol screening holds and C29 joints 40/6/25 keep bar-clash holds. Workbench 6.1 (1,088/1,088 cells) and 6.2/6.3 (3,276/3,276 cells each) match sealed print via headless Chrome CDP; 1,985 offline and 613 wheel tests pass."
+    },
+    {
+      "id": "REPORT-CHK-144-WALL-SHEAR",
+      "card": "V25",
+      "check": "CHK-144",
+      "status": "ACTIVE",
+      "assignment": "Close the V25 partial wall-shear card offline: bind a compatible base (Mp)t/(Md)t moment ratio for the selected P2/472 cage and load state at the +0.00 m bottom face, compute its TBDY Eq. 7.16 primary capacity-shear candidate Ve', select against the recorded alternate limit and compare with web Vr and section upper limit in workbench 7.4 and the sealed report.",
+      "work_order": "docs/supervisor/report_sprints/05.md#v25",
+      "acceptance": [
+        "Reproduce PB301 (GE-CHK-144) and one real P2/472 base cut with same-state Vd, (Mp)t/(Md)t, Eq. 7.16 Ve', limiting branch, Vr and Ve,max across workbench 7.4 and the sealed print."
       ]
     },
     {
@@ -806,8 +822,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "62c78cb73214293ef0ac16a44c1c911a32083dfd",
-    "active_card": "V22",
+    "basis_commit": "f88a1805a1fd9982e1c17757fa9ccd909ee9f63d",
+    "active_card": "V25",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1322,7 +1338,7 @@
         "check": "CHK-128",
         "title": "Birleşim bölgesi kesmesi",
         "card": "docs/supervisor/report_sprints/04.md#v22",
-        "entry_status": "PARTIAL_JOINT_GEOMETRY",
+        "entry_status": "DELIVERED_PROVEN_ROOF_JOINT_SCOPE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/column_engine/joint_kernel.py",
@@ -1331,7 +1347,7 @@
           "output": "Governing signed panel demand, resistance, ratio and incident members at one joint.",
           "acceptance": "Match source precision and compatible signs. Reverse direction and change enclosure class using existing tests. Preserve other special joints as separate holds."
         },
-        "evidence_id": "EV-G6-REPLAY-WORKER-20261130",
+        "evidence_id": "EV-REPORT-V22-JOINT-SHEAR-20261208",
         "evidence_review": {
           "date": "2026-12-03",
           "scope": "Column 128 J, roof joint 413, V2, with beams 511 J and 512 I on this axis and beam 517 on the adjoining face.",
@@ -1348,8 +1364,25 @@
           "qualification": "The recorded centered-section assumption gives the numerical panel result. The archive marks physical_geometry_proven=false.",
           "formal_compliance": "NOT_PROVEN"
         },
-        "missing_input": "Beam-to-column face offsets or a dimensioned joint plan confirming the effective width bj and enclosure at 413.",
-        "resume_condition": "Match the physical face offsets to joint 413 and check bj and the enclosure coefficient against the existing two-sway row."
+        "completion": {
+          "date": "2026-12-08",
+          "scope": "C104/128 J at roof joint 413 (+4.50 m, plan point 264) across both V2 and V3 axes, plus full 136-end / 252-axis compact-building joint accounting in 6.1, 6.2, 6.3 and the sealed print.",
+          "result": "Archived .e2k deck 3ca524d6 proves centered Column_80x80 and centered B60x70 roof beams 511/J (2+), 512/I (2-) and 517/I (3-) with missing 3+ (UNENCLOSED, gamma_j = 1.0, bj = h = 800.0 mm, physical_geometry_proven = true) and confirms basement walls W21/W22 terminate at 0.00 m. V2 gives Ve = 1284.125997 / Vmax = 3786.291061 kN (33.9151%, Vkol = 0 on 8/8 roof cases); V3 gives 667.588439 / 3786.291061 kN (17.6317%). Across 252 building joint-axis checks, 64 roof axes close with proven geometry and complete Vkol scope, 164 interior axes keep Vkol = 0 screening holds, 24 wall-coupled axes hold with WALL_PANEL_AT_JOINT, and C29 joints 40, 6 and 25 keep bar-clash holds.",
+          "coverage": {
+            "evaluated_joint_axes": 64,
+            "expected_joint_axes": 252,
+            "standalone_proven_ends": 114,
+            "wall_panel_held_ends": 22,
+            "matched_6_1_cells": 1088,
+            "matched_6_2_cells": 3276,
+            "matched_6_3_cells": 3276
+          },
+          "recipe_reference": "GE-CHK-128 (SB201), 4/4 source assertions plus two-sided As2 = 1206 mm² (117.766664 tf) and 1.7 enclosed counterexamples.",
+          "qualification": "Anchorage, joint tie detailing, C29 bar-clash resolution at joints 40/6/25, interior signed seismic Vkol deductions and wall-coupled joint transfer remain separate scopes.",
+          "formal_compliance": "NOT_PROVEN",
+          "report_ref": "RUN-82f60d975fd44641a61b170b9e1de2c7 / 6.1, 6.2, 6.3 / #joint-confinement, #beam-column-joint-shear / C104–128 J–413",
+          "evidence_ref": "docs/supervisor/report_sprints/04.md#v22-project"
+        }
       },
       {
         "id": "V23",
