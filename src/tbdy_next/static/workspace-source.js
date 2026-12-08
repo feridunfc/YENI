@@ -798,6 +798,15 @@
       const shear = report.beam_end_shear_table;
       tables['5.4'] = table(shear.headers, shear.rows, 'Beam end capacity shear', shear.note);
     }
+    if (report.joint_confinement_table) {
+      const conf = report.joint_confinement_table;
+      tables['6.1'] = table(conf.headers, conf.rows, conf.status, conf.note);
+    }
+    if (report.joint_shear_table) {
+      const js = report.joint_shear_table;
+      tables['6.2'] = table(js.headers, js.rows, js.status, js.note);
+      tables['6.3'] = table(js.headers, js.rows, js.status, js.note);
+    }
     if (report.raft_contact_table) {
       const contact = report.raft_contact_table;
       tables['9.1'] = table(contact.headers, contact.rows, 'Soil contact pressure', contact.note);
@@ -1147,7 +1156,7 @@
     const params = new URLSearchParams({tab: legacyTab});
     const columnView = {
       '4.2': 'reinforcement', '4.4': 'pmm', '4.5': 'length-sensitivity', '4.6': 'transverse',
-      '4.7': 'shear', '4.8': 'scwb', '5.2': 'beam-cages', '6.1': 'joints', '6.3': 'joints',
+      '4.7': 'shear', '4.8': 'scwb', '5.2': 'beam-cages', '6.1': 'joints', '6.2': 'joints', '6.3': 'joints',
     }[checkId];
     if (columnView) {
       params.set('tab', 12);

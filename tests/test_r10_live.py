@@ -1,6 +1,8 @@
 """Tests for live R10 column projection: joints, 7.5 limits, SCWB, shear/confinement and AxisAngle."""
 from __future__ import annotations
 
+import base64
+from hashlib import sha256
 import json
 import math
 from types import SimpleNamespace
@@ -64,7 +66,7 @@ def _base_live_payload(*, axis_angle="90", enclosed_j=False, narrow_beam=False):
     """Build a minimal closed self-consistent LIVE_ETABS geometry/axial/pmm/source fixture."""
     rect_rows = [
         {"Name": "Column_80x80", "Material": "C35/45", "t2": "0.8", "t3": "0.8"},
-        {"Name": "B60x70", "Material": "C35/45", "t2": "0.7", "t3": "0.6"},
+        {"Name": "B60x70", "Material": "C35/45", "t2": "0.6", "t3": "0.7"},
     ]
     if narrow_beam:
         rect_rows.append({"Name": "B40x70", "Material": "C35/45", "t2": "0.4", "t3": "0.7"})
@@ -203,12 +205,56 @@ def _base_live_payload(*, axis_angle="90", enclosed_j=False, narrow_beam=False):
     return payload, geometry, extra, axial, pmm
 
 
+def _attach_export_deck(payload, *, beam_offset=False, beam_cardinal="8", column_cardinal=None,
+                        wall_story=None, beam_roll=None, foreign_source_sha=False):
+    """Bind a minimal kN-m .e2k export for the fixture's single roof joint."""
+    pts = payload["vs05_delta_source"]["table_reads"]["Point Object Connectivity"]["rows"]
+    bays = {"1044": "P1", "412": "P1", "413": "P2", "414": "P3"}
+    for row in pts:
+        row["PointBay"] = bays[row["UniqueName"]]
+        row["Story"] = "+4.50" if row["UniqueName"] != "1044" else "+0.00"
+    column_tokens = ["SECTION", "Column_80x80"]
+    if column_cardinal is not None:
+        column_tokens += ["CARDINALPT", column_cardinal]
+    beam_tokens = ["SECTION", "B60x70", "CARDINALPT", beam_cardinal]
+    if beam_offset:
+        beam_tokens += ["OFFSET", "0.1", "0", "0"]
+    if beam_roll is not None:
+        beam_tokens += ["ANG", str(beam_roll)]
+    area_conn = ["$ AREA CONNECTIVITIES"]
+    area_asg = ["$ AREA ASSIGNS"]
+    if wall_story is not None:
+        area_conn.append("AREA W1 PANEL 4 P1 P2 P2 P1 1 1 0 0")
+        area_asg.append(f'AREAASSIGN W1 "{wall_story}" SECTION Wall_40cm')
+    deck = "\n".join([
+        "$ CONTROLS", "UNITS KN M C",
+        "$ STORIES - IN SEQUENCE FROM TOP", 'STORY "+4.50" 4.5', 'STORY "+0.00" 4.5', 'STORY "Base" 0',
+        "$ FRAME SECTIONS",
+        'FRAMESECTION "Column_80x80" MATERIAL "C35/45" SHAPE "Concrete Rectangular" D 0.8 B 0.8',
+        'FRAMESECTION "B60x70" MATERIAL "C35/45" SHAPE "Concrete Rectangular" D 0.7 B 0.6',
+        "$ POINT COORDINATES", "POINT P1 0 0", "POINT P2 6 0", "POINT P3 0 5",
+        "$ LINE CONNECTIVITIES",
+        "LINE C88 COLUMN P1 P1 1", "LINE B219 BEAM P1 P2 0", "LINE B224 BEAM P1 P3 0",
+        "$ LINE ASSIGNS",
+        'LINEASSIGN C88 "+4.50" ' + " ".join(column_tokens),
+        'LINEASSIGN B219 "+4.50" ' + " ".join(beam_tokens),
+        'LINEASSIGN B224 "+4.50" ' + " ".join(beam_tokens),
+        *area_conn, *area_asg, "$ SLAB PROPERTIES",
+        "$ SHELL OBJECT LOADS", "$ POINT OBJECT LOADS", "$ END OF MODEL FILE", "",
+    ]).encode("utf-8")
+    archive = {"model_export_base64": base64.b64encode(deck).decode("ascii")}
+    if foreign_source_sha:
+        archive["source_data_sha256"] = "f" * 64
+    payload["analysis_archive"] = archive
+    return sha256(deck).hexdigest()
+
+
 class R10LiveUnitTests(unittest.TestCase):
     def test_r10_stage_is_bound_to_verified_94_node_ids(self):
         coverage = dag_coverage()
         self.assertEqual(coverage["unknown_node_ids"], [])
         self.assertIn("column-r10", {s.key for s in STAGES})
-        for node_id in ("JOINT_TOPOLOGY_CHECK", "JOINT_SHEAR", "SCWB", "COLUMN_SHEAR", "COLUMN_SHEAR_REBAR"):
+        for node_id in ("JOINT_CENSUS_GATE", "JOINT_TOPOLOGY_CHECK", "JOINT_SHEAR", "SCWB", "COLUMN_SHEAR", "COLUMN_SHEAR_REBAR"):
             self.assertIn("column-r10", coverage["bindings"][node_id])
 
     def test_corner_joint_unenclosed_limit_axis_angle_scwb_and_transverse(self):
@@ -261,6 +307,61 @@ class R10LiveUnitTests(unittest.TestCase):
         self.assertEqual(r10_narrow["enclosure_counts"], {"UNENCLOSED": 1})
         self.assertEqual(r10_narrow["narrow_beam_joint_count"], 1)
         self.assertEqual(r10_narrow["member_joint_ends"][1]["narrow_faces"], ["3-"])
+
+    def test_archived_export_proves_centered_faces_without_changing_the_limit(self):
+        payload, geometry, extra, axial, pmm = _base_live_payload(axis_angle="90", enclosed_j=False)
+        digest = _attach_export_deck(payload)
+        r10 = project_column_r10_live(payload, geometry, axial, pmm, extra)
+        end_j = r10["member_joint_ends"][1]
+        self.assertEqual(end_j["point_id"], "412")
+        expected_lim = 1.0 * 800.0 * 800.0 * math.sqrt(35.0) / 1000.0
+        for axis_entry in end_j["axes"]:
+            calc = axis_entry["calculation"]
+            self.assertAlmostEqual(calc["geometric_limit_kn"], expected_lim, places=6)
+            self.assertTrue(calc["physical_geometry_proven"])
+            self.assertFalse(calc["centered_sections_assumed"])
+            self.assertEqual(calc["geometry_proof"],
+                             {"model_export_sha256": digest, "basis": "ARCHIVED_E2K_CENTERED_FACE_OFFSETS"})
+            self.assertEqual(calc["formal_compliance"], "NOT_PROVEN")
+        end_i = r10["member_joint_ends"][0]
+        self.assertEqual(end_i["status"], "NO_RECORDED_BEAM_AT_NODE")
+
+    def test_offset_or_offcentre_cardinal_point_keeps_geometry_unproven(self):
+        expected_lim = 1.0 * 800.0 * 800.0 * math.sqrt(35.0) / 1000.0
+        for kwargs in ({"beam_offset": True}, {"beam_cardinal": "7"}, {"column_cardinal": "1"},
+                       {"beam_roll": "15"}, {"foreign_source_sha": True}):
+            with self.subTest(**kwargs):
+                payload, geometry, extra, axial, pmm = _base_live_payload(axis_angle="90", enclosed_j=False)
+                _attach_export_deck(payload, **kwargs)
+                r10 = project_column_r10_live(payload, geometry, axial, pmm, extra)
+                for axis_entry in r10["member_joint_ends"][1]["axes"]:
+                    calc = axis_entry["calculation"]
+                    self.assertAlmostEqual(calc["geometric_limit_kn"], expected_lim, places=6)
+                    self.assertFalse(calc["physical_geometry_proven"])
+                    self.assertTrue(calc["centered_sections_assumed"])
+                    self.assertNotIn("geometry_proof", calc)
+
+    def test_wall_coupled_joint_holds_at_wall_elevation_but_not_above_terminated_wall(self):
+        payload_above, geometry, extra, axial, pmm = _base_live_payload(axis_angle="90", enclosed_j=False)
+        _attach_export_deck(payload_above, wall_story="+0.00")
+        r10_above = project_column_r10_live(payload_above, geometry, axial, pmm, extra)
+        end_above = r10_above["member_joint_ends"][1]
+        self.assertNotIn("geometry_hold", end_above)
+        self.assertTrue(all(a["calculation"]["physical_geometry_proven"] for a in end_above["axes"]))
+
+        payload_wall, geometry, extra, axial, pmm = _base_live_payload(axis_angle="90", enclosed_j=False)
+        _attach_export_deck(payload_wall, wall_story="+4.50")
+        r10_wall = project_column_r10_live(payload_wall, geometry, axial, pmm, extra)
+        end_wall = r10_wall["member_joint_ends"][1]
+        self.assertEqual(end_wall["geometry_hold"], "WALL_PANEL_AT_JOINT")
+        self.assertTrue(all(not a["calculation"]["physical_geometry_proven"] for a in end_wall["axes"]))
+
+    def test_missing_archive_keeps_the_legacy_assumed_geometry(self):
+        payload, geometry, extra, axial, pmm = _base_live_payload(axis_angle="90", enclosed_j=False)
+        r10 = project_column_r10_live(payload, geometry, axial, pmm, extra)
+        for axis_entry in r10["member_joint_ends"][1]["axes"]:
+            self.assertFalse(axis_entry["calculation"]["physical_geometry_proven"])
+            self.assertNotIn("geometry_proof", axis_entry["calculation"])
 
     def test_missing_axis_angle_keeps_open_gate(self):
         payload, geometry, extra, axial, pmm = _base_live_payload()

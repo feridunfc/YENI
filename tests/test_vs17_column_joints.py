@@ -17,7 +17,8 @@ from tbdy_next.column_engine.column_stability import build_column_stability
 from tbdy_next.column_engine.column_pmm import build_column_cages,_section
 from tbdy_next.column_engine.column_transverse import build_column_transverse
 from tbdy_next.column_engine.column_joints import build_column_joints,joint_tie_rows
-from tbdy_next.column_engine.joint_kernel import width_reference,centered_joint_limit,joint_transverse_reference
+from tbdy_next.column_engine.joint_kernel import (
+    centered_joint_limit,joint_shear_equilibrium_kn,joint_transverse_reference,width_reference)
 from tbdy_next.column_engine.store import read_column_bank,save_column_bank
 from tbdy_next.reporting import _column_cage_svg
 
@@ -85,6 +86,47 @@ class JointKernelTests(unittest.TestCase):
         r=centered_joint_limit(column_width_mm=1200,column_depth_mm=300,beam_widths_mm=[400,500],fck_mpa=25,enclosure='UNENCLOSED')
         self.assertEqual(r['bj_mm'],700)
         self.assertEqual(r['geometric_limit_kn'],1050)
+
+    def test_bound_geometry_proof_flips_flags_without_touching_the_limit(self):
+        proof={'model_export_sha256':'0'*64,'column_centered':True,'beams_centered':True}
+        base=dict(column_width_mm=800,column_depth_mm=800,beam_widths_mm=[600],fck_mpa=35,enclosure='UNENCLOSED')
+        assumed=centered_joint_limit(**base)
+        proven=centered_joint_limit(**base,geometry_proof=proof)
+        self.assertAlmostEqual(proven['geometric_limit_kn'],3786.291061184,places=8)
+        self.assertEqual(proven['geometric_limit_kn'],assumed['geometric_limit_kn'])
+        self.assertEqual(proven['bj_mm'],assumed['bj_mm'])
+        self.assertTrue(proven['physical_geometry_proven']);self.assertFalse(proven['centered_sections_assumed'])
+        self.assertEqual(proven['geometry_proof'],{'model_export_sha256':'0'*64,'basis':'ARCHIVED_E2K_CENTERED_FACE_OFFSETS'})
+        self.assertFalse(assumed['physical_geometry_proven']);self.assertTrue(assumed['centered_sections_assumed'])
+        self.assertNotIn('geometry_proof',assumed)
+        self.assertEqual(proven['formal_compliance'],'NOT_PROVEN')
+
+    def test_invalid_geometry_proof_never_proves_the_joint(self):
+        base=dict(column_width_mm=800,column_depth_mm=800,beam_widths_mm=[600],fck_mpa=35,enclosure='UNENCLOSED')
+        valid={'model_export_sha256':'a'*64,'column_centered':True,'beams_centered':True}
+        for bad in ({},{'model_export_sha256':'a'*63,'column_centered':True,'beams_centered':True},
+                    {**valid,'model_export_sha256':'A'*64},{**valid,'column_centered':False},
+                    {**valid,'beams_centered':False},{**valid,'column_centered':1},'proof',[]):
+            with self.subTest(bad=bad),self.assertRaises(BankError):
+                centered_joint_limit(**base,geometry_proof=bad)
+
+    def test_ge_chk_128_sb201_source_recalc_and_counterexamples(self):
+        tf_to_kn=9.80665
+        ve_kn=joint_shear_equilibrium_kn(beam_tension_kn=1.25*420.0*1206.0/1000.0,
+                                         column_shear_deduction_kn=11.36*tf_to_kn)
+        self.assertAlmostEqual(ve_kn/tf_to_kn,53.20333202469753,delta=1e-9)
+        self.assertLessEqual(abs(ve_kn/tf_to_kn-53.22),0.05)
+        lim=centered_joint_limit(column_width_mm=416.0,column_depth_mm=600.0,beam_widths_mm=[400.0],
+                                 fck_mpa=30.0,enclosure='UNENCLOSED')
+        self.assertEqual(lim['bj_mm'],416.0)
+        self.assertAlmostEqual(lim['geometric_limit_kn']/tf_to_kn,139.4069843965977,delta=1e-9)
+        self.assertAlmostEqual(53.22/139.41,0.38175166774262964,delta=1e-9)
+        ve_two_sided_kn=joint_shear_equilibrium_kn(beam_tension_kn=1.25*420.0*(1206.0+1206.0)/1000.0,
+                                                   column_shear_deduction_kn=11.36*tf_to_kn)
+        self.assertAlmostEqual(ve_two_sided_kn/tf_to_kn,117.76666404939507,delta=1e-9)
+        confined=centered_joint_limit(column_width_mm=416.0,column_depth_mm=600.0,beam_widths_mm=[400.0],
+                                      fck_mpa=30.0,enclosure='ENCLOSED')
+        self.assertAlmostEqual(confined['geometric_limit_kn'],1.7*lim['geometric_limit_kn'],delta=1e-9)
 
     def test_joint_ties_transfer_density_not_area_and_keep_spacing_and_diameter_limits(self):
         base=dict(lower_required_ash_mm2=500,lower_spacing_mm=100,proposed_ash_mm2=200,

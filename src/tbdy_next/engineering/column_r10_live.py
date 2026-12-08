@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
+from hashlib import sha256
 import math
 from typing import Any, Mapping, MutableMapping, Sequence
 
@@ -196,6 +197,132 @@ def _materials_fck(extra: Mapping[str, Any] | None) -> dict[str, float]:
     return {}
 
 
+_CENTERED_CARDINAL_POINTS = {"2", "5", "8", "10"}
+
+
+def _joint_geometry_proofs(
+    source: Mapping[str, Any], frames: Mapping[str, Any], adjacency: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Prove centered, offset-free joint faces from the sealed archived .e2k export.
+
+    Reuses the slab-thickness deck parser and the native identity tables; a
+    pure function of the locked source so pipeline, alpha recheck and report
+    replay derive the identical proof. Export points are plan identities, so
+    the native PointBay label and X/Y bind them; LINEASSIGN is read on the
+    member's own story. Missing or unreadable evidence leaves the joint
+    unproven instead of guessing.
+    """
+    from .analysis_archive import _archive_bytes
+    from .design_scenario import _digest, _source_data
+    from .slab_thickness import _sections, _tagged, _value
+    archive = source.get("analysis_archive")
+    if not isinstance(archive, Mapping):
+        return {}
+    try:
+        if "source_data_sha256" in archive and archive["source_data_sha256"] != _digest(_source_data(source)):
+            return {}
+        if "observed_edb_sha256" in archive:
+            edb_sha = archive["observed_edb_sha256"]
+            if not isinstance(edb_sha, str) or len(edb_sha) != 64 or any(c not in "0123456789abcdef" for c in edb_sha):
+                return {}
+        raw = _archive_bytes(archive["model_export_base64"], 2_000_000)
+        deck = _sections(raw)
+        levels = [r[1] for r in _tagged(deck["STORIES - IN SEQUENCE FROM TOP"], "STORY")]
+        level_index = {name: idx for idx, name in enumerate(levels)}
+        if not levels or len(level_index) != len(levels):
+            return {}
+        points = {r[1]: r for r in deck["POINT COORDINATES"]}
+        lines = {r[1]: r for r in deck["LINE CONNECTIVITIES"]}
+        shapes = {r[1]: r for r in deck["FRAME SECTIONS"] if "SHAPE" in r}
+        area_shapes = {r[1]: r for r in deck["AREA CONNECTIVITIES"]}
+        if (len(points) != len(deck["POINT COORDINATES"]) or len(lines) != len(deck["LINE CONNECTIVITIES"])
+                or len(shapes) != sum(1 for r in deck["FRAME SECTIONS"] if "SHAPE" in r)
+                or len(area_shapes) != len(deck["AREA CONNECTIVITIES"])):
+            return {}
+        wall_story_points: set[tuple[str, str]] = set()
+        for assigned_area in _tagged(deck["AREA ASSIGNS"], "AREAASSIGN"):
+            area_label, area_story = assigned_area[1], assigned_area[2]
+            area_shape = area_shapes.get(area_label)
+            if area_shape is None or area_story not in level_index:
+                return {}
+            if area_shape[2] != "PANEL":
+                continue
+            count = int(area_shape[3])
+            if count < 3 or len(area_shape) != 4 + 2 * count:
+                return {}
+            area_pts = area_shape[4:4 + count]
+            offs = [int(v) for v in area_shape[4 + count:]]
+            base_idx = level_index[area_story]
+            lo, hi = base_idx + min(offs), base_idx + max(offs)
+            if lo < 0 or hi >= len(levels):
+                return {}
+            for idx in range(lo, hi + 1):
+                for pt in area_pts:
+                    wall_story_points.add((levels[idx], pt))
+        assigns = {(r[2], r[1]): r for r in deck["LINE ASSIGNS"] if r[0] == "LINEASSIGN"}
+        rect = {r["Name"]: r for r in ((source.get("geometry_capture") or {}).get("tables") or {}).get(
+            "RECTANGULAR_SECTIONS", {}).get("rows", ())}
+        native_points = {}
+        for key in ("vs06_b1_geometry_source", "vs05_delta_source"):
+            table = ((source.get(key) or {}).get("table_reads") or {}).get("Point Object Connectivity")
+            if isinstance(table, Mapping) and table.get("rows"):
+                native_points = {r["UniqueName"]: r for r in table["rows"]}
+                break
+        if not native_points:
+            return {}
+        digest = sha256(raw).hexdigest()
+        proofs: dict[str, dict[str, Any]] = {}
+        for uid, np in native_points.items():
+            label = np.get("PointBay")
+            pt_story = np.get("Story")
+            ep = points.get(label)
+            if ep is None or len(ep) not in (4, 5) or pt_story not in level_index:
+                continue
+            if any(abs(float(ep[k]) - float(np[axis])) > 1e-8 for k, axis in ((2, "X"), (3, "Y"))):
+                continue
+            wall_incident = (pt_story, label) in wall_story_points
+            members: dict[str, Any] = {}
+            for item in adjacency.get(uid, ()):
+                frame = frames.get(item["frame_id"])
+                if frame is None or frame.get("dims") is None or not frame.get("label"):
+                    continue
+                line, assigned = lines.get(frame["label"]), assigns.get((frame["story"], frame["label"]))
+                if line is None or assigned is None or "SECTION" not in assigned:
+                    continue
+                shape = shapes.get(_value(assigned, "SECTION"))
+                if (shape is None or _value(shape, "SHAPE") != "Concrete Rectangular"
+                        or "B" not in shape or "D" not in shape):
+                    continue
+                native_rect = rect.get(frame["section_name"] or "")
+                if (native_rect is None or "t2" not in native_rect or "t3" not in native_rect
+                        or abs(float(_value(shape, "B")) - float(native_rect["t2"])) > 1e-9
+                        or abs(float(_value(shape, "D")) - float(native_rect["t3"])) > 1e-9):
+                    continue
+                if item["type"] == "Beam":
+                    ends = [native_points.get(frame[k], {}).get("PointBay") for k in ("point_i", "point_j")]
+                    if None in ends or line[3:5] != ends:
+                        continue
+                elif line[3] != label or line[4] != label:
+                    # A vertical column projects onto one plan point at both ends.
+                    continue
+                cardinal = _value(assigned, "CARDINALPT") if "CARDINALPT" in assigned else None
+                if any("OFFSET" in token for token in assigned):
+                    centered = False
+                elif item["type"] == "Beam":
+                    rolled = "ANG" in assigned and abs(float(_value(assigned, "ANG"))) > 1e-9
+                    centered = not rolled and cardinal in _CENTERED_CARDINAL_POINTS
+                else:
+                    centered = cardinal is None or cardinal in _CENTERED_CARDINAL_POINTS
+                members[item["frame_id"]] = {"type": item["type"], "label": frame["label"],
+                                             "cardinal_pt": cardinal, "centered": centered}
+            if members:
+                proofs[uid] = {"model_export_sha256": digest, "point_label": label,
+                               "wall_incident": wall_incident, "members": members}
+        return proofs
+    except (KeyError, IndexError, TypeError, ValueError):
+        return {}
+
+
 def _evaluate_joint_end(
     column: dict[str, Any],
     end: str,
@@ -203,6 +330,7 @@ def _evaluate_joint_end(
     points: dict[str, list[float]],
     adjacency: dict[str, list[dict[str, Any]]],
     fck_map: dict[str, float],
+    geometry_proofs: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     pt_id = column["point_i"] if end == "I" else column["point_j"]
     row: dict[str, Any] = {
@@ -296,11 +424,20 @@ def _evaluate_joint_end(
     row["enclosure_scenario"] = enclosure
     row["fck_mpa"] = fck
     row["status"] = "JOINT_GEOMETRIC_REFERENCES_CALCULATED"
+    proof = (geometry_proofs or {}).get(pt_id) or {}
+    wall_incident = proof.get("wall_incident") is True
+    if wall_incident:
+        row["geometry_hold"] = "WALL_PANEL_AT_JOINT"
+    proof_members = proof.get("members") or {}
+    column_proven = (not wall_incident) and (proof_members.get(column["frame_id"]) or {}).get("centered") is True
     for axis, b_mm, h_mm in (
         (2, col_dims.local3_extent_mm, col_dims.local2_extent_mm),
         (3, col_dims.local2_extent_mm, col_dims.local3_extent_mm),
     ):
-        widths = [v["beam_width_mm"] for f, v in faces.items() if f[0] == str(axis) and v is not None]
+        axis_faces = [v for f, v in faces.items() if f[0] == str(axis) and v is not None]
+        widths = [v["beam_width_mm"] for v in axis_faces]
+        beams_proven = bool(axis_faces) and all(
+            (proof_members.get(v["frame_id"]) or {}).get("centered") is True for v in axis_faces)
         calc = (
             centered_joint_limit(
                 column_width_mm=b_mm,
@@ -308,6 +445,9 @@ def _evaluate_joint_end(
                 beam_widths_mm=widths,
                 fck_mpa=fck,
                 enclosure=enclosure,
+                geometry_proof={"model_export_sha256": proof["model_export_sha256"],
+                                "column_centered": True, "beams_centered": True}
+                if column_proven and beams_proven else None,
             )
             if widths
             else None
@@ -2166,6 +2306,7 @@ def project_column_r10_live(
         source, axial, pmm_scope, mixed_components, dependency_plan, frames, points, adjacency,
         _assigned_seismic_combinations(axial), input_sha=input_sha)
     fck_map = _materials_fck(extra)
+    geometry_proofs = _joint_geometry_proofs(source, frames, adjacency)
 
     target_cols = [
         frames[c["element_id"]]
@@ -2176,7 +2317,7 @@ def project_column_r10_live(
     if isinstance(scoped_insets, Mapping) and set(scoped_insets.get("corner_insets_mm", ())) - {c["frame_id"] for c in target_cols}:
         raise ValueError("COLUMN_CORNER_INSET_MEMBER_NOT_IN_MODEL")
     end_rows = [
-        _evaluate_joint_end(col, end, frames, points, adjacency, fck_map)
+        _evaluate_joint_end(col, end, frames, points, adjacency, fck_map, geometry_proofs)
         for col in target_cols
         for end in ("I", "J")
     ]

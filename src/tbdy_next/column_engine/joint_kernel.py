@@ -7,6 +7,8 @@ or physical connection authority. Units: mm, mm2, MPa and explicitly kN.
 from decimal import Decimal
 from fractions import Fraction
 import math
+import re
+from collections.abc import Mapping
 
 from .native_archive import BankError, finite
 from .ts500_column import positive
@@ -42,11 +44,14 @@ def joint_shear_equilibrium_kn(*, beam_tension_kn, column_shear_deduction_kn):
     return max(0.0, tension - deduction)
 
 
-def centered_joint_limit(*, column_width_mm, column_depth_mm, beam_widths_mm, fck_mpa, enclosure):
+def centered_joint_limit(*, column_width_mm, column_depth_mm, beam_widths_mm, fck_mpa, enclosure,
+                         geometry_proof=None):
     """Fig.7.10 / 7.12–13: b1=b2=b/2, with the bw_min+h bound.
 
     Valid only for the stated centered orthogonal scenario. Missing beams do
     not supply a width; the caller handles a direction without recorded beams.
+    A supplied geometry proof must bind the archived model export and attest
+    centered, offset-free column and beam faces; the arithmetic is unchanged.
     """
     confined = _class(enclosure)
     b,h,fc = (positive(v,k) for v,k in ((column_width_mm,"b"),(column_depth_mm,"h"),(fck_mpa,"fck")))
@@ -56,11 +61,24 @@ def centered_joint_limit(*, column_width_mm, column_depth_mm, beam_widths_mm, fc
     bj = min(b, bw+h)
     coefficient = 1.7 if confined else 1.0
     limit = positive(coefficient*bj*h*math.sqrt(fc)/1000,"joint_limit_kn")
-    return {"b_mm":b,"h_mm":h,"bj_mm":bj,"minimum_beam_width_mm":bw,"fck_mpa":fc,
+    proven = False
+    if geometry_proof is not None:
+        if (not isinstance(geometry_proof, Mapping)
+                or not isinstance(geometry_proof.get("model_export_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", geometry_proof["model_export_sha256"])
+                or geometry_proof.get("column_centered") is not True
+                or geometry_proof.get("beams_centered") is not True):
+            raise BankError("JOINT_GEOMETRY_PROOF_INVALID")
+        proven = True
+    result = {"b_mm":b,"h_mm":h,"bj_mm":bj,"minimum_beam_width_mm":bw,"fck_mpa":fc,
         "coefficient":coefficient,"geometric_limit_kn":limit,"enclosure_scenario":enclosure,
-        "b1_mm":b/2,"b2_mm":b/2,"centered_sections_assumed":True,
-        "ve_kn":None,"utilization":None,"physical_geometry_proven":False,
+        "b1_mm":b/2,"b2_mm":b/2,"centered_sections_assumed":not proven,
+        "ve_kn":None,"utilization":None,"physical_geometry_proven":proven,
         "code_ref":"TBDY 7.5.2.2 / Fig.7.10","formal_compliance":"NOT_PROVEN"}
+    if proven:
+        result["geometry_proof"] = {"model_export_sha256":geometry_proof["model_export_sha256"],
+            "basis":"ARCHIVED_E2K_CENTERED_FACE_OFFSETS"}
+    return result
 
 
 def joint_transverse_reference(*, lower_required_ash_mm2, lower_spacing_mm, proposed_ash_mm2,

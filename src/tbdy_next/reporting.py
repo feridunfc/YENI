@@ -1149,6 +1149,161 @@ def _diaphragm_transfer_table(result):
                 "bars give Asb = 0. GE-CHK-153 is a declared benchmark, not a source-building result.")}
 
 
+def _joint_shear_tables(r10, c29_detail=None):
+    if not isinstance(r10, Mapping):
+        return {}
+    members = r10.get("per_member")
+    ends_src = ([e for m in members.values() if isinstance(m, Mapping) for e in (m.get("member_joint_ends") or ())]
+                if isinstance(members, Mapping) else list(r10.get("member_joint_ends") or ()))
+    beam_ends = [e for e in ends_src if isinstance(e, Mapping) and e.get("status") == "JOINT_GEOMETRIC_REFERENCES_CALCULATED"]
+    if not beam_ends:
+        return {}
+    beam_ends.sort(key=lambda e: (
+        str(e.get("story") or ""),
+        str(e.get("label") or ""),
+        int(e["member_id"]) if str(e.get("member_id", "")).isdigit() else str(e.get("member_id") or ""),
+        str(e.get("end") or ""),
+    ))
+    c29_open = {
+        str(j["joint_id"])
+        for j in ((c29_detail or {}).get("joints") or ())
+        if isinstance(j, Mapping) and j.get("joint_id") and (
+            not j.get("registered_3d_collision_free")
+            or (j.get("fabrication_trial") or {}).get("outstanding")
+        )
+    }
+    confinement_rows, shear_rows = [], []
+    proven_ends = wall_ends = narrow_ends = enclosed_ends = 0
+    proven_complete_axes = proven_axes = wall_axes = 0
+    for end in beam_ends:
+        col_tag = (f"{end['label']} / {end['member_id']} · {end['end']}"
+                   if end.get("label") else f"{end['member_id']} · {end['end']}")
+        pt_id = str(end.get("point_id") or "—")
+        faces = end.get("faces") or {}
+        face_list = [f"{face}: {info['frame_id']}/{info['native_end']} ({info['beam_width_mm']:.0f})"
+                     for face in ("2+", "2-", "3+", "3-")
+                     for info in (faces.get(face),) if isinstance(info, Mapping)]
+        gaps = []
+        if end.get("missing_faces"):
+            gaps.append("missing " + ", ".join(end["missing_faces"]))
+        if end.get("narrow_faces"):
+            narrow_ends += 1
+            gaps.append("narrow " + ", ".join(end["narrow_faces"]))
+        enclosure = end.get("enclosure_scenario") or "—"
+        if enclosure == "ENCLOSED":
+            enclosed_ends += 1
+        gamma = "1.7" if enclosure == "ENCLOSED" else ("1.0" if enclosure == "UNENCLOSED" else "—")
+        enclosure_cell = f"{enclosure} ({gamma})"
+        end_axes = [a for a in (end.get("axes") or ()) if isinstance(a.get("calculation"), Mapping)]
+        first_calc = end_axes[0]["calculation"] if end_axes else {}
+        col_dims = (f"{first_calc['b_mm']:.0f} × {first_calc['h_mm']:.0f}"
+                    if first_calc.get("b_mm") is not None and first_calc.get("h_mm") is not None else "—")
+        geom_hold = end.get("geometry_hold")
+        end_proven = bool(end_axes) and all(a["calculation"].get("physical_geometry_proven") is True for a in end_axes)
+        if geom_hold == "WALL_PANEL_AT_JOINT":
+            wall_ends += 1
+            basis_cell = "Hold · wall panel at joint"
+        elif end_proven:
+            proven_ends += 1
+            basis_cell = "Proven (.e2k centered faces)"
+        else:
+            basis_cell = "Assumed centered sections"
+        confinement_rows.append([str(end.get("story") or "—"), col_tag, pt_id, col_dims,
+                                 ", ".join(face_list) or "—", "; ".join(gaps) or "None (4 faces ≥ 0.75b)",
+                                 enclosure_cell, basis_cell])
+        for axis_entry in end_axes:
+            axis = str(axis_entry.get("axis") or "—")
+            calc = axis_entry["calculation"]
+            sh = axis_entry.get("joint_shear_ve") or {}
+            digit = axis[-1] if axis in ("V2", "V3") else ""
+            axis_beams = [f"{f}: {faces[f]['frame_id']}/{faces[f]['native_end']}"
+                          for f in (f"{digit}+", f"{digit}-") if isinstance(faces.get(f), Mapping)]
+            proven = calc.get("physical_geometry_proven") is True
+            if geom_hold == "WALL_PANEL_AT_JOINT":
+                wall_axes += 1
+                face_cell = "Hold · wall panel"
+            elif proven:
+                proven_axes += 1
+                face_cell = "Proven (.e2k)"
+            else:
+                face_cell = "Assumed centered"
+            bj_h = f"{calc['bj_mm']:.1f} × {calc['h_mm']:.1f}"
+            sway = (f"{sh['sway_a_ve_kn']:.3f} / {sh['sway_b_ve_kn']:.3f}"
+                    if sh.get("sway_a_ve_kn") is not None and sh.get("sway_b_ve_kn") is not None else "—")
+            vkol = sh.get("v_kol_used_kn")
+            scope_ok = sh.get("column_shear_scope_complete") is True
+            exp_n = len(sh.get("expected_seismic_combinations") or ())
+            miss_n = len(sh.get("missing_column_shear_combinations") or ())
+            vkol_tag = (f"Roof ({exp_n}/{exp_n})"
+                        if sh.get("v_kol_basis") == "ROOF_JOINT_NO_UPPER_COLUMN_VKOL_ZERO"
+                        else f"Signed ({exp_n - miss_n}/{exp_n})" if scope_ok
+                        else f"Vkol=0 bound ({exp_n - miss_n}/{exp_n} signed)")
+            vkol_cell = f"{vkol:.3f} · {vkol_tag}" if vkol is not None else "—"
+            ve = sh.get("governing_ve_kn")
+            vmax = sh.get("geometric_limit_kn", calc.get("geometric_limit_kn"))
+            util = sh.get("utilization")
+            within = sh.get("within_geometric_limit")
+            if proven and ve is not None and vmax is not None and scope_ok:
+                proven_complete_axes += 1
+            holds = []
+            if geom_hold == "WALL_PANEL_AT_JOINT":
+                holds.append("wall panel at joint")
+            elif not proven:
+                holds.append("face offsets unverified")
+            if ve is None:
+                holds.append("joint shear Ve unrecorded")
+            elif not scope_ok:
+                holds.append("signed column Vkol open")
+            if pt_id in c29_open:
+                holds.append("C29 bar-clash hold")
+            if ve is not None and within is False:
+                decision = "Exceeds Vmax" + (" · " + "; ".join(holds) if holds else "")
+            elif ve is not None and not holds:
+                decision = "Within Vmax · proven geometry & Vkol"
+            elif ve is not None:
+                decision = "Within Vmax (screening) · " + "; ".join(holds)
+            else:
+                decision = "Hold · " + ("; ".join(holds) or "inputs unavailable")
+            shear_rows.append([str(end.get("story") or "—"), col_tag, f"{pt_id} · {axis}",
+                               ", ".join(axis_beams) or "—", enclosure_cell, bj_h, face_cell,
+                               sway, vkol_cell,
+                               f"{ve:.3f}" if ve is not None else "—",
+                               f"{vmax:.3f}" if vmax is not None else "—",
+                               f"{100.0 * util:.2f}" if util is not None else "—",
+                               decision])
+    conf_summary = (f"{proven_ends} geometry-proven / {len(confinement_rows)} beam-connected column ends "
+                    f"({enclosed_ends} enclosed, {len(confinement_rows) - enclosed_ends} unenclosed, "
+                    f"{narrow_ends} with narrow faces, {wall_ends} wall-coupled holds).")
+    shear_summary = (f"{proven_complete_axes} proven geometry & Vkol / {len(shear_rows)} joint-axis checks "
+                     f"({proven_axes} geometry-proven, {wall_axes} wall-coupled holds).")
+    return {
+        "joint_confinement_table": {
+            "title": "6.1 · Beam–column joint confinement and effective width",
+            "headers": ["Storey", "Column / ID · end", "Joint", "Column b × h (mm)",
+                        "Incident beams (face: ID/end bw mm)", "Missing / narrow faces",
+                        "Enclosure (γj)", "Geometry basis"],
+            "rows": confinement_rows,
+            "status": conf_summary,
+            "note": (conf_summary + " TBDY 2018 §§7.5.1–7.5.2.2, Fig. 7.10. Enclosed joints (γj = 1.7) require "
+                     "beams framing into all four column faces with bw ≥ 0.75 b; all other joints take γj = 1.0. "
+                     "Standalone centered joints verify offset-free cardinal points in the reconciled .e2k export; "
+                     "wall-coupled joints remain separate holds."),
+        },
+        "joint_shear_table": {
+            "title": "6.2 / 6.3 · Beam–column joint shear demand Ve and limit Vmax",
+            "headers": ["Storey", "Column / ID · end", "Joint · axis", "Incident beams", "Enclosure (γj)",
+                        "bj × h (mm)", "Face geometry", "Sway A / B Ve (kN)", "Vkol (kN) · basis",
+                        "Governing Ve (kN)", "Vmax (kN)", "Ve / Vmax (%)", "Decision"],
+            "rows": shear_rows,
+            "status": shear_summary,
+            "note": (shear_summary + " TBDY 2018 §§7.5.2.1–7.5.2.2, Eqs. 7.11–7.13. Ve = 1.25 fyk (As1 + As2) − Vkol "
+                     "against Vmax = γj bj h √fck. Roof joints resolve Vkol = 0 across all assigned seismic cases; "
+                     "interior joints without signed seismic column cuts retain the conservative Vkol = 0 screening "
+                     "bound. Anchorage and transverse ties (§7.5.2.3) remain separate checks. NOT_PROVEN."),
+        },
+    }
+
+
 def _floor_opening_table(result):
     def display(key, places, scale=1):
         if result.get(key) is None:
@@ -1775,6 +1930,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         "column_candidate_schedule": candidate_schedule,
         **_beam_span_tables(evidence.get("beam_span_flexure")),
         **_beam_end_table(stages.get("beam_r10"), evidence.get("beam_span_flexure")),
+        **_joint_shear_tables(stages.get("r10_live"), (building or {}).get("c29_joint_detail")),
         **column_magnification_tables(stages.get("r08_local_slenderness"), candidate_schedule=candidate_schedule,
                                       results_sha256=(snapshot or {}).get("results_sha256")),
         "vs03": display_check_group(new_checks),
@@ -2994,6 +3150,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("beam-span-flexure", "beam_span_flexure_table"),
                             ("beam-span-flexure-inputs", "beam_span_flexure_inputs"),
                             ("beam-end-shear", "beam_end_shear_table"),
+                            ("joint-confinement", "joint_confinement_table"),
+                            ("beam-column-joint-shear", "joint_shear_table"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),

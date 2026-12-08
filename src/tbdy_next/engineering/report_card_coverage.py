@@ -93,10 +93,24 @@ def report_card_coverage(stages, evidence, supplemental):
     beam_uls = building.get("beam_independent_design") or {}
     add("V20", "building_design.beam_independent_design.beams", "Beams with a torsion classification",
         sum(bool(b.get("torsion_classification")) for b in beam_uls.get("beams", ())), beam_count)
-    joints = (stages.get("r10_live") or {}).get("scwb_joints", ())
+    r10 = stages.get("r10_live") or {}
+    joints = r10.get("scwb_joints", ())
     add("V21", "r10_live.scwb_joints", "Joint rows with a selected-reinforcement strong-column ratio",
         sum(any(c.get("normalized_reference_ratio") is not None for c in (j.get("engineer_selected_scwb") or {}).get("cases", ())) for j in joints))
-    add("V22", "r10_live.narrow_beam_joints", "Requires qualified beam–column face offsets and effective joint width")
+    r10_members = r10.get("per_member")
+    joint_ends = ([e for m in r10_members.values() for e in (m.get("member_joint_ends") or ())]
+                  if isinstance(r10_members, dict) else list(r10.get("member_joint_ends") or ()))
+    joint_axes = [a for e in joint_ends for a in (e.get("axes") or ()) if a.get("calculation") is not None]
+    proven_joint_axes = sum(
+        (a.get("calculation") or {}).get("physical_geometry_proven") is True
+        and (a.get("joint_shear_ve") or {}).get("governing_ve_kn") is not None
+        and (a.get("joint_shear_ve") or {}).get("geometric_limit_kn") is not None
+        and (a.get("joint_shear_ve") or {}).get("column_shear_scope_complete") is True
+        for a in joint_axes
+    )
+    add("V22", "r10_live.per_member.*.member_joint_ends.*.axes",
+        "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax",
+        proven_joint_axes, len(joint_axes) if joint_ends else None)
     walls = building.get("wall_sections") or {}
     add("V23", "building_design.wall_sections.piers", "Assigned pier axial–moment interval checks",
         walls.get("evaluated_pmm_boxes"), walls.get("expected_seismic"))
