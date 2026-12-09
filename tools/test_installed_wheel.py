@@ -17,6 +17,7 @@ WHEEL_TESTS = (
     "test_diaphragm_transfer",
     "test_sprint06_report",
     "test_v22_joint_report",
+    "test_v25_wall_shear",
     "test_support_disposition",
     "test_wall_opening_anchorage",
     "test_opening_joint_balance",

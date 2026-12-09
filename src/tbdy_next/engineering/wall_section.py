@@ -12,7 +12,14 @@ from .pier_force_source import METHOD, ORIGINAL, bound_pier_forces, signed_vecto
 from .pier_height_design import pier_design_checks
 from .pier_joint_strength import strong_wall_checks
 from .wall_batch import wall_batch
-from .pier_seismic_shear import envelope, upper_shear, vertical_component, wall_load_scope, wall_strength_assignments
+from .pier_seismic_shear import (
+    envelope,
+    pier_capacity_shear,
+    upper_shear,
+    vertical_component,
+    wall_load_scope,
+    wall_strength_assignments,
+)
 
 
 def reinforced_section(pier, feature):
@@ -187,6 +194,7 @@ def wall_sections(source, stages, boundaries):
               "expected_seismic": 0, "observed_seismic_envelopes": 0, "evaluated_seismic_design": 0,
               "expected_shear_bounds": 0, "evaluated_shear_bounds": 0, "satisfied_shear_bounds": 0,
               "expected_height_cuts": 0, "evaluated_height_cuts": 0, "evaluated_height_shear": 0, "satisfied_height_shear": 0,
+              "expected_capacity_shear": 0, "evaluated_capacity_shear": 0, "satisfied_capacity_shear": 0,
               "evaluated_axial": 0, "evaluated_pmm_boxes": 0, "satisfied_pmm_boxes": 0, "satisfied_sections": 0,
               "expected_joints": 0, "evaluated_joints": 0, "satisfied_joints": 0,
               "expected_detail_panels": 0, "evaluated_detail_panels": 0,
@@ -268,11 +276,22 @@ def wall_sections(source, stages, boundaries):
         if (source.get("pier_section_forces") or {}).get("kind") != METHOD:
             combos = scope["native_seismic"]
             result["expected_height_cuts"] += 2*len(members)*len(combos)
+            result["expected_capacity_shear"] += 2*len(members)*len(combos)
             result["expected_joints"] += len(members)*len(combos)
             result["expected_detail_panels"] += len(members)
             designs, panels, joints = pier_design_checks(pier, objects, section, record.get("reinforcement"), bound,
                 combos, record["seismic_shear"], record.get("column_footprint_clearance_lower_bound_m", {}))
-            record.update(seismic_sections=designs, panel_details=panels, construction_joints=joints)
+            cap_shear = pier_capacity_shear(
+                pier, section, record.get("reinforcement"), bound, designs, record["seismic_shear"]
+            )
+            record.update(
+                seismic_sections=designs,
+                panel_details=panels,
+                construction_joints=joints,
+                capacity_shear_summary=cap_shear,
+            )
+            result["evaluated_capacity_shear"] += cap_shear["evaluated_cuts"]
+            result["satisfied_capacity_shear"] += cap_shear["satisfied_cuts"]
             connections = strong_wall_checks(source, stages, pier, section, panels, designs, combos)
             record["strong_wall_connections"] = connections
             panel_map = {p["member"]: p for p in panels}

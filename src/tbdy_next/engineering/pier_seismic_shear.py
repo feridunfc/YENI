@@ -1,6 +1,10 @@
-"""TBDY 7.6.6.3 upper branch for slender piers, using native scalar V2 envelopes."""
+"""TBDY 7.6.6.3 / 7.6.7.1 primary capacity shear, D-limit branch and resistance checks for slender piers."""
+from math import isclose, isfinite
 import re
 
+from ..column_engine.native_archive import BankError
+from ..column_engine.scwb_kernel import column_axis_interval_bound
+from ..column_engine.section_capacity import Material, Section
 from .analysis_archive import _archive_bytes
 from .column_spectral_shear import _model_controls
 from .mixed_demands import linear_coefficients, native_graph
@@ -8,6 +12,440 @@ from .pier_force_source import ORIGINAL, force_vector, signed_vector
 
 # Outward allowance in kN per displayed ordinate. The model capture displays four decimals.
 DISPLAY_KN = 0.001
+DISPLAY_KNM = 0.001
+
+
+def _finite_number(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+        raise ValueError(f"NONFINITE_WALL_SHEAR_INPUT:{name}")
+    return float(value)
+
+
+def wall_capacity_shear_check(
+    *,
+    vd,
+    mp_t,
+    md_t,
+    beta_v,
+    ve_limit,
+    vr,
+    ve_max,
+    hw_over_lw=None,
+    wall_id=None,
+    base_wall_id=None,
+    base_cut_key=None,
+    demand_base_cut_key=None,
+    vd_already_d_amplified=False,
+    cage_revision=None,
+    demand_cage_revision=None,
+):
+    """Evaluate TBDY 2018 §§7.6.6.3 & 7.6.7.1 (Eqs. 7.16–7.18) on consistent force/moment units."""
+    if vd_already_d_amplified:
+        raise ValueError("PRIMARY_EQ_7_16_VD_MUST_BE_UNAMPLIFIED")
+    if wall_id is not None and base_wall_id is not None and wall_id != base_wall_id:
+        raise ValueError("CAPACITY_SHEAR_WALL_IDENTITY_MISMATCH")
+    if base_cut_key is not None and demand_base_cut_key is not None and base_cut_key != demand_base_cut_key:
+        raise ValueError("CAPACITY_SHEAR_BASE_CUT_MISMATCH")
+    if cage_revision is not None and demand_cage_revision is not None and cage_revision != demand_cage_revision:
+        raise ValueError("CAPACITY_SHEAR_CAGE_REVISION_MISMATCH")
+
+    vd_val = _finite_number(vd, "vd")
+    mp_val = _finite_number(mp_t, "mp_t")
+    md_val = _finite_number(md_t, "md_t")
+    beta_val = _finite_number(beta_v, "beta_v")
+    vr_val = _finite_number(vr, "vr")
+    vmax_val = _finite_number(ve_max, "ve_max")
+    if vd_val < 0:
+        raise ValueError("NEGATIVE_WALL_RAW_SHEAR")
+    if mp_val <= 0 or md_val <= 0:
+        raise ValueError("NONPOSITIVE_BASE_MOMENT_FOR_CAPACITY_SHEAR")
+    if vr_val <= 0 or vmax_val <= 0:
+        raise ValueError("NONPOSITIVE_WALL_SHEAR_RESISTANCE")
+    if not (isclose(beta_val, 1.0, rel_tol=0.0, abs_tol=1e-9) or isclose(beta_val, 1.5, rel_tol=0.0, abs_tol=1e-9)):
+        raise ValueError("INVALID_TBDY_7_6_6_3_BETA_V")
+
+    limit_val = None
+    if ve_limit is not None:
+        limit_val = _finite_number(ve_limit, "ve_limit")
+        if limit_val < 0:
+            raise ValueError("NEGATIVE_WALL_SHEAR_LIMIT")
+
+    aspect = None
+    slender = True
+    if hw_over_lw is not None:
+        aspect = _finite_number(hw_over_lw, "hw_over_lw")
+        if aspect <= 0:
+            raise ValueError("NONPOSITIVE_WALL_ASPECT_RATIO")
+        slender = aspect > 2.0
+
+    moment_ratio = mp_val / md_val
+    if not slender:
+        ve_prime = vd_val
+        ve_final = vd_val
+        governing_branch = "SQUAT_WALL_VE_EQUALS_VD"
+    else:
+        ve_prime = beta_val * moment_ratio * vd_val
+        if limit_val is not None and limit_val < ve_prime:
+            ve_final = limit_val
+            governing_branch = "ALTERNATIVE_D_LIMIT"
+        else:
+            ve_final = ve_prime
+            governing_branch = "PRIMARY_EQ_7_16"
+
+    ve_over_vr = ve_final / vr_val
+    ve_over_ve_max = ve_final / vmax_val
+    within_vr = ve_final <= vr_val
+    within_ve_max = ve_final <= vmax_val
+    satisfied = within_vr and within_ve_max
+    status = (
+        "CAPACITY_SHEAR_SATISFIED"
+        if satisfied
+        else "EXCEEDS_SECTION_UPPER_LIMIT"
+        if not within_ve_max
+        else "EXCEEDS_WEB_SHEAR_RESISTANCE"
+    )
+    return {
+        "vd": vd_val,
+        "mp_t": mp_val,
+        "md_t": md_val,
+        "moment_ratio": moment_ratio,
+        "beta_v": beta_val,
+        "hw_over_lw": aspect,
+        "slender_eq_7_16_applicable": slender,
+        "ve_prime": ve_prime,
+        "ve_limit": limit_val,
+        "ve_final": ve_final,
+        "governing_branch": governing_branch,
+        "vr": vr_val,
+        "ve_max": vmax_val,
+        "ve_over_vr": ve_over_vr,
+        "ve_over_ve_max": ve_over_ve_max,
+        "within_vr": within_vr,
+        "within_ve_max": within_ve_max,
+        "satisfied": satisfied,
+        "status": status,
+    }
+
+
+def plastic_wall_section(section, detail):
+    """TBDY 2018 §7.0 / §7.6.6.3 hardened plastic section (fck, 1.25 fyk, gamma = 1.0)."""
+    material = Material(detail["fck_mpa"], detail["fck_mpa"], 1.25 * detail["fyk_mpa"], section.material.es)
+    return Section(section.t2, section.t3, section.bars, material)
+
+
+def _ordinate_value(rows, z, getter):
+    by_member = {}
+    for row in rows:
+        by_member.setdefault(row["member"], {})[row["face"]] = row
+    candidates = []
+    for faces in by_member.values():
+        a, b = faces["Bottom"], faces["Top"]
+        za, zb = a["z_m"], b["z_m"]
+        if za >= zb:
+            raise ValueError("POSITIVE_PHYSICAL_PANEL_HEIGHT_REQUIRED")
+        if za - 1e-8 <= z <= zb + 1e-8:
+            f = min(1.0, max(0.0, (z - za) / (zb - za)))
+            candidates.append((1.0 - f) * getter(a) + f * getter(b))
+    if not candidates:
+        raise ValueError("REFERENCE_ELEVATION_OUTSIDE_PIER")
+    return max(candidates)
+
+
+def _height_envelope_value(rows, site, base_z, top_z, getter):
+    h = top_z - base_z
+    third = base_z + h / 3.0
+    f = min(1.0, max(0.0, (site["z_m"] - third) / (top_z - third)))
+
+    def upper_at(level):
+        native = _ordinate_value(rows, level, getter)
+        return max([native] + [getter(r) for r in rows if r["z_m"] >= level - 1e-8])
+
+    bottom = upper_at(base_z)
+    knee = upper_at(third)
+    upper = upper_at(max(base_z, site["z_m"]))
+    if site["z_m"] >= third:
+        upper = max(upper, (1.0 - f) * knee + f * max(0.5 * bottom, _ordinate_value(rows, top_z, getter)))
+    return max(upper, getter(site)), bottom, knee
+
+
+def pier_capacity_shear(pier, section, detail, bound, designs, seismic_shear, *, beta_v=1.5):
+    """Bind base (Mp)t/(Md)t, Eq. 7.16 Ve', 1.2D/1.4D limits, Vr and Ve,max across all height cuts."""
+    if section is None or not detail or not designs:
+        reason = "VERIFIED_PIER_SECTION_AND_HEIGHT_CUTS_REQUIRED"
+        for row in designs or ():
+            row["capacity_shear"] = {"status": "HOLD", "reason": row.get("reason") or reason}
+        return {"status": "HOLD", "reason": reason, "base_scenarios": {}, "evaluated_cuts": 0, "satisfied_cuts": 0}
+
+    hard_section = plastic_wall_section(section, detail)
+    local_by_cut = {(r["member"], r["face"], r["combination"]): r for r in seismic_shear}
+    by_combo = {}
+    for row in designs:
+        by_combo.setdefault(row["combination"], []).append(row)
+
+    expected_faces = 2 * len(pier["member_ids"])
+    base_scenarios = {}
+    evaluated_cuts = 0
+    satisfied_cuts = 0
+    beta_basis = "FRAME_WALL_SYSTEM_BETA_V_1_5" if isclose(beta_v, 1.5, abs_tol=1e-9) else "ALL_SHEAR_BY_WALLS_BETA_V_1_0"
+
+    for combo, combo_rows in sorted(by_combo.items()):
+        if len(combo_rows) != expected_faces or any(
+            "z_m" not in r or "height_branches" not in r or "solid" not in r or "coupled" not in r for r in combo_rows
+        ):
+            for row in combo_rows:
+                row["capacity_shear"] = {
+                    "status": "HOLD",
+                    "reason": row.get("reason") or "COMPLETE_STACK_SHEAR_CONTROLS_REQUIRED",
+                }
+            continue
+
+        combo_bases = {}
+        base_error = None
+        for bname, bmeta in pier["height_branches"].items():
+            matches = [
+                r for r in combo_rows
+                if r["face"] == "Bottom" and isclose(r["z_m"], bmeta["reference_z_m"], rel_tol=0.0, abs_tol=1e-8)
+            ]
+            if len(matches) != 1:
+                base_error = f"UNIQUE_BASE_BOTTOM_CUT_REQUIRED:{bname}"
+                break
+            bcut = matches[0]
+            try:
+                base_env = envelope(bound["groups"][pier["pier"], bcut["story"], "Bottom", combo])
+                nd_lo = -base_env["Max"]["P"] - DISPLAY_KN
+                nd_hi = -base_env["Min"]["P"] + DISPLAY_KN
+                md_raw = max(abs(base_env["Min"]["M3"]), abs(base_env["Max"]["M3"]))
+                md_lo = max(0.0, md_raw - DISPLAY_KNM)
+                md_hi = md_raw + DISPLAY_KNM
+                if md_lo <= 0.0:
+                    raise ValueError("BASE_MOMENT_ENVELOPE_INCLUDES_ZERO")
+                mp_bounds = column_axis_interval_bound(hard_section, "M3", nd_lo, nd_hi, include_upper=True)
+                mr_bounds = column_axis_interval_bound(section, "M3", nd_lo, nd_hi, include_upper=True)
+            except (KeyError, TypeError, ValueError, BankError) as exc:
+                base_error = str(exc)
+                break
+            mp_lo, mp_hi = mp_bounds["mr_lower_bound_knm"], mp_bounds["mr_upper_bound_knm"]
+            mr_lo, mr_hi = mr_bounds["mr_lower_bound_knm"], mr_bounds["mr_upper_bound_knm"]
+            base_key = f"{pier['pier']}:{bcut['member']}:Bottom"
+            combo_bases[bname] = {
+                "base_member": bcut["member"],
+                "base_story": bcut["story"],
+                "base_face": "Bottom",
+                "base_z_m": bcut["z_m"],
+                "base_cut_key": base_key,
+                "hw_over_lw": bmeta["hw_over_lw"],
+                "wall_height_mm": bmeta["wall_height_mm"],
+                "beta_v": float(beta_v),
+                "beta_v_basis": beta_basis,
+                "nd_interval_kn": [nd_lo, nd_hi],
+                "md_raw_knm": md_raw,
+                "md_interval_knm": [md_lo, md_hi],
+                "mp_interval_knm": [mp_lo, mp_hi],
+                "mr_interval_knm": [mr_lo, mr_hi],
+                "approx_125_mr_interval_knm": [1.25 * mr_lo, 1.25 * mr_hi],
+                "moment_ratio_interval": [mp_lo / md_hi, mp_hi / md_lo],
+                "moment_ratio_raw_ordinals": [mp_lo / md_raw, mp_hi / md_raw],
+                "force_basis": "COMPONENT_ENVELOPE_ORDINATES",
+            }
+        if base_error is not None:
+            for row in combo_rows:
+                row["capacity_shear"] = {"status": "HOLD", "reason": base_error}
+            continue
+
+        for bname, bdata in combo_bases.items():
+            base_scenarios.setdefault(bname, {})[combo] = bdata
+
+        cut_locals = {}
+        cut_error = None
+        for row in combo_rows:
+            try:
+                cut_env = envelope(bound["groups"][pier["pier"], row["story"], row["face"], combo])
+                local_sh = local_by_cut[row["member"], row["face"], combo]
+                vd_raw = max(abs(cut_env["Min"]["V2"]), abs(cut_env["Max"]["V2"]))
+                vd_lo = max(0.0, vd_raw - DISPLAY_KN)
+                vd_hi = vd_raw + DISPLAY_KN
+                per_branch = {}
+                for bname, bdata in combo_bases.items():
+                    kinds = {}
+                    for kind, strut_key in (("solid", "solid_strut_limit_kn"), ("coupled", "coupled_strut_limit_kn")):
+                        lim_kn = local_sh["branches"][kind]["ve_upper_kn"]
+                        vr_kn = detail["vr_kn"]
+                        vmax_kn = detail[strut_key]
+                        upper_chk = wall_capacity_shear_check(
+                            vd=vd_hi,
+                            mp_t=bdata["mp_interval_knm"][1],
+                            md_t=bdata["md_interval_knm"][0],
+                            beta_v=beta_v,
+                            ve_limit=lim_kn,
+                            vr=vr_kn,
+                            ve_max=vmax_kn,
+                            hw_over_lw=bdata["hw_over_lw"],
+                            wall_id=pier["pier"],
+                            base_wall_id=pier["pier"],
+                            base_cut_key=bdata["base_cut_key"],
+                            demand_base_cut_key=bdata["base_cut_key"],
+                        )
+                        lower_chk = wall_capacity_shear_check(
+                            vd=vd_lo,
+                            mp_t=bdata["mp_interval_knm"][0],
+                            md_t=bdata["md_interval_knm"][1],
+                            beta_v=beta_v,
+                            ve_limit=lim_kn,
+                            vr=vr_kn,
+                            ve_max=vmax_kn,
+                            hw_over_lw=bdata["hw_over_lw"],
+                            wall_id=pier["pier"],
+                            base_wall_id=pier["pier"],
+                            base_cut_key=bdata["base_cut_key"],
+                            demand_base_cut_key=bdata["base_cut_key"],
+                        )
+                        raw_mp_lo_chk = wall_capacity_shear_check(
+                            vd=vd_raw,
+                            mp_t=bdata["mp_interval_knm"][0],
+                            md_t=bdata["md_raw_knm"],
+                            beta_v=beta_v,
+                            ve_limit=lim_kn,
+                            vr=vr_kn,
+                            ve_max=vmax_kn,
+                            hw_over_lw=bdata["hw_over_lw"],
+                            wall_id=pier["pier"],
+                            base_wall_id=pier["pier"],
+                            base_cut_key=bdata["base_cut_key"],
+                            demand_base_cut_key=bdata["base_cut_key"],
+                        )
+                        certain = lower_chk["governing_branch"] == upper_chk["governing_branch"]
+                        kinds[kind] = {
+                            "ve_prime_interval_kn": [lower_chk["ve_prime"], upper_chk["ve_prime"]],
+                            "ve_prime_raw_mp_lower_kn": raw_mp_lo_chk["ve_prime"],
+                            "ve_limit_local_kn": lim_kn,
+                            "ve_selected_local_kn": upper_chk["ve_final"],
+                            "governing_branch_local": (
+                                upper_chk["governing_branch"] if certain else "INTERVAL_STRADDLES_D_LIMIT_UPPER_BOUND"
+                            ),
+                            "branch_certain_local": certain,
+                            "vr_kn": vr_kn,
+                            "ve_max_kn": vmax_kn,
+                            "local_ve_over_vr": upper_chk["ve_over_vr"],
+                            "local_ve_over_ve_max": upper_chk["ve_over_ve_max"],
+                            "local_within_vr": upper_chk["within_vr"],
+                            "local_within_ve_max": upper_chk["within_ve_max"],
+                        }
+                    per_branch[bname] = kinds
+                cut_locals[row["member"], row["face"]] = {
+                    "vd_raw_kn": vd_raw,
+                    "vd_interval_kn": [vd_lo, vd_hi],
+                    "control_combination": local_sh["control_combination"],
+                    "d_factor": local_sh["d"],
+                    "per_branch": per_branch,
+                }
+            except (KeyError, TypeError, ValueError, BankError) as exc:
+                cut_error = str(exc)
+                break
+
+        if cut_error is not None:
+            for row in combo_rows:
+                row["capacity_shear"] = {"status": "HOLD", "reason": cut_error}
+            continue
+
+        for row in combo_rows:
+            loc = cut_locals[row["member"], row["face"]]
+            height_branches_out = {}
+            governing_vr_ratio = 0.0
+            governing_vmax_ratio = 0.0
+            governing_scenario = None
+            all_within_vr = True
+            all_within_vmax = True
+            for bname, bdata in combo_bases.items():
+                kinds_out = {}
+                for kind in ("solid", "coupled"):
+                    ve_height, base_ve, third_ve = _height_envelope_value(
+                        combo_rows,
+                        row,
+                        bdata["base_z_m"],
+                        pier["top_z_m"],
+                        lambda r, bn=bname, kd=kind: cut_locals[r["member"], r["face"]]["per_branch"][bn][kd][
+                            "ve_selected_local_kn"
+                        ],
+                    )
+                    kdata = dict(loc["per_branch"][bname][kind])
+                    vr_kn = kdata["vr_kn"]
+                    vmax_kn = kdata["ve_max_kn"]
+                    h_over_vr = ve_height / vr_kn
+                    h_over_vmax = ve_height / vmax_kn
+                    w_vr = ve_height <= vr_kn
+                    w_vmax = ve_height <= vmax_kn
+                    kdata.update(
+                        ve_height_kn=ve_height,
+                        base_ve_kn=base_ve,
+                        third_height_ve_kn=third_ve,
+                        ve_limit_height_kn=row["height_branches"][bname][kind]["ve_upper_kn"],
+                        ve_over_vr=h_over_vr,
+                        ve_over_ve_max=h_over_vmax,
+                        within_vr=w_vr,
+                        within_ve_max=w_vmax,
+                    )
+                    kinds_out[kind] = kdata
+                    all_within_vr = all_within_vr and w_vr
+                    all_within_vmax = all_within_vmax and w_vmax
+                    peak_ratio = max(h_over_vr, h_over_vmax)
+                    if governing_scenario is None or peak_ratio > governing_scenario[2]:
+                        governing_scenario = (bname, kind, peak_ratio)
+                    governing_vr_ratio = max(governing_vr_ratio, h_over_vr)
+                    governing_vmax_ratio = max(governing_vmax_ratio, h_over_vmax)
+                height_branches_out[bname] = {
+                    "base_cut_key": bdata["base_cut_key"],
+                    "base_member": bdata["base_member"],
+                    "base_story": bdata["base_story"],
+                    "base_z_m": bdata["base_z_m"],
+                    "hw_over_lw": bdata["hw_over_lw"],
+                    "beta_v": bdata["beta_v"],
+                    "nd_interval_kn": bdata["nd_interval_kn"],
+                    "mp_interval_knm": bdata["mp_interval_knm"],
+                    "approx_125_mr_interval_knm": bdata["approx_125_mr_interval_knm"],
+                    "md_raw_knm": bdata["md_raw_knm"],
+                    "md_interval_knm": bdata["md_interval_knm"],
+                    "moment_ratio_interval": bdata["moment_ratio_interval"],
+                    "branches": kinds_out,
+                }
+            satisfied = all_within_vr and all_within_vmax
+            status = (
+                "CAPACITY_SHEAR_SATISFIED"
+                if satisfied
+                else "EXCEEDS_SECTION_UPPER_LIMIT"
+                if not all_within_vmax
+                else "EXCEEDS_WEB_SHEAR_RESISTANCE"
+            )
+            gov_bname = governing_scenario[0] if governing_scenario else next(iter(combo_bases))
+            gov_kind = governing_scenario[1] if governing_scenario else "coupled"
+            row["capacity_shear"] = {
+                "status": status,
+                "force_basis": "COMPONENT_ENVELOPE_ORDINATES",
+                "beta_v": float(beta_v),
+                "beta_v_basis": beta_basis,
+                "control_combination": loc["control_combination"],
+                "d_factor": loc["d_factor"],
+                "vd_raw_kn": loc["vd_raw_kn"],
+                "vd_interval_kn": loc["vd_interval_kn"],
+                "height_branches": height_branches_out,
+                "governing_base_scenario": gov_bname,
+                "governing_wall_type": gov_kind,
+                "max_ve_over_vr": governing_vr_ratio,
+                "max_ve_over_ve_max": governing_vmax_ratio,
+                "within_vr": all_within_vr,
+                "within_ve_max": all_within_vmax,
+            }
+            evaluated_cuts += 1
+            satisfied_cuts += int(satisfied)
+
+    return {
+        "status": "CAPACITY_SHEAR_CALCULATED" if evaluated_cuts == len(designs) else "PARTIAL_OR_HOLD",
+        "beta_v": float(beta_v),
+        "beta_v_basis": beta_basis,
+        "force_basis": "COMPONENT_ENVELOPE_ORDINATES",
+        "base_scenarios": base_scenarios,
+        "evaluated_cuts": evaluated_cuts,
+        "satisfied_cuts": satisfied_cuts,
+    }
 
 
 def wall_strength_assignments(source):

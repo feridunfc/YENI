@@ -862,6 +862,10 @@
         row.status]), columnJoints.length + ' column end–direction records',
       'TBDY §7.3.5. Each record identifies its target column end. Adjacent columns can share a physical joint. A sufficient lower ratio is at least 1.');
     addWallTables(tables, report.building_design, report.wall_design_calculations);
+    if (report.wall_capacity_shear_table) {
+      const wcs = report.wall_capacity_shear_table;
+      tables['7.4'] = table(wcs.headers, wcs.rows, wcs.status, wcs.note);
+    }
     return tables;
   }
 

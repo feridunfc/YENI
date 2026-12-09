@@ -117,7 +117,12 @@ def report_card_coverage(stages, evidence, supplemental):
     piers = walls.get("piers", ())
     add("V24", "building_design.wall_sections.piers.*.reinforcement", "Pier schedules with horizontal and vertical web ratios",
         sum(all((pier.get("reinforcement") or {}).get(k) is not None for k in ("rho_web_horizontal", "rho_web_vertical")) for pier in piers))
-    add("V25", "building_design.wall_sections.piers", "Requires the primary capacity-moment shear candidate at the same base section")
+    exp_v25 = walls.get("expected_capacity_shear")
+    has_walls = bool(areas.get("wall")) or bool((building.get("wall_boundaries") or {}).get("walls"))
+    add("V25", "building_design.wall_sections.piers.*.seismic_sections.*.capacity_shear",
+        "Pier cuts with base (Mp)t/(Md)t Eq. 7.16 primary shear, D-limit selection, Vr and Ve,max",
+        walls.get("evaluated_capacity_shear"),
+        exp_v25 if (exp_v25 or (areas.get("wall") == 0 and not has_walls)) else None)
     coupling = building.get("coupling_beams") or {}
     add("V26", "building_design.coupling_beams.beams", "Beams evaluated for coupling action",
         coupling.get("evaluated_count"), coupling.get("role_review_count"))

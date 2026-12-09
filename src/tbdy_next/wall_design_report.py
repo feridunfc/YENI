@@ -53,6 +53,15 @@ def _shear(section, rect):
         resistance.append(f"{kind}: min(web Vr {_fmt(vr)}, strut {_fmt(strut)}) = {_fmt(min(vr, strut))} kN")
     if control.get("control_combination"):
         demand.append(f"control {control['control_combination']}, D = {_fmt(control.get('d'))}")
+    cap = section.get("capacity_shear") or {}
+    gov_base = (cap.get("height_branches") or {}).get(cap.get("governing_base_scenario") or "")
+    if gov_base:
+        gov_kind = (gov_base.get("branches") or {}).get(cap.get("governing_wall_type") or "coupled") or {}
+        ve_p = gov_kind.get("ve_prime_interval_kn")
+        if isinstance(ve_p, (list, tuple)) and len(ve_p) == 2:
+            demand.append(
+                f"Eq. 7.16 Ve' {_interval(ve_p)} kN at base (Mp)t/(Md)t {_interval(gov_base.get('moment_ratio_interval'))}"
+            )
     return (" / ".join(demand), "Ve / limiting resistance. " + " / ".join(resistance))
 
 

@@ -101,7 +101,7 @@ def verify_frame_evidence(doc):
         # independent end-to-end replay reproduces every field except producer identity.
         require(_digest(doc) == FRAME_REFERENCE_SHA256
                 and _digest({**doc, "implementation_sha256": current}) in (
-                    V22_FRAME_REPLAY_SHA256, SPRINT06_FRAME_REPLAY_SHA256, FRAME_REPLAY_SHA256, COLUMN_CORNER_FRAME_REPLAY_SHA256, CONTINUOUS_BEAM_FRAME_REPLAY_SHA256, SUPPORT_FRAME_REPLAY_SHA256, STEP2_FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
+                    V25_FRAME_REPLAY_SHA256, V22_FRAME_REPLAY_SHA256, SPRINT06_FRAME_REPLAY_SHA256, FRAME_REPLAY_SHA256, COLUMN_CORNER_FRAME_REPLAY_SHA256, CONTINUOUS_BEAM_FRAME_REPLAY_SHA256, SUPPORT_FRAME_REPLAY_SHA256, STEP2_FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
                     G4_FRAME_REPLAY_SHA256, G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
                 "FRAME_IMPLEMENTATION_CHANGED")
     report = doc["positive"]
@@ -212,6 +212,10 @@ SPRINT06_FRAME_REPLAY_SHA256="d1f507be47f8024a22ea1dbcbf5f3f689550ad7e87b3457dfe
 # JOINT_CENSUS_GATE (column-r10-joint-geometry.v9). Both two-storey examples
 # reproduced every numerical field; only producer fingerprints differ.
 V22_FRAME_REPLAY_SHA256="f5782514fdd33c4a275180f5c6e26a03d11ccc6e8a420c97d4ff78ec25f80f00"
+# Frame replay after binding V25 primary wall capacity-shear and WALL_DEMAND,
+# WALL_FLEXURE, WALL_REBAR, WALL_SHEAR on building-design.v5. Both two-storey
+# examples reproduced every numerical field; only producer fingerprints differ.
+V25_FRAME_REPLAY_SHA256="dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"

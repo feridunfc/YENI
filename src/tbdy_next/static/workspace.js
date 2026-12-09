@@ -907,6 +907,15 @@
       const axisKey = choice('jointAxisKey', 'Column joint · axis', [['', 'All joint axes'], ...choices], '');
       if (axisKey) table = {...table, rows: table.rows.filter(row => keyOf(row) === axisKey)};
     }
+    if (current.id === '7.4' && table?.rows.length && table.headers.length >= 14) {
+      const piers = [...new Set(table.rows.map(row => row[0]))];
+      const pierKey = choice('wallShearPier', 'Pier', [['', 'All piers'], ...piers.map(p => [p, p])], '');
+      const scoped = pierKey ? table.rows.filter(row => row[0] === pierKey) : table.rows;
+      const keyOf = row => row[0] + ' · ' + row[1] + ' · ' + row[2];
+      const cutChoices = scoped.map(row => [keyOf(row), keyOf(row)]);
+      const cutKey = choice('wallShearCut', 'Pier cut · combination', [['', 'All pier cuts'], ...cutChoices], '');
+      table = {...table, rows: scoped.filter(row => !cutKey || keyOf(row) === cutKey)};
+    }
     if (current.id === '8.2' && table?.rows.length) {
       const choices = table.rows.map(row => [row[1], row[0] + ' · ' + row[1]]);
       const slab = choice('thicknessPanel', 'Slab panel', [['', 'All panels'], ...choices], '');

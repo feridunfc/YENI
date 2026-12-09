@@ -1304,6 +1304,191 @@ def _joint_shear_tables(r10, c29_detail=None):
     }
 
 
+def _wall_capacity_shear_table(building):
+    if not isinstance(building, Mapping):
+        return {}
+    walls = building.get("wall_sections") or {}
+    boundaries = building.get("wall_boundaries") or {}
+    piers = walls.get("piers") or ()
+    batch_rows = (walls.get("batch") or {}).get("rows") or ()
+    wall_items = boundaries.get("walls") or ()
+    if not piers and not batch_rows and not wall_items:
+        return {}
+
+    branch_labels = {
+        "ALTERNATIVE_D_LIMIT": "Alt. D-limit",
+        "PRIMARY_EQ_7_16": "Primary Eq. 7.16",
+        "SQUAT_WALL_VE_EQUALS_VD": "Squat Ve = Vd",
+        "INTERVAL_STRADDLES_D_LIMIT_UPPER_BOUND": "Alt. D-limit (upper bound)",
+    }
+    rows = []
+    evaluated_rows = satisfied_rows = hold_rows = 0
+    rect_members = set()
+
+    for pier in piers:
+        pier_name = str(pier.get("pier") or "—")
+        for mid in pier.get("members") or ():
+            rect_members.add(mid)
+        detail = pier.get("reinforcement") or {}
+        vr_kn = detail.get("vr_kn")
+        vmax_s = detail.get("solid_strut_limit_kn")
+        vmax_c = detail.get("coupled_strut_limit_kn")
+        vr_cell = f"{vr_kn:.3f}" if isinstance(vr_kn, (int, float)) else "—"
+        vmax_cell = (
+            f"{vmax_s:.3f} / {vmax_c:.3f}"
+            if isinstance(vmax_s, (int, float)) and isinstance(vmax_c, (int, float))
+            else "—"
+        )
+        sections = list(pier.get("seismic_sections") or ())
+        if not sections:
+            hold_reason = walls.get("source_reason") or pier.get("cage_reason") or "pier section forces unavailable"
+            for mid in pier.get("members") or ("—",):
+                hold_rows += 1
+                rows.append([
+                    pier_name, str(mid), "—", "—", "—", "—", "—", "—", "—", "—",
+                    vr_cell, vmax_cell, "—", f"Hold · {hold_reason}",
+                ])
+            continue
+
+        member_order = {m: idx for idx, m in enumerate(reversed(pier.get("members") or ()))}
+        sections.sort(key=lambda r: (
+            r.get("z_m") if isinstance(r.get("z_m"), (int, float)) else float("inf"),
+            member_order.get(r.get("member"), 999),
+            0 if r.get("face") == "Bottom" else 1,
+            str(r.get("combination") or ""),
+        ))
+        for cut in sections:
+            z_val = cut.get("z_m")
+            z_txt = f" ({z_val:+.2f} m)" if isinstance(z_val, (int, float)) else ""
+            cut_cell = f"{cut.get('story') or '—'} · {cut.get('member') or '—'} · {cut.get('face') or '—'}{z_txt}"
+            combo = str(cut.get("combination") or "—")
+            cap = cut.get("capacity_shear") or {}
+            hbs = cap.get("height_branches") or {}
+            if cap.get("status") in {
+                "CAPACITY_SHEAR_SATISFIED",
+                "EXCEEDS_WEB_SHEAR_RESISTANCE",
+                "EXCEEDS_SECTION_UPPER_LIMIT",
+            } and hbs:
+                evaluated_rows += 1
+                if cap["status"] == "CAPACITY_SHEAR_SATISFIED":
+                    satisfied_rows += 1
+                bkey = (
+                    "LOWEST_MODELLED_WALL_BASE"
+                    if isinstance(z_val, (int, float)) and z_val < 0.0 and "LOWEST_MODELLED_WALL_BASE" in hbs
+                    else cap.get("governing_base_scenario") or next(iter(hbs))
+                )
+                hb = hbs[bkey]
+                sb = hb["branches"]["solid"]
+                cb = hb["branches"]["coupled"]
+                solid_lim = max(b["branches"]["solid"]["ve_limit_height_kn"] for b in hbs.values())
+                coupled_lim = max(b["branches"]["coupled"]["ve_limit_height_kn"] for b in hbs.values())
+                solid_ve = max(b["branches"]["solid"]["ve_height_kn"] for b in hbs.values())
+                coupled_ve = max(b["branches"]["coupled"]["ve_height_kn"] for b in hbs.values())
+                solid_vr_r = max(b["branches"]["solid"]["ve_over_vr"] for b in hbs.values())
+                coupled_vr_r = max(b["branches"]["coupled"]["ve_over_vr"] for b in hbs.values())
+                solid_vm_r = max(b["branches"]["solid"]["ve_over_ve_max"] for b in hbs.values())
+                coupled_vm_r = max(b["branches"]["coupled"]["ve_over_ve_max"] for b in hbs.values())
+                b_codes = {
+                    b["branches"][kd]["governing_branch_local"]
+                    for b in hbs.values()
+                    for kd in ("solid", "coupled")
+                }
+                if len(b_codes) == 1:
+                    branch_txt = branch_labels.get(next(iter(b_codes)), next(iter(b_codes)))
+                else:
+                    branch_txt = " / ".join(branch_labels.get(c, c) for c in sorted(b_codes))
+                base_cell = f"{hb['base_member']} Bot ({hb['base_z_m']:+.2f} m) · {hb['hw_over_lw']:.2f} · {hb['beta_v']:.1f}"
+                nd_cell = f"[{hb['nd_interval_kn'][0]:.2f}, {hb['nd_interval_kn'][1]:.2f}]"
+                mp_md_cell = (
+                    f"[{hb['mp_interval_knm'][0]:.2f}, {hb['mp_interval_knm'][1]:.2f}] / "
+                    f"{hb['md_raw_knm']:.2f} ({hb['moment_ratio_interval'][0]:.2f}–{hb['moment_ratio_interval'][1]:.2f})"
+                )
+                vd_cell = f"{cap['vd_raw_kn']:.3f}"
+                ve_prime_cell = f"{sb['ve_prime_interval_kn'][0]:.3f}–{sb['ve_prime_interval_kn'][1]:.3f}"
+                lim_cell = f"{solid_lim:.3f} / {coupled_lim:.3f}"
+                sel_cell = f"{solid_ve:.3f} / {coupled_ve:.3f} · {branch_txt}"
+                ratio_cell = (
+                    f"{100.0 * solid_vr_r:.2f}/{100.0 * coupled_vr_r:.2f}% · "
+                    f"{100.0 * solid_vm_r:.2f}/{100.0 * coupled_vm_r:.2f}%"
+                )
+                if cap.get("within_vr") and cap.get("within_ve_max"):
+                    decision = f"Within Vr & Ve,max · {branch_txt} (envelope ordinates)"
+                elif not cap.get("within_ve_max"):
+                    decision = f"Exceeds Ve,max · {branch_txt}"
+                else:
+                    decision = f"Exceeds Vr (within Ve,max) · {branch_txt}"
+                rows.append([
+                    pier_name, cut_cell, combo, base_cell, nd_cell, mp_md_cell,
+                    vd_cell, ve_prime_cell, lim_cell, sel_cell,
+                    f"{sb['vr_kn']:.3f}", f"{sb['ve_max_kn']:.3f} / {cb['ve_max_kn']:.3f}",
+                    ratio_cell, decision,
+                ])
+            else:
+                hold_rows += 1
+                hold_reason = cap.get("reason") or cut.get("reason") or walls.get("source_reason") or "inputs unavailable"
+                rows.append([
+                    pier_name, cut_cell, combo, "—", "—", "—", "—", "—", "—", "—",
+                    vr_cell, vmax_cell, "—", f"Hold · {hold_reason}",
+                ])
+
+    if batch_rows:
+        for group in batch_rows:
+            members = group.get("members") or ()
+            if group.get("pier") and any(m in rect_members for m in members):
+                continue
+            hold_rows += 1
+            p_label = str(group.get("pier") or "Unassigned")
+            cut_cell = f"{group.get('story') or '—'} · {', '.join(str(m) for m in members) or '—'}"
+            if group.get("pier"):
+                decision = "Hold · multi-panel basement pier (net-web/shell checks in 7.11 & 7.22)"
+            else:
+                decision = f"Hold · unassigned wall panel ({group.get('reason') or 'pier assignment required'})"
+            rows.append([
+                p_label, cut_cell, "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", decision,
+            ])
+    else:
+        for item in wall_items:
+            if item.get("member_id") in rect_members:
+                continue
+            hold_rows += 1
+            p_label = str(item.get("pier") or "Unassigned")
+            cut_cell = f"{item.get('story') or '—'} · {item.get('member_id') or '—'}"
+            reason = item.get("reason") or item.get("status") or "pier stack and forces required"
+            rows.append([
+                p_label, cut_cell, "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", f"Hold · {reason}",
+            ])
+
+    if not rows:
+        return {}
+    exp_cuts = walls.get("expected_capacity_shear") or 0
+    summary = (
+        f"{satisfied_rows} satisfied / {evaluated_rows} evaluated rectangular pier cuts "
+        f"(expected {exp_cuts}; {hold_rows} separate multi-panel or unassigned wall hold rows)."
+    )
+    return {
+        "wall_capacity_shear_table": {
+            "title": "7.4 · Wall capacity shear and resistance (TBDY Eqs. 7.16–7.18)",
+            "headers": [
+                "Pier", "Storey · Wall · Face", "Combination", "Base · Hw/lw · βv",
+                "Base Nd (kN)", "(Mp)t / (Md)t (kN·m · ratio)", "Raw Vd (kN)",
+                "Eq. 7.16 Ve' (kN)", "1.2D / 1.4D Ve,lim (kN)", "Selected Ve (kN) · branch",
+                "Web Vr (kN)", "Ve,max solid / coupled (kN)", "Ve / Vr · Ve / Ve,max (%)", "Decision",
+            ],
+            "rows": rows,
+            "status": summary,
+            "note": (
+                summary + " TBDY 2018 §§7.6.6.3 & 7.6.7.1, Eqs. 7.16–7.18, Fig. 7.12c. "
+                "Hardened base plastic moment (Mp)t uses fck and 1.25 fyk over the base compression interval; "
+                "primary candidate Ve' = βv ((Mp)t / (Md)t) Vd is compared against the 1.2D (solid) and 1.4D (coupled) "
+                "limits under both modelled-base (-5.15 m) and rigid-basement (0.00 m) scenarios, then checked "
+                "separately against web Vr (Eq. 7.17) and section upper limit Ve,max (Eq. 7.18: 0.85 / 0.65 Ach √fck). "
+                "Native response-spectrum combinations supply component envelope ordinates; multi-panel basement piers "
+                "and unassigned wall panels remain explicit separate holds. NOT_PROVEN."
+            ),
+        },
+    }
+
+
 def _floor_opening_table(result):
     def display(key, places, scale=1):
         if result.get(key) is None:
@@ -1931,6 +2116,7 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
         **_beam_span_tables(evidence.get("beam_span_flexure")),
         **_beam_end_table(stages.get("beam_r10"), evidence.get("beam_span_flexure")),
         **_joint_shear_tables(stages.get("r10_live"), (building or {}).get("c29_joint_detail")),
+        **_wall_capacity_shear_table(building),
         **column_magnification_tables(stages.get("r08_local_slenderness"), candidate_schedule=candidate_schedule,
                                       results_sha256=(snapshot or {}).get("results_sha256")),
         "vs03": display_check_group(new_checks),
@@ -3152,6 +3338,7 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                             ("beam-end-shear", "beam_end_shear_table"),
                             ("joint-confinement", "joint_confinement_table"),
                             ("beam-column-joint-shear", "joint_shear_table"),
+                            ("wall-capacity-shear", "wall_capacity_shear_table"),
                             ("equivalent-periods", "equivalent_period_table"),
                             ("modal-mass", "modal_mass_table"),
                             ("floor-opening-area", "floor_opening_table"),
