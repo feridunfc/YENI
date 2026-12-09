@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-05",
+  "updated_on": "2026-12-09",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -21641,6 +21641,74 @@
       ],
       "engineering_release": "NOT_READY",
       "next_task": "REPORT-CHK-144-WALL-SHEAR"
+    },
+    {
+      "id": "EV-REPORT-V25-WALL-SHEAR-20261209",
+      "observed_at": "2026-12-09",
+      "recorded_at_utc": "2026-12-09T06:22:00+00:00",
+      "inspected_base": "476b52e00374669e99c651c9555902280007ea5d",
+      "implementation_commit": "13888a270dfe90f60c36a0da85df03f17f247388",
+      "tested_git_subtrees": {
+        "src": "abcde102cf723246644f9751a61dbf7b040977c4",
+        "tests": "8a1ceaa813de0fed9e522f4d50d9275bf1e41f61",
+        "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+      },
+      "dirty_worktree": true,
+      "status": "DELIVERED_V25_WALL_CAPACITY_SHEAR_TRACE_AND_7_4_PARITY",
+      "acceptance_ref": "docs/supervisor/report_sprints/05.md#v25-project",
+      "manifest": "docs/supervisor/v25_wall_shear_20261209.json",
+      "manifest_sha256": "5b464e23a6609a228e449d5c1e1d9a2020225ca747c7337b1ee066fcabe794fa",
+      "scope": "V25 / CHK-144 offline closure: TBDY 2018 Eqs. 7.16-7.18 primary wall capacity-shear candidate Ve' = beta_v ((Mp)t / (Md)t) Vd, hardened base plastic moment intervals (Mp)t (fck = 35 MPa, 1.25 fyk = 625 MPa, gamma = 1.0), 1.2D (solid) / 1.4D (coupled) limiting branch selection, Fig. 7.12c heightwise envelopes, web Vr and section upper limit Ve,max bound across all four rectangular pier stacks (P2-P5, 192 assigned seismic height cuts) in building-design.v5 (WALL_DEMAND, WALL_FLEXURE, WALL_REBAR, WALL_SHEAR; 42/94 DAG nodes). At P2/472 (+0.00 Bottom, -5.15 m, Crack_SeisX_Soil, Hw/lw = 3.54, beta_v = 1.5), Nd [779.04, 2095.63] kN gives (Mp)t [12403.00, 15123.98] kN.m / (Md)t 2906.32 kN.m (4.27-5.20), raw Vd = 1023.040 kN and Ve' [6548.874, 7985.588] kN ([5938.907, 6362.443] kN under 0.00 m base 428 Bottom), certifying Alt. D-limit selection (1784.808 / 1975.250 kN) against Vr = 3402.546 kN (52.46 / 58.05%) and Ve,max = 8045.869 / 6152.723 kN (22.18 / 32.10%). In RUN-9c1203507fc0423e83d837b4f6f893d1, 192/192 cuts close in V25 (DELIVERED_SCOPED_RESULT) while multi-panel xP1/xP2/yP1 and unassigned W26 remain explicit separate hold rows (196 rows; 2,744/2,744 Chrome CDP cells matched across workbench 7.4 and #wall-capacity-shear).",
+      "verification": {
+        "run_id": "RUN-9c1203507fc0423e83d837b4f6f893d1",
+        "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+        "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+        "engine_results_receipt_sha256": "1d137705252e010673d5a0bb9d46b26ff97456ff47f7f5a9af66283cd77a3076",
+        "results_sha256": "26e7fddc274e987ff3fc15f7169a113c17b214475738af6b8d76ed41f629c56e",
+        "building_results_sha256": "ba672f158dc3cd7bbc88035ca67b9578a2a4ae0ab3b1a7ff9c72ea71dfbf413d",
+        "report_sha256": "6bdc5c4452a2df404b34e2142ccdd3aacddfcb13e33f9501a59268c9cd918655",
+        "reopen_exit": 0,
+        "focused_tests": 12,
+        "offline_python_run": 1990,
+        "offline_python_skipped": 1,
+        "installed_wheel_python_run": 618,
+        "wheel_sha256": "8ef991e779dd328c42586554d0165081cf25474e3adb07fa8bcb3de1e80179cf",
+        "source_equals_wheel": true,
+        "method_fingerprint": {
+          "schema": "tbdy.next.method-fingerprint.v2",
+          "python_implementation": "CPython",
+          "python_version": "3.12.10",
+          "numerical_dependencies": {
+            "numpy": "2.2.6",
+            "scipy": "1.15.3"
+          },
+          "package_sha256": "5eb75e292712260007dc4235498e9fa57b061fa8e977faf04d65bb784d0647ac",
+          "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+          "file_count": 227,
+          "configuration_file_count": 17
+        },
+        "g2_frame_replay_sha256": "dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d",
+        "card_dispositions": {
+          "V25": "DELIVERED_SCOPED_RESULT"
+        },
+        "accounting_counts": {
+          "DELIVERED_SCOPED_RESULT": 26,
+          "HOLD_MISSING_INPUT": 8,
+          "LINKED_REFERENCE": 2
+        }
+      },
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/verify_g2_frame.py --output scratch/g2_v25_frame.json",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_v25_wall_shear.py -v",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_bridge_g2.py -v",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel . --no-build-isolation --no-deps -w .receipts/v25-wallshear-20261208/wheel",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/v25-wallshear-20261208/wheel",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-pipeline --whole-building --source .receipts/v25-wallshear-20261208/staged-inputs/input.source --case Modal --out .receipts/v25-wallshear-20261208/compact-run --drift-reference <payload> --drift-member <payload> --equivalent-static-tables <payload> --floor-opening-plan <payload> --raft-contact-source <payload> --raft-punching-source <payload> --raft-column-source <payload>",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli reopen-pipeline --out .receipts/v25-wallshear-20261208/compact-run --run-id RUN-9c1203507fc0423e83d837b4f6f893d1 --case Modal"
+      ],
+      "engineering_release": "NOT_READY",
+      "next_task": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS"
     }
   ],
   "new_record_template": {

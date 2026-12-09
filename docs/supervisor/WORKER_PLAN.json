@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-08",
-  "inspected_base": "adbc7a14560cb274f0bf9909667e17775c0dfae8",
+  "as_of": "2026-12-09",
+  "inspected_base": "476b52e00374669e99c651c9555902280007ea5d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-144-WALL-SHEAR",
+  "active_task": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V22-JOINT-SHEAR-20261208",
+  "evidence_id": "EV-REPORT-V25-WALL-SHEAR-20261209",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -100,11 +100,27 @@
       "id": "REPORT-CHK-144-WALL-SHEAR",
       "card": "V25",
       "check": "CHK-144",
-      "status": "ACTIVE",
+      "status": "DELIVERED_PRIMARY_CAPACITY_SHEAR_AND_LIMIT_TRACE",
       "assignment": "Close the V25 partial wall-shear card offline: bind a compatible base (Mp)t/(Md)t moment ratio for the selected P2/472 cage and load state at the +0.00 m bottom face, compute its TBDY Eq. 7.16 primary capacity-shear candidate Ve', select against the recorded alternate limit and compare with web Vr and section upper limit in workbench 7.4 and the sealed report.",
       "work_order": "docs/supervisor/report_sprints/05.md#v25",
       "acceptance": [
         "Reproduce PB301 (GE-CHK-144) and one real P2/472 base cut with same-state Vd, (Mp)t/(Md)t, Eq. 7.16 Ve', limiting branch, Vr and Ve,max across workbench 7.4 and the sealed print."
+      ],
+      "worker_evidence": "EV-REPORT-V25-WALL-SHEAR-20261209",
+      "manifest": "docs/supervisor/v25_wall_shear_20261209.json",
+      "run": "RUN-9c1203507fc0423e83d837b4f6f893d1",
+      "acceptance_ref": "docs/supervisor/report_sprints/05.md#v25-project",
+      "result": "Hardened base plastic moment intervals (Mp)t (fck = 35 MPa, 1.25 fyk = 625 MPa) and TBDY Eq. 7.16 primary capacity-shear candidates Ve' = beta_v ((Mp)t / (Md)t) Vd bound across all four rectangular pier stacks (P2-P5, 192 seismic height cuts) in building-design.v5 (WALL_DEMAND, WALL_FLEXURE, WALL_REBAR, WALL_SHEAR; 42/94 DAG nodes). At P2/472 (+0.00 Bottom, -5.15 m, Crack_SeisX_Soil, Hw/lw = 3.54, beta_v = 1.5), Nd [779.04, 2095.63] kN gives (Mp)t [12403.00, 15123.98] kN.m / (Md)t 2906.32 kN.m (4.27-5.20), raw Vd = 1023.040 kN and Ve' [6548.874, 7985.588] kN ([5938.907, 6362.443] kN under 0.00 m base 428 Bottom), certifying Alt. D-limit selection (1784.808 / 1975.250 kN) against Vr = 3402.546 kN (52.46 / 58.05%) and Ve,max = 8045.869 / 6152.723 kN (22.18 / 32.10%). V25 delivers 192/192 cuts (DELIVERED_SCOPED_RESULT; 26 delivered / 8 held / 2 linked across V01-V36) while preserving multi-panel xP1/xP2/yP1 and unassigned W26 holds (196 rows, 2,744/2,744 Chrome CDP cells on 7.4 and #wall-capacity-shear). GE-CHK-144 (PB301), 1,990 offline and 618 wheel tests pass."
+    },
+    {
+      "id": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS",
+      "card": "V10",
+      "check": "CHK-149",
+      "status": "ACTIVE",
+      "assignment": "Execute Phase 1B offline geometry expansions on the archived compact model: evaluate the 27/84 one-way slabs (aspect ratio m > 2) under TS 500 §11.2.2 minimum thickness in building_design.slab_thickness (8.2 / #slab-minimum-thickness), and extend A2-I floor opening ratio (V10 / CHK-107) and A3 plan projection (V11 / CHK-108) coverage from +0.00 m (1/3 storeys) to all three physical occupied storeys (+0.00, +4.50 and +9.00 m).",
+      "work_order": "docs/supervisor/report_sprints/06.md#chk-149",
+      "acceptance": [
+        "Reconcile support continuity for the 27 m > 2 slabs under TS 500 §11.2.2 without disturbing the 5 two-way passing panels or honest missing-input holds, and verify V10/V11 across all 3 physical storeys with screen-to-print parity."
       ]
     },
     {
@@ -822,8 +838,8 @@
     "successful_matrix_jobs": 3
   },
   "report_delivery": {
-    "basis_commit": "f88a1805a1fd9982e1c17757fa9ccd909ee9f63d",
-    "active_card": "V25",
+    "basis_commit": "13888a270dfe90f60c36a0da85df03f17f247388",
+    "active_card": "V10",
     "operator_brief": "docs/context/YENI-Yol-Haritasi.md",
     "order_rule": "One worker. Reuse a delivered scope. After a documented source hold, advance the first independent eligible card. Update the active task and active card together.",
     "cards": [
@@ -1451,7 +1467,7 @@
         "check": "CHK-144",
         "title": "Perde kesme güvenliği",
         "card": "docs/supervisor/report_sprints/05.md#v25",
-        "entry_status": "PARTIAL_WALL_SHEAR_PRIMARY_CANDIDATE",
+        "entry_status": "DELIVERED_PRIMARY_CAPACITY_SHEAR_AND_LIMIT_TRACE",
         "work_order": {
           "dispatch": "REUSE",
           "inspect_first": "src/tbdy_next/engineering/pier_seismic_shear.py",
@@ -1460,24 +1476,25 @@
           "output": "One panel row with Vd, alternatives, Ve/Vr and governing case/side.",
           "acceptance": "PB301 source and one real panel must independently reproduce selected demand and resistance. A different face or method cannot close an outstanding row."
         },
-        "evidence_id": "EV-BUILDING-PIER-SECTIONS-20261122",
-        "evidence_review": {
-          "date": "2026-12-03",
-          "scope": "P2/472, +0.00 m storey, bottom face at −5.15 m. Local shear upper bound with the proposed two-curtain web.",
-          "result": "Crack_SeisX_Soil gives |V2| = 1023.0396 kN on the native cut. With D = 2.5 and Cap_SeisX_Soil, the solid and coupled upper bounds are 1784.808100 and 1975.249875 kN. The latter divided by web Vr = 3402.545544 kN gives 0.580521. Both branches match the existing independent shear check.",
+        "evidence_id": "EV-REPORT-V25-WALL-SHEAR-20261209",
+        "completion": {
+          "date": "2026-12-09",
+          "scope": "192/192 assigned seismic height cuts on rectangular pier stacks P2-P5 under both -5.15 m and 0.00 m base scenarios (P2/472 Bottom Crack_SeisX_Soil traced), with xP1/xP2/yP1 and W26 preserved as explicit separate holds.",
+          "result": "At P2/472 (+0.00 m Bottom, -5.15 m, Crack_SeisX_Soil, Hw/lw = 3.54, beta_v = 1.5), base Nd [779.04, 2095.63] kN gives hardened (Mp)t [12403.00, 15123.98] kN.m against (Md)t = 2906.32 kN.m ((Mp)t/(Md)t = 4.27-5.20) and raw Vd = 1023.040 kN -> Eq. 7.16 Ve' = 6548.874-7985.588 kN (5938.907-6362.443 kN under 0.00 m base 428 Bottom). Across all 768 cut-branch-type checks, Ve'_lower exceeds Cap_Seis* 1.2D/1.4D limits, certifying Alt. D-limit selection (1784.808 / 1975.250 kN on P2/472) against web Vr = 3402.546 kN (52.46 / 58.05%) and Ve,max = 8045.869 / 6152.723 kN (22.18 / 32.10%). 196 rows match cell-for-cell (2,744/2,744) across workbench 7.4 and #wall-capacity-shear.",
           "coverage": {
-            "evaluated_local_upper_branches": 2,
-            "expected_local_upper_branches": 2,
-            "exact_primary_candidates": 0,
-            "requested_primary_candidates": 1
+            "physical_wall_panels": 30,
+            "rectangular_pier_panels": 12,
+            "evaluated_rectangular_cuts": 192,
+            "expected_rectangular_cuts": 192,
+            "multi_panel_basement_panels_held": 17,
+            "unassigned_panels_held": 1,
+            "screen_print_matched_cells": 2744
           },
-          "report_ref": "RUN-874ab1d306634dde81a11c3ae1434341 / Whole-building calculation / Governing wall design calculations / P2, 472 Bottom, Design shear and the matching native cut, plus In-plane seismic shear.",
-          "recipe_reference": "GE-CHK-144 (PB301), 4/4 archived assertions. The printed 62.51 tf limit and 184.77 tf resistance are source inputs.",
-          "qualification": "The conservative upper-bound result is available for design screening. PB301 uses a capacity-based candidate and an adopted limit.",
+          "report_ref": "RUN-9c1203507fc0423e83d837b4f6f893d1 / workbench 7.4 and #wall-capacity-shear; docs/supervisor/report_sprints/05.md#v25-project",
+          "recipe_reference": "GE-CHK-144 (PB301, EX6 p.85), 4/4 assertions plus 100 tf primary-branch, 190 tf Vr-split, squat-wall and double-D/cross-cut negative tests.",
+          "qualification": "Native response-spectrum combinations supply component envelope ordinates (COMPONENT_ENVELOPE_ORDINATES) on the proposed constant boundary and two-curtain web cages; multi-panel basement piers and W26 remain separate holds.",
           "formal_compliance": "NOT_PROVEN"
-        },
-        "missing_input": "A compatible base (Mp)t/(Md)t for the selected cage and load state, its Eq. 7.16 Ve′, and selection against the applicable limit at this cut.",
-        "resume_condition": "Bind the same-state moment ratio to the physical base and compare the resulting primary candidate with the known alternate limit and Vr."
+        }
       },
       {
         "id": "V26",

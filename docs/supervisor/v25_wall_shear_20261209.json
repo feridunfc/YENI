@@ -1,0 +1,225 @@
+{
+  "evidence_id": "EV-REPORT-V25-WALL-SHEAR-20261209",
+  "date": "2026-12-09",
+  "inspected_base": "476b52e00374669e99c651c9555902280007ea5d",
+  "implementation_commit": "13888a270dfe90f60c36a0da85df03f17f247388",
+  "dirty_worktree_at_test": true,
+  "tested_files": {
+    "src/tbdy_next/engineering/g2_contract.py": "400fa9ee90628da44d8cf14123c7af9a9e21c750a0737dcabfd916ccccc3ca0c",
+    "src/tbdy_next/engineering/pier_seismic_shear.py": "93227be700d92348a3ed77bc5a0d1c3037153ed85eac3479c29329bd5680aa09",
+    "src/tbdy_next/engineering/pipeline.py": "7018097a8d8de650cb73dcca6378150e138761d1ab83c48b40552bf76f92c2e5",
+    "src/tbdy_next/engineering/report_card_coverage.py": "2e7afa01bad75baff858aa02cecd6e199f0c2473c8ec9899a0a98b6bdc0f73a2",
+    "src/tbdy_next/engineering/wall_section.py": "535dbc975120abeaccae8a2760d5b437c58a6c76681537f1db21ec12667b4da0",
+    "src/tbdy_next/reporting.py": "f804308290289944279226ca237b4b5f6cfece570ec8acaf061f0eb4788e2cbc",
+    "src/tbdy_next/static/workspace-source.js": "75e63560c08ec58feb85120e381f12da991cdebb278176693d85d3ce3779ea78",
+    "src/tbdy_next/static/workspace.js": "769dce7de5e86823a20ca0ccd8a8ac3ccc457a582f9a76323030d0929aae8c5c",
+    "src/tbdy_next/wall_design_report.py": "8c19bb4eb106c068cef712c7f8dd86209c0f2dccd5e69885429efba75488234e",
+    "tests/test_bridge_g2.py": "a8b1e4e3096d823d450a3c6b52a1dd58bad618bb56a56f46622ade50e9c8a574",
+    "tests/test_v25_wall_shear.py": "ea633b444d4264d362f06c3b8ac4b91ec14631478c6c018721317a44102a0da0",
+    "tools/test_installed_wheel.py": "5ccfc8deb6fecbd84d3c806a6f2a2f9a5fb17844bea74c11e2835c4d7ceed624"
+  },
+  "tested_git_subtrees": {
+    "src": "abcde102cf723246644f9751a61dbf7b040977c4",
+    "tests": "8a1ceaa813de0fed9e522f4d50d9275bf1e41f61",
+    "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+  },
+  "run_id": "RUN-9c1203507fc0423e83d837b4f6f893d1",
+  "case": "Modal",
+  "source_run_id": "RUN-82f60d975fd44641a61b170b9e1de2c7",
+  "dag_nodes": [
+    "WALL_DEMAND",
+    "WALL_FLEXURE",
+    "WALL_REBAR",
+    "WALL_SHEAR"
+  ],
+  "stage_key": "building-design",
+  "stage_method_version": "building-design.v5",
+  "dag_bound_nodes_total": 42,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+  "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+  "observed_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+  "engine_results_receipt_sha256": "1d137705252e010673d5a0bb9d46b26ff97456ff47f7f5a9af66283cd77a3076",
+  "results_sha256": "26e7fddc274e987ff3fc15f7169a113c17b214475738af6b8d76ed41f629c56e",
+  "building_results_sha256": "ba672f158dc3cd7bbc88035ca67b9578a2a4ae0ab3b1a7ff9c72ea71dfbf413d",
+  "report_sha256": "6bdc5c4452a2df404b34e2142ccdd3aacddfcb13e33f9501a59268c9cd918655",
+  "export_checks_sha256": "30b3cbd59221a1d710b2f9404f21d3e5ea55afe19fab10259475a267270b74a1",
+  "wheel_sha256": "8ef991e779dd328c42586554d0165081cf25474e3adb07fa8bcb3de1e80179cf",
+  "g2_frame_replay_sha256": "dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "5eb75e292712260007dc4235498e9fa57b061fa8e977faf04d65bb784d0647ac",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 227,
+    "configuration_file_count": 17
+  },
+  "source_equals_wheel": true,
+  "reopen_exit": 0,
+  "same_run_http": {
+    "apply_rebar_selection": 200,
+    "export_checks": 200,
+    "report_print": 200,
+    "print_matches_saved": true,
+    "cli_projection_equals_http": true
+  },
+  "benchmarks": {
+    "GE-CHK-144": "PB301 (ex_Hesap_Raporu6.pdf, p.85): Vd = 29.63 tf, Mp = 213.44 tf.m, Md = 110.23 tf.m, beta_v = 1.5 -> Ve' = 86.05951918715413 tf (printed 86.05 tf within 0.02 tf), Ve_limit = 62.51 tf -> Ve = 62.51 tf (ALTERNATIVE_D_LIMIT), Vr = 184.77 tf -> Ve/Vr = 0.3383124966174162, Ve_max = 256.36 tf -> Ve/Ve_max = 0.2438367920112342 (within_ve_max = true). Counterexamples: Ve_limit = 100 tf selects primary 86.059519 tf; separate 190 tf demand fails Vr = 184.77 tf while passing Ve_max = 256.36 tf; squat Hw/lw <= 2.0 takes Ve = Vd; double-D and mismatched base/wall/cage bindings raise ValueError (tests/test_v25_wall_shear.py)."
+  },
+  "wall_population": {
+    "physical_wall_panels": 30,
+    "rectangular_pier_stacks": [
+      "P2",
+      "P3",
+      "P4",
+      "P5"
+    ],
+    "rectangular_pier_panels": 12,
+    "assigned_seismic_combinations": 8,
+    "evaluated_rectangular_height_cuts": 192,
+    "satisfied_rectangular_height_cuts": 192,
+    "certified_alternative_d_limit_branch_checks": 768,
+    "multi_panel_basement_pier_groups_held_separately": [
+      "xP1",
+      "xP2",
+      "yP1"
+    ],
+    "multi_panel_basement_panels": 17,
+    "unassigned_wall_panels_held_separately": 1
+  },
+  "target_pier_cut_p2_472": {
+    "pier": "P2",
+    "member": "472",
+    "story": "+0.00",
+    "face": "Bottom",
+    "z_m": -5.15,
+    "combination": "Crack_SeisX_Soil",
+    "control_combination": "Cap_SeisX_Soil",
+    "d_factor": 2.5,
+    "force_basis": "COMPONENT_ENVELOPE_ORDINATES",
+    "section_mm": [
+      4000.0,
+      400.0
+    ],
+    "materials": {
+      "concrete": "C35/45 (fck = 35 MPa, fctd = 1.380419 MPa)",
+      "steel": "B500C (fyk = 500 MPa, 1.25 fyk = 625 MPa, fyd = 434.782609 MPa)"
+    },
+    "lowest_modelled_wall_base_scenario": {
+      "base_cut_key": "P2:472:Bottom",
+      "base_z_m": -5.15,
+      "hw_over_lw": 3.5375,
+      "beta_v": 1.5,
+      "nd_interval_kn": [
+        779.0436,
+        2095.6304
+      ],
+      "mp_interval_knm": [
+        12403.003870627614,
+        15123.975530622316
+      ],
+      "approx_125_mr_interval_knm": [
+        11161.559414123898,
+        14491.572767042777
+      ],
+      "md_raw_knm": 2906.3195,
+      "moment_ratio_interval": [
+        4.267596732923162,
+        5.2038259160592055
+      ],
+      "vd_raw_kn": 1023.0396,
+      "ve_prime_interval_kn": [
+        6548.874280521428,
+        7985.587781191139
+      ],
+      "solid": {
+        "ve_limit_kn": 1784.8081,
+        "ve_selected_kn": 1784.8081,
+        "governing_branch": "ALTERNATIVE_D_LIMIT",
+        "branch_certain": true,
+        "vr_kn": 3402.5455438159274,
+        "ve_max_kn": 8045.868505015477,
+        "ve_over_vr": 0.524550833197181,
+        "ve_over_ve_max": 0.22182914111601762
+      },
+      "coupled": {
+        "ve_limit_kn": 1975.249875,
+        "ve_selected_kn": 1975.249875,
+        "governing_branch": "ALTERNATIVE_D_LIMIT",
+        "branch_certain": true,
+        "vr_kn": 3402.5455438159274,
+        "ve_max_kn": 6152.7229744236,
+        "ve_over_vr": 0.5805212155322903,
+        "ve_over_ve_max": 0.3210366992323501
+      }
+    },
+    "rigid_first_basement_scenario": {
+      "base_cut_key": "P2:428:Bottom",
+      "base_z_m": 0.0,
+      "hw_over_lw": 2.25,
+      "beta_v": 1.5,
+      "nd_interval_kn": [
+        928.069,
+        1350.9438
+      ],
+      "mp_interval_knm": [
+        12857.48987113662,
+        13774.392092822945
+      ],
+      "md_raw_knm": 3322.2537,
+      "moment_ratio_interval": [
+        3.8701096189694963,
+        4.146100052179338
+      ],
+      "ve_prime_interval_kn": [
+        5938.90728965563,
+        6362.443027562371
+      ]
+    }
+  },
+  "v01_v36_accounting": {
+    "v25_card": {
+      "card": "V25",
+      "result_path": "building_design.wall_sections.piers.*.seismic_sections.*.capacity_shear",
+      "source": "input.source",
+      "detail": "Pier cuts with base (Mp)t/(Md)t Eq. 7.16 primary shear, D-limit selection, Vr and Ve,max",
+      "evaluated": 192,
+      "expected": 192,
+      "disposition": "DELIVERED_SCOPED_RESULT"
+    },
+    "disposition_counts": {
+      "DELIVERED_SCOPED_RESULT": 26,
+      "HOLD_MISSING_INPUT": 8,
+      "LINKED_REFERENCE": 2
+    }
+  },
+  "chrome_cdp_surface_parity": {
+    "chrome_binary": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "surface_7_4": {
+      "workbench_check": "7.4",
+      "print_section": "#wall-capacity-shear",
+      "row_count": 196,
+      "column_count": 14,
+      "matched_cells": 2744,
+      "pier_selector_options": 9,
+      "cut_selector_options": 197,
+      "p2_filtered_row_count": 48,
+      "table_sha256": "07923b8331f3739865cd739ecf7cfc37e8507950b85d12b295044f4592058f68"
+    }
+  },
+  "test_counts": {
+    "focused_v25_and_g2": 12,
+    "offline_python_run": 1990,
+    "offline_python_skipped": 1,
+    "node_ui_suites": 12,
+    "golden_records": 44,
+    "installed_wheel_python_run": 618
+  },
+  "formal_compliance": "NOT_PROVEN",
+  "engineering_release": "NOT_READY"
+}
