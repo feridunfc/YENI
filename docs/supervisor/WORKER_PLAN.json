@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-09",
-  "inspected_base": "476b52e00374669e99c651c9555902280007ea5d",
+  "as_of": "2026-12-15",
+  "inspected_base": "add62b5efd9de430fcd1ba837c9702688acba7e1",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS",
+  "active_task": "REPAIR-C29-JOINT-DETAIL",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-V25-WALL-SHEAR-20261209",
+  "evidence_id": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -116,12 +116,16 @@
       "id": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS",
       "card": "V10",
       "check": "CHK-149",
-      "status": "ACTIVE",
+      "status": "DELIVERED_PHASE1B_ONE_WAY_SLABS_AND_3_STOREY_V10_V11",
       "assignment": "Execute Phase 1B offline geometry expansions on the archived compact model: evaluate the 27/84 one-way slabs (aspect ratio m > 2) under TS 500 §11.2.2 minimum thickness in building_design.slab_thickness (8.2 / #slab-minimum-thickness), and extend A2-I floor opening ratio (V10 / CHK-107) and A3 plan projection (V11 / CHK-108) coverage from +0.00 m (1/3 storeys) to all three physical occupied storeys (+0.00, +4.50 and +9.00 m).",
       "work_order": "docs/supervisor/report_sprints/06.md#chk-149",
       "acceptance": [
         "Reconcile support continuity for the 27 m > 2 slabs under TS 500 §11.2.2 without disturbing the 5 two-way passing panels or honest missing-input holds, and verify V10/V11 across all 3 physical storeys with screen-to-print parity."
-      ]
+      ],
+      "worker_evidence": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+      "manifest": "docs/supervisor/phase1b_slabs_and_plan_storeys_20261215.json",
+      "run": "RUN-4421d45e497a401eb1fb0127c87cafe7",
+      "result": "TS 500 §11.2.2 one-way slab minimum thickness evaluated for the 27 m > 2 panels (25 Meets minimum + 2 honest long-edge holds at +0.00 F30/280 and +9.00 F97/71 -> 30/84 Meets minimum, 0 Outside scope, 54 Missing input, all 5 Eq. 11.1 two-way panels preserved). V10 (A2-I) and V11 (A3) extended to all 3/3 physical storeys (+0.00 4.5764%, +4.50 governing 7.3500% rectangular, +9.00 0.9690% rectangular; 84 slabs, 19 voids; V10 3/3, V11 2/2 corners across 3/3 storeys). CLI reopen exit 0, HTTP 200, Chrome CDP matched 8.2 (756/756), 3.3 A2 (21/21) and 3.3 A3 (36/36) cells; 1,993 offline and 620 isolated-wheel tests pass."
     },
     {
       "id": "REPAIR-C29-JOINT-DETAIL",
@@ -244,24 +248,24 @@
       "id": "REPORT-3.3-A2-OPENING-AREA",
       "card": "V10",
       "check": "CHK-107",
-      "status": "DELIVERED_SINGLE_STOREY_A2_I",
+      "status": "DELIVERED_ALL_PHYSICAL_STOREYS_A2_I",
       "assignment": "The 3.3 irregularity presenter has no A2 opening-area row. The opening-area subcondition has its own scope. Start with one occupied floor. Approved floor outline, all void polygons, coordinates, elevations and opening identities.",
       "work_order": "docs/supervisor/report_sprints/03.md#v10-project",
-      "worker_evidence": "EV-REPORT-V10-OPENING-AREA-20261203",
-      "result": "At +0.00 m the union of seven openings is 36.930 m². Gross floor area is 806.970 m², including openings. The ratio is 4.5764%, below one third. A2-I is absent on the reviewed floor."
+      "worker_evidence": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+      "result": "All 3/3 physical storeys evaluated (84 slabs, 19 voids): +0.00 m 36.930/806.970 m² (4.5764%), +4.50 m governing 48.620/661.500 m² (7.3500%), +9.00 m 6.410/661.500 m² (0.9690%). All ratios below one third; A2-I absent on all three storeys."
     },
     {
       "id": "REPORT-3.3-A3-PROJECTION",
       "card": "V11",
       "check": "CHK-108",
-      "status": "DELIVERED_SINGLE_STOREY_A3",
+      "status": "DELIVERED_ALL_PHYSICAL_STOREYS_A3",
       "assignment": "Reuse the reviewed +0.00 m floor outline. Measure the two building spans and the two projection lengths at each applicable re-entrant corner.",
       "acceptance": [
         "Trace both dimensions to the plan; reproduce the example boundary and an asymmetric corner. Geometry coverage must include every applicable protrusion before issuing a floor verdict."
       ],
       "work_order": "docs/supervisor/report_sprints/03.md#v11-project",
-      "worker_evidence": "EV-REPORT-V11-PLAN-PROJECTIONS-20261203",
-      "result": "2/2 exterior re-entrant corners measured. Corner 741 gives 5.2369% X and 83.1050% Y. Governing corner 715 gives 7.4813% X and 50.2283% Y. Neither paired result exceeds 20% in both directions. A3 is absent on this floor."
+      "worker_evidence": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+      "result": "All 3/3 physical storeys evaluated: +0.00 m 2/2 exterior re-entrant corners (741: 5.2369% X / 83.1050% Y; governing +0.00:715: 7.4813% X / 50.2283% Y), +4.50 m and +9.00 m rectangular 35.0 x 18.9 m (0 re-entrant corners). A3 absent on all three storeys."
     },
     {
       "id": "REPORT-3.3-B1",

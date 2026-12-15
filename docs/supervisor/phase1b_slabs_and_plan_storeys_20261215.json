@@ -1,0 +1,181 @@
+{
+  "evidence_id": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+  "date": "2026-12-15",
+  "inspected_base": "add62b5efd9de430fcd1ba837c9702688acba7e1",
+  "implementation_commit": "a6153027e38fd12a4151f61c5317e1f97d3a4bf1",
+  "dirty_worktree_at_test": true,
+  "tested_files": {
+    "src/tbdy_next/engineering/slab_thickness.py": "d9707ec665fbb75203c00814a1f2608287d4ba87e3c18e1d6d34e8a6fc32e47f",
+    "src/tbdy_next/engineering/floor_openings.py": "3da4de69238e5f8a79d3e247c2ff2cbb4964176a6b750de01bd11d03aa18f3c9",
+    "src/tbdy_next/engineering/floor_projections.py": "2c46cd86138f635f81d765c7f849ebb1ecf822bbf33d274c1c115c1d1675d514",
+    "src/tbdy_next/engineering/supplemental_sources.py": "76b7aa3a645257ac3deb9cd97c79477cd4aae5864fd2f36beba3845d39e95b84",
+    "src/tbdy_next/engineering/report_card_coverage.py": "9a9cfedb839ef666293c3f5a02d29dc35310cdbfdf0bd59977447af4600cbb9b",
+    "src/tbdy_next/reporting.py": "64c8b55955f289fafcb247533f2550456170a6dc86c26005b353045a18612f58",
+    "tests/test_slab_thickness.py": "f78c6484f18d79f288cc45ab876a129650c55bc0188fddcc02d4e86df6de4ee4",
+    "tests/test_floor_openings.py": "763892e9bf479368595caa074f4342982a0a47951cd28e868db7dfe3ebec8926"
+  },
+  "tested_git_subtrees": {
+    "src": "5d75dda172121bf35cb74a82ed69912c1834f055",
+    "tests": "a19fe0f60de606b4d9d8c8b48de4cbd1c985e4a3",
+    "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+  },
+  "run_id": "RUN-4421d45e497a401eb1fb0127c87cafe7",
+  "case": "Modal",
+  "source_run_id": "RUN-9c1203507fc0423e83d837b4f6f893d1",
+  "stage_key": "building-design",
+  "stage_method_version": "building-design.v5",
+  "dag_bound_nodes_total": 42,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+  "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+  "observed_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+  "engine_results_receipt_sha256": "a7cb3f6ab21e746fdfbb13bd815190b16be73842e58c3f3a34e864c1fd87c4e2",
+  "results_sha256": "a60d06a8e030ee72777b831f5c79f9413f9497f6ce803744da9c555c68096599",
+  "building_results_sha256": "7d64f56523cd71d981c0975adcd9d94dcc13f472e750151f2bcfe09216dec5c0",
+  "report_sha256": "37d07e334ff8f2ce0232790dcacb2b247f43dbc389231fcced13da6cf4ce7538",
+  "export_checks_sha256": "f36fd3b38ad0b8de8e4096271d85ebe93e282cdff0611dd830b0cc2110d0f882",
+  "wheel_sha256": "c3457dc359e12fa6ad0ade2a3e5a81ce6bf0cea941b9cb8d8354235f6a37fae0",
+  "g2_frame_replay_sha256": "dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "bacf3c0d1962fd214e708d6c76294b408da277d95576be7ba1382dfedf0127aa",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 227,
+    "configuration_file_count": 17
+  },
+  "reopen_exit": 0,
+  "same_run_http": {
+    "apply_rebar_selection": 200,
+    "export_checks": 200,
+    "report_print": 200,
+    "print_matches_saved": true,
+    "cli_projection_equals_http": true
+  },
+  "slab_thickness": {
+    "code_basis": "TS 500 (February 2000) §11.2.2 (one-way m > 2: max(80 mm, l_sn/25) simply supported, max(80 mm, l_sn/30) continuous on long supporting edges) and §11.4.2 Eq. 11.1 (two-way 1 <= m <= 2)",
+    "expected": 84,
+    "evaluated": 30,
+    "counts": {
+      "Meets minimum": 30,
+      "Missing input": 54
+    },
+    "two_way_passing": 5,
+    "one_way_passing": 25,
+    "one_way_two_continuous_long_supports": 20,
+    "one_way_one_continuous_long_support": 5,
+    "one_way_required_mm_range": [93.333, 103.333],
+    "assigned_mm": 150.0,
+    "new_honest_holds_among_27_m_gt_2_panels": [
+      {
+        "story": "+0.00",
+        "label": "F30",
+        "uid": "280",
+        "reason": "Overlapping or partly continuous support edge"
+      },
+      {
+        "story": "+9.00",
+        "label": "F97",
+        "uid": "71",
+        "reason": "Shared panel corner and continuity at F40 need qualification"
+      }
+    ],
+    "preserved_two_way_panels": [
+      "+0.00 F35/286 = 92.818 mm",
+      "+4.50 F35/170 = 92.818 mm",
+      "+4.50 F37/172 = 98.261 mm",
+      "+9.00 F35/67 = 92.818 mm",
+      "+9.00 F37/69 = 98.261 mm"
+    ]
+  },
+  "v10_floor_openings": {
+    "card": "V10",
+    "disposition": "DELIVERED_SCOPED_RESULT",
+    "evaluated": 3,
+    "expected": 3,
+    "total_slabs": 84,
+    "total_void_polygons": 19,
+    "governing_story": "+4.50",
+    "governing_ratio_pct": 7.35,
+    "stories": [
+      {
+        "story": "+0.00",
+        "slab_count": 33,
+        "void_count": 7,
+        "gross_area_m2": 806.97,
+        "opening_area_m2": 36.93,
+        "opening_ratio_pct": 4.5764,
+        "status": "A2-I not observed"
+      },
+      {
+        "story": "+4.50",
+        "slab_count": 25,
+        "void_count": 6,
+        "gross_area_m2": 661.5,
+        "opening_area_m2": 48.62,
+        "opening_ratio_pct": 7.35,
+        "status": "A2-I not observed"
+      },
+      {
+        "story": "+9.00",
+        "slab_count": 26,
+        "void_count": 6,
+        "gross_area_m2": 661.5,
+        "opening_area_m2": 6.41,
+        "opening_ratio_pct": 0.969,
+        "status": "A2-I not observed"
+      }
+    ]
+  },
+  "v11_floor_projections": {
+    "card": "V11",
+    "disposition": "DELIVERED_SCOPED_RESULT",
+    "evaluated": 2,
+    "expected": 2,
+    "evaluated_stories": 3,
+    "expected_stories": 3,
+    "governing_corners": ["+0.00:715"],
+    "rows": [
+      ["+0.00 · 741", "X 741 → 739 · Y 741 → 1044", "40.100", "21.900", "2.100", "18.200", "5.2369", "83.1050", "A3 not observed"],
+      ["+0.00 · 715", "X 715 → 1050 · Y 715 → 1049", "40.100", "21.900", "3.000", "11.000", "7.4813", "50.2283", "A3 not observed"],
+      ["+4.50 · rectangular", "No exterior re-entrant corners", "35.000", "18.900", "0.000", "0.000", "0.0000", "0.0000", "A3 not observed"],
+      ["+9.00 · rectangular", "No exterior re-entrant corners", "35.000", "18.900", "0.000", "0.000", "0.0000", "0.0000", "A3 not observed"]
+    ]
+  },
+  "v01_v36_disposition_counts": {
+    "DELIVERED_SCOPED_RESULT": 26,
+    "HOLD_MISSING_INPUT": 8,
+    "LINKED_REFERENCE": 2
+  },
+  "cdp_parity": {
+    "workbench_8_2_vs_slab_minimum_thickness": {
+      "rows": 84,
+      "headers": 9,
+      "cells_matched": 756,
+      "selector_options": 85
+    },
+    "workbench_3_3_a2_vs_floor_opening_area": {
+      "rows": 3,
+      "headers": 7,
+      "cells_matched": 21
+    },
+    "workbench_3_3_a3_vs_floor_plan_projections": {
+      "rows": 4,
+      "headers": 9,
+      "cells_matched": 36
+    }
+  },
+  "test_gates": {
+    "focused_slab_thickness": "8/8 OK",
+    "focused_floor_openings": "13/13 OK",
+    "focused_whole_building_replay": "5/5 OK",
+    "offline_regression_gate": "1993 tests OK (skipped=1), 12 Node UI suites PASS, 44/44 Golden checks, OFFLINE_SOFTWARE_REGRESSIONS=PASS",
+    "isolated_wheel_tests": "620 tests OK"
+  },
+  "engineering_release": "NOT_READY"
+}

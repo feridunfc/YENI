@@ -21709,6 +21709,43 @@
       ],
       "engineering_release": "NOT_READY",
       "next_task": "REPORT-CHK-149-ONE-WAY-AND-V10-V11-STOREYS"
+    },
+    {
+      "id": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+      "observed_at": "2026-12-15",
+      "recorded_at_utc": "2026-12-15T06:12:00+00:00",
+      "inspected_base": "add62b5efd9de430fcd1ba837c9702688acba7e1",
+      "implementation_commit": "a6153027e38fd12a4151f61c5317e1f97d3a4bf1",
+      "tested_git_subtrees": {
+        "src": "5d75dda172121bf35cb74a82ed69912c1834f055",
+        "tests": "a19fe0f60de606b4d9d8c8b48de4cbd1c985e4a3",
+        "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+      },
+      "dirty_worktree": true,
+      "status": "DELIVERED_PHASE1B_ONE_WAY_SLABS_AND_3_STOREY_V10_V11",
+      "acceptance_ref": "docs/supervisor/report_sprints/06.md#chk-149",
+      "manifest": "docs/supervisor/phase1b_slabs_and_plan_storeys_20261215.json",
+      "manifest_sha256": "f24f48b8784fcbaf9263d773734f3938bbef77c4984b2431d6aba5d04d92eb99",
+      "scope": "Phase 1B offline geometry expansions on the archived compact model (input 0df7e68d): TS 500 §11.2.2 one-way slab minimum thickness evaluated for the 27/84 m > 2 panels (25 Meets minimum + 2 honest long-edge holds at +0.00 F30/280 and +9.00 F97/71; total 30/84 Meets minimum, 0 Outside scope, 54 Missing input, preserving all 5 two-way Eq. 11.1 panels), and multi-storey V10 (A2-I) / V11 (A3) support extending coverage from +0.00 m to all 3/3 physical occupied storeys (+0.00 4.5764%, +4.50 governing 7.3500% rectangular, +9.00 0.9690% rectangular; 84 slabs, 19 voids; V10 3/3, V11 2/2 corners across 3/3 storeys). In RUN-4421d45e497a401eb1fb0127c87cafe7, CLI reopen exits 0, HTTP returns 200 with exact print-byte parity, and Chrome CDP matches 8.2 (756/756 cells), 3.3 A2 (21/21 cells), and 3.3 A3 (36/36 cells) to sealed print.",
+      "verification": {
+        "run_id": "RUN-4421d45e497a401eb1fb0127c87cafe7",
+        "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+        "engine_results_receipt_sha256": "a7cb3f6ab21e746fdfbb13bd815190b16be73842e58c3f3a34e864c1fd87c4e2",
+        "results_sha256": "a60d06a8e030ee72777b831f5c79f9413f9497f6ce803744da9c555c68096599",
+        "building_results_sha256": "7d64f56523cd71d981c0975adcd9d94dcc13f472e750151f2bcfe09216dec5c0",
+        "report_sha256": "37d07e334ff8f2ce0232790dcacb2b247f43dbc389231fcced13da6cf4ce7538",
+        "export_checks_sha256": "f36fd3b38ad0b8de8e4096271d85ebe93e282cdff0611dd830b0cc2110d0f882",
+        "wheel_sha256": "c3457dc359e12fa6ad0ade2a3e5a81ce6bf0cea941b9cb8d8354235f6a37fae0",
+        "offline_tests": "1993 OK (skipped=1), OFFLINE_SOFTWARE_REGRESSIONS=PASS",
+        "isolated_wheel_tests": "620 OK",
+        "reopen_exit": 0,
+        "cdp_cells_matched": {
+          "8.2": 756,
+          "3.3_A2": 21,
+          "3.3_A3": 36
+        }
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
