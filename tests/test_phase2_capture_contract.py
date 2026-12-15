@@ -260,6 +260,7 @@ class Phase2CaptureContractTests(unittest.TestCase):
                         "status": "CAPTURED",
                     },
                 ),
+                patch("tbdy_next.archive_blobs.PACK_THRESHOLD", 10),
             ):
                 summary = capture_tool.run_phase2_capture(
                     etabs_pid=57856,
@@ -268,30 +269,25 @@ class Phase2CaptureContractTests(unittest.TestCase):
                     wall_modes=True,
                 )
 
+                run_dir = Path(summary["run_dir"])
+                self.assertTrue(run_dir.name.startswith("RUN-"))
                 for filename in capture_tool.OUTPUT_FILENAMES:
-                    self.assertTrue((out_dir / filename).exists(), filename)
+                    self.assertTrue((run_dir / filename).exists(), filename)
+                self.assertTrue(
+                    (out_dir / ".archive-blobs" / f"{summary['parent_input_sha256']}.gz").exists()
+                )
 
                 self.assertEqual(
-                    sha256(archive_bytes(out_dir / "input.source")).hexdigest(),
+                    sha256(archive_bytes(run_dir / "input.source")).hexdigest(),
                     summary["parent_input_sha256"],
                 )
                 archive = json.loads(
-                    (out_dir / "analysis_archive.json").read_text(encoding="utf-8")
+                    (run_dir / "analysis_archive.json").read_text(encoding="utf-8")
                 )
                 self.assertEqual(
                     archive["source_data_sha256"],
                     summary["parent_input_sha256"],
                 )
-
-                with_etabs_mock.reset_mock()
-                with self.assertRaises(FileExistsError):
-                    capture_tool.run_phase2_capture(
-                        etabs_pid=57856,
-                        out_dir=out_dir,
-                        modal_case="Modal",
-                        wall_modes=True,
-                    )
-                with_etabs_mock.assert_not_called()
 
             self.assertEqual(
                 capture_tool.main(["--etabs-pid", "0", "--out", str(root)]),

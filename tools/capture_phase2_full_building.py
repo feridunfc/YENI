@@ -13,7 +13,6 @@ _SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from tbdy_next.archive_blobs import store_archive
 from tbdy_next.basis_probe import capture_basis_probe
 from tbdy_next.engineering.analysis_archive import (
     SCHEMA as SOLVER_ARCHIVE_SCHEMA,
@@ -31,6 +30,7 @@ from tbdy_next.live_etabs import (
     _with_etabs,
     read_quick_suite_from_running_etabs,
 )
+from tbdy_next.receipts import ReceiptRun
 from tbdy_next.wall_modal_capture import _native
 
 DEFAULT_DESIGN_ASSIGNMENT = {
@@ -192,10 +192,6 @@ def run_phase2_capture(
     design_assignment: dict[str, Any] | None = None,
     reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
 ) -> dict[str, Any]:
-    existing = [name for name in OUTPUT_FILENAMES if (out_dir / name).exists()]
-    if existing:
-        raise FileExistsError("OUTPUT_ALREADY_EXISTS: " + ", ".join(existing))
-
     out_dir.mkdir(parents=True, exist_ok=True)
 
     def _preprobe(sap: Any) -> dict[str, Any]:
@@ -231,14 +227,15 @@ def run_phase2_capture(
 
     raw = _canonical_json_bytes(payload)
     parent_sha = sha256(raw).hexdigest()
-    store_archive(out_dir / "input.source", raw, digest=parent_sha)
+    run = ReceiptRun(out_dir)
+    run.archive_input(raw, expected_sha256=parent_sha)
 
     archive = build_analysis_archive(
         Path(pre["model_filename"]),
         parent_sha,
         sidecar_dir=sidecar_dir,
     )
-    save_new(out_dir / "analysis_archive.json", archive)
+    save_new(run.root / "analysis_archive.json", archive)
 
     pier = _with_etabs(
         etabs_pid,
@@ -250,15 +247,16 @@ def run_phase2_capture(
             wall_modes=wall_modes,
         ),
     )
-    save_new(out_dir / "pier_forces.json", pier)
+    save_new(run.root / "pier_forces.json", pier)
 
     return {
+        "run_id": run.run_id,
+        "run_dir": str(run.root.resolve()),
         "model_filename": pre["model_filename"],
         "observed_edb_sha256": archive["observed_edb_sha256"],
         "parent_input_sha256": parent_sha,
         "combination_graph_sha256": request["combination_graph_sha256"],
         "wall_modes": wall_modes,
-        "out_dir": str(out_dir.resolve()),
     }
 
 
