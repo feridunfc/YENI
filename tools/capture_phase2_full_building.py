@@ -1,0 +1,296 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from base64 import b64encode
+from copy import deepcopy
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+_SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from tbdy_next.archive_blobs import store_archive
+from tbdy_next.basis_probe import capture_basis_probe
+from tbdy_next.engineering.analysis_archive import (
+    SCHEMA as SOLVER_ARCHIVE_SCHEMA,
+    normalize_solver_archive,
+)
+from tbdy_next.engineering.analysis_setup import audit_model_analysis_setup
+from tbdy_next.engineering.column_axial import column_strength_plan
+from tbdy_next.etabs_source_gateway_windows import (
+    SourceError,
+    capture_assigned_pier_forces,
+    save_new,
+)
+from tbdy_next.live_etabs import (
+    _prepare_etabs_session,
+    _with_etabs,
+    read_quick_suite_from_running_etabs,
+)
+from tbdy_next.wall_modal_capture import _native
+
+DEFAULT_DESIGN_ASSIGNMENT = {
+    "profile": "YENI_DESIGN_GROUPS_V1",
+    "scope": "upper",
+    "groups": {
+        "ductile": [
+            "Duct_SeisX",
+            "Duct_SeisX_Soil",
+            "Duct_SeisX_Up",
+            "Duct_SeisX_UpSoil",
+            "Duct_SeisY",
+            "Duct_SeisY_Soil",
+            "Duct_SeisY_Up",
+            "Duct_SeisY_UpSoil",
+        ],
+        "gravity": ["Grav_TempNeg", "Grav_TempPos", "Grav_Ult"],
+    },
+}
+
+DEFAULT_REFERENCE_STATIC_CASES = ("LC_EQX", "LC_EQY")
+OUTPUT_FILENAMES = ("input.source", "analysis_archive.json", "pier_forces.json")
+
+
+def _canonical_json_bytes(obj: Any) -> bytes:
+    return json.dumps(
+        obj,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def extract_defined_case_names(basis_probe: dict[str, Any]) -> set[str]:
+    rows = (
+        basis_probe.get("table_reads", {})
+        .get("Load Case Definitions - Summary", {})
+        .get("rows", [])
+    )
+    names: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("Name")
+        if isinstance(name, str):
+            stripped = name.strip()
+            if stripped:
+                names.add(stripped)
+    return names
+
+
+def verify_cases_solved(sap: Any, required_cases: set[str]) -> dict[str, int]:
+    n, names, flags = _native(sap.Analyze.GetCaseStatus(0, [], []), "GetCaseStatus")
+    status = dict(zip(names, flags, strict=True))
+    if len(status) != n:
+        raise SourceError("CASE_STATUS_COUNT_MISMATCH")
+    unsolved = sorted(c for c in required_cases if status.get(c) != 4)
+    if unsolved:
+        raise SourceError(
+            "UNSOLVED_LOAD_CASES: "
+            + ", ".join(unsolved)
+            + " (run all load cases in ETABS first)"
+        )
+    return {c: status[c] for c in sorted(required_cases)}
+
+
+def build_column_axial_request(
+    model_filename: str,
+    basis_probe: dict[str, Any],
+    *,
+    base_run_id: str = "PHASE2-BASE-PROBE",
+    design_assignment: dict[str, Any] | None = None,
+    reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
+) -> dict[str, Any]:
+    setup = audit_model_analysis_setup(basis_probe)
+
+    if not setup.get("definition_coverage_known") or not setup.get(
+        "typed_graph_source_sha256"
+    ):
+        raise ValueError("COMBINATION_DEFINITIONS_UNVERIFIED")
+
+    assignment = deepcopy(
+        DEFAULT_DESIGN_ASSIGNMENT if design_assignment is None else design_assignment
+    )
+    combinations = sorted(
+        {name for group in assignment["groups"].values() for name in group}
+    )
+
+    missing_combos = sorted(
+        set(combinations) - set(setup["defined_combination_names"])
+    )
+    if missing_combos:
+        raise ValueError(
+            "ASSIGNED_COMBINATIONS_MISSING: " + ", ".join(missing_combos)
+        )
+
+    missing_cases = sorted(
+        set(reference_static_cases) - extract_defined_case_names(basis_probe)
+    )
+    if missing_cases:
+        raise ValueError(
+            "REFERENCE_STATIC_CASES_MISSING: " + ", ".join(missing_cases)
+        )
+
+    request: dict[str, Any] = {
+        "base_run_id": base_run_id,
+        "base_input_sha256": sha256(_canonical_json_bytes(basis_probe)).hexdigest(),
+        "model_filename": model_filename,
+        "combination_source": "ASSIGNED_DESIGN",
+        "combinations": combinations,
+        "design_assignment": assignment,
+        "combination_graph_sha256": setup["typed_graph_source_sha256"],
+        "pmm_member": "ALL",
+    }
+    if reference_static_cases:
+        request["reference_static_cases"] = sorted(reference_static_cases)
+    return request
+
+
+def build_analysis_archive(
+    model_path: Path,
+    source_data_sha256: str,
+    *,
+    sidecar_dir: Path | None = None,
+) -> dict[str, Any]:
+    def _resolve_artifact(ext: str) -> Path:
+        primary = model_path.with_suffix(ext)
+        if primary.exists():
+            return primary
+        if sidecar_dir is not None:
+            sidecar = sidecar_dir / (model_path.stem + ext)
+            if sidecar.exists():
+                return sidecar
+            raise FileNotFoundError(sidecar)
+        raise FileNotFoundError(primary)
+
+    edb_bytes = _resolve_artifact(".EDB").read_bytes()
+    et_bytes = _resolve_artifact(".$et").read_bytes()
+    log_bytes = _resolve_artifact(".LOG").read_bytes()
+
+    doc: dict[str, Any] = {
+        "schema": SOLVER_ARCHIVE_SCHEMA,
+        "source_data_sha256": source_data_sha256,
+        "observed_edb_sha256": sha256(edb_bytes).hexdigest(),
+        "log_base64": b64encode(log_bytes).decode("ascii"),
+        "model_export_base64": b64encode(et_bytes).decode("ascii"),
+    }
+    return normalize_solver_archive(doc, source_data_sha256=source_data_sha256)
+
+
+def run_phase2_capture(
+    *,
+    etabs_pid: int | None,
+    out_dir: Path,
+    modal_case: str = "Modal",
+    wall_modes: bool = True,
+    sidecar_dir: Path | None = None,
+    design_assignment: dict[str, Any] | None = None,
+    reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
+) -> dict[str, Any]:
+    existing = [name for name in OUTPUT_FILENAMES if (out_dir / name).exists()]
+    if existing:
+        raise FileExistsError("OUTPUT_ALREADY_EXISTS: " + ", ".join(existing))
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def _preprobe(sap: Any) -> dict[str, Any]:
+        filename, _, _ = _prepare_etabs_session(sap, etabs_pid)
+        probe = capture_basis_probe(sap)
+        required = extract_defined_case_names(probe) | {modal_case, "RSX", "RSY"}
+        verify_cases_solved(sap, required)
+        return {"model_filename": filename, "basis_probe": probe}
+
+    pre = _with_etabs(etabs_pid, _preprobe)
+
+    request = build_column_axial_request(
+        pre["model_filename"],
+        pre["basis_probe"],
+        design_assignment=design_assignment,
+        reference_static_cases=reference_static_cases,
+    )
+
+    payload = read_quick_suite_from_running_etabs(
+        modal_case,
+        with_vs04=True,
+        process_id=etabs_pid,
+        column_axial_request=request,
+    )
+
+    plan = column_strength_plan(payload, request)
+    if plan["blockers"]:
+        raise SourceError(
+            "COLUMN_AXIAL_PLAN_BLOCKED: " + ", ".join(plan["blockers"])
+        )
+    if not (payload.get("column_axial") or {}).get("force_source"):
+        raise SourceError("COLUMN_AXIAL_FORCE_SOURCE_MISSING")
+
+    raw = _canonical_json_bytes(payload)
+    parent_sha = sha256(raw).hexdigest()
+    store_archive(out_dir / "input.source", raw, digest=parent_sha)
+
+    archive = build_analysis_archive(
+        Path(pre["model_filename"]),
+        parent_sha,
+        sidecar_dir=sidecar_dir,
+    )
+    save_new(out_dir / "analysis_archive.json", archive)
+
+    pier = _with_etabs(
+        etabs_pid,
+        lambda sap: capture_assigned_pier_forces(
+            sap,
+            etabs_pid,
+            payload,
+            parent_sha,
+            wall_modes=wall_modes,
+        ),
+    )
+    save_new(out_dir / "pier_forces.json", pier)
+
+    return {
+        "model_filename": pre["model_filename"],
+        "observed_edb_sha256": archive["observed_edb_sha256"],
+        "parent_input_sha256": parent_sha,
+        "combination_graph_sha256": request["combination_graph_sha256"],
+        "wall_modes": wall_modes,
+        "out_dir": str(out_dir.resolve()),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Capture canonical Phase 2 ETABS inputs via existing tbdy_next modules."
+    )
+    parser.add_argument("--etabs-pid", type=int, default=None)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--case", dest="modal_case", type=str, default="Modal")
+    parser.add_argument("--no-wall-modes", action="store_true")
+    parser.add_argument("--sidecar-dir", type=Path, default=None)
+
+    args = parser.parse_args(argv)
+
+    try:
+        if args.etabs_pid is not None and args.etabs_pid < 1:
+            raise ValueError("--etabs-pid must be >= 1")
+
+        summary = run_phase2_capture(
+            etabs_pid=args.etabs_pid,
+            out_dir=args.out,
+            modal_case=args.modal_case,
+            wall_modes=not args.no_wall_modes,
+            sidecar_dir=args.sidecar_dir,
+        )
+        print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+        return 0
+    except (SourceError, ValueError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

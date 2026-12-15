@@ -194,6 +194,63 @@ def _req_flexural_steel_mm2(m_knm: float, bw_mm: float, d_mm: float, fcd_mpa: fl
     return (0.85 * fcd_mpa * bw_mm * a) / fyd_mpa
 
 
+def _concurrent_longitudinal_flexure_torsion_ratio(
+    bw_mm: float,
+    h_mm: float,
+    layers: tuple[tuple[float, float, float], ...],
+    area_top_mm2: float,
+    area_bot_mm2: float,
+    m_neg_knm: float,
+    m_pos_knm: float,
+    asl_face_mm2: float,
+    fcd_mpa: float,
+    fyd_mpa: float,
+    es_mpa: float = 200000.0,
+) -> float:
+    """TS 500 §7.1 + §8.2.2/§8.2.3 doubly-reinforced longitudinal flexure-torsion ratio."""
+    if area_top_mm2 <= 1e-9 or area_bot_mm2 <= 1e-9:
+        return 999.0
+
+    torsion_only = 0.0
+    if asl_face_mm2 > 0.0:
+        torsion_only = max(
+            asl_face_mm2 / area_top_mm2,
+            asl_face_mm2 / area_bot_mm2,
+        )
+
+    if asl_face_mm2 >= area_top_mm2 - 1e-9 or asl_face_mm2 >= area_bot_mm2 - 1e-9:
+        if m_neg_knm > 1e-9 or m_pos_knm > 1e-9:
+            return 999.0
+        return torsion_only
+
+    net_layers = layers
+    if asl_face_mm2 > 0.0:
+        top_scale = (area_top_mm2 - asl_face_mm2) / area_top_mm2
+        bot_scale = (area_bot_mm2 - asl_face_mm2) / area_bot_mm2
+        net_layers = tuple(
+            (x2, rad, round(area * top_scale, 6)) if x2 > 0.0
+            else (x2, rad, round(area * bot_scale, 6)) if x2 < 0.0
+            else (x2, rad, area)
+            for x2, rad, area in layers
+        )
+
+    neg_ratio = 0.0
+    if m_neg_knm > 1e-9:
+        mr_neg = _beam_mr_at_axial(
+            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, False
+        )
+        neg_ratio = m_neg_knm / mr_neg if mr_neg > 1e-9 else 999.0
+
+    pos_ratio = 0.0
+    if m_pos_knm > 1e-9:
+        mr_pos = _beam_mr_at_axial(
+            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, True
+        )
+        pos_ratio = m_pos_knm / mr_pos if mr_pos > 1e-9 else 999.0
+
+    return max(torsion_only, neg_ratio, pos_ratio)
+
+
 def _e2k_factors(lines):
     # CSI GetModifiers: unspecified factors on a defined property or object default to unity.
     factors = {}
@@ -459,8 +516,8 @@ def evaluate_beam_independent_design(
             b1, h1 = (dim - 60.0 - tie["diameter_mm"] for dim in (bw, h))
             ae, ue = b1*h1, 2*(b1+h1)
             aot_s = ta*1e6/(2*ae*fywd) if ta > tcr_ignore_knm else 0.0
-            asl = aot_s*ue
-            req_web_mm2 = max(req_web_mm2, h1*aot_s)
+            asl = ta*1e6*ue/(2*ae*fyd) if ta > tcr_ignore_knm else 0.0
+            req_web_mm2 = max(req_web_mm2, (h1/ue)*asl)
             stir_ratio = (va*1000/(fywd*d_eff) + 2*aot_s) / (tie["asw_mm2"]/tie["spacing_mm"])
             if governing is None or stir_ratio > beam_stirrup_comb_max:
                 governing = {"member_id": uid, "load_case": lc, "object_station_m": sta_r, "element": elm,
@@ -469,9 +526,10 @@ def evaluate_beam_independent_design(
                              "v2_kn": v_row[8], "v2_step": list(v_row[5:7]), "t_knm": t_row[10],
                              "t_step": list(t_row[5:7])}
             beam_stirrup_comb_max = max(beam_stirrup_comb_max, stir_ratio)
-            req_top = _req_flexural_steel_mm2(max(0, -min(m3s)), bw, h-sel["effective_top_centroid_mm"], fcd, fyd)
-            req_bot = _req_flexural_steel_mm2(max(0, max(m3s)), bw, h-sel["effective_bottom_centroid_mm"], fcd, fyd)
-            long_ratio = max((req_top + b1/ue*asl)/sel["area_top_mm2"], (req_bot + b1/ue*asl)/sel["area_bottom_mm2"])
+            long_ratio = _concurrent_longitudinal_flexure_torsion_ratio(
+                bw, h, layers, sel["area_top_mm2"], sel["area_bottom_mm2"],
+                max(0.0, -min(m3s)), max(0.0, max(m3s)), (b1/ue)*asl, fcd, fyd,
+            )
             beam_long_comb_max = max(beam_long_comb_max, long_ratio)
             signed = semantics.get(lc) == "STATIC_SIGNED_VECTOR"
             signed_failure |= signed and max(comb_tau, stir_ratio, long_ratio) > 1.0 + 1e-6

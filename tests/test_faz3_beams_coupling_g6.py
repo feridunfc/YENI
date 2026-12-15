@@ -604,6 +604,70 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
                 self.assertAlmostEqual(mr_ind, expected_knm, places=3)
                 self.assertLess(res_n, 0.01)
 
+    def test_concurrent_longitudinal_flexure_torsion_doubly_reinforced_and_ts500_edges(self):
+        from tbdy_next.engineering.beam_independent_design import (
+            _beam_mr_at_axial,
+            _concurrent_longitudinal_flexure_torsion_ratio,
+        )
+
+        bw, h = 600.0, 700.0
+        fcd, fyd, es = 35.0 / 1.5, 500.0 / 1.15, 200000.0
+        area_top, area_bot = 1112.123799, 1068.141502
+        layers = (
+            (-290.0, 8.0, area_bot),
+            (290.0, 8.0, area_top),
+        )
+
+        mr_neg0 = _beam_mr_at_axial(bw, h, layers, fcd, fyd, es, 0.0, False)
+        r_below_cr = _concurrent_longitudinal_flexure_torsion_ratio(
+            bw, h, layers, area_top, area_bot, 299.663543, 0.0, 0.0, fcd, fyd, es
+        )
+        self.assertAlmostEqual(r_below_cr, 299.663543 / mr_neg0, places=12)
+        self.assertLess(r_below_cr, 1.0)
+        self.assertAlmostEqual(r_below_cr, 0.9975, places=3)
+
+        r_above_mr = _concurrent_longitudinal_flexure_torsion_ratio(
+            bw, h, layers, area_top, area_bot, 301.5, 0.0, 0.0, fcd, fyd, es
+        )
+        self.assertGreater(r_above_mr, 1.0)
+
+        asl_face = 200.0
+        top_scale = (area_top - asl_face) / area_top
+        bot_scale = (area_bot - asl_face) / area_bot
+        net_layers = (
+            (-290.0, 8.0, round(area_bot * bot_scale, 6)),
+            (290.0, 8.0, round(area_top * top_scale, 6)),
+        )
+        mr_neg_scaled = _beam_mr_at_axial(bw, h, net_layers, fcd, fyd, es, 0.0, False)
+        r_torsion_active = _concurrent_longitudinal_flexure_torsion_ratio(
+            bw, h, layers, area_top, area_bot, 260.0, 0.0, asl_face, fcd, fyd, es
+        )
+        r_torsion_zero = _concurrent_longitudinal_flexure_torsion_ratio(
+            bw, h, layers, area_top, area_bot, 260.0, 0.0, 0.0, fcd, fyd, es
+        )
+        self.assertGreater(r_torsion_active, r_torsion_zero)
+        self.assertAlmostEqual(r_torsion_active, 260.0 / mr_neg_scaled, places=12)
+
+        self.assertEqual(
+            _concurrent_longitudinal_flexure_torsion_ratio(
+                bw, h, layers, area_top, area_bot, 10.0, 0.0, area_top, fcd, fyd, es
+            ),
+            999.0,
+        )
+        self.assertAlmostEqual(
+            _concurrent_longitudinal_flexure_torsion_ratio(
+                bw, h, layers, area_top, area_bot, 0.0, 0.0, area_top, fcd, fyd, es
+            ),
+            area_top / area_bot,
+            places=12,
+        )
+        self.assertEqual(
+            _concurrent_longitudinal_flexure_torsion_ratio(
+                bw, h, layers, 0.0, area_bot, 10.0, 0.0, 0.0, fcd, fyd, es
+            ),
+            999.0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
