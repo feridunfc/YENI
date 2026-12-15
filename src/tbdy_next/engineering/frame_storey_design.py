@@ -215,7 +215,7 @@ def building_frame_basis(source, physical, ratios, pmm, scope):
                 "BUILDING_DESIGN_SECOND_ORDER_POLICY_CONFLICT")
     bound_cuts = defaultdict(set)
     for entry in (scope or {}).get("instances", ()):
-        if entry.get("configured_cut_coverage", {}).get("exact_cut_census") is True and entry.get(
+        if (entry.get("configured_cut_coverage") or {}).get("exact_cut_census") is True and entry.get(
                 "independent_cut_census_proven") is True:
             bound_cuts[entry["element_id"]].add(entry["combination"])
     held = None
