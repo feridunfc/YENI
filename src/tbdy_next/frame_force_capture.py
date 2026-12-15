@@ -9,7 +9,7 @@ from .etabs_source_gateway_windows import (
     SourceError, get_results_setup_state, restore_results_setup_state, return_code,
 )
 
-MAX_FORCE_ROWS = 100_000
+MAX_FORCE_ROWS = 2_000_000
 MAX_RESPONSE_COMBINATIONS = 128
 MAX_TARGET_FRAMES = 1500
 MODAL_RESULT_FIELDS = {

@@ -188,6 +188,18 @@ class Phase2CaptureContractTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 capture_tool.build_analysis_archive(edb3, source_sha)
 
+            edb4 = root / "B-BLOK_BIN_ET.EDB"
+            edb4.write_bytes(b"edb4")
+            (root / "B-BLOK_BIN_ET.LOG").write_bytes(b"log4")
+            (root / "B-BLOK_BIN_ET.$et").write_bytes(b"ETABS           23.05\x00\x89PNG")
+            with self.assertRaisesRegex(ValueError, "MODEL_EXPORT_IS_BINARY_NOT_TEXT_E2K"):
+                capture_tool.build_analysis_archive(edb4, source_sha)
+            (sidecar / "B-BLOK_BIN_ET.$et").write_bytes(b"$ text export\n")
+            archive4 = capture_tool.build_analysis_archive(
+                edb4, source_sha, sidecar_dir=sidecar
+            )
+            self.assertEqual(archive4["schema"], "tbdy.next.etabs-solver-archive.v1")
+
     def test_verify_cases_solved_rejects_unsolved_cases(self):
         sap = Mock()
         sap.Analyze.GetCaseStatus.return_value = (

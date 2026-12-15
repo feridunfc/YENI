@@ -151,6 +151,10 @@ def build_column_axial_request(
     return request
 
 
+def _is_text_export(data: bytes) -> bool:
+    return bool(data) and not data.startswith(b"ETABS ") and b"\x00" not in data[:4096]
+
+
 def build_analysis_archive(
     model_path: Path,
     source_data_sha256: str,
@@ -169,8 +173,35 @@ def build_analysis_archive(
         raise FileNotFoundError(primary)
 
     edb_bytes = _resolve_artifact(".EDB").read_bytes()
-    et_bytes = _resolve_artifact(".$et").read_bytes()
     log_bytes = _resolve_artifact(".LOG").read_bytes()
+
+    export_candidates: list[Path] = [
+        model_path.with_suffix(".e2k"),
+        model_path.with_suffix(".$et"),
+    ]
+    if sidecar_dir is not None:
+        export_candidates.extend(
+            [
+                sidecar_dir / (model_path.stem + ".e2k"),
+                sidecar_dir / (model_path.stem + ".$et"),
+            ]
+        )
+
+    et_bytes: bytes | None = None
+    any_candidate_existed = False
+    for candidate in export_candidates:
+        if not candidate.exists():
+            continue
+        any_candidate_existed = True
+        candidate_bytes = candidate.read_bytes()
+        if _is_text_export(candidate_bytes):
+            et_bytes = candidate_bytes
+            break
+
+    if et_bytes is None:
+        if any_candidate_existed:
+            raise ValueError("MODEL_EXPORT_IS_BINARY_NOT_TEXT_E2K")
+        raise FileNotFoundError(model_path.with_suffix(".$et"))
 
     doc: dict[str, Any] = {
         "schema": SOLVER_ARCHIVE_SCHEMA,
