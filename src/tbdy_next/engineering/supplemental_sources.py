@@ -148,15 +148,34 @@ def _normalize_equivalent_static(
 
 
 def _normalize_floor_opening(plan: Mapping[str, Any], input_sha: str) -> dict[str, Any]:
-    if (not isinstance(plan, Mapping) or plan.get("schema") != "tbdy.next.floor-opening-plan.v1"
-            or not isinstance(plan.get("story"), str) or not plan["story"].strip()
-            or type(plan.get("inventory_complete")) is not bool):
+    if not isinstance(plan, Mapping) or plan.get("schema") != "tbdy.next.floor-opening-plan.v1":
+        raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+    stories = plan.get("stories")
+    if stories is not None:
+        if not isinstance(stories, list) or not stories:
+            raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+        for item in stories:
+            if (not isinstance(item, Mapping)
+                    or not isinstance(item.get("story"), str)
+                    or not item["story"].strip()):
+                raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+            if "inventory_complete" in item and type(item["inventory_complete"]) is not bool:
+                raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+    story = plan.get("story")
+    if story is None and stories:
+        story = stories[0]["story"]
+    if not isinstance(story, str) or not story.strip():
+        raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+    if stories is None:
+        if type(plan.get("inventory_complete")) is not bool:
+            raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
+    elif "inventory_complete" in plan and type(plan["inventory_complete"]) is not bool:
         raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:floor-opening-source")
     if "input_sha256" in plan and plan["input_sha256"] != input_sha:
         raise ValueError("SUPPLEMENTAL_INPUT_SHA256_MISMATCH:floor-opening-source")
     if "model_export_sha256" in plan:
         _require_hex64(plan["model_export_sha256"], "floor-opening-source:model_export_sha256")
-    return {**plan, "input_sha256": input_sha}
+    return {**plan, "story": story, "input_sha256": input_sha}
 
 
 def _normalize_raft_packet(stage: str, expected_schema: str, packet: Mapping[str, Any], input_sha: str) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""TS 500 Eq. 11.1 for rectangular, uniformly loaded two-way slab bays on four beams."""
+"""TS 500 minimum thickness for rectangular, uniformly loaded two-way (Eq. 11.1) and one-way (cl. 11.2.2) slab bays on beams."""
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -25,6 +25,16 @@ def minimum_thickness_mm(clear_mm, aspect, continuity):
     if clear <= 0 or not 1 <= m <= 2 or not 0 <= alpha <= 1:
         raise ValueError("Invalid short clear span, two-way aspect ratio or continuity")
     return max(Decimal(80), clear * (1 - alpha / 4) / (15 + 20 / m))
+
+
+def one_way_minimum_thickness_mm(clear_mm, continuous_supports):
+    """TS 500 §11.2.2 one-way slab minimum thickness. All lengths use mm."""
+    clear = _number(clear_mm)
+    supports = _number(continuous_supports)
+    if (clear <= 0 or supports not in (0, 1, 2)
+            or supports != supports.to_integral_value()):
+        raise ValueError("Invalid short clear span or one-way support continuity")
+    return max(Decimal(80), clear / (Decimal(30) if supports else Decimal(25)))
 
 
 def _value(tokens, key):
@@ -260,24 +270,36 @@ class _Floor:
             widths.append(width)
             beam_ids.append(ids)
         result["edge_beam_ids"] = beam_ids
-        if aspect > 2:
-            result.update(status="Outside scope", reason="Aspect ratio exceeds 2")
-            return
-        continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local)
-        perimeter = 2 * sum(lengths)
-        continuous = sum((lengths[i % 2] for i, is_continuous in enumerate(continuous_edges) if is_continuous), Decimal(0))
         clear = [lengths[0] - (widths[1] + widths[3]) / 2, lengths[1] - (widths[0] + widths[2]) / 2]
         if min(clear) <= 0:
             raise ValueError("Beam faces leave no clear span")
         short_clear = max(x for x, l in zip(clear, lengths) if l == min(lengths))
-        required = minimum_thickness_mm(short_clear * 1000, aspect, continuous / perimeter)
         thickness = _number(shell["Thickness"]) * 1000
-        result.update(clear_short_m=float(short_clear), continuous_m=float(continuous), perimeter_m=float(perimeter),
+        if aspect > 2:
+            long_edges = (0, 2) if lengths[0] > lengths[1] else (1, 3)
+            continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local, edges=long_edges)
+            continuous_supports = sum(1 for i in long_edges if continuous_edges[i])
+            support_length = 2 * max(lengths)
+            continuous = continuous_supports * max(lengths)
+            required = one_way_minimum_thickness_mm(short_clear * 1000, continuous_supports)
+            result.update(slab_action="one_way", code_clause="TS 500 §11.2.2",
+                          continuous_supports=continuous_supports,
+                          clear_short_m=float(short_clear), continuous_m=float(continuous),
+                          perimeter_m=float(support_length), continuity=float(continuous / support_length),
+                          required_mm=float(required), neighbors=neighbors, load_patterns=sorted(set(gravity)),
+                          status="Meets minimum" if thickness >= required else "Below minimum")
+            return
+        continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local)
+        perimeter = 2 * sum(lengths)
+        continuous = sum((lengths[i % 2] for i, is_continuous in enumerate(continuous_edges) if is_continuous), Decimal(0))
+        required = minimum_thickness_mm(short_clear * 1000, aspect, continuous / perimeter)
+        result.update(slab_action="two_way", code_clause="TS 500 §11.4.2 Eq. 11.1",
+                      clear_short_m=float(short_clear), continuous_m=float(continuous), perimeter_m=float(perimeter),
                       continuity=float(continuous / perimeter), required_mm=float(required),
                       neighbors=neighbors, load_patterns=sorted(set(gravity)),
                       status="Meets minimum" if thickness >= required else "Below minimum")
 
-    def _continuous_edges(self, label, nodes, released, shell, local):
+    def _continuous_edges(self, label, nodes, released, shell, local, edges=(0, 1, 2, 3)):
         """Identify opposite slabs on the same physical edge, preserving moment releases."""
         intervals = [[], [], [], []]
         neighbors = [[] for _ in intervals]
@@ -291,7 +313,7 @@ class _Floor:
                 raise ValueError(f"Overlapping area object {other}")
             for j, (a, b) in enumerate(pairs(mapped)):
                 for edge, (axis, level) in enumerate(sides):
-                    if a[axis] != level or b[axis] != level:
+                    if edge not in edges or a[axis] != level or b[axis] != level:
                         continue
                     low, high = sorted((a[1 - axis], b[1 - axis]))
                     if min(1, high) <= max(0, low) or edge in released or j in hinges:

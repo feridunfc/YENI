@@ -1016,22 +1016,30 @@ def _slab_thickness_table(result):
 
     rows = []
     for row in result["rows"]:
+        if row.get("slab_action") == "one_way":
+            continuous = f"{measure(row, 'continuous_m')} / {measure(row, 'perimeter_m')} ({row['continuous_supports']}/2 long)"
+        else:
+            continuous = measure(row, "continuous_m") + " / " + measure(row, "perimeter_m")
+        decision = row["status"] + (
+            " · " + row["reason"]
+            if row.get("reason")
+            else (" · One-way (§11.2.2)" if row.get("slab_action") == "one_way" else "")
+        )
         rows.append([row["story"], f"{row['label']} / {row['uid']}", ", ".join(" + ".join(ids) for ids in row.get("edge_beam_ids", ())) or "—",
                      measure(row, "axis_long_m") + " / " + measure(row, "axis_short_m"), measure(row, "clear_short_m"),
-                     measure(row, "continuous_m") + " / " + measure(row, "perimeter_m"),
-                     measure(row, "required_mm"), measure(row, "assigned_mm"),
-                     row["status"] + (" · " + row["reason"] if row.get("reason") else "")])
+                     continuous, measure(row, "required_mm"), measure(row, "assigned_mm"), decision])
     counts = result["counts"]
     population = result["expected"] if result["expected"] is not None else "unknown"
     summary = (f"{result['evaluated']} calculated / {population} slab objects. "
                f"{counts.get('Below minimum', 0)} below minimum, {counts.get('Outside scope', 0)} outside this branch, "
                f"{counts.get('Missing input', 0)} with unresolved geometry or loading.")
-    return {"title": "8.2 · Two-way slab minimum thickness", "headers": ["Storey", "Slab / ETABS ID", "Edge beam IDs",
+    return {"title": "8.2 · Slab minimum thickness (TS 500 §§11.2.2 & 11.4.2)", "headers": ["Storey", "Slab / ETABS ID", "Edge beam IDs",
             "Long / short axes (m)", "Short clear span (m)", "Continuous / perimeter (m)", "Required h (mm)",
             "Assigned h (mm)", "Decision"], "rows": rows, "status": summary,
             "note": summary + " " + (result.get("missing_input") or
-                "TS 500 Eq. 11.1. Required h = max(80 mm, ℓsn × (1 − αs/4)/(15 + 20/m)). "
-                "Use ℓsn in mm, m = long / short beam-axis span and αs = continuous edge length / perimeter.")}
+                "Two-way (1 ≤ m ≤ 2): TS 500 §11.4.2 Eq. 11.1, h = max(80 mm, ℓsn × (1 − αs/4)/(15 + 20/m)). "
+                "One-way (m > 2): TS 500 §11.2.2, h = max(80 mm, ℓsn/25) simply supported or max(80 mm, ℓsn/30) "
+                "when continuous over 1–2 long supporting beams (ℓsn in mm, normal floor-slab 80 mm floor).")}
 
 
 def _slab_flexure_table(result):
@@ -1495,10 +1503,53 @@ def _floor_opening_table(result):
             return "—"
         return f"{Decimal(result[key]) * scale:.{places}f}"
 
+    def display_value(value, places, scale=1):
+        if value is None:
+            return "—"
+        return f"{Decimal(value) * scale:.{places}f}"
+
     revision = result.get("model_export_sha256")
     source = result.get("model") or "ETABS"
     if revision:
         source += " · " + revision[:12]
+
+    if result.get("stories"):
+        rows = []
+        for st in result["stories"]:
+            status = st.get("status") or "HOLD"
+            if status == "HOLD" and st.get("reason"):
+                status = f"HOLD · {st['reason']}"
+            rows.append([
+                st.get("story") or "—",
+                source,
+                display_value(st.get("gross_m2"), 3),
+                display_value(st.get("opening_m2"), 3),
+                display_value(st.get("ratio"), 4, 100),
+                "1/3",
+                status,
+            ])
+
+        stories = result["stories"]
+        evaluated = result.get("evaluated_stories", len(stories))
+        expected = result.get("expected_stories", len(stories))
+        slab_count = sum((st.get("slab_count") or 0) for st in stories)
+        opening_count = sum(len(st.get("opening_ids") or ()) for st in stories)
+        note = (
+            f"{evaluated}/{expected} physical storeys evaluated. "
+            f"{slab_count} ETABS slab objects. The reviewed void inventory contains "
+            f"{opening_count} polygons. Overlaps count once. "
+            "TBDY Table 3.6. The strict comparison uses unrounded areas. "
+            "These rows cover the selected floors and the area condition. "
+            "A2-II and A2-III require separate checks."
+        )
+        return {
+            "title": "3.3 · A2-I floor opening area",
+            "headers": ["Storey", "Plan source", "Gross area (m²)", "Opening union (m²)",
+                        "Opening ratio (%)", "Limit", "A2-I result"],
+            "rows": rows,
+            "note": note,
+        }
+
     scope = result.get("reason") or (
         f"{result['slab_count']} ETABS slab objects. The reviewed void inventory contains "
         f"{len(result['opening_ids'])} polygons. Overlaps count once.")
@@ -1516,6 +1567,88 @@ def _floor_opening_table(result):
 def _floor_projection_table(result):
     def display(value, places=3, scale=1):
         return "—" if value is None else f"{Decimal(value) * scale:.{places}f}"
+
+    if result.get("stories"):
+        rows = []
+        for st in result["stories"]:
+            st_rows = st.get("rows") or []
+            status = st.get("status")
+            if st_rows:
+                for item in st_rows:
+                    corner = item["corner"]
+                    decision = {True: "A3 observed", False: "A3 not observed", None: "HOLD"}[item["exceeds_both"]]
+                    rows.append([
+                        f"{st.get('story') or '—'} · {corner}",
+                        f"X {corner} → {item['x_end']} · Y {corner} → {item['y_end']}",
+                        display(st.get("lx_m")),
+                        display(st.get("ly_m")),
+                        display(item.get("ax_m")),
+                        display(item.get("ay_m")),
+                        display(item.get("ratio_x"), 4, 100),
+                        display(item.get("ratio_y"), 4, 100),
+                        decision,
+                    ])
+            elif status == "A3 not observed":
+                rows.append([
+                    f"{st.get('story') or '—'} · rectangular",
+                    "No exterior re-entrant corners",
+                    display(st.get("lx_m")),
+                    display(st.get("ly_m")),
+                    "0.000",
+                    "0.000",
+                    "0.0000",
+                    "0.0000",
+                    "A3 not observed",
+                ])
+            elif status == "HOLD":
+                rows.append([
+                    f"{st.get('story') or '—'} · unresolved",
+                    st.get("reason") or "Outline required",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "HOLD",
+                ])
+            else:
+                rows.append([
+                    f"{st.get('story') or '—'} · {status or 'unresolved'}",
+                    st.get("reason") or "No exterior re-entrant corners",
+                    display(st.get("lx_m")),
+                    display(st.get("ly_m")),
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    status or "HOLD",
+                ])
+
+        stories = result["stories"]
+        evaluated = result.get("evaluated_stories", len(stories))
+        expected = result.get("expected_stories", len(stories))
+        note = [f"{evaluated}/{expected} physical storeys evaluated."]
+        measured = result.get("measured_count")
+        candidate = result.get("candidate_count")
+        if measured is None:
+            measured = sum((st.get("measured_count") or 0) for st in stories)
+        if candidate is None:
+            candidate = sum((st.get("candidate_count") or 0) for st in stories)
+        if candidate is not None:
+            note.append(f"Measured {measured}/{candidate} exterior re-entrant corners.")
+        if result.get("governing_corners"):
+            note.append("Largest of the smaller paired ratios at corner " + ", ".join(result["governing_corners"]) + ".")
+        if result.get("reason"):
+            note.append(result["reason"])
+        note.append("TBDY Table 3.6, Figure 3.3. Both unrounded ratios at the same corner must exceed 20%.")
+        return {
+            "title": "3.3 · A3 plan projections",
+            "headers": ["Storey · projection", "Measured ETABS points", "Lx (m)", "Ly (m)", "ax (m)",
+                        "ay (m)", "ax/Lx (%)", "ay/Ly (%)", "A3 result"],
+            "rows": rows,
+            "note": " ".join(note),
+        }
 
     rows = []
     for item in result["rows"]:

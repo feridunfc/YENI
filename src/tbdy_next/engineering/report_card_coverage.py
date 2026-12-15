@@ -53,10 +53,22 @@ def report_card_coverage(stages, evidence, supplemental):
         sum(row["expected"] for row in a1) if all(row.get("expected") is not None for row in a1) else None)
     opening = evidence.get("floor_opening_area") or {}
     plan_source = "floor-opening-source" if "floor-opening-source" in supplemental else "input.source"
+    if opening.get("stories"):
+        v10_measured = opening.get("evaluated_stories", 0)
+        v10_candidate = opening.get("expected_stories", stories or 1)
+    else:
+        v10_measured = int(opening.get("exceeds_one_third") is not None)
+        v10_candidate = 1
     add("V10", "report_evidence.floor_opening_area", opening.get("reason") or "Reviewed storey opening ratio",
-        int(opening.get("exceeds_one_third") is not None), 1, source=plan_source)
+        v10_measured, v10_candidate, source=plan_source)
     outline = evidence.get("floor_projections") or {}
-    add("V11", "report_evidence.floor_projections", outline.get("reason") or "Reviewed outline projections",
+    if outline.get("stories"):
+        outline_detail = outline.get("reason") or (
+            f"Reviewed outline projections across {outline.get('evaluated_stories', 0)}/"
+            f"{outline.get('expected_stories', 0)} physical storeys")
+    else:
+        outline_detail = outline.get("reason") or "Reviewed outline projections"
+    add("V11", "report_evidence.floor_projections", outline_detail,
         outline.get("measured_count"), outline.get("candidate_count"), source=plan_source)
     b1 = (evidence.get("vs06_b1_result") or {}).get("b1_numerical") or {}
     add("V12", "report_evidence.vs06_b1_result.b1_numerical", "Conditional B1 adjacent-storey comparisons",

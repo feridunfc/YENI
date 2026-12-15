@@ -179,15 +179,116 @@ def _project_plan(source, scope, plan, result):
 
 def reviewed_floor_plan(source, physical_scope, plan):
     """Return the A2-I record and the validated exterior with native point IDs."""
+    plan = plan or {}
     model = PureWindowsPath((source.get("capture_metadata") or {}).get("model_filename") or "").name
-    result = dict(story=(plan or {}).get("story"), model=model, status="HOLD", gross_m2=None,
-                  opening_m2=None, ratio=None, exceeds_one_third=None)
+    if not isinstance(plan.get("stories"), list):
+        result = dict(story=plan.get("story"), model=model, status="HOLD", gross_m2=None,
+                      opening_m2=None, ratio=None, exceeds_one_third=None)
+        try:
+            outline = _project_plan(source, physical_scope or {}, plan, result)
+        except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError) as exc:
+            result["reason"] = str(exc) or "Incomplete ETABS plan geometry"
+            outline = None
+        return result, outline
+    return _reviewed_multi_storey_floor_plan(source, physical_scope, plan, model)
+
+
+def _reviewed_multi_storey_floor_plan(source, physical_scope, plan, model):
+    result = dict(story=None, model=model, status="HOLD", gross_m2=None, opening_m2=None,
+                  ratio=None, exceeds_one_third=None, stories=[], expected_stories=0,
+                  evaluated_stories=0)
+    outlines = {}
     try:
-        outline = _project_plan(source, physical_scope or {}, plan or {}, result)
+        if plan.get("schema") != "tbdy.next.floor-opening-plan.v1":
+            raise ValueError("Complete reviewed floor outline and opening inventory required")
+        raw = _archive_bytes(source["analysis_archive"]["model_export_base64"], 2_000_000)
+        digest = sha256(raw).hexdigest()
+        if digest != plan["model_export_sha256"]:
+            raise ValueError("Floor plan and archived ETABS model revisions differ")
+        result["model_export_sha256"] = digest
+        scope = physical_scope or {}
+        if scope.get("source_inventory_complete") is not True:
+            raise ValueError("Physical storey roster must be complete")
+        in_scope = sorted((r for r in scope["stories"] if r["applicability"] == "IN_SCOPE"),
+                          key=lambda r: Fraction(r["upper_elevation_m"]))
+        scope_names = [r["story"] for r in in_scope]
+        scope_set = set(scope_names)
+        items = plan["stories"]
+        item_names = []
+        for item in items:
+            name = item.get("story") if isinstance(item, dict) else None
+            if not isinstance(name, str):
+                raise ValueError("Each reviewed storey plan requires a story name")
+            item_names.append(name)
+        if len(set(item_names)) != len(item_names):
+            raise ValueError("Duplicate reviewed storey names")
+        extras = sorted(n for n in item_names if n not in scope_set)
+        if extras:
+            raise ValueError("Reviewed floor plan contains storeys outside the physical roster: "
+                             + ", ".join(extras))
+        item_map = {item["story"]: item for item in items}
+        story_results = []
+        for st_name in scope_names:
+            entry_result = dict(story=st_name, model=model, model_export_sha256=digest,
+                                status="HOLD", gross_m2=None, opening_m2=None, ratio=None,
+                                exceeds_one_third=None)
+            item = item_map.get(st_name)
+            if item is None:
+                entry_result["reason"] = f"No reviewed floor outline supplied for storey {st_name}"
+                outlines[st_name] = None
+                story_results.append(entry_result)
+                continue
+            sub_plan = {**plan, **item, "schema": plan["schema"],
+                        "model_export_sha256": plan["model_export_sha256"]}
+            if "inventory_complete" not in item and "inventory_complete" in plan:
+                sub_plan["inventory_complete"] = plan["inventory_complete"]
+            try:
+                outlines[st_name] = _project_plan(source, scope, sub_plan, entry_result)
+            except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError) as exc:
+                entry_result["reason"] = str(exc) or "Incomplete ETABS plan geometry"
+                outlines[st_name] = None
+            story_results.append(entry_result)
+        result["stories"] = story_results
+        result["expected_stories"] = len(in_scope)
+        evaluated = [r for r in story_results if r.get("exceeds_one_third") is not None]
+        result["evaluated_stories"] = len(evaluated)
+        any_observed = any(r.get("exceeds_one_third") is True for r in story_results)
+        if any_observed:
+            result["status"] = "A2-I observed"
+        elif result["evaluated_stories"] == result["expected_stories"] > 0:
+            result["status"] = "A2-I not observed"
+        else:
+            result["status"] = "HOLD"
+        if result["evaluated_stories"] < result["expected_stories"]:
+            unresolved = [r["story"] for r in story_results if r.get("exceeds_one_third") is None]
+            result["reason"] = ("Unresolved storeys: " + ", ".join(unresolved)) if unresolved \
+                else "Not all physical storeys were evaluated"
+        if evaluated:
+            def _ratio(entry):
+                try:
+                    return Fraction(entry["ratio"])
+                except (KeyError, TypeError, ValueError):
+                    return Fraction(-1)
+            governing = max(evaluated, key=_ratio)
+            result["story"] = ", ".join(r["story"] for r in story_results)
+            result["gross_m2"] = governing.get("gross_m2")
+            result["opening_m2"] = governing.get("opening_m2")
+            result["ratio"] = governing.get("ratio")
+            result["slab_count"] = governing.get("slab_count")
+            result["opening_ids"] = governing.get("opening_ids")
+            if any_observed:
+                result["exceeds_one_third"] = True
+            elif result["evaluated_stories"] == result["expected_stories"] > 0:
+                result["exceeds_one_third"] = False
+            else:
+                result["exceeds_one_third"] = None
     except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError) as exc:
+        result["status"] = "HOLD"
         result["reason"] = str(exc) or "Incomplete ETABS plan geometry"
-        outline = None
-    return result, outline
+        result["stories"] = result.get("stories") or []
+        result["expected_stories"] = result.get("expected_stories", 0)
+        result["evaluated_stories"] = result.get("evaluated_stories", 0)
+    return result, outlines
 
 
 def floor_opening_area(source, physical_scope, plan):

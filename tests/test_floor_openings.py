@@ -121,6 +121,110 @@ class FloorOpeningAreaTests(unittest.TestCase):
             self.assertIsNone(report["floor_projections"]["candidate_count"])
             self.assertIn('id="floor-plan-projections"', build_printable_html(report))
 
+    def test_multi_storey_floor_openings_and_projections_with_partial_hold(self):
+        from base64 import b64encode
+        from hashlib import sha256
+        from tbdy_next.reporting import _floor_opening_table, _floor_projection_table
+
+        def table(name, rows, units):
+            fields = list(rows[0])
+            return {"table_key": name, "status": "CAPTURED", "rows": rows, "row_count": len(rows),
+                    "fields": fields, "field_metadata": {"status": "OK", "field_keys": fields, "units_by_field": units}}
+
+        l1_outer = [(F(x), F(y)) for x, y in [(0, 0), (10, 0), (10, 4), (6, 4), (6, 6), (0, 6)]]
+        s1a, s1b = rect(0, 0, 6, 6), rect(6, 0, 10, 4)
+        l2_outer, o2 = rect(0, 0, 10, 6), rect(1, 1, 3, 3)
+
+        point_rows = []
+        ids = {}
+        counter = 0
+
+        def reg(story, z, pts):
+            nonlocal counter
+            for p in pts:
+                key = (story, p)
+                if key not in ids:
+                    counter += 1
+                    uid = str(counter)
+                    ids[key] = uid
+                    point_rows.append(dict(UniqueName=uid, PointBay="p" + uid, Story=story,
+                                           X=str(p[0]), Y=str(p[1]), Z=str(z)))
+
+        for poly in (l1_outer, s1a, s1b):
+            reg("L1", 4, poly)
+        for poly in (l2_outer, o2):
+            reg("L2", 8, poly)
+
+        sections = [
+            dict(UniqueName="s1a", Label="S1a", Story="L1", PropType="Slab", SectProp="S15"),
+            dict(UniqueName="s1b", Label="S1b", Story="L1", PropType="Slab", SectProp="S15"),
+            dict(UniqueName="s2", Label="S2", Story="L2", PropType="Slab", SectProp="S15"),
+            dict(UniqueName="o2", Label="O2", Story="L2", PropType="Opening", SectProp="None"),
+        ]
+        floors = []
+        for uid, lbl, st, poly, area in (
+            ("s1a", "S1a", "L1", s1a, "36.00"),
+            ("s1b", "S1b", "L1", s1b, "16.00"),
+            ("s2", "S2", "L2", l2_outer, "60.00"),
+        ):
+            row = dict(UniqueName=uid, Story=st, FloorBay=lbl, Order="None", Area=area)
+            row.update({"UniquePt" + str(n): ids[(st, p)] for n, p in enumerate(poly, 1)})
+            floors.append(row)
+
+        geom = {
+            "Point Object Connectivity": table("Point Object Connectivity", point_rows, dict.fromkeys("XYZ", "m")),
+            "Area Assignments - Section Properties": table("Area Assignments - Section Properties", sections, {}),
+        }
+        native = {
+            "Floor Object Connectivity": table("Floor Object Connectivity", floors, {"Area": "m2"}),
+            "Slab Property Definitions": table("Slab Property Definitions", [dict(Name="S15", PropType="Slab")], {}),
+        }
+        deck = (
+            'AREA "O2" AREA 4 ' + " ".join("p" + ids[("L2", p)] for p in o2) + ' 0 0 0 0\n'
+            'AREAASSIGN "O2" "L2" OPENING "Yes"'
+        ).encode()
+        src = {
+            "analysis_archive": {"model_export_base64": b64encode(deck).decode()},
+            "vs06_b1_geometry_source": {"table_reads": geom},
+            "column_axial": {"r10_source": {"table_reads": native}},
+        }
+        scope = {
+            "source_inventory_complete": True,
+            "stories": [
+                dict(story="L1", applicability="IN_SCOPE", upper_elevation_m="4"),
+                dict(story="L2", applicability="IN_SCOPE", upper_elevation_m="8"),
+            ],
+        }
+        plan = {
+            "schema": "tbdy.next.floor-opening-plan.v1",
+            "story": "L1",
+            "inventory_complete": True,
+            "model_export_sha256": sha256(deck).hexdigest(),
+            "stories": [
+                {"story": "L1", "inventory_complete": True, "outline": [ids[("L1", p)] for p in l1_outer], "openings": []},
+                {"story": "L2", "inventory_complete": True, "outline": [ids[("L2", p)] for p in l2_outer],
+                 "openings": [{"id": "O2", "points": [ids[("L2", p)] for p in o2]}]},
+            ],
+        }
+        result, outlines = reviewed_floor_plan(src, scope, plan)
+        proj = floor_projections(outlines, result)
+        self.assertEqual((result["evaluated_stories"], result["expected_stories"], result["status"]),
+                         (2, 2, "A2-I not observed"))
+        self.assertEqual((proj["evaluated_stories"], proj["expected_stories"], proj["candidate_count"],
+                          proj["measured_count"], proj["status"]),
+                         (2, 2, 1, 1, "A3 observed"))
+        self.assertEqual(len(_floor_opening_table(result)["rows"]), 2)
+        self.assertEqual(len(_floor_projection_table(proj)["rows"]), 2)
+
+        partial = {**plan, "stories": plan["stories"][:1]}
+        p_res, p_out = reviewed_floor_plan(src, scope, partial)
+        p_proj = floor_projections(p_out, p_res)
+        self.assertEqual((p_res["evaluated_stories"], p_res["expected_stories"], p_res["status"]), (1, 2, "HOLD"))
+        self.assertEqual(p_res["stories"][1]["status"], "HOLD")
+        self.assertIn("No reviewed floor outline", p_res["stories"][1]["reason"])
+        self.assertEqual((p_proj["evaluated_stories"], p_proj["expected_stories"], p_proj["stories"][1]["status"]),
+                         (1, 2, "HOLD"))
+
 
 class FloorProjectionTests(unittest.TestCase):
     @staticmethod

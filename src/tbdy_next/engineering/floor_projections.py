@@ -16,6 +16,78 @@ def _turn(previous, current, following):
 
 def floor_projections(outline, floor):
     """Measure both legs of each exterior re-entrant corner per Figure 3.3."""
+    if not isinstance(outline, dict):
+        return _single_floor_projections(outline, floor)
+    return _multi_storey_floor_projections(outline, floor)
+
+
+def _multi_storey_floor_projections(outline, floor):
+    result = {"story": floor.get("story"), "model": floor.get("model"),
+              "model_export_sha256": floor.get("model_export_sha256"), "status": "HOLD",
+              "candidate_count": None, "measured_count": 0, "governing_corners": [], "rows": [],
+              "stories": [], "expected_stories": 0, "evaluated_stories": 0}
+    per_story = []
+    for st_floor in floor.get("stories") or ():
+        st_floor = st_floor or {}
+        per_story.append(_single_floor_projections(outline.get(st_floor.get("story")), st_floor))
+    result["stories"] = per_story
+    result["expected_stories"] = len(per_story)
+    evaluated = [st for st in per_story
+                 if st.get("status") in ("A3 observed", "A3 not observed")]
+    result["evaluated_stories"] = len(evaluated)
+
+    flat_rows = []
+    for st in per_story:
+        for row in st.get("rows") or ():
+            flat_rows.append({**row, "story": st.get("story"),
+                              "lx_m": st.get("lx_m"), "ly_m": st.get("ly_m")})
+    result["rows"] = flat_rows
+
+    counts = [st.get("candidate_count") for st in per_story]
+    if per_story and all(c is not None for c in counts):
+        result["candidate_count"] = sum(counts)
+    elif any(c is not None for c in counts):
+        result["candidate_count"] = sum(c for c in counts if c is not None)
+    else:
+        result["candidate_count"] = None
+    result["measured_count"] = sum(st.get("measured_count") or 0 for st in per_story)
+
+    scored = []
+    for st in per_story:
+        for row in st.get("rows") or ():
+            try:
+                rx = Fraction(row["ratio_x"])
+                ry = Fraction(row["ratio_y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            scored.append((min(rx, ry), st.get("story"), row.get("corner")))
+    if scored:
+        peak = max(score for score, _, _ in scored)
+        result["governing_corners"] = sorted(
+            f"{name}:{cid}" for score, name, cid in scored if score == peak)
+
+    if any(st.get("status") == "A3 observed" for st in per_story):
+        result["status"] = "A3 observed"
+    elif result["evaluated_stories"] == result["expected_stories"] > 0:
+        result["status"] = "A3 not observed"
+    else:
+        result["status"] = "HOLD"
+
+    hold_reasons = []
+    for st in per_story:
+        if st.get("status") == "HOLD":
+            reason = st.get("reason") or "A reviewed ETABS floor outline is required."
+            hold_reasons.append(f"{st.get('story')}: {reason}")
+    if hold_reasons:
+        result["reason"] = "; ".join(hold_reasons)
+    elif result["status"] == "HOLD":
+        result["reason"] = floor.get("reason") or \
+            "No reviewed storey outlines were supplied for projection measurement."
+    return result
+
+
+def _single_floor_projections(outline, floor):
+    """Measure both legs of each exterior re-entrant corner per Figure 3.3."""
     result = {"story": floor.get("story"), "model": floor.get("model"),
               "model_export_sha256": floor.get("model_export_sha256"), "status": "HOLD",
               "candidate_count": None, "measured_count": 0, "governing_corners": [], "rows": []}

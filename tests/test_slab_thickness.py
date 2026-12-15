@@ -4,7 +4,9 @@ from decimal import Decimal
 from hashlib import sha256
 import unittest
 
-from tbdy_next.engineering.slab_thickness import minimum_thickness_mm, slab_thickness
+from tbdy_next.engineering.slab_thickness import (
+    minimum_thickness_mm, one_way_minimum_thickness_mm, slab_thickness,
+)
 
 
 def table(rows, units=None):
@@ -131,3 +133,92 @@ class SlabThicknessTests(unittest.TestCase):
         self.assertIsNone(data["expected"])
         self.assertEqual(len(data["rows"]), 1)
         self.assertIn("Slab Property Definitions", data["rows"][0]["reason"])
+
+    def test_one_way_minimum_thickness_formula_and_boundaries(self):
+        self.assertEqual(one_way_minimum_thickness_mm(3000, 0), Decimal("120"))
+        self.assertEqual(one_way_minimum_thickness_mm(3000, 1), Decimal("100"))
+        self.assertEqual(one_way_minimum_thickness_mm(3000, 2), Decimal("100"))
+        self.assertEqual(one_way_minimum_thickness_mm(1500, 0), Decimal("80"))
+        self.assertEqual(one_way_minimum_thickness_mm(1500, 2), Decimal("80"))
+        for supports in (-1, 3, "1.5"):
+            with self.assertRaises(ValueError):
+                one_way_minimum_thickness_mm(3000, supports)
+        for clear_mm in (0, -1, Decimal("-0.1")):
+            with self.assertRaises(ValueError):
+                one_way_minimum_thickness_mm(clear_mm, 0)
+
+    def test_one_way_panel_long_edge_continuity_and_short_edge_overhang(self):
+        def one_way_source(thickness="0.12", long_neighbor=False, release_long=False,
+                           short_wide_neighbor=True, partial_long_neighbor=False):
+            coords = {
+                "A": (0, 0), "B": (8.5, 0), "C": (8.5, 3.5), "D": (0, 3.5),
+                "N1": (0, 7), "N2": (8.5, 7), "M": (4, 3.5), "N3": (4, 7),
+                "S1": (8.5, -1), "S2": (10, -1), "S3": (10, 5), "S4": (8.5, 5),
+            }
+            areas = {"P": ("A B C D", "Slab")}
+            if short_wide_neighbor:
+                areas["S"] = ("S1 S2 S3 S4", "Slab")
+            if long_neighbor:
+                areas["N"] = ("D C N2 N1", "Slab")
+            if partial_long_neighbor:
+                areas["Part"] = ("D M N3 N1", "Slab")
+            beams = list(zip("wxyz", ("A B", "B C", "C D", "D A")))
+            sections = {
+                "CONTROLS": ["UNITS KN M C"],
+                "STORIES - IN SEQUENCE FROM TOP": ["STORY Level HEIGHT 3", "STORY Base ELEV 0"],
+                "FRAME SECTIONS": ["FRAMESECTION R SHAPE \"Concrete Rectangular\" D 0.6 B 0.5"],
+                "POINT COORDINATES": [f"POINT {k} {x} {y}" for k, (x, y) in coords.items()],
+                "LINE CONNECTIVITIES": [f"LINE {k} BEAM {pts} 0" for k, pts in beams],
+                "LINE ASSIGNS": [f"LINEASSIGN {k} Level SECTION R CARDINALPT 8" for k, _ in beams],
+                "AREA CONNECTIVITIES": [],
+                "AREA ASSIGNS": [],
+                "SLAB PROPERTIES": [f"SHELLPROP Plate PROPTYPE Slab SLABTHICKNESS {thickness}"],
+                "SHELL OBJECT LOADS": ["AREALOAD P Level TYPE UNIFF DIR GRAV LC Service FVAL 3.0"],
+                "POINT OBJECT LOADS": [],
+                "END OF MODEL FILE": [],
+            }
+            objects = []
+            for index, (name, (points, role)) in enumerate(areas.items()):
+                n = len(points.split())
+                sections["AREA CONNECTIVITIES"].append(f"AREA {name} FLOOR {n} {points}" + " 0" * n)
+                sections["AREA ASSIGNS"].append(f"AREAASSIGN {name} Level SECTION Plate CARDINALPOINT TOP")
+                objects.append(dict(UniqueName=str(71 + index), Label=name, Story="Level", PropType=role, SectProp="Plate"))
+            if release_long:
+                sections["AREA ASSIGNS"].append("AREAEDGERELEASE P Level 3 MOMENT")
+            raw = "\n".join(f"$ {name}\n" + "\n".join(rows) for name, rows in sections.items()).encode()
+            frames = [dict(UniqueName=str(500 + i), Label=k, Story="Level", Type="Beam", AnalysisSect="R", AxisAngle="0")
+                      for i, (k, _) in enumerate(beams)]
+            source = {
+                "analysis_archive": {"model_export_base64": base64.b64encode(raw).decode(),
+                                     "observed_edb_sha256": "a" * 64, "source_data_sha256": "b" * 64},
+                "vs06_b1_geometry_source": {"table_reads": {"Area Assignments - Section Properties": table(objects)}},
+                "geometry_capture": {"tables": {
+                    "RECTANGULAR_SECTIONS": table([dict(Name="R", DesignType="Beam", t2="0.5")], {"t2": "m"}),
+                    "FRAME_ASSIGNMENTS": table(frames, {"AxisAngle": "deg"}),
+                }},
+                "column_axial": {"r10_source": {"table_reads": {"Slab Property Definitions": table(
+                    [dict(Name="Plate", PropType="Slab", ModelType="Shell-Thin", Thickness=thickness)], {"Thickness": "m"})}}},
+            }
+            order = {k: source["analysis_archive"][k] for k in ("observed_edb_sha256", "source_data_sha256")}
+            return source, {**order, "model_export_sha256": sha256(raw).hexdigest()}
+
+        def panel_p(**kwargs):
+            data = slab_thickness(*one_way_source(**kwargs))
+            return next(r for r in data["rows"] if r["label"] == "P")
+
+        row = panel_p(thickness="0.12", short_wide_neighbor=True)
+        self.assertEqual((row["slab_action"], row["continuous_supports"], row["clear_short_m"], row["required_mm"], row["status"]),
+                         ("one_way", 0, 3.0, 120.0, "Meets minimum"))
+
+        row = panel_p(thickness="0.1199", short_wide_neighbor=True)
+        self.assertEqual(row["status"], "Below minimum")
+
+        row = panel_p(thickness="0.10", long_neighbor=True, short_wide_neighbor=True)
+        self.assertEqual((row["continuous_supports"], row["required_mm"], row["status"]), (1, 100.0, "Meets minimum"))
+
+        row = panel_p(thickness="0.10", long_neighbor=True, release_long=True)
+        self.assertEqual((row["continuous_supports"], row["required_mm"], row["status"]), (0, 120.0, "Below minimum"))
+
+        row = panel_p(thickness="0.12", partial_long_neighbor=True)
+        self.assertEqual(row["status"], "Missing input")
+        self.assertIn("partly continuous", row["reason"].lower())
