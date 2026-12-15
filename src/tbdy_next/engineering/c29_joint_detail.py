@@ -11,6 +11,8 @@ from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
 
 SCHEMA = "tbdy.next.c29-3d-joint-detail.v1"
 HOOP_Z_OFFSETS_MM = (-322.0, -238.0, -152.0, -76.0, 0.0, 76.0, 152.0, 238.0, 322.0)
+DETAILED_HOOP_Z_OFFSETS_MM = (-320.0, -230.0, -140.0, -70.0, 0.0, 70.0, 140.0, 230.0, 320.0)
+DETAILED_CROSSTIE_OFFSETS_MM = (-11.0, 11.0)
 
 
 def segment_distance_3d(
@@ -112,29 +114,44 @@ def assign_registered_joint_bars(
 
 def check_joint_3d_congestion(
     col_bars: tuple[Bar, ...],
-    beam_entries: list[tuple[str, bool, tuple[float, float], list[tuple[float, float, int]]]],
+    beam_entries: list[tuple[str, bool, tuple[float, float], list[Any]]],
     *,
     is_roof: bool,
     include_hoops: bool = True,
     continuations: Mapping[str, str] | None = None,
     crosstie_offsets_mm: tuple[float, float] | None = None,
+    hoop_z_offsets_mm: tuple[float, ...] = HOOP_Z_OFFSETS_MM,
+    include_crosstie_hooks: bool = False,
+    extra_segments: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] | None = None,
 ) -> dict[str, Any]:
     """Compute exact 3D minimum surface-to-surface clearance over all column, beam, hoop, and crosstie segments."""
     z_c = -350.0
     z_col_top = -40.0 if is_roof else 100.0
     segs: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] = []
+
+    def _ct_base(seg_id: str) -> str:
+        for suffix in ("_W1", "_R1", "_W2", "_R2"):
+            if seg_id.endswith(suffix):
+                return seg_id[: -len(suffix)]
+        return seg_id
+
     for idx, cb in enumerate(col_bars):
         segs.append((f"COL_{idx}", (cb.x2, cb.x3, -750.0), (cb.x2, cb.x3, z_col_top), math.sqrt(cb.area/math.pi)))
     for bid, is_y, span_range, placed in beam_entries:
-        for b_idx, (zr, lat, d_mm) in enumerate(placed):
+        for b_idx, item in enumerate(placed):
+            if len(item) == 4:
+                zr, lat, d_mm, bar_span = item
+            else:
+                zr, lat, d_mm = item
+                bar_span = span_range
             z_abs = z_c + zr
             if not is_y:
-                p1, p2 = (span_range[0], lat, z_abs), (span_range[1], lat, z_abs)
+                p1, p2 = (bar_span[0], lat, z_abs), (bar_span[1], lat, z_abs)
             else:
-                p1, p2 = (lat, span_range[0], z_abs), (lat, span_range[1], z_abs)
+                p1, p2 = (lat, bar_span[0], z_abs), (lat, bar_span[1], z_abs)
             segs.append((f"BEAM_{bid}_{b_idx}", p1, p2, 0.5 * d_mm))
     if include_hoops:
-        for hz in HOOP_Z_OFFSETS_MM:
+        for hz in hoop_z_offsets_mm:
             z_abs = z_c + hz
             segs.append((f"HOOP_X1_{hz}", (-355.0, -355.0, z_abs), (355.0, -355.0, z_abs), 5.0))
             segs.append((f"HOOP_X2_{hz}", (-355.0, 355.0, z_abs), (355.0, 355.0, z_abs), 5.0))
@@ -142,8 +159,22 @@ def check_joint_3d_congestion(
             segs.append((f"HOOP_Y2_{hz}", (355.0, -355.0, z_abs), (355.0, 355.0, z_abs), 5.0))
             dx, dy = crosstie_offsets_mm if crosstie_offsets_mm is not None else (0.0, -12.0 if hz > 0 else 12.0)
             for ct_pos in (-156.0, 15.0, 186.0):
-                segs.append((f"CT_X_{hz}_{ct_pos}", (-355.0, ct_pos, z_abs+dx), (355.0, ct_pos, z_abs+dx), 5.0))
-                segs.append((f"CT_Y_{hz}_{ct_pos}", (ct_pos, -355.0, z_abs+dy), (ct_pos, 355.0, z_abs+dy), 5.0))
+                zx = z_abs + dx
+                zy = z_abs + dy
+                segs.append((f"CT_X_{hz}_{ct_pos}", (-355.0, ct_pos, zx), (355.0, ct_pos, zx), 5.0))
+                segs.append((f"CT_Y_{hz}_{ct_pos}", (ct_pos, -355.0, zy), (ct_pos, 355.0, zy), 5.0))
+                if include_crosstie_hooks:
+                    ret = ct_pos - 30.0
+                    segs.append((f"CT_X_{hz}_{ct_pos}_W1", (-355.0, ct_pos, zx), (-355.0, ret, zx), 5.0))
+                    segs.append((f"CT_X_{hz}_{ct_pos}_R1", (-355.0, ret, zx), (-275.0, ret, zx), 5.0))
+                    segs.append((f"CT_X_{hz}_{ct_pos}_W2", (355.0, ct_pos, zx), (355.0, ret, zx), 5.0))
+                    segs.append((f"CT_X_{hz}_{ct_pos}_R2", (355.0, ret, zx), (275.0, ret, zx), 5.0))
+                    segs.append((f"CT_Y_{hz}_{ct_pos}_W1", (ct_pos, -355.0, zy), (ret, -355.0, zy), 5.0))
+                    segs.append((f"CT_Y_{hz}_{ct_pos}_R1", (ret, -355.0, zy), (ret, -275.0, zy), 5.0))
+                    segs.append((f"CT_Y_{hz}_{ct_pos}_W2", (ct_pos, 355.0, zy), (ret, 355.0, zy), 5.0))
+                    segs.append((f"CT_Y_{hz}_{ct_pos}_R2", (ret, 355.0, zy), (ret, 275.0, zy), 5.0))
+    if extra_segments:
+        segs.extend(extra_segments)
 
     min_clear = math.inf
     governing = None
@@ -164,6 +195,9 @@ def check_joint_3d_congestion(
                 reason = "ADJACENT_LEGS_OF_SAME_CLOSED_HOOP"
             elif r1.startswith("COL_") and r2.startswith("HOOP_") and abs(clear) <= 1e-6:
                 reason = "TANGENT_COLUMN_BAR_TO_ENCLOSING_HOOP"
+            elif (r1.startswith("COL_") and r2.startswith("CT_")
+                  and (r2.endswith("_W1") or r2.endswith("_W2")) and abs(clear) <= 1e-6):
+                reason = "TANGENT_COLUMN_BAR_TO_CROSSTIE_WRAP"
             elif (physical_ids.get(r1) and physical_ids.get(r1) == physical_ids.get(r2)
                   and len(shared) == 1 and rad1 == rad2):
                 node = next(iter(shared))
@@ -172,6 +206,13 @@ def check_joint_3d_congestion(
                 if math.isclose(math.dist(left, right), math.dist(left, node)+math.dist(node, right),
                                 rel_tol=0, abs_tol=1e-9):
                     reason = "SAME_SELECTED_THROUGH_BAR:" + physical_ids[r1]
+            elif (len(shared) == 1 and rad1 == rad2
+                  and (r2 == f"{r1}_HOOK" or r1 == f"{r2}_HOOK")):
+                reason = "SAME_BAR_STANDARD_90_HOOK"
+            elif (len(shared) == 1 and rad1 == rad2
+                  and r1.startswith("CT_") and r2.startswith("CT_")
+                  and _ct_base(r1) == _ct_base(r2)):
+                reason = "SAME_CROSSTIE_HOOK_RETURN"
             if reason:
                 exemptions.append([r1, r2, reason])
                 continue
@@ -193,6 +234,274 @@ def check_joint_3d_congestion(
         "min_nonbearing_clearance_mm": min_clear if governing else None,
         "governing_pair": governing,
         "collision_free": bool(total_pairs) and clash_count == 0,
+    }
+
+
+def coordinate_joint_beam_pair(
+    jid: str,
+    w_id: str, w_sel: Mapping[str, Any], w_width_mm: float, w_clear_span_mm: float,
+    e_id: str, e_sel: Mapping[str, Any], e_width_mm: float, e_clear_span_mm: float,
+    *,
+    is_y_beam: bool,
+    bond_strengths: tuple[float, float],
+    y_outer_layer: bool = True,
+    half_core_mm: float = 400.0,
+) -> dict[str, Any]:
+    """Coordinate opposite beams at a C29 joint into disjoint 3D lanes with verified straight or 90-degree hook development."""
+    z_c = -350.0
+    axis_lbl = "Y" if is_y_beam else "X"
+    outer_flag = is_y_beam if y_outer_layer else (not is_y_beam)
+
+    w_bars: list[tuple[float, float, int]] = []
+    e_bars: list[tuple[float, float, int]] = []
+    w_placed: list[tuple[float, float, int, tuple[float, float]]] = []
+    e_placed: list[tuple[float, float, int, tuple[float, float]]] = []
+    hook_segments: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] = []
+    continuations: dict[str, str] = {}
+    bar_marks: list[dict[str, Any]] = []
+    unpaired_end_segments: list[str] = []
+
+    w_idx = 0
+    e_idx = 0
+
+    def alloc_w() -> str:
+        nonlocal w_idx
+        name = f"BEAM_{w_id}_{w_idx}"
+        w_idx += 1
+        return name
+
+    def alloc_e() -> str:
+        nonlocal e_idx
+        name = f"BEAM_{e_id}_{e_idx}"
+        e_idx += 1
+        return name
+
+    def rec_w(z: float, l: float, d: int, span_r: tuple[float, float]) -> None:
+        w_bars.append((float(z), float(l), int(d)))
+        w_placed.append((float(z), float(l), int(d), (float(span_r[0]), float(span_r[1]))))
+
+    def rec_e(z: float, l: float, d: int, span_r: tuple[float, float]) -> None:
+        e_bars.append((float(z), float(l), int(d)))
+        e_placed.append((float(z), float(l), int(d), (float(span_r[0]), float(span_r[1]))))
+
+    def diameters(sel: Mapping[str, Any], key: str) -> list[int]:
+        item = sel[key]
+        return [int(item["diameter_mm"])] * int(item["count"])
+
+    for is_top, c_key, a_key in (
+        (True, "top_continuous", "top_additional"),
+        (False, "bottom_continuous", "bottom_additional"),
+    ):
+        face = "top" if is_top else "bottom"
+        sign = 1.0 if is_top else -1.0
+        z0 = sign * (290.0 if outer_flag else 261.0)
+        z1 = sign * (198.0 if outer_flag else 170.0)
+        if min(w_width_mm, e_width_mm) >= 600.0:
+            shared_pairs = [(-213.75, 213.75), (-128.25, 128.25), (-42.75, 42.75)]
+        else:
+            shared_pairs = [(-128.25, 128.25), (-42.75, 42.75)]
+        shared_lanes = [lane for pair in shared_pairs for lane in pair]
+        used_shared: set[tuple[float, float]] = set()
+        used_outer: set[tuple[float, float]] = set()
+
+        def take_shared_pair():
+            for z in (z0, z1):
+                for l1, l2 in shared_pairs:
+                    if (z, l1) not in used_shared and (z, l2) not in used_shared:
+                        used_shared.add((z, l1))
+                        used_shared.add((z, l2))
+                        return (z, l1, l2)
+            return None
+
+        def take_shared_single():
+            for z in (z0, z1):
+                for l in shared_lanes:
+                    if (z, l) not in used_shared:
+                        used_shared.add((z, l))
+                        return (z, l)
+            return None
+
+        def add_through(z: float, lane: float, d: int, role: str) -> None:
+            lb = _ts500_bond_lengths_mm(d, *bond_strengths)["lb_pos2_mm"]
+            projected = lb if is_top else max(50.0 * d, lb)
+            avail = min(w_clear_span_mm, e_clear_span_mm)
+            ok = projected <= avail + 1e-9
+            wn = alloc_w()
+            en = alloc_e()
+            rec_w(z, lane, d, (-500.0, 0.0))
+            rec_e(z, lane, d, (0.0, 500.0))
+            mark = f"{jid}-{axis_lbl}-{len(bar_marks)+1}"
+            if ok:
+                continuations[wn] = mark
+                continuations[en] = mark
+            else:
+                unpaired_end_segments.extend([wn, en])
+            bar_marks.append({
+                "mark": mark, "segments": [wn, en], "route": "THROUGH_BAR", "role": role,
+                "diameter_mm": d, "face": face, "axis": axis_lbl, "lane_mm": lane,
+                "elevation_from_beam_centre_mm": z,
+                "development_required_mm": projected, "development_provided_mm": avail,
+                "development_satisfied": ok,
+            })
+
+        def add_hook(is_w: bool, z: float, lane: float, d: int, role: str) -> None:
+            hook_coord = (305.0 if is_top else 265.0) * (1.0 if is_w else -1.0)
+            span_r = (-500.0, hook_coord) if is_w else (hook_coord, 500.0)
+            lb = _ts500_bond_lengths_mm(d, *bond_strengths)["lb_pos2_mm"]
+            a_avail = half_core_mm + abs(hook_coord)
+            b_tail = max(12.0 * d, lb - a_avail)
+            z_end = z - sign * b_tail
+            hook_ok = (
+                a_avail >= 0.4 * lb - 1e-9
+                and a_avail + b_tail >= lb - 1e-9
+                and -310.0 <= z_end <= 310.0
+            )
+            name = alloc_w() if is_w else alloc_e()
+            (rec_w if is_w else rec_e)(z, lane, d, span_r)
+            if is_y_beam:
+                p1 = (lane, hook_coord, z_c + z)
+                p2 = (lane, hook_coord, z_c + z_end)
+            else:
+                p1 = (hook_coord, lane, z_c + z)
+                p2 = (hook_coord, lane, z_c + z_end)
+            hook_segments.append((name + "_HOOK", p1, p2, 0.5 * d))
+            if not hook_ok:
+                unpaired_end_segments.append(name)
+            bar_marks.append({
+                "mark": f"{jid}-{axis_lbl}-{len(bar_marks)+1}",
+                "segments": [name, name + "_HOOK"],
+                "route": "STANDARD_90_HOOK_IN_CORE", "role": role,
+                "diameter_mm": d, "face": face, "axis": axis_lbl, "lane_mm": lane,
+                "elevation_from_beam_centre_mm": z,
+                "hook_bend_coord_mm": hook_coord, "straight_embedment_mm": a_avail,
+                "hook_tail_mm": b_tail,
+                "development_required_mm": lb, "development_provided_mm": a_avail + b_tail,
+                "development_satisfied": hook_ok,
+            })
+
+        def add_extended(is_w: bool, z: float, lane: float, d: int, opp_clear_span: float, role: str) -> None:
+            lb = _ts500_bond_lengths_mm(d, *bond_strengths)["lb_pos2_mm"]
+            projected = lb if is_top else max(50.0 * d, lb)
+            ok = projected <= opp_clear_span + 1e-9
+            name = alloc_w() if is_w else alloc_e()
+            (rec_w if is_w else rec_e)(z, lane, d, (-500.0, 500.0))
+            if not ok:
+                unpaired_end_segments.append(name)
+            bar_marks.append({
+                "mark": f"{jid}-{axis_lbl}-{len(bar_marks)+1}",
+                "segments": [name],
+                "route": "EXTENDED_DEVELOPMENT_INTO_OPPOSITE_SPAN", "role": role,
+                "diameter_mm": d, "face": face, "axis": axis_lbl, "lane_mm": lane,
+                "elevation_from_beam_centre_mm": z,
+                "development_required_mm": projected, "development_provided_mm": opp_clear_span,
+                "development_satisfied": ok,
+            })
+
+        w_cont = diameters(w_sel, c_key)
+        e_cont = diameters(e_sel, c_key)
+        w_add = diameters(w_sel, a_key)
+        e_add = diameters(e_sel, a_key)
+        w_rem: list[tuple[int, str]] = []
+        e_rem: list[tuple[int, str]] = []
+
+        # Step 1: Coordinate continuous bars across the joint
+        if len(w_cont) == 2 and len(e_cont) == 2 and w_cont[0] == e_cont[0]:
+            pair = take_shared_pair()
+            if pair is not None:
+                z, l1, l2 = pair
+                add_through(z, l1, w_cont[0], "MAIN")
+                add_through(z, l2, w_cont[0], "MAIN")
+                w_cont, e_cont = [], []
+        elif w_width_mm != e_width_mm:
+            wider_is_w = w_width_mm > e_width_mm
+            wider_width = w_width_mm if wider_is_w else e_width_mm
+            cont = w_cont if wider_is_w else e_cont
+            if wider_width >= 600.0 and len(cont) == 2:
+                for lane in (-213.75, 213.75):
+                    used_outer.add((z0, lane))
+                    add_hook(wider_is_w, z0, lane, cont[0], "MAIN")
+                if wider_is_w:
+                    w_cont = []
+                else:
+                    e_cont = []
+
+        w_rem.extend((d, "MAIN") for d in w_cont)
+        e_rem.extend((d, "MAIN") for d in e_cont)
+
+        # Step 2: Match equal-diameter additional bars as through-bars
+        while True:
+            common = next((d for d in w_add if d in e_add), None)
+            if common is None:
+                break
+            if w_add.count(common) >= 2 and e_add.count(common) >= 2:
+                pair = take_shared_pair()
+                if pair is None:
+                    break
+                z, l1, l2 = pair
+                add_through(z, l1, common, "ADDITIONAL")
+                add_through(z, l2, common, "ADDITIONAL")
+                for _ in range(2):
+                    w_add.remove(common)
+                    e_add.remove(common)
+            else:
+                single = take_shared_single()
+                if single is None:
+                    break
+                z, lane = single
+                add_through(z, lane, common, "ADDITIONAL")
+                w_add.remove(common)
+                e_add.remove(common)
+
+        w_rem.extend((d, "ADDITIONAL") for d in w_add)
+        e_rem.extend((d, "ADDITIONAL") for d in e_add)
+
+        # Step 3: Place unmatched bars into strictly disjoint free slots
+        for rem_list, is_w, opp_clear_span, own_width in (
+            (w_rem, True, e_clear_span_mm, w_width_mm),
+            (e_rem, False, w_clear_span_mm, e_width_mm),
+        ):
+            grouped: dict[tuple[int, str], int] = defaultdict(int)
+            order: list[tuple[int, str]] = []
+            for key in rem_list:
+                if key not in grouped:
+                    order.append(key)
+                grouped[key] += 1
+            for d, role in order:
+                cnt = grouped[(d, role)]
+                while cnt >= 2:
+                    pair = take_shared_pair()
+                    if pair is None:
+                        break
+                    z, l1, l2 = pair
+                    add_extended(is_w, z, l1, d, opp_clear_span, role)
+                    add_extended(is_w, z, l2, d, opp_clear_span, role)
+                    cnt -= 2
+                while cnt > 0:
+                    slot = take_shared_single()
+                    if slot is not None:
+                        add_extended(is_w, slot[0], slot[1], d, opp_clear_span, role)
+                    elif own_width >= 600.0 and w_width_mm != e_width_mm:
+                        outer_slot = next(((z0, l) for l in (-213.75, 213.75) if (z0, l) not in used_outer), None)
+                        if outer_slot is not None:
+                            used_outer.add(outer_slot)
+                            add_hook(is_w, outer_slot[0], outer_slot[1], d, role)
+                        else:
+                            name = alloc_w() if is_w else alloc_e()
+                            unpaired_end_segments.append(name)
+                    else:
+                        name = alloc_w() if is_w else alloc_e()
+                        unpaired_end_segments.append(name)
+                    cnt -= 1
+
+    return {
+        "w_bars": w_bars,
+        "e_bars": e_bars,
+        "w_placed": w_placed,
+        "e_placed": e_placed,
+        "hook_segments": hook_segments,
+        "continuations": continuations,
+        "bar_marks": bar_marks,
+        "unpaired_end_segments": unpaired_end_segments,
     }
 
 
@@ -416,11 +725,37 @@ def evaluate_c29_joint_detail(
         naive_entries = []
         reg_entries = []
         through_bars = {}
+        hook_segments: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] = []
+        coordinated_marks: list[dict[str, Any]] = []
+        coordinated_unpaired: list[str] = []
         incident = {r["UniqueName"] for r in (geom_tables["BEAM_CONNECTIVITY"].get("rows") or [])
                     if jid in (r["UniquePtI"],r["UniquePtJ"])}
         if incident != {p[0] for p in (x_w,x_e,y_s,y_n)} or jid not in points or abs(points[jid][2]-z_m) > 1e-6:
             return open_detail("JOINT_INCIDENCE_OR_ELEVATION:" + jid)
+        use_coordinated = any("continuous_top_review" in beam_map[p[0]] for p in (x_w, x_e, y_s, y_n))
         for (w_id, w_side), (e_id, e_side), is_y in ((x_w, x_e, False), (y_s, y_n, True)):
+            bw_map, be_map = beam_map[w_id], beam_map[e_id]
+            coord_pair = None
+            if use_coordinated:
+                w_sel_check = bw_map["ends"][w_side].get("engineer_selection") or {}
+                e_sel_check = be_map["ends"][e_side].get("engineer_selection") or {}
+                if (w_sel_check.get("selection_status") == "ENGINEER_REBAR_SELECTED_NOT_PROVEN"
+                        and e_sel_check.get("selection_status") == "ENGINEER_REBAR_SELECTED_NOT_PROVEN"
+                        and all(s[f"{face}_continuous"]["count"] == 2
+                                for s in (w_sel_check, e_sel_check) for face in ("top", "bottom"))):
+                    coord_pair = coordinate_joint_beam_pair(
+                        jid,
+                        w_id, w_sel_check, float(bw_map["width_mm"]), float(bw_map["clear_span_mm"]),
+                        e_id, e_sel_check, float(be_map["width_mm"]), float(be_map["clear_span_mm"]),
+                        is_y_beam=is_y,
+                        bond_strengths=(fyd, fctd),
+                        y_outer_layer=True,
+                        half_core_mm=400.0,
+                    )
+                    through_bars.update(coord_pair["continuations"])
+                    hook_segments.extend(coord_pair["hook_segments"])
+                    coordinated_marks.extend(coord_pair["bar_marks"])
+                    coordinated_unpaired.extend(coord_pair["unpaired_end_segments"])
             for bid, bside, span_r in ((w_id, w_side, (-500.0, 0.0)), (e_id, e_side, (0.0, 500.0))):
                 b = beam_map[bid]
                 far = points[b["point_" + ("j" if bside == "I" else "i")]]
@@ -436,18 +771,21 @@ def evaluate_c29_joint_detail(
                 if any(sel[f"{face}_continuous"]["count"] != 2 for face in ("top","bottom")):
                     return open_detail("UNSUPPORTED_CONTINUOUS_BAR_LAYOUT:" + bid)
                 naive_bars = [(float(bar["x2_mm"]), float(bar["x3_mm"]), int(bar["diameter_mm"])) for bar in sel["bars"]]
-                reg_bars = assign_registered_joint_bars(sel, float(b["width_mm"]), is_y_beam=is_y, y_outer_layer=True)
+                if coord_pair is not None:
+                    reg_bars = coord_pair["w_bars"] if bid == w_id else coord_pair["e_bars"]
+                    reg_placed = coord_pair["w_placed"] if bid == w_id else coord_pair["e_placed"]
+                else:
+                    reg_bars = assign_registered_joint_bars(sel, float(b["width_mm"]), is_y_beam=is_y, y_outer_layer=True)
+                    reg_placed = reg_bars
+                    for top in (True, False):
+                        indices = [i for i,(z,_,_) in enumerate(reg_bars) if (z>0)==top][:2]
+                        for i in indices:
+                            z, lane, dia = reg_bars[i]
+                            through_bars[f"BEAM_{bid}_{i}"] = f"{jid}/{'Y' if is_y else 'X'}/{z}/{lane}/{dia}"
                 if Counter((z>0,d) for z,_,d in reg_bars) != Counter((z>0,d) for z,_,d in naive_bars):
                     return open_detail("REGISTERED_BAR_COUNT_OR_DIAMETER:" + bid)
-                # The two selected continuous bars per face are the outermost registered lanes.
-                # Additional bars have independent identities until a splice or termination is detailed.
-                for top in (True, False):
-                    indices = [i for i,(z,_,_) in enumerate(reg_bars) if (z>0)==top][:2]
-                    for i in indices:
-                        z, lane, dia = reg_bars[i]
-                        through_bars[f"BEAM_{bid}_{i}"] = f"{jid}/{'Y' if is_y else 'X'}/{z}/{lane}/{dia}"
                 naive_entries.append((bid, is_y, span_r, naive_bars))
-                reg_entries.append((bid, is_y, span_r, reg_bars))
+                reg_entries.append((bid, is_y, span_r, reg_placed))
 
                 # Evaluate registered-cover signed Section M3 capacity & native [N_min, N_max] x [M3_min, M3_max] check
                 by_pos: dict[tuple[float, float], float] = defaultdict(float)
@@ -533,18 +871,81 @@ def evaluate_c29_joint_detail(
                 })
 
         naive_check = check_joint_3d_congestion(col_bars, naive_entries, is_roof=is_roof, include_hoops=False)
-        reg_check = check_joint_3d_congestion(col_bars, reg_entries, is_roof=is_roof, include_hoops=True,
-                                              continuations=through_bars)
-        trial = None
-        if any("continuous_top_review" in beam_map[uid] for uid, *_ in reg_entries):
+        if use_coordinated:
+            active_hoop_offsets = DETAILED_HOOP_Z_OFFSETS_MM
+            active_pitches = [b - a for a, b in zip(active_hoop_offsets, active_hoop_offsets[1:])]
+            reg_check = check_joint_3d_congestion(
+                col_bars, reg_entries, is_roof=is_roof, include_hoops=True,
+                continuations=through_bars,
+                crosstie_offsets_mm=DETAILED_CROSSTIE_OFFSETS_MM,
+                hoop_z_offsets_mm=active_hoop_offsets,
+                include_crosstie_hooks=True,
+                extra_segments=hook_segments,
+            )
             transverse = r10_cols[col_id]["engineer_column_selection"]["selected"]["selected_transverse"]
             section = native_sections.get(col_id, {})
-            if (section.get("t2_mm"), section.get("t3_mm"), section.get("cover_to_tie_mm")) != (800,800,40):
+            if (section.get("t2_mm"), section.get("t3_mm"), section.get("cover_to_tie_mm")) != (800, 800, 40):
                 return open_detail("C29_SELECTED_CAGE_AND_NATIVE_COVER_UNBOUND:" + col_id)
-            trial = _fabrication_trial(jid, reg_entries, beam_map, col_bars, is_roof, (fyd, fctd), transverse, section)
+            hoop_d = float(transverse["tie_diameter_mm"])
+            inside_d = 5.0 * hoop_d
+            radius = (inside_d + hoop_d) / 2.0
+            half_core = section["t2_mm"] / 2.0
+            cover_mm = section["cover_to_tie_mm"]
+            tangent = half_core - cover_mm - hoop_d / 2.0
+            arc_centre = tangent - radius
+            corner_bar = max(col_bars, key=lambda b: b.x2 + b.x3)
+            bar_radius = math.sqrt(corner_bar.area / math.pi)
+            radial_gap = radius - math.hypot(corner_bar.x2 - arc_centre, corner_bar.x3 - arc_centre) - hoop_d / 2.0 - bar_radius
+            tangent_limit = arc_centre + (radius - hoop_d / 2.0 - bar_radius) / math.sqrt(2.0)
+            joint_beams = [bt for bt in beam_takeoffs if bt["c29_joint_id"] == jid]
+            remote_ok = len(joint_beams) == 4 and all(bt["far_end_anchorage_ok"] for bt in joint_beams)
+            dev_ok = all(m["development_satisfied"] for m in coordinated_marks)
+            outstanding = (
+                ["UNPAIRED_BAR_TERMINATION_AND_DEVELOPMENT"] * (bool(coordinated_unpaired) or not dev_ok)
+                + ["CLOSED_HOOP_CORNER_BEND_INTERFERENCE"] * (radial_gap < 0.0)
+                + ["JOINT_3D_BAR_OR_HOOK_CLASH"] * (not reg_check["collision_free"])
+                + ["SPAN_CUTOFF_AND_REMOTE_TERMINATIONS"] * (not remote_ok)
+            )
+            trial = {
+                "status": "FABRICATION_DETAIL_VERIFIED_CANDIDATE" if not outstanding else "FABRICATION_TRIAL_NOT_ADOPTED",
+                "proposed_marks": coordinated_marks,
+                "unpaired_end_segments": coordinated_unpaired,
+                "straight_check_joint_coordinate_range_mm": [-500.0, 500.0],
+                "hoop_z_offsets_mm": list(active_hoop_offsets),
+                "shank_offsets_mm": list(DETAILED_CROSSTIE_OFFSETS_MM),
+                "crosstie_hook_geometry": {
+                    "tie_diameter_mm": hoop_d,
+                    "inside_bend_diameter_mm": inside_d,
+                    "tail_length_mm": max(6.0 * hoop_d, 80.0),
+                    "hook_return_segments_modeled": len(active_hoop_offsets) * 3 * 2 * 4,
+                    "included_in_3d_clearance_check": True,
+                },
+                "standard_90_hook_segments_modeled": len(hook_segments),
+                "remote_end_anchorages_verified": remote_ok,
+                "straight_clash_count": reg_check["clash_pair_count"],
+                "straight_clash_families": reg_check["clash_families"],
+                "straight_min_clearance_mm": reg_check["min_nonbearing_clearance_mm"],
+                "corner_hook": {
+                    "inside_bend_diameter_mm": inside_d,
+                    "centreline_radius_mm": radius,
+                    "clear_cover_mm": cover_mm,
+                    "arc_centre_xy_mm": [arc_centre, arc_centre],
+                    "bar_centre_xy_mm": [corner_bar.x2, corner_bar.x3],
+                    "bar_diameter_mm": 2.0 * bar_radius,
+                    "surface_clearance_mm": radial_gap,
+                    "diagonal_tangency_coordinate_mm": tangent_limit,
+                },
+                "outstanding": outstanding,
+            }
+        else:
+            active_hoop_offsets = HOOP_Z_OFFSETS_MM
+            active_pitches = hoop_pitches
+            reg_check = check_joint_3d_congestion(col_bars, reg_entries, is_roof=is_roof, include_hoops=True,
+                                                  continuations=through_bars)
+            trial = None
         for takeoff in beam_takeoffs:
             if takeoff["c29_joint_id"] == jid:
-                takeoff["c29_pass_through_or_hook_ok"] = reg_check["collision_free"]
+                takeoff["c29_pass_through_or_hook_ok"] = reg_check["collision_free"] and not (trial or {}).get("outstanding")
 
         # Match R13 joint panel utilization on the column's J end
         j_end = next(e for e in r10_cols[col_id]["member_joint_ends"] if e["end"] == "J")
@@ -560,8 +961,8 @@ def evaluate_c29_joint_detail(
             "column_id": col_id,
             "is_roof": is_roof,
             "enclosure": j_end["enclosure_scenario"],
-            "hoop_station_count": len(HOOP_Z_OFFSETS_MM),
-            "max_hoop_pitch_mm": max(hoop_pitches),
+            "hoop_station_count": len(active_hoop_offsets),
+            "max_hoop_pitch_mm": max(active_pitches),
             "unenclosed_pitch_limit_mm": 100.0,
             "naive_2d_overlay_clash_detected": not naive_check["collision_free"],
             "naive_2d_min_clearance_mm": naive_check["min_nonbearing_clearance_mm"],

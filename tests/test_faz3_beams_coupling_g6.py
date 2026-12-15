@@ -10,10 +10,13 @@ import unittest
 from tbdy_next.column_engine.section_capacity import Bar, Material, Section, _Curve, perimeter
 from tbdy_next.engineering.beam_independent_design import evaluate_beam_independent_design
 from tbdy_next.engineering.c29_joint_detail import (
+    DETAILED_CROSSTIE_OFFSETS_MM,
+    DETAILED_HOOP_Z_OFFSETS_MM,
     HOOP_Z_OFFSETS_MM,
     assign_registered_joint_bars,
     _fabrication_trial,
     check_joint_3d_congestion,
+    coordinate_joint_beam_pair,
 )
 from tbdy_next.engineering.coupling_beam_design import evaluate_coupling_beams
 from tbdy_next.engineering.g6_contract import _independent_beam_mr_knm, _require_beam_coverage, _require_beam_modifiers
@@ -433,6 +436,82 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertIn("CROSSTIE_HOOK_RETURN_PATHS", positive["outstanding"])
         with self.assertRaisesRegex(ValueError, "CORNER_OUTSIDE"):
             perimeter(800, 800, 40, 10, 16, 9, 9, corner_inset_mm=86)
+
+    def test_coordinated_c29_joint_detail_clears_clashes_hooks_and_rejects_short_span(self):
+        col_bars, _, _ = perimeter(
+            800.0, 800.0, 40.0, 10.0, 16.0,
+            n2=9, n3=9, corner_inset_mm=7.0,
+        )
+        bond = (500.0 / 1.15, 0.35 * (35.0 ** 0.5) / 1.5)
+        def _sel(tc, td, ta, tad, bc, bd, ba, bad):
+            return {
+                "top_continuous": {"count": tc, "diameter_mm": td},
+                "top_additional": {"count": ta, "diameter_mm": tad},
+                "bottom_continuous": {"count": bc, "diameter_mm": bd},
+                "bottom_additional": {"count": ba, "diameter_mm": bad},
+            }
+
+        s788 = _sel(2, 20, 3, 22, 2, 14, 2, 22)
+        s789 = _sel(2, 20, 2, 25, 2, 14, 2, 22)
+        s778 = _sel(2, 16, 3, 20, 2, 14, 2, 22)
+        s791 = _sel(2, 12, 1, 24, 2, 14, 1, 22)
+
+        x_pair = coordinate_joint_beam_pair(
+            "40", "788", s788, 600.0, 6200.0, "789", s789, 600.0, 6200.0,
+            is_y_beam=False, bond_strengths=bond,
+        )
+        y_pair = coordinate_joint_beam_pair(
+            "40", "778", s778, 600.0, 7200.0, "791", s791, 400.0, 3000.0,
+            is_y_beam=True, bond_strengths=bond,
+        )
+
+        self.assertEqual(x_pair["unpaired_end_segments"], [])
+        self.assertEqual(y_pair["unpaired_end_segments"], [])
+        self.assertEqual(len(y_pair["hook_segments"]), 2)
+        self.assertEqual(
+            sum(1 for m in y_pair["bar_marks"] if m["route"] == "STANDARD_90_HOOK_IN_CORE"),
+            2,
+        )
+        self.assertTrue(all(
+            m["development_satisfied"]
+            for m in x_pair["bar_marks"] + y_pair["bar_marks"]
+        ))
+
+        beam_entries = [
+            ("788", False, (-500.0, 0.0), x_pair["w_placed"]),
+            ("789", False, (0.0, 500.0), x_pair["e_placed"]),
+            ("778", True, (-500.0, 0.0), y_pair["w_placed"]),
+            ("791", True, (0.0, 500.0), y_pair["e_placed"]),
+        ]
+        res = check_joint_3d_congestion(
+            col_bars,
+            beam_entries,
+            is_roof=False,
+            include_hoops=True,
+            continuations={**x_pair["continuations"], **y_pair["continuations"]},
+            crosstie_offsets_mm=DETAILED_CROSSTIE_OFFSETS_MM,
+            hoop_z_offsets_mm=DETAILED_HOOP_Z_OFFSETS_MM,
+            include_crosstie_hooks=True,
+            extra_segments=x_pair["hook_segments"] + y_pair["hook_segments"],
+        )
+        self.assertTrue(res["collision_free"])
+        self.assertEqual(res["clash_pair_count"], 0)
+        self.assertGreaterEqual(res["min_nonbearing_clearance_mm"], 1.0)
+        self.assertLessEqual(
+            max(b - a for a, b in zip(
+                DETAILED_HOOP_Z_OFFSETS_MM,
+                DETAILED_HOOP_Z_OFFSETS_MM[1:],
+            )),
+            90.0,
+        )
+
+        # Counterexample: colliding hook or insufficient opposite clear span must fail closed
+        short = coordinate_joint_beam_pair(
+            "40", "788", s788, 600.0, 6200.0, "789", s789, 600.0, 500.0,
+            is_y_beam=False, bond_strengths=bond,
+        )
+        self.assertGreater(len(short["unpaired_end_segments"]), 0)
+        self.assertTrue(any(not m["development_satisfied"] for m in short["bar_marks"]))
 
     def test_stiffness_defaults_mixed_missing_and_archive_identity(self):
         for mode in ("default","explicit","quarter","missing","mixed","object","stale_export","wrong_source"):
