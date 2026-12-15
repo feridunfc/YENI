@@ -282,3 +282,17 @@ class ColumnClearLengthTests(TestCase):
         self.assertEqual(result["status"], "WALL_COUPLED_CAPACITY_SHEAR_REQUIRES_PHYSICAL_SPAN")
         self.assertEqual(result["axes"], {})
         self.assertNotIn("assigned_spectral", result)
+
+    def test_no_translation_accepts_sparse_none_csys_and_rejects_corrupt_active_csys(self):
+        from tbdy_next.engineering.column_clear_length import _FRAME_TRANSLATION, _no_translation
+        from tbdy_next.engineering.live_column import LiveEvidenceError
+
+        sparse_none = {"OffsetCSys": "None", **{k: "None" for k in _FRAME_TRANSLATION}}
+        self.assertTrue(_no_translation(sparse_none, _FRAME_TRANSLATION))
+
+        dropped = {"OffsetCSys": "Local", "XI": "0", "YI": "0", "ZI": "-0.3", "XJ": "0", "YJ": "0", "ZJ": "0"}
+        self.assertFalse(_no_translation(dropped, _FRAME_TRANSLATION))
+
+        corrupt = {"OffsetCSys": "Local", **{k: "None" for k in _FRAME_TRANSLATION}}
+        with self.assertRaises(LiveEvidenceError):
+            _no_translation(corrupt, _FRAME_TRANSLATION)

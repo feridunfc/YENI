@@ -66,6 +66,10 @@ def _translation_fields(table, version, coordinates, context):
 
 
 def _no_translation(row, fields):
+    if not fields:
+        return True
+    if row.get("OffsetCSys") == "None" and all(row.get(k) in ("", "None") for k in fields):
+        return True
     return all(text_number(row[k], k) == 0 for k in fields)
 
 
