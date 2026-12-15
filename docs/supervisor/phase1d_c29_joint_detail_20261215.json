@@ -1,0 +1,101 @@
+{
+  "evidence_id": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+  "date": "2026-12-15",
+  "inspected_base": "c00a2e32c1d978144756c46ec07bfadebc0384b9",
+  "implementation_commit": "84f01c15903033435bcacd18843c7d64bdbf1c30",
+  "dirty_worktree_at_test": false,
+  "tested_files": {
+    "src/tbdy_next/engineering/c29_joint_detail.py": "c396e50ca1629a28381499583f2e05c1e0668e625da85c76efe0c8230a87132c",
+    "tests/test_faz3_beams_coupling_g6.py": "9dfb70ba45f7166fdbf386c18f3b79022f38f56fb5f5f796be2eb46a99172064"
+  },
+  "tested_git_subtrees": {
+    "src": "115db5fcd1b20606f019813e50ee2b0819888f72",
+    "tests": "c027947994aba558e0639be99b6c01909a6ed292",
+    "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+  },
+  "run_id": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
+  "case": "Modal",
+  "source_run_id": "RUN-4421d45e497a401eb1fb0127c87cafe7",
+  "stage_key": "building-design",
+  "stage_method_version": "building-design.v5",
+  "dag_bound_nodes_total": 42,
+  "dag_catalogue_nodes_total": 94,
+  "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+  "model_export_sha256": "3ca524d6a951c5490ea28793ddbc349b271801fd7ec1ed1452d191c22911b02b",
+  "observed_edb_sha256": "0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15",
+  "engine_results_receipt_sha256": "a15c0a6bbbc1b5da138984a78e6a6fc900398860e8248e54e767cceeb8642884",
+  "results_sha256": "6c1c3a3668c6be17728e98e2660b8709e1c2f2dcc642b4a5d9168cca94133f68",
+  "building_results_sha256": "872939cd4f3409a5d386ada28aae50f766e570f3ba4f155b2b1b110dccfe568c",
+  "report_sha256": "98adc124e8ce4b59d83b9997064e3e8d8a989d3559ff7a114f43cec1a07e4930",
+  "export_checks_sha256": "f1c742cb1214057bd64f80e342521121cd3826f8971aaf243822bd10bcac96fc",
+  "wheel_sha256": "98f79abbbf7f2409c199bb01e983028883a19d6849735926f30797308b94cabf",
+  "g2_frame_replay_sha256": "dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d",
+  "method_fingerprint": {
+    "schema": "tbdy.next.method-fingerprint.v2",
+    "python_implementation": "CPython",
+    "python_version": "3.12.10",
+    "numerical_dependencies": {
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    },
+    "package_sha256": "1624d9d0b3033d2800fcd05216d84b3cbd3238b463e5ff1d1947124ebbd7f399",
+    "configuration_sha256": "e918b9b72418555a01e162e38b4d9b739447b1a17dda247b15260ec7ebdc3645",
+    "file_count": 227,
+    "configuration_file_count": 17
+  },
+  "reopen_exit": 0,
+  "same_run_http": {
+    "apply_rebar_selection": 200,
+    "export_checks": 200,
+    "report_print": 200,
+    "print_matches_saved": true,
+    "cli_projection_equals_http": true
+  },
+  "c29_3d_detail": {
+    "status": "C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE",
+    "distinct_connected_beam_count": 12,
+    "inspected_beam_ends": 24,
+    "verified_beam_ends": 24,
+    "max_registered_axial_box_utilization": 0.9772728027857785,
+    "hoop_z_offsets_mm": [-320.0, -230.0, -140.0, -70.0, 0.0, 70.0, 140.0, 230.0, 320.0],
+    "max_hoop_pitch_mm": 90.0,
+    "crosstie_offsets_mm": [-11.0, 11.0],
+    "crosstie_hook_return_segments_per_joint": 216,
+    "standard_90_hook_segments_per_joint": 2,
+    "corner_hook_clearance_mm": 2.857864376269049,
+    "joints": {
+      "40": {"story": "+0.00", "segments": 372, "clashes": 0, "min_nonbearing_clearance_mm": 1.0, "governing_pair": ["HOOP_X1_-320.0", "CT_Y_-320.0_-156.0", 1.0], "trial_status": "FABRICATION_DETAIL_VERIFIED_CANDIDATE", "outstanding": []},
+      "6": {"story": "+4.50", "segments": 374, "clashes": 0, "min_nonbearing_clearance_mm": 1.0, "governing_pair": ["HOOP_X1_-320.0", "CT_Y_-320.0_-156.0", 1.0], "trial_status": "FABRICATION_DETAIL_VERIFIED_CANDIDATE", "outstanding": []},
+      "25": {"story": "+9.00", "segments": 378, "clashes": 0, "min_nonbearing_clearance_mm": 1.0, "governing_pair": ["HOOP_X1_-320.0", "CT_Y_-320.0_-156.0", 1.0], "trial_status": "FABRICATION_DETAIL_VERIFIED_CANDIDATE", "outstanding": []}
+    }
+  },
+  "support_dispositions": {
+    "building_status": "FAIL",
+    "support_counts": {"FAIL": 4, "HOLD": 20, "SATISFIED_IN_SCOPE": 8},
+    "c29_225_support_status": "SATISFIED_IN_SCOPE",
+    "c29_joint_statuses": {"40": "SATISFIED_IN_SCOPE", "6": "SATISFIED_IN_SCOPE", "25": "SATISFIED_IN_SCOPE"},
+    "beam_end_status_counts": {"SATISFIED_IN_SCOPE": 24},
+    "preserved_failures": ["C21-C24/F186 600 vs 800 mm TBDY §7.3.4.1 foundation continuation"]
+  },
+  "g6_independent_audit": {
+    "critical_joint_clearances": {"40": 1.0, "6": 1.0, "25": 1.0},
+    "gap_011_audit_passed": true,
+    "gap_011_conditional_columns_verified": 69,
+    "gap_011_foundation_failures_preserved": ["217", "218", "219", "220"],
+    "gap_011_wall_coupled_holds_preserved": 14,
+    "gap_012_note": "All 12 C29-connected beams (24 ends) pass registered axial-box and anchorage checks; beam 354 (+9.00 B58) retains an unrelated SPECTRAL_BOUND_REVIEW_REQUIRED (GAP-018) status on revised input 0df7e68d, and full G6 parent chaining remains bound to the reviewed G5 parent on input 10b2a06e until Phase 2 full-building re-acceptance."
+  },
+  "cdp_parity": {
+    "workbench_6_1_vs_joint_confinement": {"rows": 136, "cells_matched": 1088},
+    "workbench_6_2_vs_beam_column_joint_shear": {"rows": 252, "cells_matched": 3276}
+  },
+  "test_gates": {
+    "focused_faz3_beams_coupling_g6": "10/10 OK",
+    "focused_support_disposition": "6/6 OK",
+    "focused_bridge_g2": "7/7 OK",
+    "focused_v22_joint_report": "2/2 OK",
+    "offline_regression_gate": "1994 tests OK (skipped=1), 12 Node UI suites PASS, 44/44 Golden checks, OFFLINE_SOFTWARE_REGRESSIONS=PASS",
+    "isolated_wheel_tests": "621 tests OK"
+  },
+  "engineering_release": "NOT_READY"
+}

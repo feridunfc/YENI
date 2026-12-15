@@ -21746,6 +21746,42 @@
         }
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+      "observed_at": "2026-12-15",
+      "recorded_at_utc": "2026-12-15T13:04:00+00:00",
+      "inspected_base": "c00a2e32c1d978144756c46ec07bfadebc0384b9",
+      "implementation_commit": "84f01c15903033435bcacd18843c7d64bdbf1c30",
+      "tested_git_subtrees": {
+        "src": "115db5fcd1b20606f019813e50ee2b0819888f72",
+        "tests": "c027947994aba558e0639be99b6c01909a6ed292",
+        "tools": "b7ddc4415d3f3dc741d0896ac94eb388136a0cba"
+      },
+      "dirty_worktree": false,
+      "status": "DELIVERED_PHASE1D_C29_3D_JOINT_DETAIL_AND_CROSSTIE_HOOKS",
+      "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision",
+      "manifest": "docs/supervisor/phase1d_c29_joint_detail_20261215.json",
+      "manifest_sha256": "983fa91a5fae30db3efebc63f682432fb67323aaa585ae3d9c0380ae3b726971",
+      "scope": "Phase 1D C29 3D coordinated joint detail (REPAIR-C29-JOINT-DETAIL): coordinate_joint_beam_pair routes all 12 C29-connected beams across joints 40/6/25 into disjoint 3D lanes with verified TS 500 straight opposite-span development, standard 90-degree vertical hooks inside the 800x800 confined core for 600->400 mm Y-beam outer bars, and 216 axis-aligned TBDY 7.2.8 crosstie wrap + 80 mm return segments per joint (DETAILED_HOOP_Z_OFFSETS_MM max pitch 90 mm, DETAILED_CROSSTIE_OFFSETS_MM=(-11, +11) mm) while preserving unrepaired legacy negative-control regressions. In RUN-0ff0b29dd4da4e50ba74630f8450a8b1 (input 0df7e68d), all 3 joints achieve 0 clashes across 372/374/378 segments (+1.0000 mm min non-bearing clearance, +2.8579 mm corner hoop clearance, outstanding=[]), c29_joint_detail promotes to C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE (24/24 ends, max axial-box utilization 0.9773), support_dispositions advances joints 40/6/25, 24/24 C29 beam ends, and C29/225 to SATISFIED_IN_SCOPE (preserving 4 FAIL at C21-C24/F186), and G6 _critical_joint_clearances + _audit_gap_011 pass. Beam 354 retains its unrelated SPECTRAL_BOUND_REVIEW_REQUIRED (GAP-018) status on 0df7e68d and full G6 parent chaining remains bound to the reviewed G5 parent pending Phase 2.",
+      "verification": {
+        "run_id": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
+        "input_sha256": "0df7e68dd48933d7215a2c7257b1604651e5bbb7ff253cbcb077ae2ad6a73e5f",
+        "engine_results_receipt_sha256": "a15c0a6bbbc1b5da138984a78e6a6fc900398860e8248e54e767cceeb8642884",
+        "results_sha256": "6c1c3a3668c6be17728e98e2660b8709e1c2f2dcc642b4a5d9168cca94133f68",
+        "building_results_sha256": "872939cd4f3409a5d386ada28aae50f766e570f3ba4f155b2b1b110dccfe568c",
+        "report_sha256": "98adc124e8ce4b59d83b9997064e3e8d8a989d3559ff7a114f43cec1a07e4930",
+        "export_checks_sha256": "f1c742cb1214057bd64f80e342521121cd3826f8971aaf243822bd10bcac96fc",
+        "wheel_sha256": "98f79abbbf7f2409c199bb01e983028883a19d6849735926f30797308b94cabf",
+        "offline_tests": "1994 OK (skipped=1), OFFLINE_SOFTWARE_REGRESSIONS=PASS",
+        "isolated_wheel_tests": "621 OK",
+        "reopen_exit": 0,
+        "cdp_cells_matched": {
+          "6.1": 1088,
+          "6.2": 3276
+        }
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {

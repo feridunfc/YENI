@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-15",
-  "inspected_base": "add62b5efd9de430fcd1ba837c9702688acba7e1",
+  "inspected_base": "c00a2e32c1d978144756c46ec07bfadebc0384b9",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
-  "active_task": "REPAIR-C29-JOINT-DETAIL",
+  "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-PHASE1B-SLABS-AND-STOREYS-20261215",
+  "evidence_id": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -129,18 +129,29 @@
     },
     {
       "id": "REPAIR-C29-JOINT-DETAIL",
-      "status": "PARKED_BY_OPERATOR",
+      "status": "DELIVERED_PHASE1D_C29_3D_JOINT_DETAIL_AND_CROSSTIE_HOOKS",
       "depends_on": "PROPAGATE-SUPPORT-PHYSICAL-FAILURE",
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#4-repair-and-verify-c29-then-seek-g6-disposition",
       "assignment": "Resolve the dimensioned C29 joint reinforcement at 40, 6 and 25 and trace the selected revision to both ends of the 12 affected beams.",
       "acceptance": [
         "Check continuous bars, hooks, lanes, layers and development with independent segment distances. Propagate the revisions and replay the affected demands, capacities and G6 contracts before any scoped GAP-011/012 acceptance."
       ],
-      "worker_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
-      "manifest": "docs/supervisor/recovery_c29_steel_20261204.json",
+      "worker_evidence": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+      "manifest": "docs/supervisor/phase1d_c29_joint_detail_20261215.json",
       "acceptance_ref": "docs/supervisor/RECOVERY_AFTER_V36.md#step-4-reinforcement-revision",
-      "result": "Twelve beam upper-steel checks satisfy the quarter-area requirement using two continuous bars per member. Four corner bars per C29 member 225, 142 and 64 move 7 mm inward in each axis. Signed nominal hoop bend clearance changes from -7.042 to +2.858 mm. The independent section check covers 27 signed static cuts. The three trial joint layouts still have 19, 18, 18 straight interferences.",
-      "remaining": "Route and dimension the unmatched beam end bars and their anchorage or approved transitions, including the remote terminations. Detail both crosstie hooks around the longitudinal steel and outer hoop. Recheck swept bends, installation clearance and the complete cage at all three joints."
+      "result": "Coordinated 3D lane routing (coordinate_joint_beam_pair), standard 90-degree vertical hooks inside the 800x800 confined core for 600->400 mm Y-beam outer bars, and 216 explicit axis-aligned TBDY 7.2.8 crosstie wrap + 80 mm return legs per joint eliminate all clashes at joints 40, 6, and 25 (372/374/378 segments, 0 clashes, +1.0000 mm min non-bearing clearance, +2.8579 mm corner hoop clearance, outstanding=[]). c29_joint_detail promotes to C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE (24/24 ends, max axial-box utilization 0.9773), support_dispositions advances joints 40/6/25, 24/24 C29 beam ends, and C29/225 to SATISFIED_IN_SCOPE (preserving 4 FAIL at C21-C24/F186), and G6 _critical_joint_clearances + _audit_gap_011 pass. 1,994 offline and 621 isolated-wheel tests pass.",
+      "remaining": "Supervisor scoped review of GAP-011; resolve beam 354 (+9.00 B58) unrelated SPECTRAL_BOUND_REVIEW_REQUIRED (GAP-018) and re-chain G4/G5/G6 on the Phase 2 full-building acquisition.",
+      "run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1"
+    },
+    {
+      "id": "PHASE2-FULL-BUILDING-ACQUISITION",
+      "status": "ACTIVE",
+      "depends_on": "REPAIR-C29-JOINT-DETAIL",
+      "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#5-qualify-the-design-model-and-acquire-the-shared-packet",
+      "assignment": "Freeze kompakt_b as a regression fixture, lock the responsible engineer full 4-storey design model (+14.50 m occupied, F186 >= 800 mm foundation continuation, approved mat self-weight and lateral base restraint), and capture all missing tables (V08 modal base shear/scale history, V04 mass breakdown, +/-5% signed drift, V27-V32 shell/strip/SLS/diaphragm cuts, V33-V37 JointReact and seismic punching) in one shared ETABS acquisition.",
+      "acceptance": [
+        "One single-generation acquisition packet binding all missing V08, V27-V32 and V33-V37 inputs to their existing production owners with frozen physical populations."
+      ]
     },
     {
       "id": "REPORT-3.1",
