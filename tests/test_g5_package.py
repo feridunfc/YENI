@@ -56,6 +56,22 @@ class G5EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"DUPLICATE"):
             graph.before("schema-discovery")
 
+    def test_dag_accepts_explicit_blocked_r08_source_and_rejects_empty_unblocked(self):
+        graph = BuildingStageGraph(stage_registry(), "source")
+        graph.outputs["vs05-story-drift"] = "stub"
+        blocked = {
+            "schema": "tbdy.next.r08.story-pdelta-source-numerical.v2",
+            "status": "BLOCKED_SOURCE_UNAVAILABLE",
+            "execution_status": "BLOCKED",
+            "direction_results": {},
+            "reason_codes": ["R08_SOURCE_NOT_CAPTURED"],
+        }
+        graph.validate("r08-second-order", blocked, "source")
+        with self.assertRaisesRegex(ValueError, "INVALID_CONTENT"):
+            graph.validate("r08-second-order", {**blocked, "status": "NUMERICAL_ONLY"}, "source")
+        with self.assertRaisesRegex(ValueError, "INVALID_CONTENT"):
+            graph.validate("r08-second-order", {**blocked, "reason_codes": []}, "source")
+
     def test_donor_area_cannot_be_counted_twice_and_cutoffs_change_window_count(self):
         used, deficit = _donors([20.],[15.,25.],200.,150.,50.,20.,100.)
         self.assertEqual(sum(x["area_mm2"] for x in used),200.)

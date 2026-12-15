@@ -122,7 +122,14 @@ class BuildingStageGraph:
             raise ValueError("BUILDING_DAG_SOURCE_CHANGED:"+name)
         key,kind = FIELDS[name] if name in FIELDS else OPTIONAL_FIELDS[name]
         datum=payload.get(key)
-        if type(datum) is not kind or (datum<0 if kind is int else not datum):
+        blocked_r08 = (
+            name == "r08-second-order"
+            and payload.get("status") == "BLOCKED_SOURCE_UNAVAILABLE"
+            and payload.get("execution_status") == "BLOCKED"
+            and isinstance(payload.get("reason_codes"), list)
+            and bool(payload["reason_codes"])
+        )
+        if type(datum) is not kind or (datum < 0 if kind is int else (not datum and not blocked_r08)):
             raise ValueError("BUILDING_DAG_INVALID_CONTENT:"+name)
         if name=="engine-results":
             inventory = {e["stage"]:e["payload_sha256"] for e in payload["stage_inventory"]}

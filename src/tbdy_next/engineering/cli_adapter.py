@@ -11,14 +11,14 @@ from .live_column import review_live_column
 from .story_pdelta import review_story_pdelta
 
 
-def _read_bytes_safe(path: Path) -> bytes:
-    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 8_000_000:
+def _read_bytes_safe(path: Path, *, limit: int = 8_000_000) -> bytes:
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
         raise ValueError("SOURCE_PATH_MISSING_OR_UNSAFE:" + str(path))
     return path.read_bytes()
 
 
-def _read(path: Path) -> dict:
-    data = decode(_read_bytes_safe(path))
+def _read(path: Path, *, limit: int = 8_000_000) -> dict:
+    data = decode(_read_bytes_safe(path, limit=limit))
     if not isinstance(data, dict):
         raise ValueError("SOURCE_JSON_MUST_BE_OBJECT:" + str(path))
     return data
@@ -64,7 +64,7 @@ def _run_pipeline_replay(args) -> int:
     request = _read(scenario_path) if scenario_path is not None else None
     overrides = {key: value for key, value in (("beam_selection", beam_sel), ("column_selection", col_sel))
                  if value is not None}
-    pier_forces = _read(args.pier_forces) if getattr(args, "pier_forces", None) else None
+    pier_forces = _read(args.pier_forces, limit=_MAX_SOURCE_BYTES) if getattr(args, "pier_forces", None) else None
     pid = getattr(args, "etabs_pid", None)
     solve_copy = getattr(args, "solve_wall_copy", False)
     capture = getattr(args, "wall_replay_source", None)
