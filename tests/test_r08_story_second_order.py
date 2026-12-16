@@ -359,7 +359,11 @@ class StorySecondOrderEngineTests(unittest.TestCase):
         self.assertEqual(res["execution_status"], "SOURCE_NUMERICAL_ONLY")
         self.assertEqual(res["evaluated_story_direction_count"], 4)
         self.assertEqual(res["weight_source_basis"], "ETABS_MASS_SUMMARY_BY_STORY")
+        self.assertEqual(res["configuration"]["weight_combo"], "MASS_SOURCE:MsSrc1")
         self.assertIs(res["direction_results"]["X"]["within_reference_limit_candidate"], True)
+        from tbdy_next.reporting import _storey_theta_table
+        table_out = _storey_theta_table(res, {"X": "1.0", "Y": "1.0"})
+        self.assertEqual(len(table_out["rows"]), 4)
         snapshot["vs04_basis_probe"]["table_reads"]["Mass Source Definition"]["rows"][0]["Multiplier"] = "0.5"
         bad = bind_story_second_order(
             None, capture_error="R08_PROJECT_MODEL_CONFIGURATION_MISMATCH",

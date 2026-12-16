@@ -360,6 +360,7 @@ def _bind_story_second_order_from_mass_source(
         } for axis in ("X", "Y")}
         input_sha = sha256(json.dumps(owner_input, ensure_ascii=False, sort_keys=True,
                                       separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        model_name = (snapshot.get("capture_metadata") or {}).get("model_filename")
         out = _base(None)
         out.update({
             "status": "NUMERIC_PRECHECK_UNAPPROVED",
@@ -367,7 +368,16 @@ def _bind_story_second_order_from_mass_source(
             "expected_story_direction_count": 2 * len(ordered),
             "evaluated_story_direction_count": len(mapped),
             "source_sha256": input_sha,
-            "model": (snapshot.get("capture_metadata") or {}).get("model_filename"),
+            "model": model_name,
+            "configuration": {
+                "x_case": "RSX",
+                "y_case": "RSY",
+                "weight_combo": combo_tag,
+                "R": str(parameters["R_X"]),
+                "D": str(parameters["D_X"]),
+                "Ch": str(ch),
+                "live_model_basename": str(model_name or "").replace("\\", "/").split("/")[-1],
+            },
             "project_design_parameters": parameters,
             "weight_source_basis": "ETABS_MASS_SUMMARY_BY_STORY",
             "weight_components": {k: str(v) for k, v in terms.items()},

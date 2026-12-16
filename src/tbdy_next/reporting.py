@@ -1857,8 +1857,13 @@ def _beam_span_tables(point):
 
 
 def _storey_theta_table(r08, factors):
-    cfg = r08["configuration"]
     parameters = r08.get("project_design_parameters", {})
+    cfg = r08.get("configuration") or {
+        "weight_combo": r08.get("weight_source_basis", "MASS_SOURCE"),
+        "R": parameters.get("R_X", "—"),
+        "D": parameters.get("D_X", "—"),
+        "Ch": "0.5",
+    }
     directions = r08["direction_results"]
     rows = []
     for cut in r08["results"]:
