@@ -162,7 +162,15 @@ def _configured_end(scope, frame, end):
         raise BankError("SCWB_COLUMN_ANALYSIS_ENDS_UNBOUND")
     length = grid["length_m"]
     obj = grid["offset_i_m"] if end == "I" else length - grid["offset_j_m"]
-    elm = chain[0][0 if end == "I" else -1]
+    active_ids = grid.get("active_analysis_element_ids")
+    if end == "J" and active_ids is not None:
+        active_set = set(active_ids)
+        active_chain = [e for e in chain[0] if e in active_set]
+        if not active_chain:
+            raise BankError("SCWB_COLUMN_ANALYSIS_ENDS_UNBOUND")
+        elm = active_chain[-1]
+    else:
+        elm = chain[0][0 if end == "I" else -1]
     cuts = [cut for cut in grid["cuts"] if cut["analysis_element_id"] == elm and
             abs(cut["object_station_m"] - obj) <= station_budget(cut["object_station_m"], obj, length)]
     if len(cuts) != 1:

@@ -108,7 +108,7 @@ def storey_critical_loads(source, storey, physical, ratios, *, allow_wall_hinge)
                           MECHANICAL, {"Material"}, {"E1": "kN/m2"})
     loads = defaultdict(list)
     for uid, frame in storey.items():
-        if physical[uid].get("status") == "ETABS_WALL_COUPLED_COLUMN_MESH":
+        if physical[uid].get("status") in {"ETABS_WALL_COUPLED_COLUMN_MESH", "MODEL_CLEAR_LENGTH_UNRESOLVED"}:
             continue  # No Euler credit. Its full compressive demand enters storey_compression.
         length = proven_clear_length_m(physical[uid], uid)
         directions = lateral_directions(frame)
@@ -258,7 +258,8 @@ def building_frame_basis(source, physical, ratios, pmm, scope):
                           "reference": f"All {len(layer)} frame columns on {story}, {direction}, {case}."}
                           for case, load in nd.items()} for direction in ("X", "Y")}
                 record["critical_load_kn"] = nk
-                excluded = sorted(u for u, v in layer.items() if v.get("status") == "ETABS_WALL_COUPLED_COLUMN_MESH")
+                excluded = sorted(u for u, v in layer.items()
+                                  if v.get("status") in {"ETABS_WALL_COUPLED_COLUMN_MESH", "MODEL_CLEAR_LENGTH_UNRESOLVED"})
                 record["frame_sway_bound"] = {
                     "scope": "FRAME_COLUMN_COMPRESSION_ONLY", "compression_members": sorted(layer),
                     "euler_members": sorted(layer.keys()-set(excluded)), "zero_credit_columns": excluded,

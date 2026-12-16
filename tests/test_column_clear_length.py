@@ -296,3 +296,122 @@ class ColumnClearLengthTests(TestCase):
         corrupt = {"OffsetCSys": "Local", **{k: "None" for k in _FRAME_TRANSLATION}}
         with self.assertRaises(LiveEvidenceError):
             _no_translation(corrupt, _FRAME_TRANSLATION)
+
+    def test_clockwise_floor_and_local3_beam_eccentricity(self):
+        from tbdy_next.engineering.column_clear_length import (
+            _FRAME_TRANSLATION, _floor_at_joint, _no_vertical_beam_translation,
+        )
+        points = {
+            "P1": {"X": "0", "Y": "0", "Z": "0"}, "P2": {"X": "0", "Y": "4", "Z": "0"},
+            "P3": {"X": "4", "Y": "4", "Z": "0"}, "P4": {"X": "4", "Y": "0", "Z": "0"},
+        }
+        polygons = [{"UniquePt1": "P1", "UniquePt2": "P2", "UniquePt3": "P3", "UniquePt4": "P4"}]
+        self.assertEqual(_floor_at_joint(polygons, (2.0, 2.0, 0.0), points), ["P4", "P3", "P2", "P1"])
+        collinear = {
+            "P1": {"X": "0", "Y": "0", "Z": "0"}, "P2": {"X": "2", "Y": "0", "Z": "0"},
+            "P3": {"X": "4", "Y": "0", "Z": "0"}, "P4": {"X": "6", "Y": "0", "Z": "0"},
+        }
+        with self.assertRaises(ValueError):
+            _floor_at_joint(polygons, (2.0, 0.0, 0.0), collinear)
+        axes = ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0))
+        self.assertTrue(_no_vertical_beam_translation(
+            {"OffsetCSys": "Local", "XI": "0", "XJ": "0", "YI": "0", "YJ": "0", "ZI": "-0.3", "ZJ": "0"},
+            _FRAME_TRANSLATION, axes,
+        ))
+        self.assertFalse(_no_vertical_beam_translation(
+            {"OffsetCSys": "Local", "XI": "0", "XJ": "0", "YI": "-0.3", "YJ": "0", "ZI": "0", "ZJ": "0"},
+            _FRAME_TRANSLATION, axes,
+        ))
+        self.assertFalse(_no_vertical_beam_translation(
+            {"OffsetCSys": "Global", "XI": "0", "XJ": "0", "YI": "0", "YJ": "0", "ZI": "-0.3", "ZJ": "0"},
+            _FRAME_TRANSLATION, axes,
+        ))
+
+    def test_unresolved_column_preserves_verified_end_cuts(self):
+        source, records, scope = fixture()
+        insertion = records[FRAME_INSERTION]
+        fields = [k for k in insertion["field_metadata"]["field_keys"] if k not in insertion["fields"]]
+        insertion["fields"].extend(fields)
+        for row in insertion["rows"]:
+            row.update(dict.fromkeys(fields, "0"), OffsetCSys="Global")
+        insertion["rows"][1]["ZI"] = ".1"
+        row = project(source, scope)["per_member"]["C"]
+        self.assertEqual(row["status"], "MODEL_CLEAR_LENGTH_UNRESOLVED")
+        self.assertEqual(row["end_cuts"], {"I": ["C", 0.0, "C", 0.0], "J": ["C", 3.8, "C", 3.8]})
+
+    def test_rigid_zone_trailing_mesh_element_omitted_and_in_span_required(self):
+        from tbdy_next.engineering.column_pmm import _analysis_element_coverage, _mesh_cut_positions
+        from tbdy_next.engineering.scwb_axial import _configured_end
+
+        length = 5.15
+        zs = [-length + i * (length / 6) for i in range(7)]
+        coords = {f"J{i}": [0.0, 0.0, z] for i, z in enumerate(zs)}
+        mesh = {
+            "expected_analysis_element_ids": [f"258-{i + 1}" for i in range(6)],
+            "analysis_element_end_joints": {f"258-{i + 1}": [f"J{i}", f"J{i + 1}"] for i in range(6)},
+            "roster_bound": True,
+            "reason": None,
+        }
+        ends = {"UniquePtI": "J0", "UniquePtJ": "J6"}
+        cuts, active, reason = _mesh_cut_positions(mesh, ends, coords, length, 4.20)
+        self.assertIsNone(reason)
+        self.assertEqual(active, ["258-1", "258-2", "258-3", "258-4", "258-5"])
+        grid = {
+            "status": "REQUIRED_SUBSET_BOUND",
+            "length_m": length,
+            "offset_i_m": 0.0,
+            "offset_j_m": 0.95,
+            "active_analysis_element_ids": active,
+            "cuts": [{"object_station_m": o, "analysis_element_id": e, "element_station_m": s} for o, e, s in cuts],
+        }
+        self.assertIsNone(_analysis_element_coverage([("258", 0.0, e, 0.0) for e in active], mesh, grid)["reason"])
+        self.assertEqual(
+            _analysis_element_coverage([("258", 0.0, e, 0.0) for e in active if e != "258-3"], mesh, grid)["reason"],
+            "ANALYSIS_ELEMENT_FORCE_COVERAGE_UNRESOLVED",
+        )
+        cfg = {"analysis_mesh": {"members": {"258": mesh}}, "configured_output_cuts": {"258": grid}}
+        self.assertEqual(
+            _configured_end(cfg, {"frame_id": "258", "point_i": "J0", "point_j": "J6"}, "J")[0][2],
+            "258-5",
+        )
+        self.assertEqual(
+            _mesh_cut_positions(mesh, ends, coords, length, length * 5 / 6)[2],
+            "J_OFFSET_REACHES_INTERIOR_ANALYSIS_JOINT",
+        )
+
+    def test_storey_critical_loads_excludes_unresolved_column_with_zero_euler_credit(self):
+        from types import SimpleNamespace
+        from tbdy_next.engineering.frame_storey_design import MECHANICAL, storey_critical_loads
+
+        source = {"column_axial": {"pmm_section_source": {"table_reads": {MECHANICAL: {
+            "status": "CAPTURED",
+            "table_key": MECHANICAL,
+            "field_metadata": {
+                "status": "OK",
+                "field_keys": ["Material", "E1"],
+                "units_by_field": {"Material": "", "E1": "kN/m2"},
+            },
+            "fields": ["Material", "E1"],
+            "rows": [{"Material": "C30", "E1": "32000000"}],
+            "row_count": 1,
+        }}}}}
+        col = {
+            "material_name": "C30",
+            "dims": SimpleNamespace(bending_depth_m2_mm=500.0, bending_depth_m3_mm=500.0),
+            "axes_global": [(0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
+        }
+        storey = {"C1": col, "C2": dict(col)}
+        physical = {
+            "C1": {"member_id": "C1", "status": FACE_BASIS, "physical_length_m": 3.8},
+            "C2": {"member_id": "C2", "status": "MODEL_CLEAR_LENGTH_UNRESOLVED"},
+        }
+        ratios = {"C1": {ax: {
+            "I": {"basis": "FRAME_SECTION_REFERENCE", "alpha_web": 1.0},
+            "J": {"basis": "FRAME_SECTION_REFERENCE", "alpha_web": 1.0},
+        } for ax in ("M2", "M3")}}
+
+        nk = storey_critical_loads(source, storey, physical, ratios, allow_wall_hinge=False)
+        expected = storey_critical_loads(source, {"C1": storey["C1"]}, {"C1": physical["C1"]}, ratios, allow_wall_hinge=False)
+        self.assertEqual(nk, expected)
+        self.assertGreater(nk["X"], 0.0)
+        self.assertGreater(nk["Y"], 0.0)

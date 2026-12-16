@@ -96,8 +96,13 @@ def _floor_at_joint(polygons, point_xyz, points):
             or any(row.get("CurvedEdges") not in (None, "", "None", "0") for row in polygons)):
         raise ValueError("Floor corners do not define a horizontal straight-sided support")
     edges = list(zip(coords, coords[1:] + coords[:1]))
-    if fsum(_turn(a, b, coords[0]) for a, b in edges) <= 0:
+    area2 = fsum(_turn(a, b, coords[0]) for a, b in edges)
+    if abs(area2) <= _TOL_M ** 2:
         raise ValueError("Floor corner order does not face upward")
+    if area2 < 0:
+        corners = list(reversed(corners))
+        coords = list(reversed(coords))
+        edges = list(zip(coords, coords[1:] + coords[:1]))
     angles = []
     for a, b in edges:
         ax, ay = a[0] - point_xyz[0], a[1] - point_xyz[1]
@@ -111,13 +116,31 @@ def _floor_at_joint(polygons, point_xyz, points):
     return corners
 
 
+def _no_vertical_beam_translation(row, fields, axes):
+    if _no_translation(row, fields):
+        return True
+    if row.get("OffsetCSys") != "Local" or axes is None:
+        return False
+    if not (_close(axes[1][2], 1.0) and _close(axes[0][2], 0.0) and _close(axes[2][2], 0.0)):
+        return False
+    try:
+        if any(text_number(row[k], k) != 0 for k in ("XI", "XJ", "YI", "YJ")):
+            return False
+        if not all(isfinite(text_number(row[k], k)) for k in ("ZI", "ZJ")):
+            return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    return True
+
+
 def _beam_face(incident, beam, point, xyz, points, insertions, fields):
     row = insertions[beam["frame_id"]]
     other = beam["point_j"] if incident["end"] == "I" else beam["point_i"]
     axes, dims = beam.get("axes_global"), beam.get("dims")
     if (row["Story"] != point["Story"] or row["Story"] != beam["story"] or row["Label"] != beam["label"]
             or row["CardinalPt"] != "8 (Top Center)" or row["Mirror2"] != "No" or row["Mirror3"] != "No"
-            or not _no_translation(row, fields) or dims is None or axes is None or not _close(axes[1][2], 1.0)
+            or not _no_vertical_beam_translation(row, fields, axes) or dims is None or axes is None
+            or not _close(axes[1][2], 1.0)
             or not _close(_xyz(points[other], "XYZ")[2], xyz[2])):
         raise ValueError(f"Beam {beam['frame_id']} lacks a horizontal, unshifted Top Center face")
     depth = dims.local2_extent_mm / 1000
@@ -264,10 +287,18 @@ def project_column_clear_lengths(source, frames, adjacency, members, pmm_scope):
             polygons, assign = floors[uid], assignments[uid]
             first = [r for r in polygons if r.get("Order") == "1"] if len(polygons) > 1 else polygons
             rows = slab_insertions[uid]
-            if (len(first) != 1 or len(rows) != 1 or assign["PropType"] != "Slab" or first[0]["FloorBay"] != label
-                    or any(row["Story"] != story or row["Label"] != label for row in (assign, *rows))
-                    or first[0]["Story"] != story or rows[0]["CardinalPt"] != "Top"
-                    or not _no_translation(rows[0], slab_fields)):
+            top_face_ok = (
+                len(first) == 1 and len(rows) == 1 and first[0]["FloorBay"] == label
+                and all(row["Story"] == story and row["Label"] == label for row in (assign, *rows))
+                and first[0]["Story"] == story and rows[0]["CardinalPt"] == "Top"
+                and _no_translation(rows[0], slab_fields)
+            )
+            if assign["PropType"] == "Deck":
+                if lower and beams and top_face_ok:
+                    _floor_at_joint(polygons, xyz, points)
+                    continue
+                raise ValueError(f"Floor {uid} lacks an unshifted Top face")
+            if assign["PropType"] != "Slab" or not top_face_ok:
                 raise ValueError(f"Floor {uid} lacks an unshifted Top face")
             slab = slabs[assign["SectProp"]]
             thickness = text_number(slab["Thickness"], "Thickness")
@@ -280,9 +311,8 @@ def project_column_clear_lengths(source, frames, adjacency, members, pmm_scope):
                                "top_z_m": xyz[2], "soffit_z_m": xyz[2] - thickness})
 
         if beams:
-            soffit = beams[0]["soffit_z_m"]
-            if (not all(_close(b["soffit_z_m"], soffit) for b in beams)
-                    or any(s["type"] != "Slab" or s["soffit_z_m"] < soffit - _TOL_M for s in slab_faces)):
+            soffit = min(b["soffit_z_m"] for b in beams)
+            if any(s["type"] != "Slab" or s["soffit_z_m"] < soffit - _TOL_M for s in slab_faces):
                 raise ValueError(f"Joint {joint_id} has different support soffits")
         elif walls_below and slab_faces and all(s["type"] == "Slab" for s in slab_faces):
             soffit = min(s["soffit_z_m"] for s in slab_faces)
@@ -423,6 +453,13 @@ def project_column_clear_lengths(source, frames, adjacency, members, pmm_scope):
             row["status"] = FACE_BASIS
         except (KeyError, TypeError, ValueError) as exc:
             row["reason"] = str(exc)
+            if "end_cuts" not in row and uid in frames:
+                try:
+                    cut_i, _ = _configured_end(pmm_scope, frames[uid], "I")
+                    cut_j, _ = _configured_end(pmm_scope, frames[uid], "J")
+                    row["end_cuts"] = {"I": list(cut_i), "J": list(cut_j)}
+                except (KeyError, TypeError, ValueError):
+                    pass
     return plan
 
 

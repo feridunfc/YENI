@@ -118,9 +118,14 @@ def bind_pmm_mesh_source(snapshot: Mapping, member_stories: Mapping[str, str | N
     return {"mesh_table_status": mesh_status, "station_table_status": station_status, "members": members}
 
 
-def _analysis_element_coverage(rows, mesh):
+def _analysis_element_coverage(rows, mesh, configured_cuts=None):
     observed = {row[2] for row in rows}
     expected = set(mesh["expected_analysis_element_ids"])
+    if (configured_cuts and configured_cuts.get("status") == "REQUIRED_SUBSET_BOUND"
+            and "active_analysis_element_ids" in configured_cuts):
+        active = set(configured_cuts["active_analysis_element_ids"])
+        if active <= expected:
+            expected = active
     missing, extra = expected - observed, observed - expected
     reason = mesh["reason"]
     if mesh["roster_bound"] and (missing or extra):
@@ -214,10 +219,10 @@ def _mesh_cut_positions(mesh, member, coordinates, length, end):
     chain = _oriented_element_chain(mesh["expected_analysis_element_ids"], mesh["analysis_element_end_joints"],
                                    member["UniquePtI"], member["UniquePtJ"])
     if chain is None:
-        return [], "ORIENTED_ANALYSIS_ELEMENT_CHAIN_UNVERIFIED"
+        return [], [], "ORIENTED_ANALYSIS_ELEMENT_CHAIN_UNVERIFIED"
     elements, joints = chain
     if any(joint not in coordinates for joint in joints):
-        return [], "ANALYSIS_JOINT_COORDINATES_MISSING_OR_AMBIGUOUS"
+        return [], [], "ANALYSIS_JOINT_COORDINATES_MISSING_OR_AMBIGUOUS"
     points = [coordinates[joint] for joint in joints]
     x0, y0, z0 = points[0]
     z1 = points[-1][2]
@@ -229,23 +234,38 @@ def _mesh_cut_positions(mesh, member, coordinates, length, end):
             or any(not isfinite(station) for station in stations)
             or abs(stations[-1] - length) > tolerance
             or any(b - a <= 2 * tolerance for a, b in zip(stations, stations[1:]))):
-        return [], "VERTICAL_ANALYSIS_MESH_GEOMETRY_UNVERIFIED"
-    if end - stations[-2] <= 2 * tolerance:
-        return [], "J_OFFSET_REACHES_INTERIOR_ANALYSIS_JOINT"
+        return [], [], "VERTICAL_ANALYSIS_MESH_GEOMETRY_UNVERIFIED"
+    if any(abs(end - position) <= 2 * tolerance for position in stations[1:-1]):
+        return [], [], "J_OFFSET_REACHES_INTERIOR_ANALYSIS_JOINT"
+    last_idx = next(
+        (index for index in range(len(elements))
+         if stations[index] + 2 * tolerance < end <= stations[index + 1] + tolerance),
+        None,
+    )
+    if last_idx is None:
+        return [], [], "J_OFFSET_REACHES_INTERIOR_ANALYSIS_JOINT"
+    active_elements = elements[:last_idx + 1]
+    active_stations = stations[:last_idx + 1]
 
-    # Each internal joint provides distinct cuts on its adjoining analysis elements.
-    cuts = [(0.0, elements[0], 0.0), (end, elements[-1], end - stations[-2])]
-    for index, position in enumerate(stations[1:-1], start=1):
-        cuts.extend([(position, elements[index - 1], position - stations[index - 1]),
-                     (position, elements[index], 0.0)])
+    # Each internal joint in the active clear span provides distinct cuts on its adjoining analysis elements.
+    cuts = [(0.0, active_elements[0], 0.0), (end, active_elements[last_idx], end - active_stations[last_idx])]
+    for index, position in enumerate(active_stations[1:], start=1):
+        cuts.extend([(position, active_elements[index - 1], position - active_stations[index - 1]),
+                     (position, active_elements[index], 0.0)])
     midpoint = end / 2
-    nearest_joint = min(abs(position - midpoint) for position in stations[1:-1])
-    if nearest_joint > tolerance:
-        if nearest_joint <= 2 * tolerance:
-            return [], "CONFIGURED_CUT_POSITIONS_UNRESOLVABLE"
-        index = next(index for index, finish in enumerate(stations[1:]) if midpoint < finish)
-        cuts.append((midpoint, elements[index], midpoint - stations[index]))
-    return sorted(cuts), None
+    if last_idx == 0:
+        cuts.append((midpoint, active_elements[0], midpoint))
+    else:
+        nearest_joint = min(abs(position - midpoint) for position in active_stations[1:])
+        if nearest_joint > tolerance:
+            if nearest_joint <= 2 * tolerance:
+                return [], [], "CONFIGURED_CUT_POSITIONS_UNRESOLVABLE"
+            index = next(
+                index for index, finish in enumerate(active_stations[1:] + [end])
+                if midpoint < finish
+            )
+            cuts.append((midpoint, active_elements[index], midpoint - active_stations[index]))
+    return sorted(cuts), active_elements, None
 
 
 def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Mapping]) -> dict[str, dict]:
@@ -282,6 +302,7 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
         member_rows, offset_rows = columns[uid], offsets_by_uid[uid]
         reason = None
         cuts = []
+        active_elements = list(elem_ids)
         if (assignment.get("StationOpt") != "Min Stations" or _station_count(assignment.get("MinStations")) != 3
                 or assignment.get("MaxSpacing") not in ("None", "")):
             reason = "THREE_STATION_ASSIGNMENT_UNVERIFIED"
@@ -313,7 +334,7 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
                         if coordinates is None:
                             reason = "ANALYSIS_JOINT_COORDINATE_SOURCE_UNAVAILABLE"
                         else:
-                            cuts, reason = _mesh_cut_positions(mesh, member, coordinates, length, end)
+                            cuts, active_elements, reason = _mesh_cut_positions(mesh, member, coordinates, length, end)
                     else:
                         cuts = [(value, elem_ids[0], value) for value in (0.0, end / 2, end)]
         result[uid] = {
@@ -327,7 +348,12 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
             result[uid]["analysis_joint_table_status"] = joint_status
             result[uid]["analysis_joint_native_coordinate_status"] = coordinate_status
         if cuts:
-            result[uid].update(length_m=length, offset_i_m=offset_i, offset_j_m=offset_j)
+            active_set = set(active_elements)
+            result[uid].update(
+                length_m=length, offset_i_m=offset_i, offset_j_m=offset_j,
+                active_analysis_element_ids=list(active_elements),
+                rigid_zone_omitted_analysis_element_ids=[e for e in elem_ids if e not in active_set],
+            )
     return result
 
 
@@ -440,7 +466,7 @@ def _evaluate_single_column_pmm(uid: str, snapshot: dict, geometry: dict, axial:
                 "expected_station_count": 0, "evaluated_station_count": 0}
         result["combinations"].append(item)
         if mesh is not None:
-            elements = _analysis_element_coverage(by_combo[name], mesh)
+            elements = _analysis_element_coverage(by_combo[name], mesh, configured_cuts)
             item["analysis_element_coverage"] = elements
             if elements["reason"] not in (None, "ANALYSIS_FRAME_ELEMENT_SOURCE_UNAVAILABLE"):
                 item["reason"] = elements["reason"]
