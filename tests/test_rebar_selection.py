@@ -282,6 +282,31 @@ class RebarSelectionUnitTests(unittest.TestCase):
         self.assertGreater(max(cand16["selected_transverse"]["legs_v2"], cand16["selected_transverse"]["legs_v3"]), 2)
         self.assertTrue(any("TBDY_7_3_4_1_CONFINEMENT_SPACING" in a for a in cand16["selected_transverse"]["alerts"]))
 
+    def test_column_selection_prefers_all_tbdy_checks_met_under_100mm_spacing(self):
+        policy = normalize_column_selection_policy({
+            **DEFAULT_COLUMN_SELECTION_POLICY,
+            "stirrup_confinement_spacing_mm": 100.0,
+            "allowed_longitudinal_diameters_mm": [16, 20],
+        })
+        kwargs = dict(
+            t2_mm=600.0, t3_mm=600.0, cover_mm=40.0,
+            fck_mpa=35.0, fcd_mpa=35.0 / 1.5, fyd_mpa=500.0 / 1.15,
+            fywk_mpa=500.0, es_mpa=200_000.0, gamma_c=1.5, gamma_s=1.15,
+            local_axis_angle_deg=0.0,
+            demand_vectors=[{"nd_kn": 800.0, "m2_knm": 120.0, "m3_knm": 120.0}],
+            shear_demands=[],
+        )
+
+        res = select_column_rebar(**kwargs, policy=policy)
+        self.assertEqual(res["selected"]["diameter_mm"], 20)
+        self.assertIs(res["selected"]["selected_transverse"]["all_tbdy_checks_met"], True)
+        self.assertIs(res["candidates_by_diameter"]["16"]["selected_transverse"]["all_tbdy_checks_met"], False)
+
+        policy90 = normalize_column_selection_policy({**policy, "stirrup_confinement_spacing_mm": 90.0})
+        res90 = select_column_rebar(**kwargs, policy=policy90)
+        self.assertEqual(res90["selected"]["diameter_mm"], 16)
+        self.assertIs(res90["selected"]["selected_transverse"]["all_tbdy_checks_met"], True)
+
 
 class RebarSelectionWebCliTests(test_beam_r10_live.BeamR10WebAndReportIntegration):
     def setUp(self):

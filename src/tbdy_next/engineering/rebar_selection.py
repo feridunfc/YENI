@@ -783,7 +783,10 @@ def select_column_rebar(
         if res_d.get("eligible"):
             passing_candidates.append(res_d)
 
-    recommended = min(passing_candidates, key=lambda c: (c["area_mm2"], c["diameter_mm"])) if passing_candidates else None
+    recommended = min(
+        passing_candidates,
+        key=lambda c: (not c["selected_transverse"]["all_tbdy_checks_met"], c["area_mm2"], c["diameter_mm"]),
+    ) if passing_candidates else None
     return {
         "schema": "tbdy.next.engineer-column-selection.v1",
         "origin": "ENGINEER_SELECTED_COLUMN_REBAR",
