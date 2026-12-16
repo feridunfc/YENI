@@ -74,6 +74,66 @@ def normalize_analysis_basis(raw: Any, *, source_data_sha256: str) -> dict[str, 
     return result
 
 
+def _has_verified_seismic_mass_source(combo_source: Mapping[str, Any]) -> bool:
+    try:
+        tables = combo_source.get("table_reads") or {}
+        if not isinstance(tables, Mapping):
+            return False
+
+        def positive_finite(value: Any) -> bool:
+            try:
+                num = float(value)
+            except (TypeError, ValueError):
+                return False
+            return num > 0 and num < float("inf")
+
+        mass_def = tables.get("Mass Source Definition") or {}
+        if not isinstance(mass_def, Mapping) or mass_def.get("status") != "CAPTURED":
+            return False
+        rows = mass_def.get("rows")
+        if not isinstance(rows, list) or not rows:
+            return False
+        if not any(
+            isinstance(row, Mapping)
+            and row.get("IsDefault") == "Yes"
+            and row.get("SourceSelf") == "Yes"
+            and row.get("SourceLoads") == "Yes"
+            for row in rows
+        ):
+            return False
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            load_pattern = row.get("LoadPattern")
+            if load_pattern is not None and str(load_pattern).strip() not in ("", "None"):
+                if not positive_finite(row.get("Multiplier")):
+                    return False
+
+        summary = tables.get("Mass Summary by Story") or {}
+        if not isinstance(summary, Mapping) or summary.get("status") != "CAPTURED":
+            return False
+        units = ((summary.get("field_metadata") or {}).get("units_by_field") or {})
+        if not isinstance(units, Mapping):
+            return False
+        allowed_units = {"ton", "kN-s2/m"}
+        if units.get("UX") not in allowed_units or units.get("UY") not in allowed_units:
+            return False
+        rows = summary.get("rows")
+        if not isinstance(rows, list) or not rows:
+            return False
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            story = row.get("Story")
+            if story is None or str(story).strip().lower() == "base":
+                continue
+            if positive_finite(row.get("UX")) and positive_finite(row.get("UY")):
+                return True
+        return False
+    except Exception:
+        return False
+
+
 def _adopt_calculation_basis(snapshot, analysis_setup, assigned, archived_order):
     """Require complete native definitions and exact assigned scope before use."""
     from .design_scenario import _digest, _source_data, validate_design_scenario
@@ -111,9 +171,13 @@ def _adopt_calculation_basis(snapshot, analysis_setup, assigned, archived_order)
     # Full explicitly assigned books already supported by the existing contract
     # retain their exact force-request roles. A scoped PMM request can supplement
     # those roles only from the configured, complete same-capture catalog.
+    required_slice = set(catalog["column_slice_families"])
+    if ("weight" in catalog.get("incomplete_families", ())
+            and _has_verified_seismic_mass_source(combo_source)):
+        required_slice.discard("weight")
     if set(force_groups) != set(catalog["active_families"]):
         if (assigned["profile"] != catalog["profile"]
-                or not set(catalog["column_slice_families"]) <= declared.keys()
+                or not required_slice <= declared.keys()
                 or not declared.keys() <= set(catalog["active_families"])
                 or any(catalog["available_groups"].get(key) != declared[key]
                        for key in declared.keys() - force_groups.keys())):

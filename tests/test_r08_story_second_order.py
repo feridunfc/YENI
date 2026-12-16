@@ -320,6 +320,53 @@ class StorySecondOrderEngineTests(unittest.TestCase):
         base.append(base[0])
         self.assertIsNone(check()["base"]["sum_kn"])
 
+    def test_mass_source_fallback_computes_theta_ii_and_fails_closed_on_bad_live_factor(self):
+        data = fixture()
+        rs_reads = data["spectrum_source"]["table_reads"]
+        snapshot = {
+            "capture_metadata": {"model_filename": "C:\\tmp\\B-BLOK_Revised.EDB"},
+            "vs04_basis_probe": {"table_reads": {
+                "Story Definitions": rs_reads["Story Definitions"],
+                "Tower and Base Story Definitions": rs_reads["Tower and Base Story Definitions"],
+                "Mass Source Definition": table(
+                    "Mass Source Definition",
+                    ["Name", "IsDefault", "SourceSelf", "SourceLoads", "LoadPattern", "Multiplier"],
+                    [{"Name": "MsSrc1", "IsDefault": "Yes", "SourceSelf": "Yes",
+                      "SourceLoads": "Yes", "LoadPattern": "LC_LL", "Multiplier": "0.3"}],
+                ),
+                "Mass Summary by Story": table(
+                    "Mass Summary by Story", ["Story", "UX", "UY"],
+                    [{"Story": "+9.00", "UX": "100.0", "UY": "100.0"},
+                     {"Story": "+4.50", "UX": "200.0", "UY": "200.0"}],
+                    {"UX": "ton", "UY": "ton"},
+                ),
+            }},
+            "vs05_delta_source": {"table_reads": {
+                "Story Max Over Avg Drifts": rs_reads["Story Max Over Avg Drifts"],
+            }},
+            "pier_section_forces": {"read": {"wall_modes": {"tables": {
+                "Story Forces": rs_reads["Story Forces"],
+            }}}},
+        }
+        project_profile = {"fields": {
+            "Rx": {"value": 7.0}, "Ry": {"value": 7.0},
+            "Dx": {"value": 2.5}, "Dy": {"value": 2.5},
+        }}
+        res = bind_story_second_order(
+            None, capture_error="R08_PROJECT_MODEL_CONFIGURATION_MISMATCH",
+            project_profile=project_profile, snapshot=snapshot,
+        )
+        self.assertEqual(res["execution_status"], "SOURCE_NUMERICAL_ONLY")
+        self.assertEqual(res["evaluated_story_direction_count"], 4)
+        self.assertEqual(res["weight_source_basis"], "ETABS_MASS_SUMMARY_BY_STORY")
+        self.assertIs(res["direction_results"]["X"]["within_reference_limit_candidate"], True)
+        snapshot["vs04_basis_probe"]["table_reads"]["Mass Source Definition"]["rows"][0]["Multiplier"] = "0.5"
+        bad = bind_story_second_order(
+            None, capture_error="R08_PROJECT_MODEL_CONFIGURATION_MISMATCH",
+            project_profile=project_profile, snapshot=snapshot,
+        )
+        self.assertEqual(bad["status"], "BLOCKED_SOURCE_UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()

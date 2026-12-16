@@ -259,6 +259,45 @@ class AdoptedAnalysisBasisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "REQUIRES_PREPARED_SCENARIO"):
             prepare_pipeline_source(json.dumps(source).encode())
 
+    def test_mass_source_allows_omitting_wght_combo_while_requiring_other_roles(self):
+        source, basis = source_and_basis()
+        tables = source["vs04_basis_probe"]["table_reads"]
+        combos = [(name, "Linear Add", "spectrum-any-name" if family["spectrum"] else "gravity", "1", name + "-guid")
+                  for key, family in _PROFILE["families"].items() if key != "weight" for name in family["names"]]
+        tables[COMBOS] = capture_table(COMBOS, ["Name", "Type", "LoadName", "SF", "GUID"], combos)
+        tables["Concrete Frame Design Load Combination Data"] = capture_table(
+            "Concrete Frame Design Load Combination Data", ["ComboName", "ComboType"], [("Grav_Ult", "Strength")],
+        )
+        tables["Mass Source Definition"] = capture_table(
+            "Mass Source Definition",
+            ["Name", "IsDefault", "SourceSelf", "SourceLoads", "LoadPattern", "Multiplier"],
+            [("MsSrc1", "Yes", "Yes", "Yes", "LC_LL", "0.3")],
+        )
+        ms_tbl = capture_table("Mass Summary by Story", ["Story", "UX", "UY"], [("S1", "100.0", "100.0")])
+        ms_tbl["field_metadata"]["units_by_field"] = {"Story": "", "UX": "ton", "UY": "ton"}
+        tables["Mass Summary by Story"] = ms_tbl
+        setup = audit_model_analysis_setup(source["vs04_basis_probe"])
+        catalog = project_role_catalog(setup, scope="upper")
+        groups = catalog["available_groups"]
+        force_groups = {key: groups[key] for key in ("gravity", "ductile")}
+        source["column_axial"]["request"]["design_assignment"] = {
+            "scope": "upper", "profile": catalog["profile"], "groups": force_groups,
+        }
+        basis["design_groups"] = {key: groups[key] for key in catalog["column_slice_families"] if key != "weight"}
+        basis["source_data_sha256"] = _digest(_source_data(source))
+        _, prepared = prepare(source, basis)
+        self.assertEqual(
+            project_analysis_setup_reconciliation(setup, prepared.payload)["reconciled_blocker_codes"],
+            [ADOPTED_ANALYSIS_PENDING],
+        )
+        tables.pop("Mass Source Definition")
+        basis["source_data_sha256"] = _digest(_source_data(source))
+        _, prepared_missing = prepare(source, basis)
+        self.assertIn(
+            "ADOPTED_ANALYSIS_BASIS_INVALID:ANALYSIS_BASIS_PROJECT_ROLE_POPULATION_MISMATCH",
+            project_analysis_setup_reconciliation(setup, prepared_missing.payload)["reconciled_blocker_codes"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

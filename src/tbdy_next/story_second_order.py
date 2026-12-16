@@ -203,9 +203,193 @@ def _declared_story_names(source: Mapping) -> list[str]:
     return names
 
 
+def _bind_story_second_order_from_mass_source(
+    snapshot: Mapping, *, project_profile: Mapping | None,
+) -> dict | None:
+    """Bind R08 theta_II from verified Mass Source + Story Forces + Drifts when WGHT combo is absent."""
+    try:
+        basis = snapshot.get("vs04_basis_probe")
+        delta = snapshot.get("vs05_delta_source")
+        wall_modes = ((snapshot.get("pier_section_forces") or {}).get("read") or {}).get("wall_modes")
+        if not all(isinstance(x, Mapping) for x in (basis, delta, wall_modes, project_profile)):
+            return None
+
+        levels, story_evidence = read_story_levels(basis)
+        ordered = list(reversed(levels))
+        if not ordered:
+            return None
+
+        mass_table = (basis.get("table_reads") or {}).get("Mass Summary by Story") or {}
+        units = ((mass_table.get("field_metadata") or {}).get("units_by_field") or {})
+        if units.get("UX") not in {"ton", "kN-s2/m"} or units.get("UY") not in {"ton", "kN-s2/m"}:
+            raise StorySourceError("R08_MASS_SUMMARY_UNITS_UNSUPPORTED")
+
+        mass_rows = tbl(basis, "Mass Summary by Story", {"Story", "UX", "UY"})
+        mass_by_story: dict[str, Decimal] = {}
+        for row in mass_rows:
+            if row["Story"] == "Base":
+                continue
+            ux = dec(row["UX"], "MASS_UX")
+            uy = dec(row["UY"], "MASS_UY")
+            if ux <= 0 or uy <= 0:
+                raise StorySourceError("R08_STORY_MASS_NONPOSITIVE")
+            if abs(ux - uy) > max(Decimal("0.01"), ux * Decimal("0.001")):
+                raise StorySourceError("R08_STORY_MASS_UX_UY_MISMATCH")
+            mass_by_story[row["Story"]] = ux * Decimal("9.80665")
+
+        msd_rows = tbl(
+            basis,
+            "Mass Source Definition",
+            {"Name", "IsDefault", "SourceSelf", "SourceLoads", "LoadPattern", "Multiplier"},
+        )
+        defaults = [r for r in msd_rows if r["IsDefault"] == "Yes"]
+        if len(defaults) != 1:
+            raise StorySourceError("R08_MASS_SOURCE_DEFAULT_NOT_UNIQUE")
+        ms_row = defaults[0]
+        if ms_row["SourceSelf"] != "Yes" or ms_row["SourceLoads"] != "Yes":
+            raise StorySourceError("R08_MASS_SOURCE_SELF_AND_LOADS_REQUIRED")
+        ms_name = ms_row["Name"]
+        terms: dict[str, Decimal] = {}
+        for r in msd_rows:
+            if r["Name"] == ms_name:
+                lp = r.get("LoadPattern") or ""
+                if lp not in ("", "None"):
+                    value = dec(r["Multiplier"], "MASS_MULT")
+                    if value <= 0:
+                        raise StorySourceError("R08_MASS_MULTIPLIER_NONPOSITIVE")
+                    terms[lp] = value
+        if "LC_LL" in terms and terms["LC_LL"] != Decimal("0.3"):
+            raise StorySourceError("R08_MASS_SOURCE_LIVE_FACTOR_UNSUPPORTED")
+
+        raw_rs = _result_rows(
+            {"table_reads": wall_modes.get("tables") or {}},
+            "Story Forces",
+            {"Story", "OutputCase", "CaseType", "Location", "VX", "VY"},
+            {"VX": "kN", "VY": "kN"},
+        )
+        forces = {axis: _index_story(raw_rs, name, "LinRespSpec") for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+        raw_drift = _result_rows(
+            delta,
+            "Story Max Over Avg Drifts",
+            {"Story", "OutputCase", "CaseType", "Direction", "Avg Drift"},
+            {"Avg Drift": "m"},
+        )
+        drifts = {axis: _index_drift(raw_drift, name, axis) for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+
+        fields = project_profile.get("fields") or {}
+        parameters = {}
+        for axis in ("X", "Y"):
+            for factor in ("R", "D"):
+                key = factor + axis.lower()
+                entry = fields.get(key)
+                if not isinstance(entry, Mapping) or entry.get("value") is None:
+                    raise StorySourceError("R08_PROJECT_PARAMETER_REQUIRED:" + key)
+                parameters[factor + "_" + axis] = float(dec(str(entry["value"]), key))
+        ch = Decimal("0.5")
+        if any(v <= 0 for v in parameters.values()):
+            raise StorySourceError("R08_R_D_CH_NONPOSITIVE")
+
+        rows = []
+        for level in ordered:
+            story = level.story
+            if (story not in mass_by_story or story not in forces["X"] or story not in forces["Y"]
+                    or story not in drifts["X"] or story not in drifts["Y"]):
+                raise StorySourceError("R08_MASS_SOURCE_STORY_INCOMPLETE:" + story)
+            wi = mass_by_story[story]
+            h = level.height_m
+            vx = abs(dec(forces["X"][story]["VX"], "RSX_VX"))
+            vy = abs(dec(forces["Y"][story]["VY"], "RSY_VY"))
+            if wi <= 0 or h <= 0 or vx <= 0 or vy <= 0:
+                raise StorySourceError("R08_HEIGHT_OR_SHEAR_NONPOSITIVE")
+            rows.append({
+                "story": story, "level_m": float(level.elevation_m),
+                "height_m": float(h), "individual_w_kN": float(wi),
+                "shear_kN": {"X": float(vx), "Y": float(vy)},
+                "average_reduced_drift_m": {"X": float(drifts["X"][story]), "Y": float(drifts["Y"][story])},
+            })
+
+        combo_tag = f"MASS_SOURCE:{ms_name}"
+        owner_input = {
+            "schema": "tbdy.next.r08.story-source.v1",
+            "weight_basis": "G_PLUS_NQ", "weight_kind": "INDIVIDUAL_STORY_WEIGHT",
+            "weight_units": "kN", "shear_units": "kN",
+            "drift_units": "m", "height_units": "m",
+            "combination_name": combo_tag, "weight_operator": "Mass Source",
+            "weight_terms": {k: float(v) for k, v in terms.items()},
+            "n_live": float(terms.get("LC_LL", Decimal("0.3"))),
+            "directions": {
+                axis: {"shear_case": case, "drift_case": case, "case_type": "LinRespSpec", "step_type": "Max"}
+                for axis, case in (("X", "RSX"), ("Y", "RSY"))
+            },
+            "design_parameters": {**parameters, "Ch": float(ch)},
+            "stories": rows,
+        }
+        owner = review_story_pdelta(owner_input)
+        mapped = []
+        for original, evaluated in zip(rows, owner["rows"]):
+            if (original["story"] != evaluated["story"] or not math.isclose(
+                    evaluated["cumulative_weight_kN"],
+                    sum(x["individual_w_kN"] for x in rows[:rows.index(original) + 1]),
+                    rel_tol=1e-10, abs_tol=0.001)):
+                raise DeltaSourceError("R08_OWNER_WEIGHT_RECONCILIATION_FAILED")
+            for axis in ("X", "Y"):
+                ax = evaluated["axes"][axis]
+                mapped.append({
+                    "check_instance_id": "GLOBAL_SECOND_ORDER:" + original["story"] + ":" + axis,
+                    "story": original["story"], "direction": axis,
+                    "case": "RSX" if axis == "X" else "RSY",
+                    "weight_combo": combo_tag,
+                    "story_height_m": str(original["height_m"]),
+                    "individual_seismic_weight_kn_candidate": str(original["individual_w_kN"]),
+                    "cumulative_seismic_weight_kn_candidate": str(evaluated["cumulative_weight_kN"]),
+                    "reduced_story_shear_kn_candidate": str(ax["shear_kN"]),
+                    "etabs_avg_drift_m_candidate": str(ax["average_reduced_drift_m"]),
+                    "theta_ii_candidate": str(ax["theta_II_reference"]),
+                    "source_numeric_status": "SOURCE_NUMERICAL_CALCULATED",
+                    "formal_compliance": "NOT_PROVEN",
+                })
+        directions = {axis: {
+            "theta_max_candidate": str(owner["theta_max"][axis]),
+            "theta_limit_reference": str(owner["limit_reference"][axis]),
+            "beta_ii_candidate": str(max(
+                a["axes"][axis]["beta_II_candidate"] for a in owner["rows"]
+                if a["axes"][axis]["beta_II_candidate"] is not None
+            )) if owner["all_observed_below_numeric_limit"] else None,
+            "within_reference_limit_candidate": owner["theta_max"][axis] <= owner["limit_reference"][axis],
+            "applied_to_design_forces": False,
+        } for axis in ("X", "Y")}
+        input_sha = sha256(json.dumps(owner_input, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        out = _base(None)
+        out.update({
+            "status": "NUMERIC_PRECHECK_UNAPPROVED",
+            "execution_status": "SOURCE_NUMERICAL_ONLY",
+            "expected_story_direction_count": 2 * len(ordered),
+            "evaluated_story_direction_count": len(mapped),
+            "source_sha256": input_sha,
+            "model": (snapshot.get("capture_metadata") or {}).get("model_filename"),
+            "project_design_parameters": parameters,
+            "weight_source_basis": "ETABS_MASS_SUMMARY_BY_STORY",
+            "weight_components": {k: str(v) for k, v in terms.items()},
+            "physical_story_source_scope": story_evidence,
+            "results": mapped,
+            "direction_results": directions,
+            "owner_result_sha256": owner["result_sha256"],
+            "reason_codes": ["R08_NORMATIVE_PDELTA_AND_COLUMN_WALL_AVG_NOT_APPROVED"],
+        })
+        return out
+    except (StorySourceError, DeltaSourceError, KeyError, ValueError, TypeError, ArithmeticError):
+        return None
+
+
 def bind_story_second_order(capture: Mapping | None, *,
-                            capture_error: str | None = None, project_profile: Mapping | None = None) -> dict:
+                            capture_error: str | None = None, project_profile: Mapping | None = None,
+                            snapshot: Mapping | None = None) -> dict:
     """Bind native ETABS tables to the existing GLOBAL_SECOND_ORDER owner."""
+    if not isinstance(capture, Mapping) and isinstance(snapshot, Mapping):
+        mass_bound = _bind_story_second_order_from_mass_source(snapshot, project_profile=project_profile)
+        if mass_bound is not None:
+            return mass_bound
     out = _base(capture_error)
     if capture_error:
         return out | {"reason_codes": ["LIVE_ETABS_R08_CAPTURE_FAILED"]}

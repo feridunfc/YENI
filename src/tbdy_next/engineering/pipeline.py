@@ -785,7 +785,8 @@ def run_source_pipeline(payload: Mapping[str, Any], *, case: str, run: ReceiptRu
 
         declared_second_order = evaluate("r08-second-order", bind_story_second_order,
             payload.get("r08_second_order_source"),
-            capture_error=payload.get("r08_second_order_capture_error"), project_profile=project_profile)
+            capture_error=payload.get("r08_second_order_capture_error"),
+            project_profile=project_profile, snapshot=payload)
         run.record("r08-second-order", declared_second_order, input_sha256=input_sha)
         r08_second_order = scope_story_second_order(
             declared_second_order, payload.get("r08_second_order_source"), payload.get("vs05_delta_source"), physical_scope,

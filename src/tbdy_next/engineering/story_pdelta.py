@@ -79,7 +79,7 @@ def review_story_pdelta(source: dict) -> dict:
          and source.get("height_units") == "m",
          "STORY_WEIGHT_OR_UNITS_SEMANTICS_UNPROVEN")
     need(source.get("combination_name") not in ("Grav_Service", "Grav_Ult")
-         and source.get("weight_operator") == "Linear Add",
+         and source.get("weight_operator") in ("Linear Add", "Mass Source"),
          "GRAVITY_COMBINATION_IS_NOT_SEISMIC_WEIGHT")
     weight_factors = source.get("weight_terms")
     need(isinstance(weight_factors, dict) and weight_factors,
