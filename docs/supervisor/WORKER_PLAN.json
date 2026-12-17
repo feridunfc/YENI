@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-15",
-  "inspected_base": "c00a2e32c1d978144756c46ec07bfadebc0384b9",
+  "as_of": "2026-12-17",
+  "inspected_base": "8e1298d4ee033f4045810430893f9790a3af1494",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+  "evidence_id": "EV-DEC17-STATE-RECONCILIATION-20261217",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -144,6 +144,15 @@
       "run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1"
     },
     {
+      "id": "DEC17-STATE-RECONCILIATION",
+      "status": "DELIVERED_RECONCILED_WITH_GATES",
+      "date": "2026-12-17",
+      "worker_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "assignment": "Freeze local repository/receipt ground truth, build dual-model V01-V37 accounting (kompakt_b vs B-BLOK_Revised), reconcile ENGINEERING_GAPS.yaml / VERIFICATION_LEDGER.json / WORKER_PLAN.json / CURRENT_STATE.md / MASTER_HANDOFF.md / ROADMAP.md / AGENTS.md under WORKER_PLAN.json as single active-task authority, fix P1 C29 fail-open defect with negative tests, and add an automated CI governance drift gate.",
+      "result": "Reconciled at baseline/local_import 8e1298d. kompakt_b (RUN-0ff0b29d: 26/8/2) and partial 4-storey B-BLOK_Revised (RUN-bbc1506: 22/14, analysis_generation_proven=false, supplemental_sources_supplied=[]) frozen separately; PHASE2-FULL-BUILDING-ACQUISITION remains ACTIVE. C29 fail-open fixed in c29_joint_detail.py and support_disposition.py with negative tests; governance drift test added to offline suite."
+    },
+    {
       "id": "PHASE2-FULL-BUILDING-ACQUISITION",
       "status": "ACTIVE",
       "depends_on": "REPAIR-C29-JOINT-DETAIL",
@@ -151,7 +160,32 @@
       "assignment": "Freeze kompakt_b as a regression fixture, lock the responsible engineer full 4-storey design model (+14.50 m occupied, F186 >= 800 mm foundation continuation, approved mat self-weight and lateral base restraint), and capture all missing tables (V08 modal base shear/scale history, V04 mass breakdown, +/-5% signed drift, V27-V32 shell/strip/SLS/diaphragm cuts, V33-V37 JointReact and seismic punching) in one shared ETABS acquisition.",
       "acceptance": [
         "One single-generation acquisition packet binding all missing V08, V27-V32 and V33-V37 inputs to their existing production owners with frozen physical populations."
-      ]
+      ],
+      "partial_local_progress": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "capture_run_id": "RUN-20fcc2fb4e6b499c8faf9714f261641e",
+        "replay_run_id": "RUN-bbc1506bb7484d17ba788343483dded0",
+        "observed_edb_sha256": "4fc26291fbc5429a2a1880ee49b6affb3507f9e1fa366d337f45b9dabe468b4e",
+        "analysis_generation_proven": false,
+        "supplemental_sources_supplied": [],
+        "v01_v36_disposition_counts": {
+          "DELIVERED_SCOPED_RESULT": 22,
+          "HOLD_MISSING_INPUT": 14
+        },
+        "delivered_milestones": [
+          "4/4 physical storeys census complete (+0.00/+4.50/+9.00/+14.5; 260 cols, 666 beams, 81 walls)",
+          "a8af3e9: 4-story column clear-length, rigid-zone active mesh cuts, and storey isolation",
+          "99dac75: TBDY-compliant column transverse cage selection",
+          "486de8a & 8e1298d: ETABS Mass Source R03 weight role and V04 story theta_II (8/8 story-directions)"
+        ],
+        "remaining_blockers": [
+          "capture_metadata.analysis_generation_proven is false (modal source table scope only)",
+          "supplemental_sources_supplied is [] on RUN-bbc1506",
+          "Missing ETABS tables: V08 modal base shear/scale history, +/-5% signed drift member response, V10/V11 floor opening/projection plan packet, V27-V32 slab shell/strip/SLS and diaphragm section cuts, V33-V37 JointReact/raft contact/seismic punching",
+          "B-BLOK_Revised +0.00 storey retains 39 genuine TBDY 7.3.4.1 foundation continuation failures (800x800 columns on Foundation_60cm < 800 mm)"
+        ]
+      }
     },
     {
       "id": "REPORT-3.1",
@@ -1898,5 +1932,7 @@
       "project_run": "RUN-874ab1d306634dde81a11c3ae1434341",
       "follow_up_evidence": "EV-REPORT-V19-B53-END-SHEAR-20261203"
     }
-  }
+  },
+  "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+  "authority_role": "SINGLE_ACTIVE_TASK_AUTHORITY"
 }

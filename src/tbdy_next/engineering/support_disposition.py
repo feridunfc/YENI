@@ -170,8 +170,20 @@ def support_dispositions(inventory, detailing, detail, revisions):
     end_counts = dict(Counter(s["status"] for s in beam_ends))
     unseen = inventory is None or len(supports) != len(observed)
     states = set(counts) | set(joint_counts) | set(end_counts)
-    unresolved_detail = bool(detail.get("status") and not detail["status"].startswith("NOT_APPLICABLE")
-                             and (not joints or not beam_ends))
+    detail_status = detail.get("status") or ""
+    unresolved_detail = bool(
+        detail_status
+        and (
+            (
+                not detail_status.startswith("NOT_APPLICABLE")
+                and (not joints or not beam_ends)
+            )
+            or (
+                detail_status.startswith("NOT_APPLICABLE")
+                and detail.get("applicability_proven") is False
+            )
+        )
+    )
     return {"schema": "tbdy.next.support-dispositions.v1", "input_sha256": input_sha,
             "status": _outcome(FAIL in states, HOLD in states or unseen or unresolved_detail or not supports),
             "joint_review_status": detail.get("status"),

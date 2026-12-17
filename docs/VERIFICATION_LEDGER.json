@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-09",
+  "updated_on": "2026-12-17",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -19,38 +19,21 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "DELIVERED_CHK149_SLAB_MINIMUM_THICKNESS_RECOVERY_STEPS_1_TO_3_ACTIVE_V27",
-    "work_branch": "work/slab-minimum-thickness",
+    "status": "DEC17_STATE_RECONCILED_PHASE2_ACTIVE",
+    "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b57ec27959247d21c402abbbae070587851dbd29",
-    "calculation_implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
-    "tested_git_subtrees": {
-      "src": "df0db059d04d0ab80d45167bb579f3245b41b144",
-      "tests": "f1d6f51fd7881c4b8228e000959b9e4931eb8829",
-      "tools": "ebf21d14e52bb32bec82d78e502c7dc8cee1b18b"
-    },
-    "production_run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
-    "input_sha256": "56f14659fc59a63c813fea92eb912a1fbbbbe66fe082c19498676f92f8aab5b0",
-    "engine_results_receipt_sha256": "ba4ec159161cd66dfb032aee5d44a957474e1b6679aeceaf82390139cca6d8f4",
-    "report_sha256": "9f00cdcb0faa2096101197544566e33b334d109606a40d04c40a25ec27546c32",
-    "scope": "TS 500 §11.4.2 Eq. 11.1 two-way slab minimum thickness bound to SLAB_THICKNESS (building-design.v3, 31/94 DAG nodes) and projected identically to workbench 8.2 and #slab-minimum-thickness across all 84 compact-model slabs (5 Meets minimum, 27 Outside scope, 52 Missing input; 756/756 cells matched). Preserves PR #42 single-command 24-receipt replay, PR #43 32-support physical failure propagation (4 FAIL, 21 HOLD, 7 SATISFIED_IN_SCOPE), and PR #44 parked C29 reinforcement trial.",
-    "verification": [
-      "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
-      "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
-      "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
-      "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
-      "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
-      "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205"
-    ],
-    "engineering_release": "NOT_READY",
-    "next_action": "Advance V27 (REPORT-CHK-150-SLAB-FLEXURE) under the single-worker dispatch rule while keeping C29 detailing parked and compact-model vs full-building acquisition governed by RECOVERY_AFTER_V36.md."
+    "inspected_base_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+    "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+    "evidence_id": "EV-DEC17-STATE-RECONCILIATION-20261217",
+    "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
+    "b_blok_revised_partial_run": "RUN-bbc1506bb7484d17ba788343483dded0",
+    "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "b57ec27959247d21c402abbbae070587851dbd29",
-    "git_tree_sha": "a1f11e5d29c72b9b4fd84b6b898724dac8616ca5",
-    "observed_on": "2026-12-05",
-    "scope": "Verified origin/baseline/local_import tip (Merge PR #45) immediately prior to integrating work/slab-minimum-thickness (5600f0c0)."
+    "commit_sha": "8e1298d4ee033f4045810430893f9790a3af1494",
+    "observed_on": "2026-12-17",
+    "scope": "Synced origin/baseline/local_import tip verified before DEC17-STATE-RECONCILIATION."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -21782,6 +21765,39 @@
         }
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-DEC17-STATE-RECONCILIATION-20261217",
+      "observed_at": "2026-12-17",
+      "recorded_at_utc": "2026-12-17T13:45:00+00:00",
+      "inspected_base": "8e1298d4ee033f4045810430893f9790a3af1494",
+      "implementation_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+      "dirty_worktree": false,
+      "status": "DELIVERED_STATE_RECONCILIATION_C29_FAIL_CLOSED_AND_DRIFT_GATE",
+      "acceptance_ref": "DEC17-STATE-RECONCILIATION",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "scope": "Single-authority governance reconciliation across WORKER_PLAN.json, CURRENT_STATE.md, MASTER_HANDOFF.md, ROADMAP.md, ENGINEERING_GAPS.yaml, VERIFICATION_LEDGER.json, and AGENTS.md; dual-model V01-V37 accounting frozen separately for kompakt_b (RUN-0ff0b29d: 26/8/2) and B-BLOK_Revised (RUN-bbc1506: 22/14, analysis_generation_proven=false, supplemental_sources_supplied=[]); P1 C29 fail-open defect fixed with negative tests; CI governance drift test added.",
+      "models_reconciled": {
+        "kompakt_b": {
+          "run_id": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
+          "disposition_counts": {
+            "DELIVERED_SCOPED_RESULT": 26,
+            "HOLD_MISSING_INPUT": 8,
+            "LINKED_REFERENCE": 2
+          }
+        },
+        "B_BLOK_Revised": {
+          "run_id": "RUN-bbc1506bb7484d17ba788343483dded0",
+          "capture_run_id": "RUN-20fcc2fb4e6b499c8faf9714f261641e",
+          "observed_edb_sha256": "4fc26291fbc5429a2a1880ee49b6affb3507f9e1fa366d337f45b9dabe468b4e",
+          "capture_analysis_generation_proven": false,
+          "disposition_counts": {
+            "DELIVERED_SCOPED_RESULT": 22,
+            "HOLD_MISSING_INPUT": 14
+          }
+        }
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -21806,7 +21822,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-05T10:20:00+00:00",
+  "updated_at_utc": "2026-12-17T13:45:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
@@ -22961,6 +22977,33 @@
         "report": "docs/supervisor/audit_20261130/OPENING_W22_LOCAL_BODY.md",
         "result": "INCOMPLETE_GENERATED_LINE_ACTIONS"
       }
+    },
+    {
+      "status": "DELIVERED_CHK149_SLAB_MINIMUM_THICKNESS_RECOVERY_STEPS_1_TO_3_ACTIVE_V27",
+      "work_branch": "work/slab-minimum-thickness",
+      "integration_base_branch": "baseline/local_import",
+      "inspected_base_commit": "b57ec27959247d21c402abbbae070587851dbd29",
+      "calculation_implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
+      "tested_git_subtrees": {
+        "src": "df0db059d04d0ab80d45167bb579f3245b41b144",
+        "tests": "f1d6f51fd7881c4b8228e000959b9e4931eb8829",
+        "tools": "ebf21d14e52bb32bec82d78e502c7dc8cee1b18b"
+      },
+      "production_run_id": "RUN-92db4817e3f948f095889e8de24d07ae",
+      "input_sha256": "56f14659fc59a63c813fea92eb912a1fbbbbe66fe082c19498676f92f8aab5b0",
+      "engine_results_receipt_sha256": "ba4ec159161cd66dfb032aee5d44a957474e1b6679aeceaf82390139cca6d8f4",
+      "report_sha256": "9f00cdcb0faa2096101197544566e33b334d109606a40d04c40a25ec27546c32",
+      "scope": "TS 500 §11.4.2 Eq. 11.1 two-way slab minimum thickness bound to SLAB_THICKNESS (building-design.v3, 31/94 DAG nodes) and projected identically to workbench 8.2 and #slab-minimum-thickness across all 84 compact-model slabs (5 Meets minimum, 27 Outside scope, 52 Missing input; 756/756 cells matched). Preserves PR #42 single-command 24-receipt replay, PR #43 32-support physical failure propagation (4 FAIL, 21 HOLD, 7 SATISFIED_IN_SCOPE), and PR #44 parked C29 reinforcement trial.",
+      "verification": [
+        "EV-WHOLE-BUILDING-REPLAY-REPRO-20261203",
+        "EV-WHOLE-BUILDING-REPLAY-RESTORED-20261204",
+        "EV-SUPPORT-PHYSICAL-FAILURE-20261204",
+        "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
+        "EV-CHK149-SLAB-THICKNESS-SOURCE-20261204",
+        "EV-CHK149-SLAB-THICKNESS-DELIVERED-20261205"
+      ],
+      "engineering_release": "NOT_READY",
+      "next_action": "Advance V27 (REPORT-CHK-150-SLAB-FLEXURE) under the single-worker dispatch rule while keeping C29 detailing parked and compact-model vs full-building acquisition governed by RECOVERY_AFTER_V36.md."
     }
   ],
   "remote_audit_correction_checkpoint": {

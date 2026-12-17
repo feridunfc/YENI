@@ -1,6 +1,6 @@
 # YENI project guidance
 
-For the active assignment read the [master handoff](docs/context/MASTER_HANDOFF.md) and [single-worker queue](docs/supervisor/WORKER_PLAN.json).
+For the active assignment, [`docs/supervisor/WORKER_PLAN.json`](docs/supervisor/WORKER_PLAN.json) is the **single active-task authority** (`active_task`, `inspected_base`, `formal_release`, `evidence_id`, `reconciliation_manifest`). [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md), [`docs/context/MASTER_HANDOFF.md`](docs/context/MASTER_HANDOFF.md), and [`docs/supervisor/ROADMAP.md`](docs/supervisor/ROADMAP.md) are derived orientation/checkpoint summaries and must never contradict `WORKER_PLAN.json`.
 
 ## Read this file first
 

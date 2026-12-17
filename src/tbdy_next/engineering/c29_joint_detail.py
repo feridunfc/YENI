@@ -581,30 +581,70 @@ def evaluate_c29_joint_detail(
     *, covered_beams: set[str] | None = None,
 ) -> dict[str, Any]:
     """Build and verify the 3-storey C29 column-joint-beam 3D takeoff (members 225, 142, 64; joints 934, 40, 6, 25)."""
+    C29_STACK_IDS = ("225", "142", "64")
     vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     pt_tbl = vs06_tables.get("Point Object Connectivity") or {}
     r10_cols = (stages.get("r10_live") or {}).get("per_member") or {}
     conf_cols = {r["member_id"]: r for r in (confinement.get("columns") or [])}
-    if (
-        pt_tbl.get("status") != "CAPTURED"
-        or not {"225", "142", "64"}.issubset(r10_cols)
-        or not {"225", "142", "64"}.issubset(conf_cols)
-        or "foundation_continuation" not in conf_cols.get("225", {})
-        or any("schedule" not in conf_cols[cid] for cid in ("225", "142", "64"))
-    ):
+    geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
+    col_tbl = geom_tables.get("COLUMN_CONNECTIVITY") or {}
+    col_rows = col_tbl.get("rows") or []
+
+    def open_detail(reason: str) -> dict[str, Any]:
+        return {
+            "schema": SCHEMA,
+            "status": "C29_GEOMETRY_OR_CAGE_UNBOUND",
+            "reason": reason,
+            "applicability_proven": False,
+            "columns": [],
+            "joints": [],
+            "connected_beams": [],
+            "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
+            "original_project_approval": "NOT_GRANTED",
+        }
+
+    if col_tbl.get("status") != "CAPTURED":
+        return open_detail("COLUMN_CONNECTIVITY_NOT_CAPTURED")
+
+    c29_present = (
+        any(
+            str(r.get("UniqueName", "")) in C29_STACK_IDS
+            or str(r.get("ColumnBay", "")).strip().upper() == "C29"
+            for r in col_rows
+        )
+        or any(cid in r10_cols for cid in C29_STACK_IDS)
+        or any(cid in conf_cols for cid in C29_STACK_IDS)
+    )
+    if not c29_present:
         return {
             "schema": SCHEMA,
             "status": "NOT_APPLICABLE_OUTSIDE_C29_STACK",
+            "applicability_proven": True,
+            "reason": "MODEL_HAS_NO_C29_STACK",
             "columns": [],
             "joints": [],
             "connected_beams": [],
         }
+
+    if pt_tbl.get("status") != "CAPTURED":
+        return open_detail("POINT_OBJECT_CONNECTIVITY_NOT_CAPTURED")
+    missing_r10 = [cid for cid in C29_STACK_IDS if cid not in r10_cols]
+    if missing_r10:
+        return open_detail("C29_R10_COLUMNS_INCOMPLETE:" + ",".join(missing_r10))
+    missing_conf = [cid for cid in C29_STACK_IDS if cid not in conf_cols]
+    if missing_conf:
+        return open_detail("C29_CONFINEMENT_COLUMNS_INCOMPLETE:" + ",".join(missing_conf))
+    if "foundation_continuation" not in conf_cols.get("225", {}):
+        return open_detail("C29_FOUNDATION_CONTINUATION_MISSING:225")
+    missing_schedule = [cid for cid in C29_STACK_IDS if "schedule" not in conf_cols[cid]]
+    if missing_schedule:
+        return open_detail("C29_CONFINEMENT_SCHEDULE_MISSING:" + ",".join(missing_schedule))
+
     points = {
         r["UniqueName"]: (float(r["X"]), float(r["Y"]), float(r["Z"]))
         for r in (pt_tbl.get("rows") or [])
     }
     walls = _wall_geometries(source, points)
-    geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
     col_joints: dict[str, list[str]] = defaultdict(list)
     for cr in (geom_tables.get("COLUMN_CONNECTIVITY") or {}).get("rows") or []:
         col_joints[cr["UniquePtI"]].append(cr["UniqueName"])
@@ -616,10 +656,6 @@ def evaluate_c29_joint_detail(
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
 
     column_bars = {}
-    def open_detail(reason):
-        return {"schema": SCHEMA, "status": "C29_GEOMETRY_OR_CAGE_UNBOUND", "reason": reason,
-                "columns": [], "joints": [], "connected_beams": [], "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
-                "original_project_approval": "NOT_GRANTED"}
     engaged_indices = [0, 2, 4, 6, 8]
     native_sections = {r["member_id"]: r.get("section_evidence") or {}
                        for r in (stages.get("column_pmm") or {}).get("members", ())}

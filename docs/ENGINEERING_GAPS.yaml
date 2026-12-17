@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-05T10:20:00+00:00",
+  "updated_at_utc": "2026-12-17T13:45:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "5600f0c01febdb4ad9bd898131805d5b48ffb374",
+  "baseline_implementation_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
   "local_reconciled": true,
-  "scope_note": "The repaired same-source whole-building replay consumes all 93,841 assigned force rows on 180 beams. The maximum combined web ratio is 0.550807. All 360 ends retain their physical classifications, including 10 special headed or U-hairpin anchorages. The four coupling-role checks retain their results. The previous C29 joints had 24.5, 23 and 22 mm nominal overlaps. Twelve beams and three column cages now have a selected revision. The corner hoop gap is +2.858 mm. The straight-bar fabrication trial retains 19, 18, 18 interferences. Twelve incident ends remain held. The original model retains 69 conditional columns, 14 wall-coupled holds, four C21–C24 foundation confinement failures and 27/30 scheduled wall panels. Twelve GAPs retain scoped G1–G5 acceptance. Six are partial. GAP-011 and GAP-012 are pending a scoped supervisor disposition with closure_ready false. The previous G6 packet is retained under g6_supervisor_packet_20261128.",
+  "scope_note": "Reconciled on 2026-12-17 at baseline/local_import 8e1298d (EV-DEC17-STATE-RECONCILIATION-20261217). Two physical models are tracked separately: (1) Frozen 3-storey regression fixture kompakt_b (Phase 1D RUN-0ff0b29dd4da4e50ba74630f8450a8b1): 26 DELIVERED_SCOPED_RESULT / 8 HOLD_MISSING_INPUT / 2 LINKED_REFERENCE across V01-V36; C29 3D detail promoted to C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE (0 clashes across joints 40/6/25, +1.0 mm clearance, 24/24 verified beam ends), 180/180 beams ULS calculated, 192/192 rectangular pier cuts, 30/84 slabs satisfy minimum thickness, 3/3 storeys V10/V11; 4 C21-C24/F186 foundation continuation failures and 14 wall-coupled holds preserved; building status FAIL. (2) Partial Phase 2 4-storey B-BLOK_Revised.EDB observation (RUN-bbc1506bb7484d17ba788343483dded0): 4/4 storeys PHYSICAL_SOURCE_CENSUS_COMPLETE (+0.00/+4.50/+9.00/+14.5; 260 cols, 666 beams, 81 walls), 22 DELIVERED_SCOPED_RESULT / 14 HOLD_MISSING_INPUT across V01-V36, R03 mass-source and V04 theta_II 8/8 story-directions delivered, 657/666 beams and 16/16 coupling beams calculated, 320/320 pier cuts; 39 genuine +0.00 TBDY 7.3.4.1 foundation continuation failures on Foundation_60cm < 800 mm; PHASE2-FULL-BUILDING-ACQUISITION remains ACTIVE because capture_metadata.analysis_generation_proven is false and supplemental_sources_supplied is [] (V07, V08, V10, V11, V27-V37 missing). 12 GAPs remain CLOSED; 6 remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018). Engineering release is NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",
@@ -30,7 +30,7 @@
     "GAP-009",
     "GAP-018"
   ],
-  "active_task": "REPORT-CHK-150-SLAB-FLEXURE",
+  "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "c29_reinforcement_evidence": "EV-C29-BEAM-CONTINUITY-AND-COLUMN-CORNERS-20261204",
   "c29_reinforcement_implementation": "6230e8f82dea2c35ccb7a5b028338f67422cbe3e",
   "product_acceptance": {
@@ -413,7 +413,9 @@
         "EV-OPENING-W22-1106-DETAIL-20261201",
         "EV-OPENING-W23-920-DETAIL-20261201",
         "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
-        "EV-REPORT-V17-C29-FIXED-N-20261203"
+        "EV-REPORT-V17-C29-FIXED-N-20261203",
+        "EV-REPORT-V22-JOINT-SHEAR-20261208",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -484,7 +486,16 @@
           "EV-OPENING-W22-1106-DETAIL-20261201",
           "EV-OPENING-W23-920-DETAIL-20261201"
         ],
-        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
+        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "reconciled_on": "2026-12-17",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Dec 8 V22 verified archived .e2k beam-column face offsets and 3D wall panel incidence (114 standalone ends proven, 22 wall-coupled ends held). Dec 16 commit a8af3e9 unblocked 4-storey B-BLOK_Revised column clear-length and rigid-zone active mesh cuts across all 4 storeys (+14.5/+9.00/+4.50/+0.00; 219 standalone + 32 wall-coupled + 9 out-of-scope isolated).",
+        "remaining_blocker": "C104/W22 horizontal mesh face-step convergence, wall-coupled column interfaces, and single-generation Phase 2 acquisition proof remain open."
       }
     },
     {
@@ -675,7 +686,8 @@
         "EV-COUPLED-WORKER-20261130",
         "EV-REPORT-V15-STOREY-THETA-20261203",
         "EV-REPORT-V16-C29-MAGNIFICATION-20261203",
-        "EV-REPORT-V17-C29-FIXED-N-20261203"
+        "EV-REPORT-V17-C29-FIXED-N-20261203",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -853,7 +865,16 @@
         "status_changed": false
       },
       "current_review": {
-        "latest_worker_evidence": "EV-COUPLED-WORKER-20261130"
+        "latest_worker_evidence": "EV-COUPLED-WORKER-20261130",
+        "reconciled_on": "2026-12-17",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Dec 16 commits 486de8a & 8e1298d added ETABS Mass Source (MsSrc1 + Mass Summary by Story) support for R03 weight role and V04 story theta_II (8/8 story-directions on B-BLOK_Revised RUN-bbc1506, max theta_II = 0.00939 <= 0.08571, beta_II = 1.0). Commit a8af3e9 added zero-Euler-credit storey isolation for MODEL_CLEAR_LENGTH_UNRESOLVED columns while retaining 100% of verified Nd.",
+        "remaining_blocker": "Two-axis coupled wall-frame second-order method for wall-coupled columns (14 on kompakt_b, 32 on B-BLOK_Revised) and formal engineering approval of R03 analysis basis remain open."
       }
     },
     {
@@ -943,7 +964,7 @@
       "status": "PARTIAL",
       "priority": "P0",
       "achieved_scope": "The repaired pair enumeration identifies physical bars and documents intended contacts. On the registered C29 cages it finds 64, 65 and 64 clashes at joints 40, 6 and 25. Independent distances reproduce the critical clearances of -24.5, -23 and -22 mm. The 69 conditional column results, four foundation confinement failures and 14 wall-coupled holds are preserved.",
-      "blocker": "The proposed C29 stack requires a clash-free revised detail and scoped supervisor disposition. The 14 wall-coupled columns, special beam anchorages and construction sign-off retain their separate scopes.",
+      "blocker": "On kompakt_b (Phase 1D RUN-0ff0b29d), the C29 3D coordinated detail (joints 40/6/25) is now clash-free (0 clashes, +1.0 mm clearance, +2.858 mm corner hoop clearance) and C29 fail-open missing-input paths are closed (Dec 17). GAP-011 remains PARTIAL because 4 C21-C24/F186 (kompakt_b) and 39 +0.00 Foundation_60cm (B-BLOK_Revised) TBDY 7.3.4.1 foundation continuation failures, wall-coupled columns, special anchorages, and engineer sign-off remain open.",
       "closure_criteria": "Separately verify cage role, bar/leg geometry, cover, clear spacing, pitch, area and anchorage; retain actual-vs-proposed distinction.",
       "owner_paths": [
         "src/tbdy_next/engineering/rebar_selection.py",
@@ -970,7 +991,9 @@
         "EV-G6-A3-WORKER-20261130",
         "EV-G6-REPLAY-WORKER-20261130",
         "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
-        "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203"
+        "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
+        "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1009,16 +1032,17 @@
         ]
       },
       "current_review": {
-        "as_of": "2026-11-30",
-        "disposition": "CHANGES_REQUIRED",
-        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "as_of": "2026-12-17",
+        "disposition": "PARTIAL_C29_CANDIDATE_VERIFIED_FOUNDATION_AND_PHASE2_OPEN",
+        "evidence_ref": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
         "original_replay": "SAME_SOURCE_REPLAYED_AND_VERIFIED",
         "sealed_candidate": "g6_supervisor_packet",
         "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
         "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
         "supervisor_approval": "PENDING",
-        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
+        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
       },
       "worker_start_context_20261130": {
         "achieved_scope": "87 same-run candidates on the verified live source: 32Phi16, As/Ac 1.0053%, Phi10/90 ties and three crossties per direction. Both confinement and shear reference branches verified; selected cages feed local R08/PMM and the recorded report. Original source preserved. The one-face independent C29 check rebuilt the recorded selected cage with the same 32 bar coordinates and transverse cover. Twelve new original-building columns reach conditional R14 with a selected 32Φ16 and Φ10/90 cage. The two rectangular corners, intermediate column bonds, dedicated dowels and developed terminal starter support four additional yP2 panel schedules. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), G6 independently audits all 69 conditional column cages (rho >= 1.0053%, restrained bar spacing ratio <= 0.72, four C21–C24 foundation confinement failures and synthetic s_conf = 180 mm tie-spacing failure precedence probe verified) and completes the 3-storey C29 stack (225, 142, 64; mat base 934; joints 40, 6, 25; 12 connected beams / 24 ends) with registered Y-outer (±290 mm) / X-inner (±261 mm) beam layers and 9 Ø10 joint hoops + 6 crossties (max pitch 86.0 mm <= 90.0 mm <= 100.0 mm unenclosed limit, min 3D non-bearing clearances +1.0 mm at joint 40 and +2.0 mm at joints 6 and 25, registered-cover PMM box <= 0.982 < 1.0), preserving ALGORITHM_SELECTED_CANDIDATE (`original_project_approval: NOT_GRANTED`) across R14 and the printable report.",
@@ -1041,6 +1065,13 @@
           "sealed_candidate": "g6_supervisor_packet",
           "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
         }
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Phase 1D (84f01c1/16c614c, RUN-0ff0b29d) promoted C29 3D detail to C29_3D_DETAIL_AND_12_BEAMS_VERIFIED_CANDIDATE (0 clashes, 216 crosstie hook return segments/joint). Commit 99dac75 fixed TBDY-compliant column cage ranking in select_column_rebar. Dec 17 P1 fix hardened evaluate_c29_joint_detail and support_dispositions against fail-open N/A.",
+        "remaining_blocker": "Foundation continuation depth failures (4 on kompakt_b F186; 39 on B-BLOK_Revised Foundation_60cm), wall-coupled columns, and formal project approval."
       }
     },
     {
@@ -1049,7 +1080,7 @@
       "status": "PARTIAL",
       "priority": "P0",
       "achieved_scope": "The same-source run verifies the member, combination, cut, step and stiffness identity of 93,841 consumed rows. All 180 beams meet the audited ULS limits, with the governing web ratio 0.550807 at beam 566. All 360 end classifications and the four coupling-role checks were replayed. Of the 24 ends on the twelve C29-connected beams, the twelve far ends retain their anchorage checks and twelve near ends carry the joint hold.",
-      "blocker": "The twelve incident beam ends require the revised C29 geometry and scoped supervisor disposition. Beam serviceability, the ten special anchorage details and construction sign-off retain their separate scopes.",
+      "blocker": "On kompakt_b, 24/24 C29 beam ends (Phase 1D) and 180/180 beam longitudinal flexure-torsion ULS checks (78e8576) are calculated; on B-BLOK_Revised (RUN-bbc1506), 657/666 beams and 16/16 coupling beams (V26) are calculated. GAP-012 remains PARTIAL because 9 B-BLOK_Revised beams remain HOLD, V29/V30 beam SLS inputs are missing, beam 354 retains a spectral-bound review note on kompakt_b, and full Phase 2 re-acceptance is pending.",
       "closure_criteria": "Bind every incident beam physical face, selected bars and signed capacities to independent verification.",
       "owner_paths": [
         "src/tbdy_next/engineering/beam_r10_live.py",
@@ -1073,7 +1104,9 @@
         "EV-G6-A4-WORKER-20261130",
         "EV-G6-REPLAY-WORKER-20261130",
         "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
-        "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203"
+        "EV-REPORT-V18-B53-SPAN-FLEXURE-20261203",
+        "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1106,16 +1139,17 @@
         ]
       },
       "current_review": {
-        "as_of": "2026-11-30",
-        "disposition": "CHANGES_REQUIRED",
-        "evidence_ref": "EV-G6-REPLAY-WORKER-20261130",
+        "as_of": "2026-12-17",
+        "disposition": "PARTIAL_ULS_AND_C29_ENDS_VERIFIED_SLS_AND_PHASE2_OPEN",
+        "evidence_ref": "EV-REPORT-PHASE1D-C29-JOINT-DETAIL-20261215",
         "original_replay": "SAME_SOURCE_REPLAYED_AND_VERIFIED",
         "sealed_candidate": "g6_supervisor_packet",
         "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130",
         "run_id": "RUN-874ab1d306634dde81a11c3ae1434341",
         "initial_counterexamples": "EV-LOCAL-BUILD-G6-COUNTEREXAMPLES-20261130",
         "supervisor_approval": "PENDING",
-        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130"
+        "producer_reopen_evidence": "EV-G6-PRODUCER-BOUND-REOPEN-20261130",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
       },
       "worker_start_context_20261130": {
         "achieved_scope": "180 beam candidate scenarios and shared-joint dependencies exist in the prior scenario scope. The twelve new R14 members consume capacity shear and assigned gravity shear from 68 distinct connected beams. In Faz 3+ (`RUN-6f66a8cfdf804c10903c4605414f07d3`), independent bisection verifies all 540 beam stations (1,080 signed zero-axial capacities within 0.000293 kN·m <= 0.01 kN·m), `.e2k` stiffness (I2MOD = I3MOD = 0.35, JMOD = 1.0, zero end releases), all 93,841 native FrameForce vectors (max |P|/(0.10 Ac fck) = 0.5829 <= 1.0; max [N_min, N_max] x [M3_min, M3_max] box utilization = 0.9945 < 1.0), TS 500 §8.2 ULS torsion (111 <= Tcr, 12 compatibility, 57 equilibrium/girder; max combined web ratio 0.5192 <= 1.0; zero concurrent stirrup or longitudinal exceedances), all 4/4 TBDY §7.6.8 coupling-role beams (510, 767, 815, 980; ln_phys/h = 4.286..4.429 > 2.0; 0 BLOCKED in G4 Family 56), and all 360/360 physical beam-end support/anchorage classifications (254 column faces, 34 wall supports, 59 interior supporting girders, 12 corner beam junctions, 1 eccentric wall-column footprint at joint 917; 350 standard straight/hooked ok and 10 narrow-girder ends flagged HEADED_OR_U_HAIRPIN_REQUIRED_AT_GIRDER).",
@@ -1138,6 +1172,13 @@
           "sealed_candidate": "g6_supervisor_packet",
           "latest_worker_evidence": "EV-G6-REPLAY-WORKER-20261130"
         }
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Phase 1D verified 24/24 C29 beam ends (max axial-box utilization 0.9773). Commit 78e8576 closed 180/180 kompakt_b beam longitudinal flexure-torsion ULS. B-BLOK_Revised RUN-bbc1506 delivered 657/666 beams (1,314/1,332 ends) and 16/16 coupling beams.",
+        "remaining_blocker": "9 HOLD beams on B-BLOK_Revised, missing V29/V30 SLS inputs, and Phase 2 full-building re-acceptance."
       }
     },
     {
@@ -1395,7 +1436,9 @@
         "EV-OPENING-W22-1106-DETAIL-20261201",
         "EV-OPENING-W23-920-DETAIL-20261201",
         "EV-OPENING-W23-920-MAT-CORNERS-20261201",
-        "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
+        "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "EV-REPORT-V25-WALL-SHEAR-20261209",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1646,7 +1689,16 @@
           "EV-OPENING-W23-920-DETAIL-20261201",
           "EV-OPENING-W23-920-MAT-CORNERS-20261201"
         ],
-        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202"
+        "local_equilibrium_evidence": "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
+        "reconciled_on": "2026-12-17",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Dec 9 V25 (EV-REPORT-V25-WALL-SHEAR-20261209) closed 192/192 rectangular pier capacity-shear cuts (P2-P5) on kompakt_b. B-BLOK_Revised RUN-bbc1506 evaluated 320/320 rectangular pier axial-moment (V23) and capacity-shear (V25) cuts across 6 pier schedules (V24).",
+        "remaining_blocker": "Multi-panel basement piers (xP1/xP2/yP1), W21-W23 opening panels, overturning enclosure decision, and as-built verification remain open."
       }
     },
     {
@@ -1913,7 +1965,8 @@
         "EV-SPECTRUM-WORKER-20261130",
         "EV-REPORT-V01-MEMBER-20261202",
         "EV-REPORT-V01-STOREYS-20261202",
-        "EV-REPORT-V17-C29-FIXED-N-20261203"
+        "EV-REPORT-V17-C29-FIXED-N-20261203",
+        "EV-DEC17-STATE-RECONCILIATION-20261217"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -2111,7 +2164,16 @@
       "current_review": {
         "latest_worker_evidence": "EV-SPECTRUM-WORKER-20261130",
         "drift_member_evidence": "EV-REPORT-V01-MEMBER-20261202",
-        "storey_drift_evidence": "EV-REPORT-V01-STOREYS-20261202"
+        "storey_drift_evidence": "EV-REPORT-V01-STOREYS-20261202",
+        "reconciled_on": "2026-12-17",
+        "reconciliation_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217"
+      },
+      "dec17_reconciliation": {
+        "as_of": "2026-12-17",
+        "baseline_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+        "status_confirmed": "PARTIAL",
+        "new_verified_subscope": "Commit 78e8576 closed 180/180 kompakt_b beam longitudinal ULS checks; B-BLOK_Revised RUN-bbc1506 evaluated 2,860/2,860 TS 500 axial pairs (V02) and 260/260 seismic axial ratios (V03).",
+        "remaining_blocker": "138/4,824 scalar controls, physical RSA cross-component simultaneity, V08 modal base-shear scale history, and +/-5% signed member drift remain open."
       }
     }
   ],
@@ -2747,5 +2809,7 @@
     ],
     "engineering_release": "NOT_READY"
   },
-  "previous_g6_building_implementation_commit_20261128": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575"
+  "previous_g6_building_implementation_commit_20261128": "b02f3b8f39a84e346c2258d5f0cbc70a67c68575",
+  "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+  "reconciliation_evidence_id": "EV-DEC17-STATE-RECONCILIATION-20261217"
 }

@@ -1,14 +1,8 @@
-# Engineering delivery roadmap · 5 December 2026
+# Engineering delivery roadmap · 17 December 2026
 
-**Current task · V27 / CHK-150.** Verify the DB212 and principal-strip flexural benchmark and record the 84-slab missing-source disposition in the report workflow. `CHK-149` is delivered across all 84 compact-model slabs in workbench 8.2 and `#slab-minimum-thickness` (five `Meets minimum`, 27 `Outside scope` at `m > 2`, 52 `Missing input`). The C29 detailing trial remains parked. [V27 card](report_sprints/06.md#v27) · [CHK-149 manifest](chk149_slab_thickness_20261205.json).
+> **Single active-task authority:** [`WORKER_PLAN.json`](WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`). This roadmap summarizes delivery order and reference rules; always check `WORKER_PLAN.json` and [`../CURRENT_STATE.md`](../CURRENT_STATE.md) for current status.
 
-**V36.** All 32 foundation connections have their own 8.1 plan and section. Twelve interior force checks are complete for the original gravity strength step. The remaining six edge and 14 coupled connections are individually traceable. V37 resumes under the recovery plan. [V36 results](report_sprints/07.md#v36-project).
-
-**V35.** C24 / 220 at 929 has a measured original-solution Grav_Ult result in workbench 8.1. With 50 mm clear cover and proposed Ø20/150 mm, the net punching force is 2,291.425 kN and the peak stress is 0.857184 MPa. The static-step utilization is 62.096%. V36 can reuse these same-step forces and independent soil integration for its TS 500 force check. [C24 static step and remaining engineering scope](report_sprints/07.md#v35-project).
-
-**V34.** Workbench 9.1 now shows signed soil pressure for one F186 gravity state. Full-mat load equilibrium and bearing capacity need separate inputs. V35 starts with the real raft-column footprint, effective depth, openings and same-state actions required at its punching perimeter. [F186 results](report_sprints/07.md#v34-project) · [V35](report_sprints/07.md#v35).
-
-**One worker.** The W23/438 to F186/9A reaction check covers one joint and one static state. The saved-end balance closes in all six components. The direct JointReact row at 920 is still required for acceptance. The full-equilibrium residual remains null. V22 and V25 await their named inputs. [V33 reaction table](report_sprints/07.md#v33-reaction) · [Worker plan](WORKER_PLAN.json).
+**Current task · `PHASE2-FULL-BUILDING-ACQUISITION` (`ACTIVE`).** Offline Phase 1 slices (`1A` V22/V25, `1B` CHK-149 one-way slabs + 3-storey V10/V11, `1C` V27–V32 owner binding with frozen holds, `1D` C29 3D clash-free joint detail) are verified on the frozen `kompakt_b` fixture (`RUN-0ff0b29d`: 26 delivered / 8 held / 2 linked). Partial 4-storey `B-BLOK_Revised` replay (`RUN-bbc1506`) delivered 22/36 cards (including 4-storey column clear-length/cage unblocking and ETABS Mass-Source `R03`/`V04` $\theta_{II}$), while 14 cards remain `HOLD_MISSING_INPUT` (`supplemental_sources_supplied = []`, `analysis_generation_proven = false`). [Reconciliation manifest](dec17_state_reconciliation_20261217.json) · [Worker plan](WORKER_PLAN.json) · [Recovery Step 5](RECOVERY_AFTER_V36.md#5-qualify-the-design-model-and-acquire-the-shared-packet).
 
 ## Start with one result
 
