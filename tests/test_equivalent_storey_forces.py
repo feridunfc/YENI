@@ -3,7 +3,7 @@ from copy import deepcopy
 from decimal import Decimal as D
 import unittest
 
-from tbdy_next.engineering.equivalent_storey_forces import _compare, _gravity_deck, _native_tables
+from tbdy_next.engineering.equivalent_storey_forces import _compare, _gravity_deck, _native_tables, _storeys
 from tbdy_next.etabs_source_gateway_windows import seal
 from tbdy_next.normative_basis import eq_4_19_equivalent_base_shear_kn, equivalent_storey_loads
 
@@ -95,3 +95,32 @@ class EquivalentStoreyLoads(unittest.TestCase):
         old = 'SEISMIC "P" "TSC-2018" DIR "X" PERIODTYPE "USER" USERT .55\nLOADPAT "Q" TYPE "Live"'
         self.assertEqual(_gravity_deck(old, {"P"}), _gravity_deck(old.replace(".55", ".47"), {"P"}))
         self.assertNotEqual(_gravity_deck(old, {"P"}), _gravity_deck(old.replace("Live", "Dead"), {"P"}))
+
+    def test_superset_single_session_capture_and_mass_summary_basis(self):
+        cases = {"LC_EQX", "LC_EQY"}
+        identity = dict(edb_sha256="1"*64, export_sha256="2"*64, solver_log_sha256="3"*64)
+        receipt = seal({"model_locked": True, "selection_restored": True, "model_units_code": 6,
+                        "case_selection_during": ["LC_EQX", "LC_EQY", "RSX", "RSY"], "table_reads": signed_tables()})
+        packet = seal({"capture": receipt, "generation": identity, "combinations_restored": True,
+                       "solved_cases": {"LC_EQX": 4, "LC_EQY": 4, "RSX": 4, "RSY": 4}})
+        self.assertIsNone(_native_tables(packet, identity, cases)[1])
+        unsolved = seal({"capture": receipt, "generation": identity, "combinations_restored": True,
+                         "solved_cases": {"LC_EQX": 4, "LC_EQY": 1, "RSX": 4, "RSY": 4}})
+        self.assertEqual(_native_tables(unsolved, identity, cases)[0], {})
+        scope = {"status": "PHYSICAL_SOURCE_CENSUS_COMPLETE", "source_inventory_complete": True,
+                 "scope_sha256": "a"*64,
+                 "stories": [{"story": "S1", "applicability": "IN_SCOPE", "lower_elevation_m": "0", "upper_elevation_m": "3", "height_m": "3"},
+                             {"story": "S2", "applicability": "IN_SCOPE", "lower_elevation_m": "3", "upper_elevation_m": "6", "height_m": "3"}]}
+        weights = {"weight_source_basis": "ETABS_MASS_SUMMARY_BY_STORY", "source_sha256": "b"*64,
+                   "execution_status": "SOURCE_NUMERICAL_ONLY",
+                   "physical_story_source_scope": {"point_story_span_counts": [
+                       {"story": "S1", "lower_elevation_m": "0.00", "upper_elevation_m": "3.00"},
+                       {"story": "S2", "lower_elevation_m": "3.00", "upper_elevation_m": "6.00"}]},
+                   "results": [{"story": "S1", "direction": "X", "individual_seismic_weight_kn_candidate": "1000"},
+                               {"story": "S1", "direction": "Y", "individual_seismic_weight_kn_candidate": "1000"},
+                               {"story": "S2", "direction": "X", "individual_seismic_weight_kn_candidate": "800"},
+                               {"story": "S2", "direction": "Y", "individual_seismic_weight_kn_candidate": "800"}]}
+        levels, base, empty = _storeys(scope, weights)
+        self.assertEqual(base, D("0"))
+        self.assertEqual(empty, [])
+        self.assertEqual(levels, [("S1", D("1000"), D("3")), ("S2", D("800"), D("6"))])

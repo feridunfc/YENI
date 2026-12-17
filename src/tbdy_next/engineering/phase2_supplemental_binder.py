@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from fractions import Fraction
+from hashlib import sha256
 from typing import Any, Iterable, Mapping
 
+from ..etabs_geometry import FLOOR_CONNECTIVITY
 from ..etabs_source_gateway_windows import SourceError, seal, verify
+from .analysis_archive import _archive_bytes
+from .column_clear_length import _floor_at_joint, _group, _index, _records
+from .floor_openings import _declared_openings, _edges
 
 SCHEMA = "tbdy.next.phase2-sls-shell-inputs.v1"
+FLOOR_OPENING_PLAN_SCHEMA = "tbdy.next.floor-opening-plan.v1"
 DEAD_CASES = frozenset({"LC_DL", "LC_SDL", "LC_WDL"})
 LIVE_CASE = "LC_LL"
 SLS_COMBO = "Grav_Service"
@@ -412,3 +419,263 @@ def bind_phase2_sls_shell_inputs(
             "engineering_release": "NOT_READY",
         }
     )
+
+
+def build_phase2_floor_opening_plan(
+    source_payload: Mapping[str, Any],
+    *,
+    input_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Deterministically build a multi-storey tbdy.next.floor-opening-plan.v1 packet."""
+
+    class _StoryExcluded(Exception):
+        pass
+
+    def _orthogonal_ring(ring: list[tuple[Fraction, Fraction]]) -> bool:
+        return all((a[0] == b[0]) != (a[1] == b[1]) for a, b in _edges(ring))
+
+    def _point_in_ring(
+        point: tuple[Fraction, Fraction],
+        ring: list[tuple[Fraction, Fraction]],
+    ) -> bool:
+        x, y = point
+        inside = False
+        for (x1, y1), (x2, y2) in _edges(ring):
+            if (y1 > y) != (y2 > y):
+                x_cross = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+                if x_cross > x:
+                    inside = not inside
+        return inside
+
+    def _simplify_ring(
+        ring: list[tuple[Fraction, Fraction]],
+    ) -> list[tuple[Fraction, Fraction]]:
+        clean: list[tuple[Fraction, Fraction]] = []
+        for point in ring:
+            if not clean or point != clean[-1]:
+                clean.append(point)
+        if len(clean) > 1 and clean[0] == clean[-1]:
+            clean.pop()
+        changed = True
+        while changed and len(clean) >= 3:
+            changed = False
+            simplified: list[tuple[Fraction, Fraction]] = []
+            n = len(clean)
+            for i in range(n):
+                a, b, c = clean[(i - 1) % n], clean[i], clean[(i + 1) % n]
+                v1 = (b[0] - a[0], b[1] - a[1])
+                v2 = (c[0] - b[0], c[1] - b[1])
+                cross = v1[0] * v2[1] - v1[1] * v2[0]
+                dot = v1[0] * v2[0] + v1[1] * v2[1]
+                if cross == 0 and dot > 0:
+                    changed = True
+                    continue
+                simplified.append(b)
+            clean = simplified
+        return clean
+
+    def _signed_area(ring: list[tuple[Fraction, Fraction]]) -> Fraction:
+        return sum(a[0] * b[1] - b[0] * a[1] for a, b in _edges(ring)) / 2
+
+    def _trace_loops(
+        edges: list[tuple[tuple[Fraction, Fraction], tuple[Fraction, Fraction]]],
+    ) -> list[list[tuple[Fraction, Fraction]]]:
+        outgoing: dict[tuple[Fraction, Fraction], list[tuple[Fraction, Fraction]]] = {}
+        for a, b in edges:
+            outgoing.setdefault(a, []).append(b)
+        unused = set(edges)
+        loops: list[list[tuple[Fraction, Fraction]]] = []
+        for start_edge in sorted(unused):
+            if start_edge not in unused:
+                continue
+            a, b = start_edge
+            loop = [a, b]
+            prev, curr = a, b
+            unused.remove(start_edge)
+            while curr != a:
+                candidates = [nxt for nxt in outgoing.get(curr, []) if (curr, nxt) in unused]
+                if not candidates:
+                    raise _StoryExcluded("OPEN_BOUNDARY_LOOP")
+                if len(candidates) == 1:
+                    nxt = candidates[0]
+                else:
+                    d = (curr[0] - prev[0], curr[1] - prev[1])
+
+                    def _turn_key(end: tuple[Fraction, Fraction]):
+                        out = (end[0] - curr[0], end[1] - curr[1])
+                        cross = d[0] * out[1] - d[1] * out[0]
+                        dot = d[0] * out[0] + d[1] * out[1]
+                        if cross < 0:
+                            category = 0
+                        elif cross == 0 and dot > 0:
+                            category = 1
+                        elif cross == 0:
+                            category = 2
+                        else:
+                            category = 3
+                        return (category, cross, -dot, end)
+
+                    nxt = min(candidates, key=_turn_key)
+                unused.remove((curr, nxt))
+                prev, curr = curr, nxt
+                loop.append(curr)
+            loops.append(loop[:-1])
+        return loops
+
+    raw = _archive_bytes(source_payload["analysis_archive"]["model_export_base64"], 2_000_000)
+    export_sha = sha256(raw).hexdigest()
+    geom = (source_payload.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
+    native = (source_payload.get("column_axial") or {}).get("r10_source", {}).get("table_reads") or {}
+
+    points = _index(
+        _records(geom, "Point Object Connectivity", "UniqueName PointBay Story X Y Z", ("X", "Y", "Z")),
+        "UniqueName",
+    )
+    assignments = _index(
+        _records(geom, "Area Assignments - Section Properties", "UniqueName Label Story PropType SectProp"),
+        "UniqueName",
+    )
+    properties = _index(_records(native, "Slab Property Definitions", "Name PropType"), "Name")
+    floors = _group(
+        _records(native, FLOOR_CONNECTIVITY, "UniqueName Story FloorBay Area UniquePt1 UniquePt2 UniquePt3"),
+        "UniqueName",
+    )
+
+    candidate_stories: set[str] = set()
+    for assignment in assignments.values():
+        if assignment.get("PropType") != "Slab":
+            continue
+        if properties.get(assignment.get("SectProp"), {}).get("PropType") == "Slab":
+            candidate_stories.add(assignment["Story"])
+
+    def _candidate_elevation(story: str) -> Fraction:
+        slab_uids = sorted(
+            uid
+            for uid, assignment in assignments.items()
+            if assignment.get("Story") == story
+            and assignment.get("PropType") == "Slab"
+            and properties.get(assignment.get("SectProp"), {}).get("PropType") == "Slab"
+        )
+        for uid in slab_uids:
+            for row in floors.get(uid, []):
+                if row.get("Story") == story:
+                    point = points.get(row.get("UniquePt1"))
+                    if point is not None:
+                        return Fraction(point["Z"])
+        return Fraction(0)
+
+    elev_by_story = {story: _candidate_elevation(story) for story in candidate_stories}
+    ordered_stories = sorted(candidate_stories, key=lambda story: (elev_by_story[story], story))
+
+    plan_stories: list[dict[str, Any]] = []
+    excluded_stories: list[dict[str, str]] = []
+
+    for story in ordered_stories:
+        try:
+            elev = elev_by_story[story]
+            at_story = {uid: row for uid, row in assignments.items() if row["Story"] == story}
+            if any(row["PropType"] not in ("Slab", "Wall", "Opening") for row in at_story.values()):
+                raise _StoryExcluded("UNCLASSIFIED_AREA_OBJECT")
+            slabs_uid = sorted(uid for uid, row in at_story.items() if row["PropType"] == "Slab")
+            if any(properties.get(at_story[uid]["SectProp"], {}).get("PropType") != "Slab" for uid in slabs_uid):
+                raise _StoryExcluded("NON_SLAB_PROPERTY")
+
+            slab_rings: list[list[tuple[Fraction, Fraction]]] = []
+            for uid in slabs_uid:
+                rows = floors[uid]
+                first, = [row for row in rows if row["Story"] == story]
+                start = points[first["UniquePt1"]]
+                ids = _floor_at_joint(rows, tuple(float(start[k]) for k in "XYZ"), points)
+                if any(Fraction(points[i]["Z"]) != elev for i in ids):
+                    raise _StoryExcluded("SLAB_ELEVATION_MISMATCH")
+                ring = [(Fraction(points[i]["X"]), Fraction(points[i]["Y"])) for i in ids]
+                if not _orthogonal_ring(ring):
+                    raise _StoryExcluded("NON_ORTHOGONAL_SLAB")
+                slab_rings.append(ring)
+
+            declared = [row["Label"] for row in at_story.values() if row["PropType"] == "Opening"]
+            bay_points = _index(
+                [row for row in points.values() if row["Story"] == story and Fraction(row["Z"]) == elev],
+                "PointBay",
+            )
+            native_voids = _declared_openings(
+                raw.decode("latin1"),
+                story,
+                set(declared),
+                {label: (Fraction(row["X"]), Fraction(row["Y"])) for label, row in bay_points.items()},
+            ) or []
+            for ring in native_voids:
+                if not _orthogonal_ring(ring):
+                    raise _StoryExcluded("NON_ORTHOGONAL_OPENING")
+
+            all_rings = slab_rings + native_voids
+            xs = sorted({point[0] for ring in all_rings for point in ring})
+            ys = sorted({point[1] for ring in all_rings for point in ring})
+            occupied_cells: set[tuple[int, int]] = set()
+            for i in range(max(0, len(xs) - 1)):
+                for j in range(max(0, len(ys) - 1)):
+                    midpoint = ((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)
+                    if not any(_point_in_ring(midpoint, ring) for ring in slab_rings):
+                        continue
+                    if not any(_point_in_ring(midpoint, ring) for ring in native_voids):
+                        occupied_cells.add((i, j))
+
+            boundary_edges: list[tuple[tuple[Fraction, Fraction], tuple[Fraction, Fraction]]] = []
+            for i, j in sorted(occupied_cells):
+                x0, x1 = xs[i], xs[i + 1]
+                y0, y1 = ys[j], ys[j + 1]
+                if (i, j - 1) not in occupied_cells:
+                    boundary_edges.append(((x0, y0), (x1, y0)))
+                if (i + 1, j) not in occupied_cells:
+                    boundary_edges.append(((x1, y0), (x1, y1)))
+                if (i, j + 1) not in occupied_cells:
+                    boundary_edges.append(((x1, y1), (x0, y1)))
+                if (i - 1, j) not in occupied_cells:
+                    boundary_edges.append(((x0, y1), (x0, y0)))
+
+            loops = [_simplify_ring(loop) for loop in _trace_loops(boundary_edges)]
+            outers = [ring for ring in loops if _signed_area(ring) > 0]
+            holes = [ring for ring in loops if _signed_area(ring) < 0]
+            if len(outers) != 1:
+                raise _StoryExcluded(f"DISCONNECTED_OUTER_LOOPS:{len(outers)}")
+            outer = outers[0]
+            pt_by_xy = {
+                (Fraction(row["X"]), Fraction(row["Y"])): row["UniqueName"]
+                for row in points.values()
+                if row["Story"] == story and Fraction(row["Z"]) == elev
+            }
+            for ring in [outer, *holes]:
+                for vertex in ring:
+                    if vertex not in pt_by_xy:
+                        raise _StoryExcluded("MISSING_NATIVE_POINT_VERTEX")
+            holes.sort(key=lambda h: (min(h), h))
+            plan_stories.append(
+                {
+                    "story": story,
+                    "inventory_complete": True,
+                    "outline": [pt_by_xy[p] for p in outer],
+                    "openings": [
+                        {
+                            "id": f"{story}-O{idx + 1:02d}",
+                            "points": [pt_by_xy[p] for p in h],
+                        }
+                        for idx, h in enumerate(holes)
+                    ],
+                }
+            )
+        except (_StoryExcluded, KeyError, ValueError, IndexError, TypeError, ZeroDivisionError) as exc:
+            excluded_stories.append({"story": story, "reason": str(exc) or type(exc).__name__})
+
+    if not plan_stories:
+        raise SourceError("PHASE2_FLOOR_OPENING_PLAN_EMPTY")
+
+    payload: dict[str, Any] = {
+        "schema": FLOOR_OPENING_PLAN_SCHEMA,
+        "model_export_sha256": export_sha,
+        "inventory_complete": True,
+        "stories": plan_stories,
+        "excluded_stories": excluded_stories,
+    }
+    if input_sha256 is not None:
+        payload["input_sha256"] = input_sha256
+    return payload

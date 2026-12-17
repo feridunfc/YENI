@@ -38,8 +38,17 @@ def _gravity_deck(deck, patterns):
 
 
 def _storeys(scope, weights):
-    if (scope.get("status") != "PHYSICAL_SOURCE_CENSUS_COMPLETE" or not scope.get("source_inventory_complete")
-            or not weights.get("weight_source_sha256") or weights.get("physical_scope_sha256") != scope.get("scope_sha256")):
+    if scope.get("status") != "PHYSICAL_SOURCE_CENSUS_COMPLETE" or not scope.get("source_inventory_complete"):
+        return None
+    mass_basis = (
+        weights.get("weight_source_basis") == "ETABS_MASS_SUMMARY_BY_STORY"
+        and bool(weights.get("source_sha256"))
+        and weights.get("execution_status") == "SOURCE_NUMERICAL_ONLY"
+    )
+    if not mass_basis and (
+        not weights.get("weight_source_sha256")
+        or weights.get("physical_scope_sha256") != scope.get("scope_sha256")
+    ):
         return None
     physical, empty = [], []
     for row in scope["stories"]:
@@ -53,6 +62,22 @@ def _storeys(scope, weights):
     if not physical_height(physical):
         return None
     physical.sort(key=lambda r: Decimal(r["upper_elevation_m"]))
+    if mass_basis:
+        spans = (weights.get("physical_story_source_scope") or {}).get("point_story_span_counts") or []
+        expected_spans = [
+            (r["story"], Decimal(r["lower_elevation_m"]), Decimal(r["upper_elevation_m"]))
+            for r in physical
+        ]
+        observed_spans = sorted(
+            (
+                (s["story"], Decimal(s["lower_elevation_m"]), Decimal(s["upper_elevation_m"]))
+                for s in spans
+                if all(k in s for k in ("story", "lower_elevation_m", "upper_elevation_m"))
+            ),
+            key=lambda item: item[2],
+        )
+        if observed_spans != expected_spans:
+            return None
     base = Decimal(physical[0]["lower_elevation_m"])
     levels = []
     for row in physical:
@@ -62,7 +87,7 @@ def _storeys(scope, weights):
                 or None in values or min(values) <= 0):
             return None
         levels.append((row["story"], values.pop(), Decimal(row["upper_elevation_m"]) - base))
-    if abs(sum(w for _, w, _ in levels) - Decimal(weights["weight_base_reaction_kn"])) > Decimal("0.0001"):
+    if not mass_basis and abs(sum(w for _, w, _ in levels) - Decimal(weights["weight_base_reaction_kn"])) > Decimal("0.0001"):
         return None
     return levels, base, empty
 
@@ -73,10 +98,17 @@ def _native_tables(packet, generation, cases):
     verify(packet)
     record = packet["capture"]
     verify(record)
-    if (packet.get("generation") != generation or packet.get("solved_cases") != dict.fromkeys(cases, 4)
+    solved = packet.get("solved_cases")
+    selected = set(record.get("case_selection_during", []))
+    solved_ok = (
+        (isinstance(solved, dict) and all(solved.get(c) == 4 for c in cases))
+        or (isinstance(solved, list) and all(isinstance(c, str) for c in solved) and cases.issubset(set(solved)))
+    )
+    if (packet.get("generation") != generation
+            or not solved_ok
             or not packet.get("combinations_restored") or not record.get("selection_restored")
             or not record.get("model_locked") or record.get("model_units_code") != 6
-            or set(record.get("case_selection_during", [])) != cases):
+            or not cases.issubset(selected)):
         return {}, "Static capture does not match the solved generation, cases or kN units"
     return record.get("table_reads", {}), None
 
@@ -216,7 +248,8 @@ def project_storey_forces(source, evidence, weights, *, current_export=None, pac
     result = {"method": "TBDY 2018 Eqs. 4.19, 4.22 and 4.23", "generation": generation,
               "solved_at": readback.get("final_completion_local") if readback else None,
               "capture_sha256": packet.get("payload_sha256") if packet else None, "source_issue": issue,
-              "physical_scope_sha256": weights["physical_scope_sha256"], "weight_source_sha256": weights["weight_source_sha256"],
+              "physical_scope_sha256": weights.get("physical_scope_sha256") or (evidence.get("physical_story_scope") or {}).get("scope_sha256"),
+              "weight_source_sha256": weights.get("weight_source_sha256") or weights.get("source_sha256"),
               "base_z_m": str(base), "roof": levels[-1][0], "weight_kn": str(total), "expected_rows": len(levels) * 2,
               "directions": []}
     empty_levels = {r["story"]: Decimal(r["upper_elevation_m"]) for r in empty}

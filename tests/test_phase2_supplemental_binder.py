@@ -1,12 +1,18 @@
 """End-to-end tests for Phase 2 supplemental SLS/shell binder and production owners."""
 from __future__ import annotations
 
+import base64
 import copy
 import unittest
+import zlib
 
+from tbdy_next.engineering.floor_openings import reviewed_floor_plan
+from tbdy_next.engineering.floor_projections import floor_projections
 from tbdy_next.engineering.phase2_supplemental_binder import (
+    FLOOR_OPENING_PLAN_SCHEMA,
     SCHEMA,
     bind_phase2_sls_shell_inputs,
+    build_phase2_floor_opening_plan,
 )
 from tbdy_next.engineering.serviceability_checks import (
     evaluate_beam_serviceability,
@@ -225,6 +231,170 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
         tampered["summary"]["beam_serviceability_beam_count"] = 999
         with self.assertRaises(SourceError):
             verify(tampered)
+
+
+class Phase2FloorOpeningPlanBinderTests(unittest.TestCase):
+    @staticmethod
+    def _make_physical_scope(include_disconnected=False):
+        stories = [
+            {"story": "+0.00", "applicability": "IN_SCOPE", "upper_elevation_m": "0"},
+            {"story": "+4.50", "applicability": "IN_SCOPE", "upper_elevation_m": "4.5"},
+        ]
+        if include_disconnected:
+            stories.append({"story": "+9.00", "applicability": "IN_SCOPE", "upper_elevation_m": "9"})
+        return {"source_inventory_complete": True, "stories": stories}
+
+    @staticmethod
+    def _make_floor_source(include_disconnected=False):
+        floor_rows = [
+            {"UniqueName": "S1", "Story": "+0.00", "FloorBay": "F1", "Area": "36.00", "UniquePt1": "P1", "UniquePt2": "P6", "UniquePt3": "P4", "UniquePt4": "P5"},
+            {"UniqueName": "S2", "Story": "+0.00", "FloorBay": "F2", "Area": "24.00", "UniquePt1": "P6", "UniquePt2": "P2", "UniquePt3": "P3", "UniquePt4": "P4"},
+            {"UniqueName": "S3", "Story": "+0.00", "FloorBay": "F3", "Area": "24.00", "UniquePt1": "P5", "UniquePt2": "P4", "UniquePt3": "P8", "UniquePt4": "P7"},
+            {"UniqueName": "S4", "Story": "+4.50", "FloorBay": "F4", "Area": "36.00", "UniquePt1": "P20", "UniquePt2": "P21", "UniquePt3": "P22", "UniquePt4": "P23"},
+        ]
+        point_rows = [
+            {"UniqueName": "P1", "PointBay": "P1", "Story": "+0.00", "X": "0", "Y": "0", "Z": "0"},
+            {"UniqueName": "P2", "PointBay": "P2", "Story": "+0.00", "X": "10", "Y": "0", "Z": "0"},
+            {"UniqueName": "P3", "PointBay": "P3", "Story": "+0.00", "X": "10", "Y": "6", "Z": "0"},
+            {"UniqueName": "P4", "PointBay": "P4", "Story": "+0.00", "X": "6", "Y": "6", "Z": "0"},
+            {"UniqueName": "P5", "PointBay": "P5", "Story": "+0.00", "X": "0", "Y": "6", "Z": "0"},
+            {"UniqueName": "P6", "PointBay": "P6", "Story": "+0.00", "X": "6", "Y": "0", "Z": "0"},
+            {"UniqueName": "P7", "PointBay": "P7", "Story": "+0.00", "X": "0", "Y": "10", "Z": "0"},
+            {"UniqueName": "P8", "PointBay": "P8", "Story": "+0.00", "X": "6", "Y": "10", "Z": "0"},
+            {"UniqueName": "P10", "PointBay": "P10", "Story": "+0.00", "X": "2", "Y": "2", "Z": "0"},
+            {"UniqueName": "P11", "PointBay": "P11", "Story": "+0.00", "X": "4", "Y": "2", "Z": "0"},
+            {"UniqueName": "P12", "PointBay": "P12", "Story": "+0.00", "X": "4", "Y": "4", "Z": "0"},
+            {"UniqueName": "P13", "PointBay": "P13", "Story": "+0.00", "X": "2", "Y": "4", "Z": "0"},
+            {"UniqueName": "P20", "PointBay": "P20", "Story": "+4.50", "X": "0", "Y": "0", "Z": "4.5"},
+            {"UniqueName": "P21", "PointBay": "P21", "Story": "+4.50", "X": "6", "Y": "0", "Z": "4.5"},
+            {"UniqueName": "P22", "PointBay": "P22", "Story": "+4.50", "X": "6", "Y": "6", "Z": "4.5"},
+            {"UniqueName": "P23", "PointBay": "P23", "Story": "+4.50", "X": "0", "Y": "6", "Z": "4.5"},
+        ]
+        area_rows = [
+            {"UniqueName": "S1", "Label": "F1", "Story": "+0.00", "PropType": "Slab", "SectProp": "S15"},
+            {"UniqueName": "S2", "Label": "F2", "Story": "+0.00", "PropType": "Slab", "SectProp": "S15"},
+            {"UniqueName": "S3", "Label": "F3", "Story": "+0.00", "PropType": "Slab", "SectProp": "S15"},
+            {"UniqueName": "S4", "Label": "F4", "Story": "+4.50", "PropType": "Slab", "SectProp": "S15"},
+            {"UniqueName": "O1", "Label": "A1", "Story": "+0.00", "PropType": "Opening", "SectProp": "Opening"},
+            {"UniqueName": "D1", "Label": "F99", "Story": "+4.50", "PropType": "Deck", "SectProp": "Deck1"},
+        ]
+        if include_disconnected:
+            floor_rows.extend([
+                {"UniqueName": "S5", "Story": "+9.00", "FloorBay": "F5", "Area": "16.00", "UniquePt1": "P30", "UniquePt2": "P31", "UniquePt3": "P32", "UniquePt4": "P33"},
+                {"UniqueName": "S6", "Story": "+9.00", "FloorBay": "F6", "Area": "16.00", "UniquePt1": "P34", "UniquePt2": "P35", "UniquePt3": "P36", "UniquePt4": "P37"},
+            ])
+            point_rows.extend([
+                {"UniqueName": "P30", "PointBay": "P30", "Story": "+9.00", "X": "0", "Y": "0", "Z": "9"},
+                {"UniqueName": "P31", "PointBay": "P31", "Story": "+9.00", "X": "4", "Y": "0", "Z": "9"},
+                {"UniqueName": "P32", "PointBay": "P32", "Story": "+9.00", "X": "4", "Y": "4", "Z": "9"},
+                {"UniqueName": "P33", "PointBay": "P33", "Story": "+9.00", "X": "0", "Y": "4", "Z": "9"},
+                {"UniqueName": "P34", "PointBay": "P34", "Story": "+9.00", "X": "8", "Y": "0", "Z": "9"},
+                {"UniqueName": "P35", "PointBay": "P35", "Story": "+9.00", "X": "12", "Y": "0", "Z": "9"},
+                {"UniqueName": "P36", "PointBay": "P36", "Story": "+9.00", "X": "12", "Y": "4", "Z": "9"},
+                {"UniqueName": "P37", "PointBay": "P37", "Story": "+9.00", "X": "8", "Y": "4", "Z": "9"},
+            ])
+            area_rows.extend([
+                {"UniqueName": "S5", "Label": "F5", "Story": "+9.00", "PropType": "Slab", "SectProp": "S15"},
+                {"UniqueName": "S6", "Label": "F6", "Story": "+9.00", "PropType": "Slab", "SectProp": "S15"},
+            ])
+        e2k = (
+            'AREA "A1" AREA 4 "P10" "P11" "P12" "P13" 0 0 0 0\n'
+            'AREAASSIGN "A1" "+0.00" OPENING "Yes"\n'
+        )
+        return {
+            "capture_metadata": {"model_filename": "C:\\tmp\\SYNTH.EDB"},
+            "analysis_archive": {
+                "model_export_base64": base64.b64encode(e2k.encode("utf-8")).decode("ascii"),
+            },
+            "vs06_b1_geometry_source": {
+                "table_reads": {
+                    "Point Object Connectivity": {
+                        "status": "CAPTURED",
+                        "fields": ["UniqueName", "PointBay", "Story", "X", "Y", "Z"],
+                        "field_metadata": {
+                            "status": "OK",
+                            "field_keys": ["UniqueName", "PointBay", "Story", "X", "Y", "Z"],
+                            "units_by_field": {"X": "m", "Y": "m", "Z": "m"},
+                        },
+                        "row_count": len(point_rows),
+                        "rows": point_rows,
+                    },
+                    "Area Assignments - Section Properties": {
+                        "status": "CAPTURED",
+                        "fields": ["UniqueName", "Label", "Story", "PropType", "SectProp"],
+                        "field_metadata": {
+                            "status": "OK",
+                            "field_keys": ["UniqueName", "Label", "Story", "PropType", "SectProp"],
+                            "units_by_field": {},
+                        },
+                        "row_count": len(area_rows),
+                        "rows": area_rows,
+                    },
+                }
+            },
+            "column_axial": {
+                "r10_source": {
+                    "table_reads": {
+                        "Slab Property Definitions": {
+                            "status": "CAPTURED",
+                            "fields": ["Name", "PropType"],
+                            "field_metadata": {
+                                "status": "OK",
+                                "field_keys": ["Name", "PropType"],
+                                "units_by_field": {},
+                            },
+                            "row_count": 1,
+                            "rows": [{"Name": "S15", "PropType": "Slab"}],
+                        },
+                        "Floor Object Connectivity": {
+                            "status": "CAPTURED",
+                            "fields": [
+                                "UniqueName", "Story", "FloorBay", "Area",
+                                "UniquePt1", "UniquePt2", "UniquePt3", "UniquePt4",
+                            ],
+                            "field_metadata": {
+                                "status": "OK",
+                                "field_keys": [
+                                    "UniqueName", "Story", "FloorBay", "Area",
+                                    "UniquePt1", "UniquePt2", "UniquePt3", "UniquePt4",
+                                ],
+                                "units_by_field": {"Area": "m2"},
+                            },
+                            "row_count": len(floor_rows),
+                            "rows": floor_rows,
+                        },
+                    }
+                }
+            },
+        }
+
+    def test_builds_valid_floor_plan_and_passes_a2i_a3_owners(self):
+        src = self._make_floor_source()
+        physical_scope = self._make_physical_scope()
+        plan = build_phase2_floor_opening_plan(src, input_sha256="a" * 64)
+        self.assertEqual(plan["schema"], FLOOR_OPENING_PLAN_SCHEMA)
+        self.assertEqual([s["story"] for s in plan["stories"]], ["+0.00"])
+        self.assertIn("+4.50", [e["story"] for e in plan["excluded_stories"]])
+
+        normalized = normalize_supplemental_inputs(
+            {"floor_opening_plan": plan}, input_sha="a" * 64, source=src
+        )
+        self.assertIn("floor-opening-source", normalized)
+
+        opening, outlines = reviewed_floor_plan(src, physical_scope, plan)
+        self.assertEqual(opening["evaluated_stories"], 1)
+        self.assertEqual(opening["stories"][0]["status"], "A2-I not observed")
+
+        proj = floor_projections(outlines, opening)
+        self.assertEqual(proj["measured_count"], 1)
+        self.assertEqual(proj["status"], "A3 observed")
+
+    def test_excludes_disconnected_storey_fail_closed(self):
+        src = self._make_floor_source(include_disconnected=True)
+        plan = build_phase2_floor_opening_plan(src)
+        excluded = {e["story"]: e["reason"] for e in plan["excluded_stories"]}
+        self.assertIn("+9.00", excluded)
+        self.assertIn("DISCONNECTED_OUTER_LOOPS", excluded["+9.00"])
 
 
 if __name__ == "__main__":
