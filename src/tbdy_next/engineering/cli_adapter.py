@@ -99,7 +99,8 @@ def _run_pipeline_replay(args) -> int:
     from .supplemental_sources import normalize_supplemental_inputs
     supplemental_raw = {}
     for flag in ("drift_reference", "drift_member", "equivalent_static_tables", "equivalent_static_readback",
-                 "floor_opening_plan", "raft_contact_source", "raft_punching_source", "raft_column_source"):
+                 "floor_opening_plan", "raft_contact_source", "raft_punching_source", "raft_column_source",
+                 "phase2_sls_shell_inputs"):
         path_arg = getattr(args, flag, None)
         if path_arg is not None:
             supplemental_raw[flag] = _read(path_arg)

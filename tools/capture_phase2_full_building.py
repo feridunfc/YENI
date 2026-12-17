@@ -13,6 +13,7 @@ _SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from tbdy_next.archive_blobs import archive_bytes
 from tbdy_next.basis_probe import capture_basis_probe
 from tbdy_next.engineering.analysis_archive import (
     SCHEMA as SOLVER_ARCHIVE_SCHEMA,
@@ -30,6 +31,7 @@ from tbdy_next.live_etabs import (
     _with_etabs,
     read_quick_suite_from_running_etabs,
 )
+from tbdy_next.phase2_supplemental_capture import capture_phase2_supplemental_bundle
 from tbdy_next.receipts import ReceiptRun
 from tbdy_next.wall_modal_capture import _native
 
@@ -213,12 +215,61 @@ def build_analysis_archive(
     return normalize_solver_archive(doc, source_data_sha256=source_data_sha256)
 
 
+def run_phase2_supplemental_capture(
+    *,
+    etabs_pid: int | None,
+    parent_run_dir: Path,
+    out_dir: Path,
+    max_rows: int = 2_000_000,
+) -> dict[str, Any]:
+    """Capture missing Phase 2 supplemental tables against an existing sealed capture."""
+    parent_input_path = parent_run_dir / "input.source"
+    archive_path = parent_run_dir / "analysis_archive.json"
+    if not parent_input_path.is_file():
+        raise FileNotFoundError(parent_input_path)
+    if not archive_path.is_file():
+        raise FileNotFoundError(archive_path)
+
+    raw = archive_bytes(parent_input_path)
+    parent_sha = sha256(raw).hexdigest()
+    parent_payload = json.loads(raw.decode("utf-8"))
+    archive = json.loads(archive_path.read_text(encoding="utf-8"))
+
+    def _run(sap: Any) -> dict[str, dict[str, Any]]:
+        _prepare_etabs_session(sap, etabs_pid)
+        return capture_phase2_supplemental_bundle(
+            sap,
+            parent_payload,
+            parent_sha,
+            archive,
+            max_rows=max_rows,
+        )
+
+    bundle = _with_etabs(etabs_pid, _run)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    save_new(out_dir / "equivalent_static_tables.json", bundle["equivalent_static_tables"])
+    save_new(out_dir / "phase2_beam_sls_forces.json", bundle["beam_sls_forces"])
+    save_new(out_dir / "phase2_shell_diaphragm_raft.json", bundle["shell_diaphragm_raft"])
+    save_new(out_dir / "phase2_supplemental_manifest.json", bundle["manifest"])
+    return {
+        "mode": "SUPPLEMENTAL_ONLY",
+        "parent_run_dir": str(parent_run_dir.resolve()),
+        "out_dir": str(out_dir.resolve()),
+        "parent_input_sha256": parent_sha,
+        "manifest_sha256": bundle["manifest"]["payload_sha256"],
+        "table_summary": bundle["manifest"]["table_summary"],
+        "table_queries_not_found": bundle["manifest"]["table_queries_not_found"],
+        "engineering_release": "NOT_READY",
+    }
+
+
 def run_phase2_capture(
     *,
     etabs_pid: int | None,
     out_dir: Path,
     modal_case: str = "Modal",
     wall_modes: bool = True,
+    with_supplemental: bool = False,
     sidecar_dir: Path | None = None,
     design_assignment: dict[str, Any] | None = None,
     reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
@@ -280,6 +331,15 @@ def run_phase2_capture(
     )
     save_new(run.root / "pier_forces.json", pier)
 
+    extra: dict[str, Any] = {}
+    if with_supplemental:
+        sup_dir = run.root / "supplemental"
+        extra["supplemental"] = run_phase2_supplemental_capture(
+            etabs_pid=etabs_pid,
+            parent_run_dir=run.root,
+            out_dir=sup_dir,
+        )
+
     return {
         "run_id": run.run_id,
         "run_dir": str(run.root.resolve()),
@@ -288,6 +348,7 @@ def run_phase2_capture(
         "parent_input_sha256": parent_sha,
         "combination_graph_sha256": request["combination_graph_sha256"],
         "wall_modes": wall_modes,
+        **extra,
     }
 
 
@@ -299,6 +360,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--case", dest="modal_case", type=str, default="Modal")
     parser.add_argument("--no-wall-modes", action="store_true")
+    parser.add_argument("--with-supplemental", action="store_true")
+    parser.add_argument("--supplemental-only", action="store_true")
+    parser.add_argument("--parent-run-dir", type=Path, default=None)
     parser.add_argument("--sidecar-dir", type=Path, default=None)
 
     args = parser.parse_args(argv)
@@ -307,13 +371,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.etabs_pid is not None and args.etabs_pid < 1:
             raise ValueError("--etabs-pid must be >= 1")
 
-        summary = run_phase2_capture(
-            etabs_pid=args.etabs_pid,
-            out_dir=args.out,
-            modal_case=args.modal_case,
-            wall_modes=not args.no_wall_modes,
-            sidecar_dir=args.sidecar_dir,
-        )
+        if args.supplemental_only:
+            if args.parent_run_dir is None:
+                raise ValueError("--parent-run-dir is required with --supplemental-only")
+            summary = run_phase2_supplemental_capture(
+                etabs_pid=args.etabs_pid,
+                parent_run_dir=args.parent_run_dir,
+                out_dir=args.out,
+            )
+        else:
+            summary = run_phase2_capture(
+                etabs_pid=args.etabs_pid,
+                out_dir=args.out,
+                modal_case=args.modal_case,
+                wall_modes=not args.no_wall_modes,
+                with_supplemental=args.with_supplemental,
+                sidecar_dir=args.sidecar_dir,
+            )
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
         return 0
     except (SourceError, ValueError, OSError) as exc:

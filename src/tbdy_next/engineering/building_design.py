@@ -223,17 +223,46 @@ def building_results(source, stages, evidence):
     add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
     from .frame_storey_design import wall_compression_scope
     wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
+    sls_bundle = (evidence or {}).get("sls_shell_inputs")
+    if isinstance(sls_bundle, dict):
+        sls_source = dict(source)
+        for key in (
+            "slab_flexure_inputs",
+            "slab_serviceability_inputs",
+            "beam_serviceability_inputs",
+            "diaphragm_transfer_inputs",
+        ):
+            if sls_bundle.get(key) is not None and key not in sls_source:
+                sls_source[key] = sls_bundle[key]
+        prop_tbl = sls_bundle.get("slab_property_definitions")
+        if isinstance(prop_tbl, dict):
+            vs06 = dict(sls_source.get("vs06_b1_geometry_source") or {})
+            reads = dict(vs06.get("table_reads") or {})
+            if "Slab Property Definitions" not in reads:
+                reads["Slab Property Definitions"] = prop_tbl
+                vs06["table_reads"] = reads
+                sls_source["vs06_b1_geometry_source"] = vs06
+            col_ax = dict(sls_source.get("column_axial") or {})
+            r10_src = dict(col_ax.get("r10_source") or {})
+            r10_reads = dict(r10_src.get("table_reads") or {})
+            if "Slab Property Definitions" not in r10_reads:
+                r10_reads["Slab Property Definitions"] = prop_tbl
+                r10_src["table_reads"] = r10_reads
+                col_ax["r10_source"] = r10_src
+                sls_source["column_axial"] = col_ax
+    else:
+        sls_source = source
     return {"schema": "tbdy.next.building-results.v1", "checks": checks, "column_count": column_count,
             "frame_wall_compression_scope": wall_scope,
             "frame_sway_bounds": {s:r["frame_sway_bound"] for s,r in frames.get("storeys",{}).items() if "frame_sway_bound" in r},
             "column_status_counts": dict(states), "columns": column_rows, "storeys": storeys,
             "beam_count": beam_count, "beam_status_counts": dict(beam_counts), "governing_beam": governing,
-            "slab_thickness": slab_thickness(source, archive_order),
+            "slab_thickness": slab_thickness(sls_source, archive_order),
             # Sprint 06 owners. Their G4 families stay BLOCKED until a source packet supplies demand.
-            "slab_flexure": evaluate_slab_flexure(source, stages),
-            "slab_serviceability": evaluate_slab_serviceability(source, stages),
-            "beam_serviceability": evaluate_beam_serviceability(source, stages),
-            "diaphragm_transfer": evaluate_building_diaphragm_transfer(source, stages),
+            "slab_flexure": evaluate_slab_flexure(sls_source, stages),
+            "slab_serviceability": evaluate_slab_serviceability(sls_source, stages),
+            "beam_serviceability": evaluate_beam_serviceability(sls_source, stages),
+            "diaphragm_transfer": evaluate_building_diaphragm_transfer(sls_source, stages),
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
             "beam_independent_design": beam_independent, "c29_joint_detail": c29_detail,

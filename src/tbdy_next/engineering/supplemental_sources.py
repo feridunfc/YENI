@@ -21,6 +21,7 @@ SUPPLEMENTAL_CONTRACTS: dict[str, tuple[tuple[str, ...], str, str]] = {
     "raft-contact-source": ((), "schema", "tbdy.next.raft-contact-source.v1"),
     "raft-punching-source": ((), "schema", "tbdy.next.raft-punching-source.v1"),
     "raft-column-source": ((), "schema", "tbdy.next.raft-column-inventory.v1"),
+    "sls-shell-source": ((), "schema", "tbdy.next.phase2-sls-shell-inputs.v1"),
 }
 
 SUPPLEMENTAL_FIELDS: dict[str, tuple[str, type]] = {
@@ -31,6 +32,7 @@ SUPPLEMENTAL_FIELDS: dict[str, tuple[str, type]] = {
     "raft-contact-source": ("joints", dict),
     "raft-punching-source": ("joints", dict),
     "raft-column-source": ("joints", dict),
+    "sls-shell-source": ("slab_flexure_inputs", dict),
 }
 
 _DRIFT_MEMBER_KEYS = frozenset((
@@ -190,6 +192,34 @@ def _normalize_raft_packet(stage: str, expected_schema: str, packet: Mapping[str
     return dict(packet)
 
 
+def _normalize_sls_shell(
+    packet: Mapping[str, Any],
+    input_sha: str,
+    *,
+    archive: Mapping[str, Any],
+) -> dict[str, Any]:
+    if not isinstance(packet, Mapping) or packet.get("schema") != "tbdy.next.phase2-sls-shell-inputs.v1":
+        raise ValueError("SUPPLEMENTAL_SCHEMA_INVALID:sls-shell-source")
+    verify(packet)
+    direct_match = packet.get("input_sha256") == input_sha
+    generation_match = False
+    gen = packet.get("generation")
+    if not direct_match and isinstance(gen, Mapping) and archive.get("model_export_base64") and archive.get("log_base64"):
+        primary_export = sha256(_archive_bytes(archive["model_export_base64"], 5_000_000)).hexdigest()
+        primary_log = sha256(_archive_bytes(archive["log_base64"], 2_000_000)).hexdigest()
+        generation_match = (
+            gen.get("edb_sha256") == archive.get("observed_edb_sha256")
+            and gen.get("export_sha256") == primary_export
+            and gen.get("solver_log_sha256") == primary_log
+        )
+    if not (direct_match or generation_match):
+        raise ValueError("SUPPLEMENTAL_INPUT_SHA256_MISMATCH:sls-shell-source")
+    for key in ("slab_flexure_inputs", "slab_serviceability_inputs", "beam_serviceability_inputs"):
+        if not isinstance(packet.get(key), Mapping):
+            raise ValueError("SUPPLEMENTAL_CONTENT_INVALID:sls-shell-source")
+    return {**packet, "input_sha256": input_sha}
+
+
 def normalize_supplemental_inputs(raw_inputs: Mapping[str, Any], *, input_sha: str, source: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """Validate and canonicalize optional source packets before pipeline execution."""
     prepared: dict[str, dict[str, Any]] = {}
@@ -229,6 +259,12 @@ def normalize_supplemental_inputs(raw_inputs: Mapping[str, Any], *, input_sha: s
         prepared["raft-column-source"] = _normalize_raft_packet(
             "raft-column-source", "tbdy.next.raft-column-inventory.v1", raw_inputs["raft_column_source"], input_sha,
         )
+    if raw_inputs.get("phase2_sls_shell_inputs") is not None:
+        prepared["sls-shell-source"] = _normalize_sls_shell(
+            raw_inputs["phase2_sls_shell_inputs"],
+            input_sha,
+            archive=source.get("analysis_archive") or {},
+        )
     return {name: prepared[name] for name in SUPPLEMENTAL_CONTRACTS if name in prepared}
 
 
@@ -266,6 +302,8 @@ def evaluate_foundation_sources(source, supplemental, input_sha):
         updated["raft_column_inventory"] = raft_column_inventory(
             source, raft_columns_payload, punching_payload, updated.get("raft_punching"), input_sha,
         )
+    if supplemental.get("sls-shell-source") is not None:
+        updated["sls_shell_inputs"] = supplemental["sls-shell-source"]
     return updated
 
 
