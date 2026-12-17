@@ -238,6 +238,31 @@ class V22JointReportTests(unittest.TestCase):
         v22 = next(c for c in coverage["cards"] if c["card"] == "V22")
         self.assertEqual((v22["evaluated"], v22["expected"]), (1, 1))
 
+    def test_v22_counts_explicit_conservative_zero_vkol_with_transparent_label(self):
+        r10 = {
+            "per_member": {
+                "100": {
+                    "member_joint_ends": [{
+                        "axes": [{
+                            "axis": "V2",
+                            "calculation": {"physical_geometry_proven": True},
+                            "joint_shear_ve": {
+                                "governing_ve_kn": 900.0,
+                                "geometric_limit_kn": 3500.0,
+                                "column_shear_scope_complete": False,
+                                "v_kol_basis": "CONSERVATIVE_ZERO_VKOL_INCOMPLETE_SEISMIC_SHEAR",
+                                "v_kol_used_kn": 0.0,
+                            },
+                        }]
+                    }]
+                }
+            }
+        }
+        coverage = report_card_coverage({"building_design": {}, "r10_live": r10}, {}, ())
+        v22 = next(c for c in coverage["cards"] if c["card"] == "V22")
+        self.assertEqual((v22["evaluated"], v22["expected"]), (1, 1))
+        self.assertIn("conservative Vkol=0", v22["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

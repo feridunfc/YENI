@@ -390,7 +390,7 @@ def evaluate_supplemental_evidence(
                         "current_native_readback": eq_static_payload["readback"],
                         "model_note": eq_static_payload.get("model_note"),
                     }
-            from .equivalent_storey_forces import project_storey_forces
+            from .equivalent_storey_forces import evaluate_modal_base_shear_scaling, project_storey_forces
 
             forces = project_storey_forces(
                 source, updated, stages.get("r08_second_order"),
@@ -398,6 +398,11 @@ def evaluate_supplemental_evidence(
             )
             if forces is not None:
                 updated["equivalent_storey_forces"] = forces
+                scaling = evaluate_modal_base_shear_scaling(
+                    source, updated, stages, forces, packet=static_packet,
+                )
+                if scaling is not None:
+                    updated["modal_base_shear_scaling"] = scaling
     if member_drift_payload is not None:
         from ..effective_drift_readiness import inspect_member_drift
 

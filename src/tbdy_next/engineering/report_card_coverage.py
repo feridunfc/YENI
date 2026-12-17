@@ -46,7 +46,14 @@ def report_card_coverage(stages, evidence, supplemental):
     measured = sum(row.get("etabs_fi_kn") is not None for axis in forces.get("directions", ()) for row in axis["rows"])
     add("V07", "report_evidence.equivalent_storey_forces", forces.get("source_issue") or "Storey forces with a signed ETABS comparison",
         measured, forces.get("expected_rows"), source=static_source, linked=bool(reference))
-    add("V08", "vs04_numerics", "Requires modal shear at the design cut and the applied scale history")
+    scaling = evidence.get("modal_base_shear_scaling") or {}
+    if scaling.get("evaluated_directions"):
+        add("V08", "report_evidence.modal_base_shear_scaling",
+            f"TBDY 4.8.3.1 modal base shear scaling (gamma_E={scaling.get('governing_gamma_e')}, status={scaling.get('status')})",
+            scaling.get("evaluated_directions"), scaling.get("expected_directions", 2),
+            source=static_source, linked=bool(reference))
+    else:
+        add("V08", "vs04_numerics", "Requires modal shear at the design cut and the applied scale history")
     a1 = [checks.get("a1_torsion_" + axis) or {} for axis in ("x", "y")]
     add("V09", "building_design.checks", "A1 source storey–direction rows",
         sum(row.get("evaluated") or 0 for row in a1),
@@ -113,15 +120,30 @@ def report_card_coverage(stages, evidence, supplemental):
     joint_ends = ([e for m in r10_members.values() for e in (m.get("member_joint_ends") or ())]
                   if isinstance(r10_members, dict) else list(r10.get("member_joint_ends") or ()))
     joint_axes = [a for e in joint_ends for a in (e.get("axes") or ()) if a.get("calculation") is not None]
-    proven_joint_axes = sum(
+    full_vkol_axes = sum(
         (a.get("calculation") or {}).get("physical_geometry_proven") is True
         and (a.get("joint_shear_ve") or {}).get("governing_ve_kn") is not None
         and (a.get("joint_shear_ve") or {}).get("geometric_limit_kn") is not None
         and (a.get("joint_shear_ve") or {}).get("column_shear_scope_complete") is True
         for a in joint_axes
     )
+    conservative_zero_vkol_axes = sum(
+        (a.get("calculation") or {}).get("physical_geometry_proven") is True
+        and (a.get("joint_shear_ve") or {}).get("governing_ve_kn") is not None
+        and (a.get("joint_shear_ve") or {}).get("geometric_limit_kn") is not None
+        and (a.get("joint_shear_ve") or {}).get("column_shear_scope_complete") is not True
+        and (a.get("joint_shear_ve") or {}).get("v_kol_basis") == "CONSERVATIVE_ZERO_VKOL_INCOMPLETE_SEISMIC_SHEAR"
+        and (a.get("joint_shear_ve") or {}).get("v_kol_used_kn") == 0.0
+        for a in joint_axes
+    )
+    proven_joint_axes = full_vkol_axes + conservative_zero_vkol_axes
+    v22_detail = (
+        f"Joint-axis checks with proven face geometry and Ve/Vmax ({full_vkol_axes} full Vkol, {conservative_zero_vkol_axes} conservative Vkol=0)"
+        if conservative_zero_vkol_axes
+        else "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax"
+    )
     add("V22", "r10_live.per_member.*.member_joint_ends.*.axes",
-        "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax",
+        v22_detail,
         proven_joint_axes, len(joint_axes) if joint_ends else None)
     walls = building.get("wall_sections") or {}
     add("V23", "building_design.wall_sections.piers", "Assigned pier axial–moment interval checks",

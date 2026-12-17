@@ -6,7 +6,7 @@ from shlex import split
 
 from ..base_shear_screening import G_STANDARD
 from ..etabs_source_gateway_windows import verify
-from ..normative_basis import eq_4_19_equivalent_base_shear_kn, equivalent_storey_loads
+from ..normative_basis import eq_4_19_equivalent_base_shear_kn, eq_4_31_base_scale, equivalent_storey_loads
 from ..spectrum_reconstruction import _spectrum
 from .analysis_archive import _archive_bytes
 from .equivalent_period import static_pattern_definitions
@@ -298,3 +298,141 @@ def project_storey_forces(source, evidence, weights, *, current_export=None, pac
             "etabs_balance_kn": _delta(measured_sum + reaction if measured_sum is not None and reaction is not None else None),
             "rows": loads})
     return result
+
+
+def evaluate_modal_base_shear_scaling(source, evidence, stages, forces, *, packet):
+    """TBDY 2018 §4.8.3.1 / Eq. 4.31 modal base-shear scaling using eq_4_31_base_scale."""
+    if not forces or not packet:
+        return None
+
+    assignments = ((evidence or {}).get("seismic_project_profile") or {}).get("assignments") or ()
+    rs_case_by_axis = {}
+    for assignment in assignments:
+        if not isinstance(assignment, dict) or assignment.get("horizontal_tsc") is not True:
+            continue
+        axis = assignment.get("axis")
+        if axis in ("X", "Y") and assignment.get("case"):
+            rs_case_by_axis[axis] = assignment.get("case")
+
+    if set(rs_case_by_axis) != {"X", "Y"}:
+        return None
+
+    tables, issue = _native_tables(packet, forces["generation"], set(rs_case_by_axis.values()))
+    if issue or not tables:
+        return None
+
+    base_reactions = tables.get("Base Reactions")
+    if not isinstance(base_reactions, dict) or base_reactions.get("status") != "CAPTURED":
+        return None
+    field_metadata = base_reactions.get("field_metadata")
+    if not isinstance(field_metadata, dict) or field_metadata.get("status") != "OK":
+        return None
+    units_by_field = field_metadata.get("units_by_field")
+    if not isinstance(units_by_field, dict) or units_by_field.get("FX") != "kN" or units_by_field.get("FY") != "kN":
+        return None
+
+    reaction_rows = base_reactions.get("rows") or ()
+    if isinstance(reaction_rows, dict):
+        reaction_rows = tuple(reaction_rows.values())
+
+    rs_defs = {}
+    rs_table = tables.get("Load Case Definitions - Response Spectrum")
+    if isinstance(rs_table, dict):
+        rs_rows = rs_table.get("rows") or ()
+        if isinstance(rs_rows, dict):
+            rs_defs = {str(name): row for name, row in rs_rows.items() if isinstance(row, dict)}
+        else:
+            for row in rs_rows:
+                if isinstance(row, dict) and row.get("Name") is not None:
+                    rs_defs[str(row["Name"])] = row
+
+    governing_gamma_e = "0.90"
+    gamma_e_basis = (
+        "TBDY 2018 §4.8.3.1 fail-closed conservative gamma_E=0.90; "
+        "A1/B2/B3 irregularity inventory and basement-boundary qualification "
+        "are not yet formally closed (inventory_complete=False)."
+    )
+
+    rows = []
+    for axis in ("X", "Y"):
+        direction = next(
+            (item for item in (forces.get("directions") or ()) if isinstance(item, dict) and item.get("axis") == axis),
+            None,
+        )
+        if not isinstance(direction, dict):
+            continue
+        vte = _number(direction.get("equivalent_base_shear_kn"))
+        rs_case = rs_case_by_axis[axis]
+        matching_rows = [
+            row for row in reaction_rows
+            if isinstance(row, dict) and row.get("OutputCase") == rs_case and row.get("CaseType") == "LinRespSpec"
+        ]
+        if len(matching_rows) != 1:
+            continue
+        v_modal_signed = _number(matching_rows[0].get("F" + axis))
+        if v_modal_signed is None:
+            continue
+        v_modal = abs(v_modal_signed)
+        if vte is None or vte <= 0 or v_modal <= 0:
+            continue
+
+        branch_080 = eq_4_31_base_scale(
+            equivalent_base_shear_kn=str(vte),
+            modal_base_shear_kn=str(v_modal),
+            irregularity_A1_B2_B3_any=False,
+            irregularity_inventory_complete=True,
+            basement_boundary_qualified=True,
+        )
+        branch_090 = eq_4_31_base_scale(
+            equivalent_base_shear_kn=str(vte),
+            modal_base_shear_kn=str(v_modal),
+            irregularity_A1_B2_B3_any=True,
+            irregularity_inventory_complete=True,
+            basement_boundary_qualified=True,
+        )
+        gov = branch_090
+        required_factor = Decimal(str(gov["required_scale_factor"]))
+        minimum_modal_raw = gov.get("minimum_modal_base_shear_kn")
+        scaling_required = required_factor > Decimal(1)
+
+        rs_def = rs_defs.get(rs_case) or {}
+        applied_sf = _number(rs_def.get("TransAccSF"))
+        recommended_sf = str(applied_sf * required_factor) if applied_sf is not None and applied_sf > 0 else None
+
+        rows.append({
+            "axis": axis,
+            "modal_case": rs_case,
+            "static_case": direction.get("case"),
+            "equivalent_base_shear_kn": str(vte),
+            "modal_base_shear_kn": str(v_modal),
+            "modal_to_equivalent_ratio": str(v_modal / vte),
+            "governing_gamma_e": governing_gamma_e,
+            "minimum_modal_base_shear_kn": str(minimum_modal_raw) if minimum_modal_raw is not None else None,
+            "required_scale_factor": str(required_factor),
+            "scaling_required": scaling_required,
+            "applied_trans_acc_sf": str(applied_sf) if applied_sf is not None else None,
+            "recommended_trans_acc_sf": recommended_sf,
+            "branch_080": branch_080,
+            "branch_090": branch_090,
+            "status": "SCALING_REQUIRED" if scaling_required else "WITHIN_LIMIT",
+        })
+
+    if not rows:
+        return None
+
+    any_scaling_required = any(row["scaling_required"] for row in rows)
+    return {
+        "schema": "tbdy.next.modal-base-shear-scaling.v1",
+        "code_ref": "TBDY 2018 §4.8.3.1 / Eq. 4.31",
+        "generation": forces["generation"],
+        "capture_sha256": packet.get("payload_sha256"),
+        "evaluated_directions": len(rows),
+        "expected_directions": 2,
+        "governing_gamma_e": governing_gamma_e,
+        "gamma_e_basis": gamma_e_basis,
+        "any_scaling_required": any_scaling_required,
+        "status": "SCALING_REQUIRED" if any_scaling_required else "WITHIN_LIMIT",
+        "engineering_release": "NOT_READY",
+        "formal_compliance": "NOT_PROVEN",
+        "directions": rows,
+    }

@@ -557,6 +557,8 @@ def evaluate_beam_serviceability(
     }
     frame_assignments = _inventory(tables.get("FRAME_ASSIGNMENTS"), "UniqueName")
     rectangular = _inventory(tables.get("RECTANGULAR_SECTIONS"), "Name")
+    vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
+    section_shapes = _inventory(vs06_tables.get("Frame Assignments - Section Properties"), "UniqueName") or {}
     packets = (source.get("beam_serviceability_inputs") or {}).get("beams") or {}
 
     frozen: list[tuple[str, str, str]] = []
@@ -598,6 +600,15 @@ def evaluate_beam_serviceability(
             ),
         }
         if packet is None:
+            shape_row = section_shapes.get(uid) or {}
+            shape_text = str(shape_row.get("Shape") or "")
+            if "steel" in shape_text.lower():
+                sect_prop = shape_row.get("SectProp") or base["section_name"] or ""
+                base["section_name"] = base["section_name"] or sect_prop or None
+                base["deflection_status"] = "Outside scope"
+                base["crack_status"] = "Outside scope"
+                base["status"] = "Outside scope"
+                base["reason"] = f"Non-RC steel section ({sect_prop} / {shape_text}) outside TS 500 RC beam SLS scope"
             rows.append(base)
             continue
 

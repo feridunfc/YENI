@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-17",
+  "updated_on": "2026-12-18",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -19,21 +19,21 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "DEC17_STATE_RECONCILED_PHASE2_ACTIVE",
+    "status": "PHASE2_FAZ1_OFFLINE_CLOSURE_SYNCED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "8e1298d4ee033f4045810430893f9790a3af1494",
+    "inspected_base_commit": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-DEC17-STATE-RECONCILIATION-20261217",
+    "evidence_id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
-    "b_blok_revised_partial_run": "RUN-bbc1506bb7484d17ba788343483dded0",
+    "b_blok_revised_partial_run": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "8e1298d4ee033f4045810430893f9790a3af1494",
-    "observed_on": "2026-12-17",
-    "scope": "Synced origin/baseline/local_import tip verified before DEC17-STATE-RECONCILIATION."
+    "commit_sha": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+    "observed_on": "2026-12-18",
+    "scope": "Synced origin/baseline/local_import tip with Phase 2 supplemental capture, SLS/shell/V10-V11 binders, and Mass-Source V07."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -21798,6 +21798,48 @@
         }
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
+      "date": "2026-12-18",
+      "scope": "Phase 2 sealed B-BLOK_Revised replay (RUN-75a16063: 30/36) + Faz 1 offline closure (CHK-149, V08, V22, steel HE160A separation)",
+      "base_commit": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+      "run_id": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "engineering_release": "NOT_READY",
+      "results": {
+        "sealed_v01_v36": {
+          "DELIVERED_SCOPED_RESULT": 30,
+          "HOLD_MISSING_INPUT": 6
+        },
+        "faz1_projected_v01_v36": {
+          "DELIVERED_SCOPED_RESULT": 31,
+          "HOLD_MISSING_INPUT": 5
+        },
+        "chk149_slab_thickness": {
+          "meets_minimum": 155,
+          "missing_input": 198,
+          "total": 353
+        },
+        "v08_modal_base_shear_scaling": {
+          "status": "SCALING_REQUIRED",
+          "gamma_e": "0.90",
+          "beta_x": "1.2186",
+          "beta_y": "1.2017"
+        },
+        "v22_joint_shear": {
+          "evaluated": 708,
+          "expected": 784,
+          "full_vkol": 166,
+          "conservative_zero_vkol": 542
+        },
+        "beam_sls": {
+          "within_limit": 353,
+          "exceeds_limit": 304,
+          "outside_scope_steel": 8,
+          "missing_input_rc": 1
+        }
+      }
     }
   ],
   "new_record_template": {

@@ -194,12 +194,27 @@ class _Floor:
             self.panels[label] = (nodes, ring, releases[label], assigned)
         beam_labels = set()
         export_sections = _unique((r for r in deck["FRAME SECTIONS"] if "SHAPE" in r), lambda r: r[1])
-        for assigned in _tagged(deck["LINE ASSIGNS"], "LINEASSIGN"):
-            label = assigned[1]
+        grouped, order, seen = {}, [], {}
+        for raw in _tagged(deck["LINE ASSIGNS"], "LINEASSIGN"):
+            key = (raw[1], raw[2])
+            if key not in grouped:
+                grouped[key] = [raw[0], raw[1], raw[2]]
+                order.append(key)
+                seen[key] = {}
+            for p in range(3, len(raw) - 1, 2):
+                name, value = raw[p], raw[p + 1]
+                if name in ("SECTION", "CARDINALPT", "AUTOMESH", "MESHATINTERSECTIONS"):
+                    if name in seen[key] and (name == "SECTION" or seen[key][name] != value):
+                        raise ValueError(f"Duplicate beam assignment at {raw[1]}")
+                    seen[key][name] = value
+            grouped[key].extend(raw[3:])
+        for key in order:
+            assigned = grouped[key]
+            label, assigned_story = key
             line = lines[label]
             i, j = line[3:5]
-            if assigned[2] != story:
-                distance = level - levels.index(assigned[2])
+            if assigned_story != story:
+                distance = level - levels.index(assigned_story)
                 if 0 < distance <= int(line[5]):
                     self.supports.append((self.xy[i], self.xy[j]))
                 continue

@@ -1,22 +1,27 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-DEC17-STATE-RECONCILIATION-20261217",
+  "evidence_id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "8e1298d4ee033f4045810430893f9790a3af1494",
-  "inspected_base_short": "8e1298d",
+  "inspected_base": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+  "inspected_base_short": "b0e0da2",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
   "phase2_gaps_remaining": [
-    "capture_metadata.analysis_generation_proven is false (modal source table scope only)",
-    "supplemental_sources_supplied is [] on RUN-bbc1506",
-    "Missing ETABS tables: V08 modal base shear/scale history, +/-5% signed drift member response, V10/V11 floor opening/projection plan packet, V27-V32 slab shell/strip/SLS and diaphragm section cuts, V33-V37 JointReact/raft contact/seismic punching",
-    "B-BLOK_Revised +0.00 storey retains 39 genuine TBDY 7.3.4.1 foundation continuation failures (800x800 columns on Foundation_60cm < 800 mm)"
+    "capture_metadata.analysis_generation_proven is false on parent RUN-20fcc2fb (modal source table scope only)",
+    "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions",
+    "V33 (6-component support-to-mat transfer): owner/reference not yet bound",
+    "V34-V36 (raft contact/punching): ETABS DB table Joint Displacements outputs only 134 object joints, not 4,832 auto-mesh nodes (requires Faz 2 per-element-node COM capture)",
+    "Genuine model/engineering findings (not code bugs): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; V08 under-scaled (RSX/LC_EQX=0.7385, RSY/LC_EQY=0.7489 -> beta_090=1.2186/1.2017); beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "441e067 Reconcile project state/governance and fix C29 fail-open defect",
+    "e2ef43a Add compact single-authority Engineer Summary Report (CLI + Web)",
+    "9119e33 Add Phase 2 supplemental ETABS capture and SLS/shell offline binder for V07 and V27-V31",
+    "b0e0da2 Add deterministic Phase 2 V10-V11 floor opening binder and Mass-Source V07 compatibility",
     "8e1298d Include configuration metadata in mass-source R08 theta_II report binding",
     "486de8a Support ETABS Mass Source for R03 weight role and V04 story theta_II",
     "99dac75 Prefer TBDY-compliant column transverse cages in select_column_rebar",
@@ -431,8 +436,8 @@
       "receipt_dir_private": ".receipts/phase1d-20261215/compact-run/RUN-0ff0b29dd4da4e50ba74630f8450a8b1"
     },
     "B_BLOK_Revised": {
-      "model_label": "B-BLOK_Revised.EDB (4-storey partial Phase 2 local run)",
-      "run_id": "RUN-bbc1506bb7484d17ba788343483dded0",
+      "model_label": "B-BLOK_Revised.EDB (4-storey Phase 2 local run with supplemental-20261217)",
+      "run_id": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
       "engineering_release": "NOT_READY",
       "formal_compliance": "NOT_PROVEN",
       "physical_story_count": 4,
@@ -448,336 +453,340 @@
         "Joint": 987,
         "Wall": 81
       },
-      "supplemental_sources_supplied": [],
+      "supplemental_sources_supplied": [
+        "equivalent-static-source",
+        "floor-opening-source",
+        "sls-shell-source"
+      ],
       "disposition_counts": {
-        "DELIVERED_SCOPED_RESULT": 22,
-        "HOLD_MISSING_INPUT": 14
+        "DELIVERED_SCOPED_RESULT": 30,
+        "HOLD_MISSING_INPUT": 6
       },
       "card_count": 36,
       "v01_v36_accounting": [
         {
           "card": "V01",
-          "detail": "Primary ETABS storey–direction maxima",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 8,
-          "expected": 8,
+          "evaluated": "8",
+          "expected": "8",
+          "source": "input.source",
           "result_path": "report_evidence.story_drift.items",
-          "source": "input.source"
+          "detail": "Primary ETABS storey–direction maxima"
         },
         {
           "card": "V02",
-          "detail": "Assigned TS 500 member–combination pairs",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 2860,
-          "expected": 2860,
+          "evaluated": "2860",
+          "expected": "2860",
+          "source": "input.source",
           "result_path": "column_axial.columns",
-          "source": "input.source"
+          "detail": "Assigned TS 500 member–combination pairs"
         },
         {
           "card": "V03",
-          "detail": "Columns with an assigned seismic compression ratio",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 260,
-          "expected": 260,
+          "evaluated": "260",
+          "expected": "260",
+          "source": "input.source",
           "result_path": "report_evidence.project_seismic_axial.columns",
-          "source": "input.source"
+          "detail": "Columns with an assigned seismic compression ratio"
         },
         {
           "card": "V04",
-          "detail": "Storeys with a seismic weight",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 4,
-          "expected": 4,
+          "evaluated": "4",
+          "expected": "4",
+          "source": "input.source",
           "result_path": "report_evidence.r08_second_order.results",
-          "source": "input.source"
+          "detail": "Storeys with a seismic weight"
         },
         {
           "card": "V05",
-          "detail": "Directional periods and any explicitly linked static readback",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 2,
-          "expected": 2,
+          "evaluated": "2",
+          "expected": "2",
+          "source": "equivalent-static-source",
           "result_path": "report_evidence.equivalent_periods",
-          "source": "input.source"
+          "detail": "Directional periods and any explicitly linked static readback"
         },
         {
           "card": "V06",
-          "detail": "Horizontal directions reaching the cumulative effective-mass threshold",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 2,
-          "expected": 2,
+          "evaluated": "2",
+          "expected": "2",
+          "source": "input.source",
           "result_path": "result",
-          "source": "input.source"
+          "detail": "Horizontal directions reaching the cumulative effective-mass threshold"
         },
         {
           "card": "V07",
-          "detail": "Storey forces with a signed ETABS comparison",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": null,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "8",
+          "expected": "8",
+          "source": "equivalent-static-source",
           "result_path": "report_evidence.equivalent_storey_forces",
-          "source": "input.source"
+          "detail": "Storey forces with a signed ETABS comparison"
         },
         {
           "card": "V08",
-          "detail": "Requires modal shear at the design cut and the applied scale history",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": null,
-          "expected": null,
+          "evaluated": "",
+          "expected": "",
+          "source": "input.source",
           "result_path": "vs04_numerics",
-          "source": "input.source"
+          "detail": "Requires modal shear at the design cut and the applied scale history"
         },
         {
           "card": "V09",
-          "detail": "A1 source storey–direction rows",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 8,
-          "expected": 8,
+          "evaluated": "8",
+          "expected": "8",
+          "source": "input.source",
           "result_path": "building_design.checks",
-          "source": "input.source"
+          "detail": "A1 source storey–direction rows"
         },
         {
           "card": "V10",
-          "detail": "Complete reviewed floor outline and opening inventory required",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 1,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "2",
+          "expected": "4",
+          "source": "floor-opening-source",
           "result_path": "report_evidence.floor_opening_area",
-          "source": "input.source"
+          "detail": "Unresolved storeys: +4.50, +14.5"
         },
         {
           "card": "V11",
-          "detail": "Complete reviewed floor outline and opening inventory required",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": null,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "4",
+          "expected": "16",
+          "source": "floor-opening-source",
           "result_path": "report_evidence.floor_projections",
-          "source": "input.source"
+          "detail": "+0.00: Nested setbacks require reviewed endpoints for both dimensions of each unresolved projection.; +4.50: No reviewed floor outline supplied for storey +4.50; +14.5: No reviewed floor outline supplied for storey +14.5"
         },
         {
           "card": "V12",
-          "detail": "Conditional B1 adjacent-storey comparisons",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 6,
-          "expected": 6,
+          "evaluated": "6",
+          "expected": "6",
+          "source": "input.source",
           "result_path": "report_evidence.vs06_b1_result.b1_numerical",
-          "source": "input.source"
+          "detail": "Conditional B1 adjacent-storey comparisons"
         },
         {
           "card": "V13",
-          "detail": "Conditional B2 directed comparisons",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 12,
-          "expected": 12,
+          "evaluated": "12",
+          "expected": "12",
+          "source": "input.source",
           "result_path": "report_evidence.soft_story_b2.comparison_coverage",
-          "source": "input.source"
+          "detail": "Conditional B2 directed comparisons"
         },
         {
           "card": "V14",
-          "detail": "Above-base interfaces with a recorded path review",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 199,
-          "expected": 199,
+          "evaluated": "199",
+          "expected": "199",
+          "source": "input.source",
           "result_path": "report_evidence.vertical_support_paths.rows",
-          "source": "input.source"
+          "detail": "Above-base interfaces with a recorded path review"
         },
         {
           "card": "V15",
-          "detail": "Storey–direction second-order indicators",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 8,
-          "expected": 8,
+          "evaluated": "8",
+          "expected": "8",
+          "source": "input.source",
           "result_path": "report_evidence.r08_second_order.results",
-          "source": "input.source"
+          "detail": "Storey–direction second-order indicators"
         },
         {
           "card": "V16",
-          "detail": "Selected cuts with first-order moment, magnification factor and magnified moment",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 1953,
-          "expected": 2052,
+          "evaluated": "2025",
+          "expected": "2052",
+          "source": "input.source",
           "result_path": "r08_local_slenderness.per_member.*.magnified_selected_pmm.rows",
-          "source": "input.source"
+          "detail": "Selected cuts with first-order moment, magnification factor and magnified moment"
         },
         {
           "card": "V17",
-          "detail": "Selected cuts with signed demand and a radial capacity at fixed axial force",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 1953,
-          "expected": 2052,
+          "evaluated": "2025",
+          "expected": "2052",
+          "source": "input.source",
           "result_path": "r08_local_slenderness.per_member.*.magnified_selected_pmm.rows",
-          "source": "input.source"
+          "detail": "Selected cuts with signed demand and a radial capacity at fixed axial force"
         },
         {
           "card": "V18",
-          "detail": "Span cut with required and provided tension steel",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 1,
-          "expected": 1,
+          "evaluated": "1",
+          "expected": "1",
+          "source": "input.source",
           "result_path": "report_evidence.beam_span_flexure",
-          "source": "input.source"
+          "detail": "Span cut with required and provided tension steel"
         },
         {
           "card": "V19",
-          "detail": "Beam ends with their own demand and shear resistance",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 1314,
-          "expected": 1332,
+          "evaluated": "1314",
+          "expected": "1332",
+          "source": "input.source",
           "result_path": "beam_r10.beams.*.ends.*.capacity_shear",
-          "source": "input.source"
+          "detail": "Beam ends with their own demand and shear resistance"
         },
         {
           "card": "V20",
-          "detail": "Beams with a torsion classification",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 657,
-          "expected": 666,
+          "evaluated": "657",
+          "expected": "666",
+          "source": "input.source",
           "result_path": "building_design.beam_independent_design.beams",
-          "source": "input.source"
+          "detail": "Beams with a torsion classification"
         },
         {
           "card": "V21",
-          "detail": "Joint rows with a selected-reinforcement strong-column ratio",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 784,
-          "expected": null,
+          "evaluated": "784",
+          "expected": "",
+          "source": "input.source",
           "result_path": "r10_live.scwb_joints",
-          "source": "input.source"
+          "detail": "Joint rows with a selected-reinforcement strong-column ratio"
         },
         {
           "card": "V22",
-          "detail": "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 166,
-          "expected": 784,
+          "evaluated": "166",
+          "expected": "784",
+          "source": "input.source",
           "result_path": "r10_live.per_member.*.member_joint_ends.*.axes",
-          "source": "input.source"
+          "detail": "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax"
         },
         {
           "card": "V23",
-          "detail": "Assigned pier axial–moment interval checks",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 320,
-          "expected": 320,
+          "evaluated": "320",
+          "expected": "320",
+          "source": "input.source",
           "result_path": "building_design.wall_sections.piers",
-          "source": "input.source"
+          "detail": "Assigned pier axial–moment interval checks"
         },
         {
           "card": "V24",
-          "detail": "Pier schedules with horizontal and vertical web ratios",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 6,
-          "expected": null,
+          "evaluated": "6",
+          "expected": "",
+          "source": "input.source",
           "result_path": "building_design.wall_sections.piers.*.reinforcement",
-          "source": "input.source"
+          "detail": "Pier schedules with horizontal and vertical web ratios"
         },
         {
           "card": "V25",
-          "detail": "Pier cuts with base (Mp)t/(Md)t Eq. 7.16 primary shear, D-limit selection, Vr and Ve,max",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 320,
-          "expected": 320,
+          "evaluated": "320",
+          "expected": "320",
+          "source": "input.source",
           "result_path": "building_design.wall_sections.piers.*.seismic_sections.*.capacity_shear",
-          "source": "input.source"
+          "detail": "Pier cuts with base (Mp)t/(Md)t Eq. 7.16 primary shear, D-limit selection, Vr and Ve,max"
         },
         {
           "card": "V26",
-          "detail": "Beams evaluated for coupling action",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": 16,
-          "expected": 16,
+          "evaluated": "16",
+          "expected": "16",
+          "source": "input.source",
           "result_path": "building_design.coupling_beams.beams",
-          "source": "input.source"
+          "detail": "Beams evaluated for coupling action"
         },
         {
           "card": "V27",
-          "detail": "Slab strips with principal shell demand and selected bars",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 353,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "353",
+          "expected": "353",
+          "source": "input.source",
           "result_path": "building_design.slab_flexure.rows",
-          "source": "input.source"
+          "detail": "Slab strips with principal shell demand and selected bars"
         },
         {
           "card": "V28",
-          "detail": "Slabs with SLS deflection against both span limits",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 353,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "353",
+          "expected": "353",
+          "source": "input.source",
           "result_path": "building_design.slab_serviceability.rows",
-          "source": "input.source"
+          "detail": "Slabs with SLS deflection against both span limits"
         },
         {
           "card": "V29",
-          "detail": "Beams with cracked-inertia SLS deflection",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 666,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "657",
+          "expected": "666",
+          "source": "input.source",
           "result_path": "building_design.beam_serviceability.rows",
-          "source": "input.source"
+          "detail": "Beams with cracked-inertia SLS deflection"
         },
         {
           "card": "V30",
-          "detail": "Beams with SLS crack width",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 666,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "657",
+          "expected": "666",
+          "source": "input.source",
           "result_path": "building_design.beam_serviceability.rows",
-          "source": "input.source"
+          "detail": "Beams with SLS crack width"
         },
         {
           "card": "V31",
-          "detail": "Slabs with SLS crack width",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 353,
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "353",
+          "expected": "353",
+          "source": "input.source",
           "result_path": "building_design.slab_serviceability.rows",
-          "source": "input.source"
+          "detail": "Slabs with SLS crack width"
         },
         {
           "card": "V32",
-          "detail": "Diaphragm–wall interfaces with transfer demand and resistance",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 5,
+          "evaluated": "0",
+          "expected": "5",
+          "source": "input.source",
           "result_path": "building_design.diaphragm_transfer.rows",
-          "source": "input.source"
+          "detail": "Diaphragm–wall interfaces with transfer demand and resistance"
         },
         {
           "card": "V33",
-          "detail": "Requires a bound, six-component support-to-mat transfer and reference point",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": null,
-          "expected": null,
-          "result_path": null,
-          "source": "input.source"
+          "evaluated": "",
+          "expected": "",
+          "source": "input.source",
+          "result_path": "",
+          "detail": "Requires a bound, six-component support-to-mat transfer and reference point"
         },
         {
           "card": "V34",
-          "detail": "Contact patch with signed pressure extrema and a reaction resultant",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 1,
+          "evaluated": "0",
+          "expected": "1",
+          "source": "raft-contact-source",
           "result_path": "report_evidence.raft_contact",
-          "source": "raft-contact-source"
+          "detail": "Contact patch with signed pressure extrema and a reaction resultant"
         },
         {
           "card": "V35",
-          "detail": "Punching perimeter with a measured reaction and corner utilization",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": 0,
-          "expected": 1,
+          "evaluated": "0",
+          "expected": "1",
+          "source": "raft-punching-source",
           "result_path": "report_evidence.raft_punching",
-          "source": "raft-punching-source"
+          "detail": "Punching perimeter with a measured reaction and corner utilization"
         },
         {
           "card": "V36",
-          "detail": "Mat connections with a TS 500 force check for the recorded step",
           "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": null,
-          "expected": null,
+          "evaluated": "",
+          "expected": "",
+          "source": "raft-column-source",
           "result_path": "report_evidence.raft_column_inventory.rows",
-          "source": "raft-column-source"
+          "detail": "Mat connections with a TS 500 force check for the recorded step"
         }
       ],
       "v37_raft_flexure_status": "HOLD_MISSING_INPUT",
@@ -812,7 +821,40 @@
       "engine_results_sha256": "5c7e7e4c394bf2b139fc196e90d7f8931f2d64300b3028628c84211455ed2d77",
       "snapshot_sha256": "d17023c3d8be26a07a3b124cb0ae95a9e460c80f55e5f262a397207cd1f2d1e7",
       "design_scenario_private": ".receipts/phase2-20261215/full-capture/RUN-20fcc2fb4e6b499c8faf9714f261641e/phase2_design_scenario_engineered.json",
-      "receipt_dir_private": ".receipts/phase2-20261215/full-run/RUN-bbc1506bb7484d17ba788343483dded0"
+      "receipt_dir_private": ".receipts/phase2-20261215/full-run/RUN-bbc1506bb7484d17ba788343483dded0",
+      "faz1_verified_offline_upgrades": {
+        "chk149_slab_thickness": {
+          "meets_minimum": 155,
+          "missing_input": 198,
+          "total": 353
+        },
+        "v08_modal_base_shear_scaling": {
+          "status": "SCALING_REQUIRED",
+          "evaluated": 2,
+          "expected": 2,
+          "governing_gamma_e": "0.90",
+          "x_beta": "1.2186",
+          "y_beta": "1.2017",
+          "recommended_trans_acc_sf_x": "12.186",
+          "recommended_trans_acc_sf_y": "12.017"
+        },
+        "v22_joint_shear_with_conservative_zero_vkol": {
+          "evaluated": 708,
+          "expected": 784,
+          "full_vkol": 166,
+          "conservative_zero_vkol": 542
+        },
+        "beam_sls_steel_separation": {
+          "within_limit": 353,
+          "exceeds_limit": 304,
+          "outside_scope_steel_he160a": 8,
+          "missing_input_rc_415": 1
+        },
+        "projected_v01_v36_counts_on_next_replay": {
+          "DELIVERED_SCOPED_RESULT": 31,
+          "HOLD_MISSING_INPUT": 5
+        }
+      }
     }
   },
   "engineering_safety_fixes_included": [

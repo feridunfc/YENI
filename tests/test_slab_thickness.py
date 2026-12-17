@@ -222,3 +222,47 @@ class SlabThicknessTests(unittest.TestCase):
         row = panel_p(thickness="0.12", partial_long_neighbor=True)
         self.assertEqual(row["status"], "Missing input")
         self.assertIn("partly continuous", row["reason"].lower())
+
+    def test_multiline_lineassign_merges_offsets_and_rejects_duplicate_section(self):
+        def build(extra_lines):
+            coords = {"A": (0, 0), "B": (8.5, 0), "C": (8.5, 3.5), "D": (0, 3.5), "E": (12, 0), "F": (12, 3.5)}
+            beams = [("w", "A B"), ("x", "B C"), ("y", "C D"), ("z", "D A"), ("u", "E F")]
+            sections = {
+                "CONTROLS": ["UNITS KN M C"],
+                "STORIES - IN SEQUENCE FROM TOP": ["STORY Level HEIGHT 3", "STORY Base ELEV 0"],
+                "FRAME SECTIONS": ['FRAMESECTION R SHAPE "Concrete Rectangular" D 0.6 B 0.5'],
+                "POINT COORDINATES": [f"POINT {k} {x} {y}" for k, (x, y) in coords.items()],
+                "LINE CONNECTIVITIES": [f"LINE {k} BEAM {pts} 0" for k, pts in beams],
+                "LINE ASSIGNS": [f"LINEASSIGN {k} Level SECTION R CARDINALPT 8" for k, _ in beams] + list(extra_lines),
+                "AREA CONNECTIVITIES": ["AREA P FLOOR 4 A B C D 0 0 0 0"],
+                "AREA ASSIGNS": ["AREAASSIGN P Level SECTION Plate CARDINALPOINT TOP"],
+                "SLAB PROPERTIES": ["SHELLPROP Plate PROPTYPE Slab SLABTHICKNESS 0.12"],
+                "SHELL OBJECT LOADS": ["AREALOAD P Level TYPE UNIFF DIR GRAV LC Service FVAL 3.0"],
+                "POINT OBJECT LOADS": [],
+                "END OF MODEL FILE": [],
+            }
+            raw = "\n".join(f"$ {name}\n" + "\n".join(rows) for name, rows in sections.items()).encode()
+            frames = [dict(UniqueName=str(500 + i), Label=k, Story="Level", Type="Beam", AnalysisSect="R", AxisAngle="0")
+                      for i, (k, _) in enumerate(beams)]
+            source = {
+                "analysis_archive": {"model_export_base64": base64.b64encode(raw).decode(),
+                                     "observed_edb_sha256": "a" * 64, "source_data_sha256": "b" * 64},
+                "vs06_b1_geometry_source": {"table_reads": {"Area Assignments - Section Properties": table(
+                    [dict(UniqueName="71", Label="P", Story="Level", PropType="Slab", SectProp="Plate")])}},
+                "geometry_capture": {"tables": {
+                    "RECTANGULAR_SECTIONS": table([dict(Name="R", DesignType="Beam", t2="0.5")], {"t2": "m"}),
+                    "FRAME_ASSIGNMENTS": table(frames, {"AxisAngle": "deg"}),
+                }},
+                "column_axial": {"r10_source": {"table_reads": {"Slab Property Definitions": table(
+                    [dict(Name="Plate", PropType="Slab", ModelType="Shell-Thin", Thickness="0.12")], {"Thickness": "m"})}}},
+            }
+            order = {"observed_edb_sha256": "a" * 64, "source_data_sha256": "b" * 64, "model_export_sha256": sha256(raw).hexdigest()}
+            return slab_thickness(source, order)["rows"][0]
+
+        self.assertEqual(build(["LINEASSIGN u Level OFFSETZI -0.3 OFFSETSYS LOCAL"])["status"], "Meets minimum")
+        row_off = build(["LINEASSIGN w Level OFFSETZI -0.3 OFFSETSYS LOCAL"])
+        self.assertEqual(row_off["status"], "Missing input")
+        self.assertNotIn("Duplicate beam assignment", row_off.get("reason") or "")
+        row_dup = build(["LINEASSIGN w Level SECTION R"])
+        self.assertEqual(row_dup["status"], "Missing input")
+        self.assertIn("Duplicate beam assignment at w", row_dup.get("reason") or "")

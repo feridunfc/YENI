@@ -3,7 +3,9 @@ from copy import deepcopy
 from decimal import Decimal as D
 import unittest
 
-from tbdy_next.engineering.equivalent_storey_forces import _compare, _gravity_deck, _native_tables, _storeys
+from tbdy_next.engineering.equivalent_storey_forces import (
+    _compare, _gravity_deck, _native_tables, _storeys, evaluate_modal_base_shear_scaling,
+)
 from tbdy_next.etabs_source_gateway_windows import seal
 from tbdy_next.normative_basis import eq_4_19_equivalent_base_shear_kn, equivalent_storey_loads
 
@@ -124,3 +126,71 @@ class EquivalentStoreyLoads(unittest.TestCase):
         self.assertEqual(base, D("0"))
         self.assertEqual(empty, [])
         self.assertEqual(levels, [("S1", D("1000"), D("3")), ("S2", D("800"), D("6"))])
+
+    def test_modal_base_shear_scaling_fail_closed_and_within_limit(self):
+        identity = dict(edb_sha256="1"*64, export_sha256="2"*64, solver_log_sha256="3"*64)
+        forces = {
+            "generation": identity,
+            "directions": [
+                {"axis": "X", "case": "LC_EQX", "equivalent_base_shear_kn": "1000"},
+                {"axis": "Y", "case": "LC_EQY", "equivalent_base_shear_kn": "1000"},
+            ],
+        }
+        evidence = {
+            "seismic_project_profile": {
+                "assignments": [
+                    {"axis": "X", "case": "RSX", "horizontal_tsc": True},
+                    {"axis": "Y", "case": "RSY", "horizontal_tsc": True},
+                ]
+            }
+        }
+
+        def make_packet(fx, fy, gen=None):
+            base_rows = [
+                {"OutputCase": "RSX", "CaseType": "LinRespSpec", "FX": fx, "FY": "0"},
+                {"OutputCase": "RSY", "CaseType": "LinRespSpec", "FX": "0", "FY": fy},
+            ]
+            tables = {
+                "Base Reactions": {
+                    "table_key": "Base Reactions",
+                    "status": "CAPTURED",
+                    "row_count": 2,
+                    "rows": base_rows,
+                    "field_metadata": {"status": "OK", "units_by_field": {"FX": "kN", "FY": "kN"}},
+                },
+                "Load Case Definitions - Response Spectrum": {
+                    "status": "CAPTURED",
+                    "rows": [
+                        {"Name": "RSX", "TransAccSF": "10"},
+                        {"Name": "RSY", "TransAccSF": "10"},
+                    ],
+                },
+            }
+            receipt = seal({
+                "model_locked": True, "selection_restored": True, "model_units_code": 6,
+                "case_selection_during": ["RSX", "RSY", "LC_EQX", "LC_EQY"], "table_reads": tables,
+            })
+            return seal({
+                "capture": receipt, "generation": gen or identity, "combinations_restored": True,
+                "solved_cases": {"RSX": 4, "RSY": 4, "LC_EQX": 4, "LC_EQY": 4},
+            })
+
+        r1 = evaluate_modal_base_shear_scaling({}, evidence, {}, forces, packet=make_packet("750", "950"))
+        self.assertEqual(r1["status"], "SCALING_REQUIRED")
+        self.assertEqual(r1["evaluated_directions"], 2)
+        self.assertEqual(r1["governing_gamma_e"], "0.90")
+        dx, dy = r1["directions"]
+        self.assertTrue(dx["scaling_required"])
+        self.assertEqual(D(dx["required_scale_factor"]), D("1.2"))
+        self.assertEqual(D(dx["recommended_trans_acc_sf"]), D("12"))
+        self.assertFalse(dy["scaling_required"])
+        self.assertEqual(D(dy["required_scale_factor"]), D("1"))
+
+        r2 = evaluate_modal_base_shear_scaling({}, evidence, {}, forces, packet=make_packet("950", "950"))
+        self.assertEqual(r2["status"], "WITHIN_LIMIT")
+        self.assertFalse(r2["any_scaling_required"])
+
+        r3 = evaluate_modal_base_shear_scaling(
+            {}, evidence, {}, forces, packet=make_packet("750", "950", gen={**identity, "edb_sha256": "9"*64}),
+        )
+        self.assertIsNone(r3)
