@@ -500,6 +500,37 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+            elif url.path in ("/api/engineer-summary", "/report/summary"):
+                ids = parse_qs(url.query).get("run_id", [])
+                if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                try:
+                    from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+                    report = build_complete_report(output_root, ids[0])
+                    summary = build_engineer_summary(report)
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                if url.path == "/api/engineer-summary":
+                    data = (json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+                    mime = "application/json; charset=utf-8"
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_engineer_summary.json"'
+                else:
+                    data = render_engineer_summary_html(summary).encode("utf-8")
+                    mime = "text/html; charset=utf-8"
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_engineer_summary.html"'
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Disposition", disposition)
+                self.send_header("X-Frame-Options", "DENY")
+                if url.path == "/report/summary":
+                    self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             elif url.path == "/api/modal-table":
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:

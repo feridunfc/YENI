@@ -124,7 +124,37 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--basement-ground-storey", metavar="STOREY", help="Ground-floor storey identity for the imported matrix pair")
     replay.add_argument("--beam-selection", help="'default' or path to JSON beam selection policy")
     replay.add_argument("--column-selection", help="'default' or path to JSON column selection policy")
+    summary_cmd = actions.add_parser(
+        "engineer-summary",
+        help="Build a compact, single-authority Engineer Summary Report (HTML/JSON) from a sealed run")
+    summary_cmd.add_argument("--out", type=Path, required=True, help="Receipt root containing the RUN-* directory")
+    summary_cmd.add_argument("--run-id", required=True, help="Sealed RUN-* identifier")
+    summary_cmd.add_argument("--html", type=Path, dest="html_path", help="Write compact A4-printable HTML summary")
+    summary_cmd.add_argument("--json", type=Path, dest="json_path", help="Write structured summary JSON")
     args = parser.parse_args(argv)
+    if args.action == "engineer-summary":
+        from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            report = build_complete_report(args.out, args.run_id)
+            summary = build_engineer_summary(report)
+        except (ReportUnavailable, OSError, ValueError, KeyError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        written: dict[str, str] = {}
+        if args.json_path is not None:
+            args.json_path.parent.mkdir(parents=True, exist_ok=True)
+            args.json_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            written["json"] = str(args.json_path)
+        if args.html_path is not None:
+            args.html_path.parent.mkdir(parents=True, exist_ok=True)
+            args.html_path.write_text(render_engineer_summary_html(summary), encoding="utf-8")
+            written["html"] = str(args.html_path)
+        if written:
+            print(json.dumps({"run_id": args.run_id, "schema": summary["schema"], "written": written, "engineering_release": summary["engineering_release"]}, ensure_ascii=False))
+        else:
+            print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
     if args.action == "export-archive":
         from tempfile import TemporaryFile
         from shutil import copyfileobj

@@ -1,0 +1,334 @@
+"""Tests for the single-authority Engineer Summary Report (JSON, HTML, CLI, Web)."""
+from __future__ import annotations
+
+import contextlib
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from unittest import mock
+import urllib.error
+import urllib.request
+
+from tbdy_next import cli
+from tbdy_next.engineer_summary_report import (
+    SCHEMA,
+    build_engineer_summary,
+    build_engineer_summary_html,
+    render_engineer_summary_html,
+)
+from tbdy_next.web import make_handler
+
+RUN_ID = "RUN-0123456789abcdef0123456789abcdef"
+
+
+def _synthetic_complete_report() -> dict:
+    return {
+        "run_id": RUN_ID,
+        "model": "<script>alert(1)</script>B-BLOK_Revised.EDB",
+        "captured_at_utc": "2026-12-16T10:07:11+00:00",
+        "source_mode": "LIVE_ETABS",
+        "engineering_release": "NOT_READY",
+        "formal_compliance": "NOT_PROVEN",
+        "source_provenance": {"input_sha256": "a" * 64},
+        "source_snapshot": {"results_sha256": "b" * 64, "snapshot_sha256": "c" * 64},
+        "physical_story_scope": {
+            "physical_story_count": 4,
+            "stories": [
+                {"story": "+0.00", "frames": 399, "areas": 196, "joints": 269},
+                {"story": "+4.50", "frames": 415, "areas": 127, "joints": 292},
+            ],
+            "object_counts": {"Frame": 998, "Area": 456, "Joint": 987, "Wall": 81},
+        },
+        "v01_v36_accounting": {
+            "card_count": 3,
+            "disposition_counts": {
+                "DELIVERED_SCOPED_RESULT": 1,
+                "LINKED_REFERENCE": 1,
+                "HOLD_MISSING_INPUT": 1,
+            },
+            "supplemental_sources_supplied": [],
+            "cards": [
+                {
+                    "card": "V04",
+                    "disposition": "DELIVERED_SCOPED_RESULT",
+                    "evaluated": 4,
+                    "expected": 4,
+                    "source": "input.source",
+                    "result_path": "report_evidence.r08_second_order.results",
+                    "detail": "Storeys with a seismic weight",
+                },
+                {
+                    "card": "V05",
+                    "disposition": "LINKED_REFERENCE",
+                    "evaluated": 2,
+                    "expected": 2,
+                    "source": "equivalent-static-source",
+                    "result_path": "report_evidence.equivalent_periods",
+                    "detail": "Directional periods",
+                },
+                {
+                    "card": "V27",
+                    "disposition": "HOLD_MISSING_INPUT",
+                    "evaluated": 0,
+                    "expected": 353,
+                    "source": "input.source",
+                    "result_path": "building_design.slab_flexure.rows",
+                    "detail": "Slab strips with principal shell demand",
+                },
+            ],
+        },
+        "modal_mass_table": {"note": "Case Modal, 100 modes."},
+        "story_drift": {
+            "evaluated_story_case_direction_count": 8,
+            "expected_story_case_direction_count": 8,
+            "items": [{"story": "+4.50", "case": "RSX", "direction": "X"}],
+        },
+        "storey_theta_table": {
+            "title": "3.2 · Storey second-order indicator",
+            "headers": ["Storey", "Case", "Delta", "W", "V", "h", "theta_II", "limit"],
+            "rows": [
+                ["+14.5", "RSX / X", "5.4", "7553", "1636", "5.5", "0.00456", "0.08571"],
+                ["+9.00", "RSY / Y", "6.1", "15000", "2400", "4.5", "0.00939", "0.08571"],
+            ],
+            "note": "8/8 storey-direction cuts.",
+        },
+        "column_candidate_schedule": {
+            "expected_column_count": 2,
+            "bound_column_count": 2,
+            "rows": [
+                {
+                    "member_id": "217",
+                    "label": "20Ø20",
+                    "story": "+0.00",
+                    "section": "Column_80x80",
+                    "rho_percent": 1.0,
+                    "pmm_max_utilization": 0.62,
+                    "magnified_pmm_utilization": 0.65,
+                    "pmm_satisfied": True,
+                    "tie_diameter_mm": 10,
+                    "confinement_spacing_mm": 90,
+                    "legs_v2": 5,
+                    "legs_v3": 5,
+                    "all_tbdy_checks_met": True,
+                    "selection_status": "SCHEDULE_CALCULATED",
+                },
+                {
+                    "member_id": "36",
+                    "label": "20Ø20",
+                    "story": "+14.5",
+                    "section": "Column_80x80",
+                    "rho_percent": 1.0,
+                    "pmm_max_utilization": 0.45,
+                    "magnified_pmm_utilization": 0.48,
+                    "pmm_satisfied": True,
+                    "tie_diameter_mm": 10,
+                    "confinement_spacing_mm": 90,
+                    "legs_v2": 5,
+                    "legs_v3": 5,
+                    "all_tbdy_checks_met": True,
+                    "selection_status": "SCHEDULE_CALCULATED",
+                },
+            ],
+        },
+        "building_design": {
+            "column_count": 2,
+            "column_status_counts": {"failed": 1, "conditional": 1},
+            "columns": [
+                {
+                    "member_id": "217",
+                    "label": "C21",
+                    "story": "+0.00",
+                    "status": "failed",
+                    "failures": ["FOUNDATION_DEPTH_BELOW_CONTINUATION"],
+                    "reason": "600 < 800 mm",
+                },
+                {
+                    "member_id": "36",
+                    "label": "C1",
+                    "story": "+14.5",
+                    "status": "conditional",
+                    "failures": [],
+                    "reason": None,
+                },
+            ],
+            "beam_count": 2,
+            "beam_status_counts": {"CONDITIONAL_DESIGN_CALCULATED": 2},
+            "beam_independent_design": {
+                "beam_count": 2,
+                "qualified_beam_count": 1,
+                "native_force_vectors_checked": 1000,
+                "uls_axial_flexure_torsion_status": "EXCEEDANCE_DETECTED",
+                "max_n0_m3_utilization": 1.02,
+                "max_axial_interval_box_utilization": 1.02,
+                "max_combined_shear_torsion_web_ratio": 0.88,
+                "concurrent_longitudinal_exceedances": 1,
+                "concurrent_stirrup_exceedances": 0,
+                "combined_web_crushing_exceedances": 0,
+                "ts500_8_2_torsion_classification_counts": {"BELOW_TCR_NEGLECTED": 2},
+                "beams": [
+                    {
+                        "member_id": "10",
+                        "label": "B1",
+                        "story": "+4.50",
+                        "section_name": "B60x70",
+                        "uls_status": "ULS_QUALIFIED",
+                        "max_n0_utilization": 0.65,
+                        "web_crushing_shear_torsion_ratio": 0.40,
+                        "torsion_classification": "BELOW_TCR_NEGLECTED",
+                    },
+                    {
+                        "member_id": "11",
+                        "label": "B2",
+                        "story": "+4.50",
+                        "section_name": "B60x70",
+                        "uls_status": "EXCEEDANCE_DETECTED",
+                        "max_n0_utilization": 1.02,
+                        "web_crushing_shear_torsion_ratio": 0.88,
+                        "torsion_classification": "BELOW_TCR_NEGLECTED",
+                    },
+                ],
+            },
+            "coupling_beams": {
+                "evaluated_count": 1,
+                "satisfied_count": 1,
+                "failed_count": 0,
+                "blocked_count": 0,
+                "outcome": "SATISFIED",
+                "beams": [
+                    {"member_id": "767", "label": "B165", "story": "+4.50", "status": "SATISFIED"},
+                    {"member_id": "1", "label": "B1", "story": "+4.50", "status": "NOT_APPLICABLE"},
+                ],
+            },
+            "c29_joint_detail": {"status": "C29_3D_DETAIL_OPEN"},
+        },
+        "wall_capacity_shear_table": {"status": "320 satisfied / 320 evaluated", "note": "TBDY Eq. 7.16"},
+        "joint_shear_table": {"status": "166 proven / 784 joint-axis checks", "note": "TBDY §7.5.2"},
+        "slab_thickness_table": {"status": "0 calculated / 353 slab objects", "note": "TS 500"},
+        "support_decision_report": {
+            "summary": "Physical support disposition — FAIL. 1 failed, 1 passed.",
+            "headers": ["Support", "Continuation", "Overall", "Reasons"],
+            "rows": [
+                {"key": "217/i/926/9A", "cells": ["C21/217", "600/800 FAIL", "FAIL", "FOUNDATION_DEPTH_BELOW_CONTINUATION"], "note": "TBDY §7.3.4.1"},
+                {"key": "36/i/100/9B", "cells": ["C1/36", "900/800 PASS", "PASS", "—"], "note": "OK"},
+            ],
+        },
+    }
+
+
+class EngineerSummaryReportTests(unittest.TestCase):
+    @contextlib.contextmanager
+    def _patched_complete_report(self, report):
+        with contextlib.ExitStack() as stack:
+            for target in (
+                "tbdy_next.reporting.build_complete_report",
+                "tbdy_next.web.build_complete_report",
+            ):
+                stack.enter_context(mock.patch(target, return_value=report))
+            yield
+
+    def test_minimal_empty_report_degrades_safely_and_never_claims_ready(self):
+        summary = build_engineer_summary({})
+        self.assertEqual(summary["schema"], SCHEMA)
+        self.assertEqual(summary["engineering_release"], "NOT_READY")
+        self.assertEqual(summary["formal_compliance"], "NOT_PROVEN")
+
+        html_text = build_engineer_summary_html({})
+        self.assertIn("<!DOCTYPE html>", html_text)
+        self.assertNotIn("<script", html_text.lower())
+
+    def test_splits_delivered_linked_and_held_cards_and_preserves_failures(self):
+        report = _synthetic_complete_report()
+        summary = build_engineer_summary(report)
+
+        delivered_ids = {c["card"] for c in summary["coverage"]["delivered_cards"]}
+        held_ids = {c["card"] for c in summary["coverage"]["held_cards"]}
+        self.assertEqual(delivered_ids, {"V04", "V05"})
+        self.assertEqual(held_ids, {"V27"})
+        self.assertEqual(summary["coverage"]["delivered_count"], 2)
+        self.assertEqual(summary["coverage"]["held_count"], 1)
+
+        self.assertAlmostEqual(summary["global_behavior"]["storey_theta"]["max_theta_ii"], 0.00939)
+
+        failed_cols = summary["columns"]["failed_columns"]
+        self.assertEqual(len(failed_cols), 1)
+        self.assertIn("FOUNDATION_DEPTH_BELOW_CONTINUATION", failed_cols[0]["reason"])
+        self.assertEqual(failed_cols[0]["tie_label"], "Ø10/90 (5x5L)")
+
+        beams = summary["beams"]
+        self.assertEqual(beams["non_qualified_total"], 1)
+        self.assertEqual([b["member_id"] for b in beams["non_qualified_beams"]], ["11"])
+        self.assertEqual([b["member_id"] for b in beams["coupling_beams"]["beams"]], ["767"])
+
+        self.assertEqual(summary["slabs_and_supports"]["failed_support_count"], 1)
+
+        html_text = render_engineer_summary_html(summary)
+        self.assertIn("Part A", html_text)
+        self.assertIn("Part B", html_text)
+        self.assertIn("NOT_READY", html_text)
+        self.assertIn("FOUNDATION_DEPTH_BELOW_CONTINUATION", html_text)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_text)
+        self.assertNotIn("<script", html_text.lower())
+
+    def test_web_summary_routes_and_cli_engineer_summary(self):
+        report = _synthetic_complete_report()
+        with TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            html_out = tmpdir / "summary.html"
+            json_out = tmpdir / "summary.json"
+
+            with self._patched_complete_report(report):
+                rc = cli.main([
+                    "engineer-summary",
+                    "--out", str(tmpdir),
+                    "--run-id", RUN_ID,
+                    "--html", str(html_out),
+                    "--json", str(json_out),
+                ])
+
+            self.assertEqual(rc, 0)
+            self.assertTrue(html_out.is_file())
+            self.assertTrue(json_out.is_file())
+            self.assertEqual(json.loads(json_out.read_text(encoding="utf-8"))["schema"], SCHEMA)
+            self.assertIn("Engineer Summary Report", html_out.read_text(encoding="utf-8"))
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(tmpdir))
+            thread = Thread(target=server.serve_forever, daemon=True)
+            try:
+                with self._patched_complete_report(report):
+                    thread.start()
+                    base = f"http://127.0.0.1:{server.server_port}"
+
+                    def get(path: str):
+                        try:
+                            with urllib.request.urlopen(base + path, timeout=5) as resp:
+                                return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read().decode("utf-8")
+                        except urllib.error.HTTPError as exc:
+                            return exc.code, {k.lower(): v for k, v in exc.headers.items()}, exc.read().decode("utf-8")
+
+                    st, hdrs, body = get(f"/api/engineer-summary?run_id={RUN_ID}")
+                    self.assertEqual(st, 200)
+                    self.assertIn("application/json", hdrs.get("content-type", ""))
+                    self.assertEqual(json.loads(body)["schema"], SCHEMA)
+
+                    st, hdrs, body = get(f"/report/summary?run_id={RUN_ID}")
+                    self.assertEqual(st, 200)
+                    self.assertIn("text/html", hdrs.get("content-type", ""))
+                    self.assertIn("default-src 'none'", hdrs.get("content-security-policy", ""))
+                    self.assertIn("Part A", body)
+                    self.assertIn("Part B", body)
+                    self.assertNotIn("<script", body.lower())
+
+                    st, _hdrs, body = get("/report/summary?run_id=bad")
+                    self.assertEqual(st, 400)
+                    self.assertIn("EXACT_RUN_ID_REQUIRED", body)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
+
+
+if __name__ == "__main__":
+    unittest.main()

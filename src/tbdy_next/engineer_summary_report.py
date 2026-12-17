@@ -1,0 +1,889 @@
+"""Engineer Summary Report: single-authority, read-only projection layer.
+
+Builds a compact JSON summary and a self-contained, A4-printable HTML
+document from the payload returned by ``build_complete_report(root, run_id)``.
+
+Design rules enforced here:
+  * No recalculation of any engineering quantity.
+  * No fabricated pass / compliance claims.
+  * Missing or legacy sections degrade to empty values, never raise.
+  * HTML is fully self-contained (inline CSS, no scripts, no external refs).
+"""
+
+from __future__ import annotations
+
+import html
+import math
+from typing import Any, Mapping, Sequence
+
+SCHEMA = "tbdy.next.engineer-summary.v1"
+
+RELEASE_NOT_READY = "NOT_READY"
+COMPLIANCE_NOT_PROVEN = "NOT_PROVEN"
+
+_DETAIL_LIMIT = 300
+_TABLE_LIMIT = 150
+_MAX_CRITICAL_COLUMNS = 40
+_MAX_NON_QUALIFIED_BEAMS = 60
+_MAX_GOVERNING_BEAMS = 25
+
+_PASS_TOKENS = {
+    "OK",
+    "PASS",
+    "PASSED",
+    "SATISFIED",
+    "SATISFIES",
+    "TRUE",
+    "MET",
+    "ULS_QUALIFIED",
+}
+
+
+# ---------------------------------------------------------------------------
+# Defensive primitive helpers
+# ---------------------------------------------------------------------------
+def _m(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _seq(value: Any) -> list[Any]:
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        return list(value)
+    return []
+
+
+def _text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return value
+    return str(value)
+
+
+def _short(value: Any, limit: int = _DETAIL_LIMIT) -> str:
+    text = _text(value).strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(limit - 1, 0)] + "\u2026"
+
+
+def _scalar(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return _text(value)
+
+
+def _int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+    else:
+        try:
+            number = float(str(value).strip())
+        except (TypeError, ValueError):
+            return None
+    return number if math.isfinite(number) else None
+
+
+def _fmt(value: Any, digits: int = 3) -> str:
+    number = _num(value)
+    if number is None:
+        return _text(value)
+    if number.is_integer():
+        return str(int(number))
+    return f"{number:.{digits}f}"
+
+
+def _is_failed(value: Any) -> bool:
+    return "FAIL" in _text(value).strip().upper()
+
+
+def _is_passed(value: Any) -> bool:
+    return _text(value).strip().upper() in _PASS_TOKENS
+
+
+def _join_detail(*values: Any) -> str:
+    parts: list[str] = []
+    for value in values:
+        if isinstance(value, str):
+            parts.append(value)
+        else:
+            parts.extend(_text(item) for item in _seq(value))
+    return _short("; ".join(part.strip() for part in parts if part.strip()))
+
+
+def _count_map(value: Any) -> dict[str, int]:
+    return {str(key): _int(raw) for key, raw in _m(value).items()}
+
+
+def _format_tie_label(row: Mapping[str, Any]) -> str:
+    dia = _num(row.get("tie_diameter_mm"))
+    spc = _num(row.get("confinement_spacing_mm"))
+    legs2 = _int(row.get("legs_v2"))
+    legs3 = _int(row.get("legs_v3"))
+    if dia is None or spc is None:
+        return ""
+    base = f"Ø{int(dia)}/{int(spc)}"
+    if legs2 and legs3:
+        return f"{base} ({legs2}x{legs3}L)"
+    return base
+
+
+# ---------------------------------------------------------------------------
+# Section builders (pure projections)
+# ---------------------------------------------------------------------------
+def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
+    provenance = _m(report.get("source_provenance"))
+    snapshot = _m(report.get("source_snapshot"))
+    return {
+        "input_sha256": _text(provenance.get("input_sha256")),
+        "results_sha256": _text(snapshot.get("results_sha256")),
+        "snapshot_sha256": _text(snapshot.get("snapshot_sha256")),
+    }
+
+
+def _build_physical_scope(report: Mapping[str, Any]) -> dict[str, Any]:
+    scope = _m(report.get("physical_story_scope"))
+    stories: list[dict[str, Any]] = []
+    for item in _seq(scope.get("stories")):
+        row = _m(item)
+        stories.append({
+            "story": _text(row.get("story")),
+            "frames": _int(row.get("frames")),
+            "areas": _int(row.get("areas")),
+            "joints": _int(row.get("joints")),
+        })
+    object_counts = {str(key): _scalar(value) for key, value in _m(scope.get("object_counts")).items()}
+    return {
+        "story_count": _int(scope.get("physical_story_count"), len(stories)),
+        "stories": stories,
+        "object_counts": object_counts,
+    }
+
+
+def _build_coverage(report: Mapping[str, Any]) -> dict[str, Any]:
+    accounting = _m(report.get("v01_v36_accounting"))
+    cards = _seq(accounting.get("cards"))
+    disposition_counts = _count_map(accounting.get("disposition_counts"))
+
+    delivered_cards: list[dict[str, str]] = []
+    held_cards: list[dict[str, str]] = []
+    for item in cards:
+        card = _m(item)
+        entry = {
+            "card": _text(card.get("card")),
+            "disposition": _text(card.get("disposition")),
+            "evaluated": _text(card.get("evaluated")),
+            "expected": _text(card.get("expected")),
+            "source": _text(card.get("source")),
+            "result_path": _text(card.get("result_path")),
+            "detail": _short(card.get("detail")),
+        }
+        key = entry["disposition"].strip().upper()
+        if key.startswith("HOLD") or "MISSING" in key:
+            held_cards.append(entry)
+        elif "DELIVER" in key or "LINKED" in key:
+            delivered_cards.append(entry)
+        else:
+            held_cards.append(entry)
+
+    delivered_count = sum(
+        count
+        for key, count in disposition_counts.items()
+        if "DELIVER" in key.upper() or "LINKED" in key.upper()
+    )
+    held_count = sum(
+        count
+        for key, count in disposition_counts.items()
+        if key.upper().startswith("HOLD") or "MISSING" in key.upper()
+    )
+    if not delivered_count and not held_count:
+        delivered_count = len(delivered_cards)
+        held_count = len(held_cards)
+
+    supplied = [_text(item) for item in _seq(accounting.get("supplemental_sources_supplied")) if _text(item)]
+    return {
+        "card_count": _int(accounting.get("card_count"), len(cards)),
+        "disposition_counts": disposition_counts,
+        "delivered_count": delivered_count,
+        "held_count": held_count,
+        "supplemental_sources_supplied": supplied,
+        "delivered_cards": delivered_cards,
+        "held_cards": held_cards,
+    }
+
+
+def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
+    modal = _m(report.get("modal_mass_table"))
+    drift = _m(report.get("story_drift"))
+    theta = _m(report.get("storey_theta_table"))
+    drift_items = _seq(drift.get("items"))
+    theta_rows = [[_text(cell) for cell in _seq(row)] for row in _seq(theta.get("rows"))]
+
+    max_theta = None
+    for row in theta_rows:
+        if len(row) > 6:
+            val = _num(row[6])
+            if val is not None and (max_theta is None or val > max_theta):
+                max_theta = val
+
+    return {
+        "modal_note": _short(modal.get("note")),
+        "drift_summary": {
+            "evaluated_count": _int(drift.get("evaluated_story_case_direction_count"), len(drift_items)),
+            "expected_count": _int(drift.get("expected_story_case_direction_count")),
+            "item_count": len(drift_items),
+        },
+        "storey_theta": {
+            "title": _text(theta.get("title")),
+            "headers": [_text(header) for header in _seq(theta.get("headers"))],
+            "rows": theta_rows,
+            "max_theta_ii": max_theta,
+            "note": _short(theta.get("note")),
+        },
+    }
+
+
+def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
+    design = _m(report.get("building_design"))
+    schedule = _m(report.get("column_candidate_schedule"))
+    schedule_rows = _seq(schedule.get("rows"))
+    schedule_by_id = {_text(_m(r).get("member_id")): _m(r) for r in schedule_rows}
+    status_counts = _count_map(design.get("column_status_counts"))
+
+    columns = _seq(design.get("columns"))
+    by_storey: dict[str, dict[str, int]] = {}
+    failed_columns: list[dict[str, Any]] = []
+    for item in columns:
+        column = _m(item)
+        story = _text(column.get("story")) or "(unknown)"
+        bucket = by_storey.setdefault(story, {"total": 0, "failed": 0, "hold": 0, "conditional": 0})
+        bucket["total"] += 1
+        st = _text(column.get("status")).strip().lower()
+        if _is_failed(st):
+            bucket["failed"] += 1
+            uid = _text(column.get("member_id"))
+            sched = schedule_by_id.get(uid, {})
+            failed_columns.append({
+                "member_id": uid,
+                "label": _text(column.get("label")),
+                "story": story,
+                "section": _text(sched.get("section")),
+                "rebar_label": _text(sched.get("label")),
+                "tie_label": _format_tie_label(sched),
+                "pmm_max_utilization": _num(sched.get("pmm_max_utilization")),
+                "status": _text(column.get("status")),
+                "reason": _join_detail(column.get("reason"), column.get("failures")),
+            })
+        elif st == "hold":
+            bucket["hold"] += 1
+        else:
+            bucket["conditional"] += 1
+
+    expected = _int(schedule.get("expected_column_count"))
+    if not expected:
+        expected = _int(schedule.get("bound_column_count"))
+    if not expected:
+        expected = _int(design.get("column_count"))
+    if not expected:
+        expected = sum(status_counts.values())
+
+    scored: list[tuple[float, int, Mapping[str, Any]]] = []
+    for index, item in enumerate(schedule_rows):
+        row = _m(item)
+        utilization = _num(row.get("pmm_max_utilization"))
+        if utilization is None:
+            utilization = _num(row.get("magnified_pmm_utilization"))
+        scored.append((utilization if utilization is not None else -math.inf, index, row))
+    scored.sort(key=lambda entry: (-entry[0], entry[1]))
+
+    critical_rows = []
+    for utilization, _index, row in scored[:_MAX_CRITICAL_COLUMNS]:
+        critical_rows.append({
+            "member_id": _text(row.get("member_id")),
+            "label": _text(row.get("label")),
+            "story": _text(row.get("story")),
+            "section": _text(row.get("section")),
+            "tie_label": _format_tie_label(row),
+            "rho_percent": _num(row.get("rho_percent")),
+            "pmm_max_utilization": None if utilization == -math.inf else utilization,
+            "magnified_pmm_utilization": _num(row.get("magnified_pmm_utilization")),
+            "pmm_satisfied": row.get("pmm_satisfied"),
+            "all_tbdy_checks_met": row.get("all_tbdy_checks_met"),
+            "selection_status": _text(row.get("selection_status")),
+        })
+
+    return {
+        "expected_count": expected,
+        "status_counts": status_counts,
+        "by_storey": by_storey,
+        "failed_columns": failed_columns,
+        "critical_schedule_rows": critical_rows,
+        "total_schedule_rows": len(schedule_rows),
+    }
+
+
+def _beam_score(beam: Mapping[str, Any]) -> float:
+    best = -math.inf
+    for key in (
+        "max_n0_utilization",
+        "max_axial_interval_box_utilization",
+        "web_crushing_shear_torsion_ratio",
+        "concurrent_longitudinal_flexure_torsion_ratio",
+    ):
+        value = _num(beam.get(key))
+        if value is not None and value > best:
+            best = value
+    return best
+
+
+def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
+    design = _m(report.get("building_design"))
+    independent = _m(design.get("beam_independent_design"))
+    beams = [_m(item) for item in _seq(independent.get("beams"))]
+
+    non_qualified: list[dict[str, Any]] = []
+    scored: list[tuple[float, int, Mapping[str, Any]]] = []
+    for index, beam in enumerate(beams):
+        status = _text(beam.get("uls_status"))
+        if not _is_passed(status):
+            non_qualified.append({
+                "member_id": _text(beam.get("member_id")),
+                "label": _text(beam.get("label")),
+                "story": _text(beam.get("story")),
+                "section_name": _text(beam.get("section_name")),
+                "uls_status": status,
+                "max_n0_utilization": _num(beam.get("max_n0_utilization")),
+                "web_crushing_shear_torsion_ratio": _num(beam.get("web_crushing_shear_torsion_ratio")),
+                "torsion_classification": _text(beam.get("torsion_classification")),
+            })
+        scored.append((_beam_score(beam), index, beam))
+    scored.sort(key=lambda entry: (-entry[0], entry[1]))
+
+    governing = []
+    for score, _index, beam in scored[:_MAX_GOVERNING_BEAMS]:
+        governing.append({
+            "member_id": _text(beam.get("member_id")),
+            "label": _text(beam.get("label")),
+            "story": _text(beam.get("story")),
+            "section_name": _text(beam.get("section_name")),
+            "uls_status": _text(beam.get("uls_status")),
+            "governing_ratio": None if score == -math.inf else score,
+            "torsion_classification": _text(beam.get("torsion_classification")),
+        })
+
+    coupling_source = _m(design.get("coupling_beams"))
+    coupling_beams: list[dict[str, str]] = []
+    for item in _seq(coupling_source.get("beams")):
+        beam = _m(item)
+        status = _text(beam.get("status"))
+        if status.strip().upper() == "NOT_APPLICABLE":
+            continue
+        coupling_beams.append({
+            "member_id": _text(beam.get("member_id")),
+            "label": _text(beam.get("label")),
+            "story": _text(beam.get("story")),
+            "status": status,
+        })
+
+    beam_count = _int(independent.get("beam_count"), _int(design.get("beam_count")))
+    qualified = _int(independent.get("qualified_beam_count"))
+    non_qualified_total = max(beam_count - qualified, 0) if beam_count else 0
+    non_qualified_total = max(non_qualified_total, len(non_qualified))
+
+    return {
+        "beam_count": beam_count,
+        "status_counts": _count_map(design.get("beam_status_counts")),
+        "qualified_beam_count": qualified,
+        "native_force_vectors_checked": _int(independent.get("native_force_vectors_checked")),
+        "uls_status": _text(independent.get("uls_axial_flexure_torsion_status")),
+        "max_n0_m3_utilization": _num(independent.get("max_n0_m3_utilization")),
+        "max_axial_interval_box_utilization": _num(independent.get("max_axial_interval_box_utilization")),
+        "max_combined_shear_torsion_web_ratio": _num(independent.get("max_combined_shear_torsion_web_ratio")),
+        "concurrent_longitudinal_exceedances": _int(independent.get("concurrent_longitudinal_exceedances")),
+        "concurrent_stirrup_exceedances": _int(independent.get("concurrent_stirrup_exceedances")),
+        "combined_web_crushing_exceedances": _int(independent.get("combined_web_crushing_exceedances")),
+        "torsion_classification_counts": _count_map(independent.get("ts500_8_2_torsion_classification_counts")),
+        "non_qualified_beams": non_qualified[:_MAX_NON_QUALIFIED_BEAMS],
+        "non_qualified_total": non_qualified_total,
+        "top_governing_beams": governing,
+        "coupling_beams": {
+            "evaluated_count": _int(coupling_source.get("evaluated_count")),
+            "satisfied_count": _int(coupling_source.get("satisfied_count")),
+            "failed_count": _int(coupling_source.get("failed_count")),
+            "blocked_count": _int(coupling_source.get("blocked_count")),
+            "outcome": _text(coupling_source.get("outcome")),
+            "beams": coupling_beams,
+        },
+    }
+
+
+def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
+    wall = _m(report.get("wall_capacity_shear_table"))
+    joint = _m(report.get("joint_shear_table"))
+    c29 = _m(_m(report.get("building_design")).get("c29_joint_detail"))
+    return {
+        "wall_capacity_shear_status": _text(wall.get("status")),
+        "wall_capacity_shear_note": _short(wall.get("note")),
+        "joint_shear_status": _text(joint.get("status")),
+        "joint_shear_note": _short(joint.get("note")),
+        "c29_joint_detail_status": _text(c29.get("status")),
+        "c29_joint_detail_reason": _short(c29.get("reason")),
+    }
+
+
+def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
+    slab = _m(report.get("slab_thickness_table"))
+    support = _m(report.get("support_decision_report"))
+    failed_supports: list[dict[str, Any]] = []
+    for item in _seq(support.get("rows")):
+        row = _m(item)
+        cells = [_text(cell) for cell in _seq(row.get("cells"))]
+        if any(_is_failed(cell) for cell in cells):
+            failed_supports.append({
+                "key": _text(row.get("key")),
+                "cells": cells,
+                "note": _short(row.get("note")),
+            })
+    return {
+        "slab_thickness_status": _text(slab.get("status")),
+        "slab_thickness_note": _short(slab.get("note")),
+        "support_decision_summary": _short(support.get("summary")),
+        "support_headers": [_text(header) for header in _seq(support.get("headers"))],
+        "failed_supports": failed_supports,
+        "failed_support_count": len(failed_supports),
+    }
+
+
+def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
+    """Project a complete report payload into the engineer summary structure."""
+    source = _m(report)
+    release = _text(source.get("engineering_release")).strip() or RELEASE_NOT_READY
+    compliance = _text(source.get("formal_compliance")).strip() or COMPLIANCE_NOT_PROVEN
+    return {
+        "schema": SCHEMA,
+        "run_id": _text(source.get("run_id")),
+        "model": _text(source.get("model")),
+        "captured_at_utc": _text(source.get("captured_at_utc")),
+        "source_mode": _text(source.get("source_mode")),
+        "engineering_release": release,
+        "formal_compliance": compliance,
+        "provenance": _build_provenance(source),
+        "physical_scope": _build_physical_scope(source),
+        "coverage": _build_coverage(source),
+        "global_behavior": _build_global_behavior(source),
+        "columns": _build_columns(source),
+        "beams": _build_beams(source),
+        "walls_and_joints": _build_walls_and_joints(source),
+        "slabs_and_supports": _build_slabs_and_supports(source),
+    }
+
+
+# ---------------------------------------------------------------------------
+# HTML rendering (self-contained, CSP-safe)
+# ---------------------------------------------------------------------------
+_CSS = """
+:root{color-scheme:light}
+@page{size:A4;margin:14mm 12mm}
+*{box-sizing:border-box}
+body{font-family:"Helvetica Neue",Arial,"Segoe UI",sans-serif;font-size:10.5px;
+line-height:1.42;color:#15202b;background:#fff;margin:0;padding:18px 22px}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:.2px}
+h2{font-size:12.5px;margin:16px 0 8px;padding-bottom:4px;border-bottom:2px solid #1f3a5f;
+color:#1f3a5f;text-transform:uppercase;letter-spacing:.7px}
+h3{font-size:11px;margin:12px 0 5px;color:#24466f;letter-spacing:.3px}
+p{margin:4px 0}
+.muted{color:#5a6b80;font-size:9.5px}
+.sub{color:#5a6b80;font-size:10px;margin:0 0 6px}
+.banner{border:2px solid #b23b3b;background:#fdf1f1;border-radius:4px;padding:8px 12px;margin:12px 0}
+.banner strong{color:#8d2020}
+.kpi{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.tile{flex:1 1 138px;border:1px solid #d5dce6;border-left:4px solid #1f3a5f;border-radius:3px;
+padding:6px 8px;background:#fbfcfe}
+.tile .v{font-size:15px;font-weight:700}
+.tile .l{font-size:8.5px;text-transform:uppercase;letter-spacing:.7px;color:#5a6b80}
+.tile.bad{border-left-color:#b23b3b}
+.tile.bad .v{color:#8d2020}
+table.grid{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:9.3px}
+table.grid th{background:#eef2f7;border:1px solid #c3ccd8;padding:3px 5px;
+text-align:left;font-weight:600}
+table.grid td{border:1px solid #d5dce6;padding:3px 5px;vertical-align:top;word-break:break-word}
+table.grid tbody tr:nth-child(even) td{background:#fafbfd}
+table.kv th{width:30%}
+.part{margin-top:22px;border-bottom-width:3px}
+.part-hold{color:#8a4b08;border-bottom-color:#c67d1b}
+.foot{margin-top:22px;border-top:1px solid #d5dce6;padding-top:6px;color:#5a6b80;font-size:9px}
+@media print{
+body{padding:0;font-size:9.3px}
+h2{break-after:avoid}
+h3{break-after:avoid}
+tr{break-inside:avoid}
+table.grid{break-inside:auto}
+}
+"""
+
+
+def _esc(value: Any) -> str:
+    return html.escape(_text(value), quote=True)
+
+
+def _table(headers: Sequence[Any], rows: Sequence[Sequence[Any]], empty: str = "No rows.") -> str:
+    if not rows:
+        return f'<p class="muted">{_esc(empty)}</p>'
+    head = "".join(f"<th>{_esc(header)}</th>" for header in headers)
+    body: list[str] = []
+    for row in rows:
+        cells = "".join(f"<td>{_esc(cell)}</td>" for cell in _seq(row))
+        body.append(f"<tr>{cells}</tr>")
+    return (
+        '<table class="grid"><thead><tr>' + head + "</tr></thead><tbody>"
+        + "".join(body) + "</tbody></table>"
+    )
+
+
+def _kv(pairs: Sequence[tuple[str, Any]]) -> str:
+    rows = "".join(f"<tr><th>{_esc(key)}</th><td>{_esc(value)}</td></tr>" for key, value in pairs)
+    return f'<table class="grid kv"><tbody>{rows}</tbody></table>'
+
+
+def _truncation_note(shown: int, total: int, label: str) -> str:
+    if total <= shown:
+        return ""
+    return f'<p class="muted">Showing first {shown} of {total} {_esc(label)}.</p>'
+
+
+def _section(title: str, body: list[str]) -> str:
+    return f'<section><h2>{_esc(title)}</h2>{"".join(body)}</section>'
+
+
+def _render_header(summary: Mapping[str, Any]) -> str:
+    physical = _m(summary.get("physical_scope"))
+    prov = _m(summary.get("provenance"))
+    return "".join([
+        "<header>",
+        "<h1>Engineer Summary Report</h1>",
+        '<p class="sub">Read-only single-authority projection of the sealed TBDY-Next report payload. '
+        "No recalculation is performed by this document.</p>",
+        _kv([
+            ("Model", summary.get("model")),
+            ("Run ID", summary.get("run_id")),
+            ("Captured (UTC)", summary.get("captured_at_utc")),
+            ("Source mode", summary.get("source_mode")),
+            ("Schema", summary.get("schema")),
+            ("Physical storeys", physical.get("story_count")),
+            ("Input sha256", prov.get("input_sha256")),
+            ("Results sha256", prov.get("results_sha256")),
+            ("Snapshot sha256", prov.get("snapshot_sha256")),
+        ]),
+        "</header>",
+    ])
+
+
+def _render_banner(summary: Mapping[str, Any]) -> str:
+    return (
+        '<div class="banner">'
+        f'<strong>Engineering release:</strong> {_esc(summary.get("engineering_release"))} '
+        f'&nbsp;|&nbsp; <strong>Formal compliance:</strong> {_esc(summary.get("formal_compliance"))}'
+        '<p class="muted">This summary presents the sealed results already recorded in the source run. '
+        "Delivered checks are shown in Part A; missing ETABS inputs are isolated in Part B.</p>"
+        "</div>"
+    )
+
+
+def _render_kpi(summary: Mapping[str, Any]) -> str:
+    coverage = _m(summary.get("coverage"))
+    columns = _m(summary.get("columns"))
+    beams = _m(summary.get("beams"))
+    supports = _m(summary.get("slabs_and_supports"))
+    coupling = _m(beams.get("coupling_beams"))
+    tiles = [
+        ("V-Cards Delivered", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
+        ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
+        ("Columns Scheduled", f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
+        ("Columns Failed", len(_seq(columns.get("failed_columns"))), len(_seq(columns.get("failed_columns"))) > 0),
+        ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
+        ("Beams Non-Qualified", _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
+        ("Coupling Beams (V26)", f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', _int(coupling.get("failed_count")) > 0),
+        ("Supports Failed", _int(supports.get("failed_support_count")), _int(supports.get("failed_support_count")) > 0),
+    ]
+    html_tiles = "".join(
+        f'<div class="tile{" bad" if bad else ""}"><div class="l">{_esc(label)}</div>'
+        f'<div class="v">{_esc(value)}</div></div>'
+        for label, value, bad in tiles
+    )
+    return f'<div class="kpi">{html_tiles}</div>'
+
+
+def _render_global(summary: Mapping[str, Any]) -> str:
+    behavior = _m(summary.get("global_behavior"))
+    theta = _m(behavior.get("storey_theta"))
+    rows = [_seq(row) for row in _seq(theta.get("rows"))]
+    headers = [_text(header) for header in _seq(theta.get("headers"))]
+    if not headers and rows:
+        width = max((len(row) for row in rows), default=0)
+        headers = [f"Col {index + 1}" for index in range(width)]
+
+    drift = _m(behavior.get("drift_summary"))
+    body = [
+        f'<p class="muted">{_esc(behavior.get("modal_note")) or "No modal-mass note supplied."}</p>',
+        _kv([
+            ("Drift story-case-directions evaluated", drift.get("evaluated_count")),
+            ("Drift story-case-directions expected", drift.get("expected_count")),
+            ("Max V04 theta_II", _fmt(theta.get("max_theta_ii"), 5) or "—"),
+        ]),
+        f"<h3>{_esc(theta.get('title')) or 'V04 Storey Second-Order Indicator (theta_II)'}</h3>",
+        _table(headers, rows[:_TABLE_LIMIT], "No storey second-order table supplied."),
+        _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
+        f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
+    ]
+    return _section("1. Global Response & V04 theta_II", body)
+
+
+def _render_columns(summary: Mapping[str, Any]) -> str:
+    columns = _m(summary.get("columns"))
+    status_rows = [[key, value] for key, value in _m(columns.get("status_counts")).items()]
+    storey_rows = []
+    for story, counts in _m(columns.get("by_storey")).items():
+        cm = _m(counts)
+        storey_rows.append([
+            story,
+            _int(cm.get("total")),
+            _int(cm.get("conditional")),
+            _int(cm.get("failed")),
+            _int(cm.get("hold")),
+        ])
+    failed = [_m(item) for item in _seq(columns.get("failed_columns"))]
+    critical = [_m(item) for item in _seq(columns.get("critical_schedule_rows"))]
+
+    failed_rows = [[
+        item.get("member_id"),
+        item.get("label"),
+        item.get("story"),
+        item.get("section"),
+        item.get("rebar_label"),
+        item.get("tie_label"),
+        _fmt(item.get("pmm_max_utilization")),
+        item.get("reason"),
+    ] for item in failed]
+
+    critical_rows = [[
+        item.get("member_id"),
+        item.get("label"),
+        item.get("story"),
+        item.get("section"),
+        item.get("tie_label"),
+        _fmt(item.get("rho_percent"), 2),
+        _fmt(item.get("pmm_max_utilization")),
+        _fmt(item.get("magnified_pmm_utilization")),
+        item.get("pmm_satisfied"),
+        item.get("all_tbdy_checks_met"),
+    ] for item in critical]
+
+    body = [
+        _kv([
+            ("Expected columns", columns.get("expected_count")),
+            ("Scheduled rows", columns.get("total_schedule_rows")),
+        ]),
+        "<h3>Column status counts</h3>",
+        _table(["Status", "Count"], status_rows, "No column status counts supplied."),
+        "<h3>Columns by storey</h3>",
+        _table(["Storey", "Total", "Conditional/OK", "Failed", "Hold"], storey_rows, "No column storey data supplied."),
+        f"<h3>Failed columns ({len(failed_rows)})</h3>",
+        _table(
+            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM Max", "Failure Reason"],
+            failed_rows,
+            "No failed columns recorded.",
+        ),
+        f"<h3>Critical column schedule rows (top {len(critical_rows)} of {_int(columns.get('total_schedule_rows'))} by utilization)</h3>",
+        _table(
+            ["Member", "Rebar Label", "Storey", "Section", "Ties", "rho %", "PMM Max", "PMM Mag.", "PMM OK", "TBDY Ties OK"],
+            critical_rows,
+            "No column candidate schedule supplied.",
+        ),
+    ]
+    return _section("2. Columns & Reinforcement Schedule", body)
+
+
+def _render_beams(summary: Mapping[str, Any]) -> str:
+    beams = _m(summary.get("beams"))
+    coupling = _m(beams.get("coupling_beams"))
+    torsion_rows = [[key, value] for key, value in _m(beams.get("torsion_classification_counts")).items()]
+
+    nonq = [_m(item) for item in _seq(beams.get("non_qualified_beams"))]
+    nonq_rows = [[
+        item.get("member_id"),
+        item.get("label"),
+        item.get("story"),
+        item.get("section_name"),
+        item.get("uls_status"),
+        _fmt(item.get("max_n0_utilization")),
+        _fmt(item.get("web_crushing_shear_torsion_ratio")),
+    ] for item in nonq]
+
+    gov = [_m(item) for item in _seq(beams.get("top_governing_beams"))]
+    gov_rows = [[
+        item.get("member_id"),
+        item.get("label"),
+        item.get("story"),
+        item.get("section_name"),
+        item.get("uls_status"),
+        _fmt(item.get("governing_ratio")),
+        item.get("torsion_classification"),
+    ] for item in gov]
+
+    coupling_rows = [[
+        _m(item).get("member_id"),
+        _m(item).get("label"),
+        _m(item).get("story"),
+        _m(item).get("status"),
+    ] for item in _seq(coupling.get("beams"))]
+
+    body = [
+        _kv([
+            ("Beam count", beams.get("beam_count")),
+            ("ULS qualified beams", beams.get("qualified_beam_count")),
+            ("Native force vectors checked", beams.get("native_force_vectors_checked")),
+            ("ULS axial/flexure/torsion status", beams.get("uls_status")),
+            ("Max N=0 M3 utilization", _fmt(beams.get("max_n0_m3_utilization"))),
+            ("Max axial interval-box utilization", _fmt(beams.get("max_axial_interval_box_utilization"))),
+            ("Max combined shear-torsion web ratio", _fmt(beams.get("max_combined_shear_torsion_web_ratio"))),
+            ("Concurrent longitudinal exceedances", beams.get("concurrent_longitudinal_exceedances")),
+            ("Concurrent stirrup exceedances", beams.get("concurrent_stirrup_exceedances")),
+            ("Combined web crushing exceedances", beams.get("combined_web_crushing_exceedances")),
+        ]),
+        "<h3>TS 500 §8.2 torsion classification counts</h3>",
+        _table(["Classification", "Count"], torsion_rows, "No torsion classifications supplied."),
+        f"<h3>Non-qualified / exceedance beams ({_int(beams.get('non_qualified_total'))})</h3>",
+        _table(
+            ["Member", "Label", "Storey", "Section", "ULS Status", "Max N=0 Util.", "Web Crush Ratio"],
+            nonq_rows,
+            "All evaluated beams are ULS qualified.",
+        ),
+        _truncation_note(len(nonq_rows), _int(beams.get("non_qualified_total")), "non-qualified beams"),
+        f"<h3>Top governing beams (top {len(gov_rows)} by utilization)</h3>",
+        _table(
+            ["Member", "Label", "Storey", "Section", "ULS Status", "Governing Ratio", "Torsion Class"],
+            gov_rows,
+            "No beam ULS records supplied.",
+        ),
+        "<h3>Coupling beams (V26)</h3>",
+        _kv([
+            ("Evaluated", coupling.get("evaluated_count")),
+            ("Satisfied", coupling.get("satisfied_count")),
+            ("Failed", coupling.get("failed_count")),
+            ("Blocked", coupling.get("blocked_count")),
+            ("Outcome", coupling.get("outcome")),
+        ]),
+        _table(["Member", "Label", "Storey", "Status"], coupling_rows, "No coupling beams evaluated."),
+    ]
+    return _section("3. Beams & Coupling Beams", body)
+
+
+def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
+    wj = _m(summary.get("walls_and_joints"))
+    ss = _m(summary.get("slabs_and_supports"))
+    headers = _seq(ss.get("support_headers")) or [
+        "Support", "Punching", "Corner", "Force Ratio", "Continuation", "Local", "Overall", "Reasons",
+    ]
+    failed_rows = [_seq(_m(item).get("cells")) for item in _seq(ss.get("failed_supports"))]
+    body = [
+        _kv([
+            ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
+            ("Beam-column joint shear (V22)", wj.get("joint_shear_status") or "—"),
+            ("C29 3D joint detail", wj.get("c29_joint_detail_status") or "—"),
+            ("Slab minimum thickness (CHK-149)", ss.get("slab_thickness_status") or "—"),
+            ("Physical support disposition", ss.get("support_decision_summary") or "—"),
+        ]),
+        f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
+        _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
+        _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
+    ]
+    return _section("4. Walls, Joints, Slabs & Foundation Supports", body)
+
+
+def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
+    cov = _m(summary.get("coverage"))
+    headers = ["Card", "Disposition", "Evaluated", "Expected", "Source", "Detail"]
+
+    delivered_rows = [[
+        _m(item).get("card"),
+        _m(item).get("disposition"),
+        _m(item).get("evaluated"),
+        _m(item).get("expected"),
+        _m(item).get("source"),
+        _m(item).get("detail"),
+    ] for item in _seq(cov.get("delivered_cards"))]
+
+    held_rows = [[
+        _m(item).get("card"),
+        _m(item).get("disposition"),
+        _m(item).get("evaluated"),
+        _m(item).get("expected"),
+        _m(item).get("source"),
+        _m(item).get("detail"),
+    ] for item in _seq(cov.get("held_cards"))]
+
+    delivered_html = _section(
+        f"5. Delivered & Linked V-Cards ({len(delivered_rows)})",
+        [_table(headers, delivered_rows, "No delivered V-cards recorded.")],
+    )
+
+    supplied = _seq(cov.get("supplemental_sources_supplied"))
+    sup_note = (
+        f"Supplemental sources supplied: {', '.join(_text(s) for s in supplied)}"
+        if supplied
+        else "Supplemental sources supplied: none ([]). Capture the missing ETABS tables in Phase 2 to populate these cards."
+    )
+    held_html = _section(
+        f"Pending / Missing ETABS Inputs ({len(held_rows)} cards)",
+        [
+            f'<p class="muted">{_esc(sup_note)}</p>',
+            _table(headers, held_rows, "No cards held for missing inputs."),
+        ],
+    )
+    return delivered_html, held_html
+
+
+def render_engineer_summary_html(summary: Mapping[str, Any]) -> str:
+    """Render a compact, self-contained, A4-printable HTML summary document."""
+    run_id = _text(summary.get("run_id"))
+    model = _text(summary.get("model"))
+    title = f"Engineer Summary — {model or run_id or 'TBDY-Next'}"
+    delivered_cards, held_cards = _render_cards(summary)
+    print_link = f"/report/print?run_id={_esc(run_id)}" if run_id else "/report/print"
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{_esc(title)}</title>\n"
+        f"<style>{_CSS}</style>\n</head>\n<body>\n"
+        f"{_render_header(summary)}\n"
+        f"{_render_banner(summary)}\n"
+        f"{_render_kpi(summary)}\n"
+        '<h2 class="part">Part A — Delivered Engineering Scope &amp; Calculations</h2>\n'
+        f"{_render_global(summary)}\n"
+        f"{_render_columns(summary)}\n"
+        f"{_render_beams(summary)}\n"
+        f"{_render_walls_joints_slabs(summary)}\n"
+        f"{delivered_cards}\n"
+        '<h2 class="part part-hold">Part B — Pending / Missing ETABS Inputs (HOLD_MISSING_INPUT)</h2>\n'
+        f"{held_cards}\n"
+        f'<footer class="foot">Read-only engineer summary ({_esc(summary.get("schema"))}). '
+        f'Full forensic audit print remains available at <a href="{print_link}">{print_link}</a>.</footer>\n'
+        "</body>\n</html>\n"
+    )
+
+
+def build_engineer_summary_html(report: Mapping[str, Any]) -> str:
+    """Build and render the Engineer Summary HTML from a complete report dict."""
+    return render_engineer_summary_html(build_engineer_summary(report))
