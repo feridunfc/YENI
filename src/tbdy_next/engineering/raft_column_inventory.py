@@ -192,10 +192,11 @@ def raft_column_inventory(source, packet, parent, single, input_sha):
                 row["forces"]=forces
                 col_insert=inserts.get(uid,{})
                 mat_insert=mat_inserts.get(mat_id,{})
-                if (col_insert.get("CardinalPt") not in ("10 (Centroid)","5 (Middle Center)") or any(float(col_insert.get(k) or 0) for k in ("XI","YI","ZI"))
+                if (col_insert.get("CardinalPt") not in ("10 (Centroid)","5 (Middle Center)")
+                        or any(float(0 if col_insert.get(k) in (None, "", "None") else col_insert.get(k)) for k in ("XI","YI","ZI"))
                         or float(offsets.get(uid,{}).get("Offset"+end.upper(),-1))!=0
                         or mat_insert.get("CardinalPt")!="Top" or mat_insert.get("Transform")!="No"
-                        or any(float(mat_insert.get(k) or 0) for k in ("Offset1","Offset2","Offset3"))
+                        or any(float(0 if mat_insert.get(k) in (None, "", "None") else mat_insert.get(k)) for k in ("Offset1","Offset2","Offset3"))
                         or not all(isclose(hypot(*a),1.,abs_tol=1e-8) for a in axes)):
                     missing.append("Kolon yükleme alanının gerçek yüzleri ve radye üst düzlemi")
                 neighbors=sorted(attached_areas[node]-{mat_id})

@@ -38,7 +38,16 @@ def _original_export(source, packet, input_sha, *, schema="tbdy.next.raft-punchi
     if sha256(log).hexdigest() != files[stem+".LOG"] or sha256(export).hexdigest() != packet["export_sha256"]:
         raise ValueError("Original solver log or exported model differs")
     control = packet["base_control"]
-    readings = source["r08_second_order_source"]["weight_source"]["table_reads"]["Base Reactions"]["rows"]
+    readings = (
+        (((source.get("r08_second_order_source") or {}).get("weight_source") or {}).get("table_reads") or {})
+        .get("Base Reactions", {})
+        .get("rows")
+        or ((source.get("analysis_sources") or {}).get("tables") or {}).get("Base Reactions", {}).get("rows")
+        or ((((source.get("pier_section_forces") or {}).get("read") or {}).get("wall_modes") or {}).get("tables") or {})
+        .get("Base Reactions", {})
+        .get("rows")
+        or []
+    )
     row, = [r for r in readings if r["OutputCase"] == control["case"]]
     if [float(row[k]) for k in "XYZ"] != control["xyz_m"]:
         raise ValueError("Base reaction control origin differs")
@@ -141,8 +150,8 @@ def raft_punching(source, packet, input_sha):
     col_insert = assignment(FRAME_INSERTION, "CardinalPt", uid)
     mat_insert = assignment(AREA_INSERTION, "CardinalPt Transform", packet["area_id"])
     if (col_insert["CardinalPt"] != "10 (Centroid)" or mat_insert["CardinalPt"] != "Top" or mat_insert["Transform"] != "No"
-            or any(float((col_insert.get(k) or 0)) for k in ("XI","YI","ZI"))
-            or any(float((mat_insert.get(k) or 0)) for k in ("Offset1","Offset2","Offset3"))
+            or any(float(0 if col_insert.get(k) in (None, "", "None") else col_insert.get(k)) for k in ("XI","YI","ZI"))
+            or any(float(0 if mat_insert.get(k) in (None, "", "None") else mat_insert.get(k)) for k in ("Offset1","Offset2","Offset3"))
             or float(assignment("Frame Assignments - End Length Offsets", "OffsetI", uid)["OffsetI"]) != 0):
         raise ValueError("Column cut or mat reference has an unsupported offset")
     props = _index(_records(tables,SLAB_PROPERTIES,"Name PropType Material Thickness",("Thickness",)), "Name")

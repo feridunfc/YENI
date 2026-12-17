@@ -15,6 +15,7 @@ from tbdy_next.etabs_source_gateway_windows import (
     verify,
 )
 from tbdy_next.phase2_supplemental_capture import (
+    _read_raft_com_displ_and_react,
     capture_phase2_supplemental_bundle,
 )
 
@@ -257,6 +258,86 @@ class Phase2SupplementalCaptureTests(unittest.TestCase):
                     capture_fn=env["capture_fn"],
                     frame_force_fn=env["frame_force_fn"],
                 )
+
+    def test_raft_com_read_restores_selection_and_fails_closed(self):
+        def make_sap(locked=True, units=6, fail_read=False):
+            class LoadCases:
+                def GetNameList(self, *args):
+                    return (2, ("LC_DL", "LC_LL"), 0)
+
+            class RespCombo:
+                def GetNameList(self, *args):
+                    return (1, ("Grav_Service",), 0)
+
+            class Setup:
+                def __init__(self):
+                    self.selected_cases = {"LC_LL"}
+                    self.selected_combos = {"Grav_Service"}
+
+                def GetCaseSelectedForOutput(self, case):
+                    return (case in self.selected_cases, 0)
+
+                def GetComboSelectedForOutput(self, combo):
+                    return (combo in self.selected_combos, 0)
+
+                def DeselectAllCasesAndCombosForOutput(self):
+                    self.selected_cases.clear()
+                    self.selected_combos.clear()
+
+                def SetCaseSelectedForOutput(self, case, flag):
+                    (self.selected_cases.add if flag else self.selected_cases.discard)(case)
+
+                def SetComboSelectedForOutput(self, combo, flag):
+                    (self.selected_combos.add if flag else self.selected_combos.discard)(combo)
+
+            class Results:
+                def __init__(self):
+                    self.Setup = Setup()
+
+                def JointDispl(self, *args, **kwargs):
+                    if fail_read:
+                        raise RuntimeError("read failed")
+                    return (2, ("~1", "99"), ("~1", "99"), ("LC_DL", "LC_DL"),
+                            ("Single Value", "Single Value"), (0.0, 0.0), (0, 0),
+                            (0, 0), (-0.002, -0.005), (0, 0), (0, 0), (0, 0), 0)
+
+                def JointReact(self, *args, **kwargs):
+                    return (2, ("~1", "99"), ("~1", "99"), ("LC_DL", "LC_DL"),
+                            ("Single Value", "Single Value"), (0.0, 0.0), (1.0, 0),
+                            (-0.5, 0), (29.0, 50.0), (0, 0), (0, 0), (0, 0), 0)
+
+            class Sap:
+                def __init__(self):
+                    self.LoadCases = LoadCases()
+                    self.RespCombo = RespCombo()
+                    self.Results = Results()
+
+                def GetModelIsLocked(self):
+                    return locked
+
+                def GetPresentUnits(self):
+                    return units
+
+            return Sap()
+
+        with self.assertRaisesRegex(SourceError, "ETABS_MODEL_UNLOCKED"):
+            _read_raft_com_displ_and_react(make_sap(locked=False), ["LC_DL"], {"~1"})
+
+        with self.assertRaisesRegex(SourceError, "ETABS_UNITS_NOT_KN_M"):
+            _read_raft_com_displ_and_react(make_sap(units=12), ["LC_DL"], {"~1"})
+
+        sap = make_sap()
+        uz_map, react_map = _read_raft_com_displ_and_react(sap, ["LC_DL"], {"~1"})
+        self.assertEqual(uz_map, {"~1": {"LC_DL": -0.002}})
+        self.assertEqual(react_map, {"~1": {"LC_DL": [1.0, -0.5, 29.0, 0.0, 0.0, 0.0]}})
+        self.assertEqual(sap.Results.Setup.selected_cases, {"LC_LL"})
+        self.assertEqual(sap.Results.Setup.selected_combos, {"Grav_Service"})
+
+        sap_fail = make_sap(fail_read=True)
+        with self.assertRaises(RuntimeError):
+            _read_raft_com_displ_and_react(sap_fail, ["LC_DL"], {"~1"})
+        self.assertEqual(sap_fail.Results.Setup.selected_cases, {"LC_LL"})
+        self.assertEqual(sap_fail.Results.Setup.selected_combos, {"Grav_Service"})
 
 
 if __name__ == "__main__":

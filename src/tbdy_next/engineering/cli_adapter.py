@@ -103,7 +103,8 @@ def _run_pipeline_replay(args) -> int:
                  "phase2_sls_shell_inputs"):
         path_arg = getattr(args, flag, None)
         if path_arg is not None:
-            supplemental_raw[flag] = _read(path_arg)
+            limit = _MAX_SOURCE_BYTES if flag == "raft_column_source" else 8_000_000
+            supplemental_raw[flag] = _read(path_arg, limit=limit)
     export_arg = getattr(args, "equivalent_static_export", None)
     if export_arg is not None:
         supplemental_raw["equivalent_static_export"] = _read_bytes_safe(export_arg)

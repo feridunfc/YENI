@@ -98,6 +98,11 @@ def raft_contact(source, packet, input_sha):
             generation = (read.get("transition_shells") or {}).get("solution") or {}
             if generation.get("frame_control_matched") is True:
                 solved = generation.get("solved_sha256")
+    elif packet.get("original_files") and packet.get("base_control") and packet.get("export_sha256"):
+        from .raft_punching import _original_export
+        _original_export(source, packet, input_sha, schema="tbdy.next.raft-contact-source.v1")
+        solved = model
+        shell_read = {"solved_sha256": model}
     if (packet.get("schema") != "tbdy.next.raft-contact-source.v1" or packet.get("input_sha256") != input_sha
             or not solved or packet.get("model_sha256") != model
             or packet.get("solved_sha256") != solved or shell_read.get("solved_sha256") != solved
