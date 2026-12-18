@@ -15,6 +15,7 @@ from tbdy_next.etabs_source_gateway_windows import (
     verify,
 )
 from tbdy_next.phase2_supplemental_capture import (
+    _live_edb_sha256,
     _read_raft_com_displ_and_react,
     capture_phase2_supplemental_bundle,
 )
@@ -338,6 +339,27 @@ class Phase2SupplementalCaptureTests(unittest.TestCase):
             _read_raft_com_displ_and_react(sap_fail, ["LC_DL"], {"~1"})
         self.assertEqual(sap_fail.Results.Setup.selected_cases, {"LC_LL"})
         self.assertEqual(sap_fail.Results.Setup.selected_combos, {"Grav_Service"})
+
+    def test_live_edb_sha256_resolves_dollar_et_to_edb(self):
+        from unittest.mock import MagicMock
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir) / "foo"
+            et_path = base.with_suffix(".$et")
+            edb_path = base.with_suffix(".EDB")
+
+            et_path.write_bytes(b"stale dollar-et contents")
+            edb_bytes = b"binary edb model contents"
+            edb_path.write_bytes(edb_bytes)
+
+            sap = MagicMock()
+            sap.GetModelFilename.return_value = str(et_path)
+
+            result = _live_edb_sha256(sap)
+            self.assertEqual(result, hashlib.sha256(edb_bytes).hexdigest())
+            self.assertNotEqual(
+                result, hashlib.sha256(b"stale dollar-et contents").hexdigest()
+            )
 
 
 if __name__ == "__main__":

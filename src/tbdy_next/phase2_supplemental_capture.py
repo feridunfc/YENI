@@ -67,7 +67,15 @@ def _sha256_hexdigest(data: bytes) -> str:
 
 def _live_edb_sha256(sap: Any) -> str:
     try:
-        return _sha256_hexdigest(Path(model_file(sap)).read_bytes())
+        path = Path(model_file(sap))
+        if path.suffix.lower() == ".$et":
+            edb_path = path.with_suffix(".EDB")
+            if not edb_path.exists():
+                lower_edb_path = path.with_suffix(".edb")
+                if lower_edb_path.exists():
+                    edb_path = lower_edb_path
+            path = edb_path
+        return _sha256_hexdigest(path.read_bytes())
     except OSError as exc:
         raise SourceError("LIVE_MODEL_FILE_UNREADABLE") from exc
 
