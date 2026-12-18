@@ -19,16 +19,17 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_BETASCALED_REPLAY_AND_COMPARISON_VERIFIED",
+    "status": "SUPERSTRUCTURE_7CHAPTER_REPORT_AND_V32_BINDING_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
+    "inspected_base_commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218",
+    "evidence_id": "EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
-    "b_blok_betascaled_run": "RUN-2970286667e9407497534b60be06749e"
+    "b_blok_betascaled_run": "RUN-2970286667e9407497534b60be06749e",
+    "b_blok_rev1_capture_run": "RUN-04175a5be98941dc8211c517caee985e"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -22033,6 +22034,42 @@
       "diff_scope": [
         "src/tbdy_next/phase2_supplemental_capture.py",
         "tests/test_phase2_supplemental_capture.py"
+      ]
+    },
+    {
+      "id": "EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218",
+      "observed_at": "2026-12-18T11:46:00+00:00",
+      "implementation_commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
+      "implementation_commit_role": "CLEAN_BASELINE_COMMIT",
+      "dirty_worktree": false,
+      "untracked_code_included": false,
+      "status": "VERIFIED_SUPERSTRUCTURE_7CHAPTER_REPORT",
+      "engineering_release_granted": false,
+      "scope": "Upgraded Engineer Summary Report (src/tbdy_next/engineer_summary_superstructure.py + engineer_summary_report.py) into a 7-chapter TBDY 2018 superstructure engineering report (pure single-authority projection, ~92 KB HTML, 24/24 unit tests PASS). Landed upward TransAccSF rounding in apply_beta_scaling and seismic Section Cut V32 diaphragm transfer binding (81736db, 30/30 tests PASS). Live-solved and captured B-BLOK_Revised_Rev1.EDB (RUN-04175a5b: beta=1.000/1.000 WITHIN_LIMIT, 77 seismic Section Cut rows, V32 5/5 bound, Foundation_90cm).",
+      "replay_run_id": "RUN-2970286667e9407497534b60be06749e",
+      "rev1_capture_run_id": "RUN-04175a5be98941dc8211c517caee985e",
+      "counts": {
+        "html_bytes": 94361,
+        "unit_tests_passed": 24,
+        "column_axial_evaluated": 260,
+        "column_shear_evaluated": 222,
+        "column_shear_exceedances": 3,
+        "beam_schedule_count": 666,
+        "wall_boundary_piers": 6,
+        "joint_shear_checks": 784,
+        "scwb_joints": 796,
+        "scwb_below_1_0_non_exempt": 2,
+        "rev1_v32_diaphragms_bound": 5
+      },
+      "diff_scope": [
+        "src/tbdy_next/etabs_model_actions.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "tests/test_etabs_model_actions.py",
+        "tests/test_phase2_supplemental_binder.py",
+        "tests/test_engineer_summary_report.py"
       ]
     }
   ],

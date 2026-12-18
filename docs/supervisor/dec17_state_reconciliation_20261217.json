@@ -1,12 +1,12 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218",
+  "evidence_id": "EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
-  "inspected_base_short": "be0cc49",
+  "inspected_base": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
+  "inspected_base_short": "89b1f2b",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
@@ -17,6 +17,9 @@
     "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "89b1f2b Upgrade Engineer Summary Report into 7-chapter TBDY 2018 superstructure calculation report",
+    "81736db Round beta scale factors upward and bind seismic Section Cuts into V32 diaphragm transfer",
+    "00cf0c8 Sync 5 governance files for BetaScaled sealed whole-building replay (RUN-29702866)",
     "be0cc49 Resolve ETABS .$et model path to .EDB in Phase 2 supplemental SHA check",
     "cdd38be Sync governance files for pinned-steel SCWB separation and Shear Wall summary",
     "2cec86e Separate pinned non-RC steel beams from RC SCWB gate and surface Shear Wall axial/shear/friction/rebar schedule in Engineer Summary",
@@ -987,6 +990,30 @@
       "FAIL": 40,
       "HOLD": 33,
       "SATISFIED_IN_SCOPE": 13
+    }
+  },
+  "superstructure_7chapter_report_20261218": {
+    "commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
+    "run_id": "RUN-2970286667e9407497534b60be06749e",
+    "html_bytes": 94361,
+    "chapters": [
+      "1. Depremsellik, Malzeme ve Modal Analiz (19 seismic params, 3 material groups, 100 modes)",
+      "2. Global Response, V08 Beta, Storey Shears, Effective Drifts (8 cuts), Max Period, V04 theta_II, V32 Diaphragm",
+      "3. Bina Düzensizlikleri (A1 max eta_bi=1.877 [5/8 observed], A2 4 storeys, A3 18 projections, B1 min eta_ci=1.064 OK, B2 2 exceedances, B3 5 paths)",
+      "4. Kolon Kontrolleri (Axial 260/260 max 44.33% 0 exc, Capacity Shear Ve/Vr 222 eval max 1.018 [3 exc], Confinement, PMM & Rebar Schedule)",
+      "5. Kiriş Kontrolleri (666 rebar/shear schedule, max Ve/Vr=0.931, exc=0, ULS & Coupling Beams)",
+      "6. Perde Kontrolleri (320/320 Axial/Shear/Friction/PMM + 6 Pier Wall Boundary Zones P2..P7 H_cr=4000 mm, u_b=800 mm, 10Phi22)",
+      "7. Kolon-Kiriş Birleşim Kesmesi (784 checks, max 63.06%, 0 exc) & SCWB (796 joints, 420 exempt, 782 sat, 2 non-exempt < 1.0 min 0.892 at Joint 1056)"
+    ],
+    "rev1_etabs_solve": {
+      "model": "C:\\tmp\\B-BLOK_Revised_Rev1.EDB",
+      "capture_run_id": "RUN-04175a5be98941dc8211c517caee985e",
+      "revisions": [
+        "Foundation_60cm->Foundation_90cm (F186/F188/F189)",
+        "RSX/RSY SF=12.187/12.017 (beta=1.000/1.000 WITHIN_LIMIT)",
+        "DesignConcrete.StartDesign() run",
+        "77 seismic Section Cut rows captured (V32 5/5 bound)"
+      ]
     }
   }
 }

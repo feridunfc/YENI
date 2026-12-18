@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T10:45:00+00:00",
+  "updated_at_utc": "2026-12-18T11:46:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
+  "baseline_implementation_commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import be0cc49 (EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218). Completed live ETABS 23.2 full Phase 2 capture (RUN-7ade578e, 66 Section Cut Forces rows + 6/6 supplemental packets) and sealed whole-building replay (RUN-29702866, 34/36 DELIVERED_SCOPED_RESULT) on B-BLOK_Revised_BetaScaled.EDB (RSX SF=12.1857, RSY SF=12.0168, 11 Quadrilateral Section Cuts). V08 base shear rose from 11,424.5/11,585.4 kN (beta=1.2186/1.2017) to 13,921.6/13,921.9 kN (beta=1.00003/1.00001); primary drifts scaled linearly (0.001383->0.001685 X, 0.001504->0.001807 Y) while theta_II stayed invariant (0.009390->0.009389). Under true TBDY 4.8.3.1 scaled seismic demand, all 320/320 rectangular pier wall cuts (P2..P7) remain satisfied (max PMM 0.599, max V2/Vr 0.755), whereas beam concurrent longitudinal exceedances increased honestly from 2 to 123 (max n0 M3 1.001->1.109; stirrup/web crushing 0). 39 Foundation_60cm < 800 mm column fails, 13 F189 punching fails, and 221 column holds remain honestly reported. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import 89b1f2b (EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218). Upgraded compact Engineer Summary Report (90 KB A4-printable HTML) into a 7-chapter TBDY 2018 superstructure calculation report matching B_BLOK_HESAP_RAPORU.docx (Seismic/Modal, Global Beta/Shears/Drifts/Period/theta_II/V32, Irregularities A1..B3, Column Axial 260/260 + Shear Ve/Vr 222 [3 exc >1.0] + PMM, Beam Rebar & Shear Schedule 666, Shear Wall 320/320 + 6 Wall Boundary Zones TBDY 7.6.5, Joint Shear 784 [max 63.06%] + SCWB 796 [2 non-exempt <1.0 min 0.892]). Also landed upward beta rounding (81736db) and V32 seismic Section Cut binding (5/5 diaphragms captured on Rev1 RUN-04175a5b). 24/24 unit tests + 5/5 governance tests PASS. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",
