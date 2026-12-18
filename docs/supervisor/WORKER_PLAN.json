@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-18",
-  "inspected_base": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+  "inspected_base": "20c2c851e040473e82b914fd21daad22dd83ebce",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
+  "evidence_id": "EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

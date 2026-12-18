@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T03:20:00+00:00",
+  "updated_at_utc": "2026-12-18T06:50:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+  "baseline_implementation_commit": "20c2c851e040473e82b914fd21daad22dd83ebce",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import c0eec06 (EV-PHASE2-FAZ2-34OF36-SEALED-20261218). Two physical models tracked separately: (1) Frozen 3-storey kompakt_b (RUN-0ff0b29d: 26/8/2). (2) 4-storey B-BLOK_Revised.EDB sealed RUN-c7300bd1612c47ce943621088971f440 with all 6 supplemental sources (equivalent-static, floor-opening, sls-shell, raft-contact, raft-punching, raft-column): 34 DELIVERED_SCOPED_RESULT / 2 HOLD_MISSING_INPUT across V01-V36 (CHK-149 155/353; V07 8/8 0.000 kN; V08 2/2 SCALING_REQUIRED beta_090=1.2186/1.2017; V10 2/4; V11 4/16 A3 observed; V22 708/784; V27-V31 353/353 slabs & 657/666 beams with 8 Steel HE160A Outside scope; V34 F186 581/581 nodes diff=2.13e-14 kPa; V35 C24 62.16%; V36 51/86 across all 4 mats; 86 supports: 40 FAIL incl. 13 F189 punching exceedances up to 123.05% + 39 Foundation_60cm < 800 mm, 33 HOLD, 13 SATISFIED_IN_SCOPE). Only V32 (no Section Cuts in EDB) and V33 remain held. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import 20c2c85 (EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218). Added explicit opt-in ETABS OAPI model actions (src/tbdy_next/etabs_model_actions.py + CLI apply-beta-scale / define-section-cuts with safe-copy-first enforcement, single-authority eq_4_31_base_scale beta scaling, Etex-Perde / SC_STORY_* Section Cut automation, and alpha_S wall overturning calculation) and upgraded Engineer Summary Report (V08 Beta KPI + TBDY 4.8.3.1 table, V07+Modal Storey Shears table, and Column Hold Reasons breakdown). Two physical models tracked separately: (1) Frozen 3-storey kompakt_b (RUN-0ff0b29d: 26/8/2). (2) 4-storey B-BLOK_Revised.EDB sealed RUN-c7300bd1612c47ce943621088971f440 (34/36 DELIVERED_SCOPED_RESULT, 2 HOLD_MISSING_INPUT: V32, V33; regenerated engineer_summary.html 48.44 KB). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",

@@ -19,19 +19,19 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_FAZ2_34OF36_SEALED_SYNCED",
+    "status": "PHASE2_ETABS_ACTIONS_AND_BETA_SUMMARY_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+    "inspected_base_commit": "20c2c851e040473e82b914fd21daad22dd83ebce",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
+    "evidence_id": "EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+    "commit_sha": "20c2c851e040473e82b914fd21daad22dd83ebce",
     "observed_on": "2026-12-18",
     "scope": "Synced origin/baseline/local_import tip after Faz 1 (9ec3628) + Faz 2 (c0eec06) and sealed 34/36 B-BLOK_Revised replay (RUN-c7300bd1612c47ce943621088971f440)."
   },
@@ -21902,6 +21902,35 @@
           "satisfied_in_scope": 13,
           "f189_punching_fails": 13,
           "max_punching_pct": 123.05
+        }
+      }
+    },
+    {
+      "id": "EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218",
+      "date": "2026-12-18",
+      "scope": "Added opt-in ETABS OAPI Section Cut (Etex-Perde / SC_STORY_*) & TBDY 4.8.3.1 beta_E apply CLI (src/tbdy_next/etabs_model_actions.py) and surfaced V08 beta_E, Storey Shears (Kat Kesmeleri), and Column Policy/Scope HOLD breakdown in Engineer Summary Report.",
+      "base_commit": "20c2c851e040473e82b914fd21daad22dd83ebce",
+      "run_id": "RUN-c7300bd1612c47ce943621088971f440",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "engineering_release": "NOT_READY",
+      "results": {
+        "cli_commands_added": [
+          "define-section-cuts",
+          "apply-beta-scale"
+        ],
+        "engineer_summary_html_kb": 48.44,
+        "v08_beta_surfaced": {
+          "x": 1.2186,
+          "y": 1.2017,
+          "rec_sf_x": 12.1861,
+          "rec_sf_y": 12.0169
+        },
+        "storey_shears_rows": 4,
+        "column_hold_breakdown": {
+          "POLICY_OR_DEPENDENCY_GATE": 101,
+          "WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND": 79,
+          "ETABS_WALL_COUPLED_COLUMN_MESH": 32,
+          "MODEL_CLEAR_LENGTH_UNRESOLVED": 9
         }
       }
     }
