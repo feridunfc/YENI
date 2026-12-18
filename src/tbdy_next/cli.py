@@ -132,7 +132,86 @@ def main(argv: list[str] | None = None) -> int:
     summary_cmd.add_argument("--run-id", required=True, help="Sealed RUN-* identifier")
     summary_cmd.add_argument("--html", type=Path, dest="html_path", help="Write compact A4-printable HTML summary")
     summary_cmd.add_argument("--json", type=Path, dest="json_path", help="Write structured summary JSON")
+    beta_cmd = actions.add_parser(
+        "apply-beta-scale",
+        help="Compute TBDY 4.8.3.1 beta_E and apply scaling to RSX/RSY on a safe ETABS copy")
+    beta_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
+    beta_cmd.add_argument("--save-as", type=Path, help="New .EDB copy path (required unless --allow-in-place)")
+    beta_cmd.add_argument("--allow-in-place", action="store_true", help="Modify active .EDB after creating .bak.EDB backup")
+    beta_cmd.add_argument("--case-x", default="RSX")
+    beta_cmd.add_argument("--case-y", default="RSY")
+    beta_cmd.add_argument("--static-x", default="LC_EQX")
+    beta_cmd.add_argument("--static-y", default="LC_EQY")
+    beta_cmd.add_argument("--beta-x", type=float)
+    beta_cmd.add_argument("--beta-y", type=float)
+    beta_cmd.add_argument("--gamma-e-regular", action="store_true", help="Use gamma_E=0.80 (default conservative 0.90)")
+    beta_cmd.add_argument("--no-run-analysis", action="store_true", help="Write scaled copy without running analysis")
+    beta_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
+    scut_cmd = actions.add_parser(
+        "define-section-cuts",
+        help="Define standard wall (Etex-Perde), storey, and optional diaphragm Section Cuts on a safe ETABS copy")
+    scut_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
+    scut_cmd.add_argument("--save-as", type=Path, help="New .EDB copy path (required unless --allow-in-place)")
+    scut_cmd.add_argument("--allow-in-place", action="store_true", help="Modify active .EDB after creating .bak.EDB backup")
+    scut_cmd.add_argument("--base-story", default="+0.00")
+    scut_cmd.add_argument("--wall-cut-name", default="Etex-Perde")
+    scut_cmd.add_argument("--case-x", default="RSX")
+    scut_cmd.add_argument("--case-y", default="RSY")
+    scut_cmd.add_argument("--static-x", default="LC_EQX")
+    scut_cmd.add_argument("--static-y", default="LC_EQY")
+    scut_cmd.add_argument("--include-diaphragm-cuts", action="store_true")
+    scut_cmd.add_argument("--no-story-cuts", action="store_true")
+    scut_cmd.add_argument("--no-run-analysis", action="store_true")
+    scut_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
     args = parser.parse_args(argv)
+    if args.action in ("apply-beta-scale", "define-section-cuts"):
+        from .etabs_model_actions import apply_beta_scaling, define_standard_section_cuts
+        from .live_etabs import _with_etabs
+        try:
+            if args.action == "apply-beta-scale":
+                result = _with_etabs(
+                    args.etabs_pid,
+                    lambda sap: apply_beta_scaling(
+                        sap,
+                        save_as=args.save_as,
+                        case_x=args.case_x,
+                        case_y=args.case_y,
+                        static_x=args.static_x,
+                        static_y=args.static_y,
+                        beta_x=args.beta_x,
+                        beta_y=args.beta_y,
+                        gamma_e_irregular=not args.gamma_e_regular,
+                        run_analysis=not args.no_run_analysis,
+                        allow_in_place=args.allow_in_place,
+                    ),
+                )
+            else:
+                result = _with_etabs(
+                    args.etabs_pid,
+                    lambda sap: define_standard_section_cuts(
+                        sap,
+                        save_as=args.save_as,
+                        base_story=args.base_story,
+                        wall_cut_name=args.wall_cut_name,
+                        case_x=args.case_x,
+                        case_y=args.case_y,
+                        static_x=args.static_x,
+                        static_y=args.static_y,
+                        include_story_cuts=not args.no_story_cuts,
+                        include_diaphragm_cuts=args.include_diaphragm_cuts,
+                        run_analysis=not args.no_run_analysis,
+                        allow_in_place=args.allow_in_place,
+                    ),
+                )
+        except (SourceError, OSError, ValueError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc)}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0
     if args.action == "engineer-summary":
         from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
         from .reporting import ReportUnavailable, build_complete_report

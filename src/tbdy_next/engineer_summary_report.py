@@ -223,6 +223,88 @@ def _build_coverage(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _extract_beta_scaling(report: Mapping[str, Any]) -> dict[str, Any]:
+    scaling = _m(report.get("modal_base_shear_scaling"))
+    directions: list[dict[str, Any]] = []
+    for item in _seq(scaling.get("directions")):
+        d = _m(item)
+        directions.append({
+            "axis": _text(d.get("axis")),
+            "modal_case": _text(d.get("modal_case")),
+            "static_case": _text(d.get("static_case")),
+            "equivalent_base_shear_kn": _text(d.get("equivalent_base_shear_kn")),
+            "minimum_modal_base_shear_kn": _text(d.get("minimum_modal_base_shear_kn")),
+            "modal_base_shear_kn": _text(d.get("modal_base_shear_kn")),
+            "modal_to_equivalent_ratio": _text(d.get("modal_to_equivalent_ratio")),
+            "required_scale_factor": _text(d.get("required_scale_factor")),
+            "applied_trans_acc_sf": _text(d.get("applied_trans_acc_sf")),
+            "recommended_trans_acc_sf": _text(d.get("recommended_trans_acc_sf")),
+            "scaling_required": bool(d.get("scaling_required")),
+            "status": _text(d.get("status")),
+        })
+    return {
+        "status": _text(scaling.get("status")),
+        "code_ref": _text(scaling.get("code_ref")),
+        "governing_gamma_e": _text(scaling.get("governing_gamma_e")),
+        "gamma_e_basis": _short(scaling.get("gamma_e_basis")),
+        "any_scaling_required": bool(scaling.get("any_scaling_required")),
+        "directions": directions,
+    }
+
+
+def _extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Sequence[str]]) -> dict[str, Any]:
+    eq = _m(report.get("equivalent_storey_forces"))
+    by_story: dict[str, dict[str, Any]] = {}
+
+    def entry(story: str) -> dict[str, Any]:
+        return by_story.setdefault(story, {
+            "story": story,
+            "height_m": "",
+            "weight_kn": "",
+            "fi_x_kn": "",
+            "v_static_x_kn": "",
+            "v_modal_x_kn": "",
+            "fi_y_kn": "",
+            "v_static_y_kn": "",
+            "v_modal_y_kn": "",
+        })
+
+    for item in _seq(eq.get("directions")):
+        d = _m(item)
+        axis = _text(d.get("axis")).upper()
+        for row_item in _seq(d.get("rows")):
+            r = _m(row_item)
+            story = _text(r.get("story"))
+            if not story:
+                continue
+            e = entry(story)
+            if not e["height_m"]:
+                e["height_m"] = _text(r.get("height_above_base_m"))
+            if not e["weight_kn"]:
+                e["weight_kn"] = _text(r.get("weight_kn"))
+            if axis == "X":
+                e["fi_x_kn"] = _text(r.get("fi_kn"))
+                e["v_static_x_kn"] = _text(r.get("cut_kn"))
+            elif axis == "Y":
+                e["fi_y_kn"] = _text(r.get("fi_kn"))
+                e["v_static_y_kn"] = _text(r.get("cut_kn"))
+
+    for row in theta_rows:
+        if len(row) < 5:
+            continue
+        story = _text(row[0])
+        if not story:
+            continue
+        e = entry(story)
+        label = _text(row[1])
+        if label.startswith("RSX"):
+            e["v_modal_x_kn"] = _text(row[4])
+        elif label.startswith("RSY"):
+            e["v_modal_y_kn"] = _text(row[4])
+
+    return {"weight_kn": _text(eq.get("weight_kn")), "rows": list(by_story.values())}
+
+
 def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
     modal = _m(report.get("modal_mass_table"))
     drift = _m(report.get("story_drift"))
@@ -244,6 +326,8 @@ def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
             "expected_count": _int(drift.get("expected_story_case_direction_count")),
             "item_count": len(drift_items),
         },
+        "modal_base_shear_scaling": _extract_beta_scaling(report),
+        "storey_shears": _extract_storey_shears(report, theta_rows),
         "storey_theta": {
             "title": _text(theta.get("title")),
             "headers": [_text(header) for header in _seq(theta.get("headers"))],
@@ -264,6 +348,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
     columns = _seq(design.get("columns"))
     by_storey: dict[str, dict[str, int]] = {}
     failed_columns: list[dict[str, Any]] = []
+    hold_reasons: dict[str, int] = {}
     for item in columns:
         column = _m(item)
         story = _text(column.get("story")) or "(unknown)"
@@ -287,6 +372,8 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             })
         elif st == "hold":
             bucket["hold"] += 1
+            h_reason = _join_detail(column.get("reason")) or "POLICY_OR_DEPENDENCY_GATE"
+            hold_reasons[h_reason] = hold_reasons.get(h_reason, 0) + 1
         else:
             bucket["conditional"] += 1
 
@@ -327,6 +414,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "expected_count": expected,
         "status_counts": status_counts,
         "by_storey": by_storey,
+        "hold_reason_counts": dict(sorted(hold_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
         "failed_columns": failed_columns,
         "critical_schedule_rows": critical_rows,
         "total_schedule_rows": len(schedule_rows),
@@ -600,6 +688,16 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
     )
 
 
+def _beta_kpi_tile(summary: Mapping[str, Any]) -> tuple[str, str, bool]:
+    scaling = _m(_m(summary.get("global_behavior")).get("modal_base_shear_scaling"))
+    by_axis = {_text(_m(item).get("axis")): _m(item) for item in _seq(scaling.get("directions"))}
+    if "X" in by_axis and "Y" in by_axis:
+        bx = by_axis["X"].get("required_scale_factor")
+        by = by_axis["Y"].get("required_scale_factor")
+        return ("V08 Beta (X / Y)", f"{_fmt(bx, 3)} / {_fmt(by, 3)}", bool(scaling.get("any_scaling_required")))
+    return ("V08 Beta (X / Y)", "—", False)
+
+
 def _render_kpi(summary: Mapping[str, Any]) -> str:
     coverage = _m(summary.get("coverage"))
     columns = _m(summary.get("columns"))
@@ -609,6 +707,7 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     tiles = [
         ("V-Cards Delivered", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
         ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
+        _beta_kpi_tile(summary),
         ("Columns Scheduled", f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
         ("Columns Failed", len(_seq(columns.get("failed_columns"))), len(_seq(columns.get("failed_columns"))) > 0),
         ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
@@ -622,6 +721,58 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
         for label, value, bad in tiles
     )
     return f'<div class="kpi">{html_tiles}</div>'
+
+
+def _render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
+    out: list[str] = []
+    scaling = _m(behavior.get("modal_base_shear_scaling"))
+    directions = _seq(scaling.get("directions"))
+
+    if directions:
+        out.append("<h3>1.1 · TBDY 4.8.3.1 Base Shear &amp; Modal Scaling (V08 &beta;<sub>E</sub>)</h3>")
+        rows: list[list[str]] = []
+        for item in directions:
+            d = _m(item)
+            gamma_e = d.get("gamma_e") or scaling.get("governing_gamma_e")
+            rows.append([
+                _text(d.get("axis")),
+                f"{_text(d.get('modal_case'))} / {_text(d.get('static_case'))}",
+                _fmt(d.get("equivalent_base_shear_kn"), 2),
+                _fmt(gamma_e, 2),
+                _fmt(d.get("minimum_modal_base_shear_kn"), 2),
+                _fmt(d.get("modal_base_shear_kn"), 2),
+                _fmt(d.get("modal_to_equivalent_ratio"), 4),
+                _fmt(d.get("required_scale_factor"), 4),
+                _fmt(d.get("applied_trans_acc_sf"), 4),
+                _fmt(d.get("recommended_trans_acc_sf"), 4),
+                _text(d.get("status")),
+            ])
+        out.append(_table(["Axis", "Modal / Static", "VtE (kN)", "gamma_E", "gamma_E * VtE (kN)", "Vt Modal (kN)", "Vt / VtE", "Beta_E", "Current SF", "Recommended SF", "Status"], rows))
+        basis = _short(scaling.get("gamma_e_basis"))
+        if basis:
+            out.append(f'<p class="muted"><strong>gamma_E basis:</strong> {_esc(basis)}</p>')
+
+    shears = _m(behavior.get("storey_shears"))
+    shear_rows = _seq(shears.get("rows"))
+    if shear_rows:
+        out.append("<h3>1.2 · Storey Shears (Kat Kesmeleri — V07 Static &amp; Modal Bottom V)</h3>")
+        rows = []
+        for item in shear_rows:
+            r = _m(item)
+            rows.append([
+                _text(r.get("story")),
+                _fmt(r.get("height_m"), 2),
+                _fmt(r.get("weight_kn"), 2),
+                _fmt(r.get("fi_x_kn"), 2),
+                _fmt(r.get("v_static_x_kn"), 2),
+                _fmt(r.get("v_modal_x_kn"), 2),
+                _fmt(r.get("fi_y_kn"), 2),
+                _fmt(r.get("v_static_y_kn"), 2),
+                _fmt(r.get("v_modal_y_kn"), 2),
+            ])
+        out.append(_table(["Storey", "h (m)", "Wi (kN)", "Fi,X (kN)", "V_static,X (kN)", "V_modal,X (kN)", "Fi,Y (kN)", "V_static,Y (kN)", "V_modal,Y (kN)"], rows))
+
+    return out
 
 
 def _render_global(summary: Mapping[str, Any]) -> str:
@@ -641,12 +792,13 @@ def _render_global(summary: Mapping[str, Any]) -> str:
             ("Drift story-case-directions expected", drift.get("expected_count")),
             ("Max V04 theta_II", _fmt(theta.get("max_theta_ii"), 5) or "—"),
         ]),
+        *_render_beta_and_shears_html(behavior),
         f"<h3>{_esc(theta.get('title')) or 'V04 Storey Second-Order Indicator (theta_II)'}</h3>",
         _table(headers, rows[:_TABLE_LIMIT], "No storey second-order table supplied."),
         _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
     ]
-    return _section("1. Global Response & V04 theta_II", body)
+    return _section("1. Global Response, Base Shear (V08 Beta) & Storey Shears", body)
 
 
 def _render_columns(summary: Mapping[str, Any]) -> str:
@@ -698,6 +850,18 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         _table(["Status", "Count"], status_rows, "No column status counts supplied."),
         "<h3>Columns by storey</h3>",
         _table(["Storey", "Total", "Conditional/OK", "Failed", "Hold"], storey_rows, "No column storey data supplied."),
+        *(
+            [
+                "<h3>Hold reasons breakdown (Policy / Scope Gates vs Structural Failures)</h3>",
+                _table(
+                    ["Hold Reason", "Columns"],
+                    [[key, val] for key, val in _m(columns.get("hold_reason_counts")).items()],
+                ),
+                '<p class="muted">Columns held by policy/scope gates still have PMM and reinforcement computed in the schedule below.</p>',
+            ]
+            if _m(columns.get("hold_reason_counts"))
+            else []
+        ),
         f"<h3>Failed columns ({len(failed_rows)})</h3>",
         _table(
             ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM Max", "Failure Reason"],

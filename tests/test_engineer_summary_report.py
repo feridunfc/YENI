@@ -329,6 +329,79 @@ class EngineerSummaryReportTests(unittest.TestCase):
                 server.server_close()
                 thread.join(timeout=3)
 
+    def test_surfaces_v08_beta_storey_shears_and_hold_reasons(self) -> None:
+        report = _synthetic_complete_report()
+        report["modal_base_shear_scaling"] = {
+            "status": "SCALING_REQUIRED",
+            "code_ref": "TBDY 2018 §4.8.3.1 / Eq. 4.31",
+            "governing_gamma_e": "0.90",
+            "gamma_e_basis": "Conservative 0.90",
+            "any_scaling_required": True,
+            "directions": [
+                {
+                    "axis": "X",
+                    "modal_case": "RSX",
+                    "static_case": "LC_EQX",
+                    "equivalent_base_shear_kn": "15468.90",
+                    "minimum_modal_base_shear_kn": "13922.01",
+                    "modal_base_shear_kn": "11424.50",
+                    "modal_to_equivalent_ratio": "0.7385",
+                    "required_scale_factor": "1.2186",
+                    "applied_trans_acc_sf": "10",
+                    "recommended_trans_acc_sf": "12.1861",
+                    "scaling_required": True,
+                    "status": "SCALING_REQUIRED",
+                },
+                {
+                    "axis": "Y",
+                    "modal_case": "RSY",
+                    "static_case": "LC_EQY",
+                    "equivalent_base_shear_kn": "15468.90",
+                    "minimum_modal_base_shear_kn": "13922.01",
+                    "modal_base_shear_kn": "11585.37",
+                    "modal_to_equivalent_ratio": "0.7489",
+                    "required_scale_factor": "1.2017",
+                    "applied_trans_acc_sf": "10",
+                    "recommended_trans_acc_sf": "12.0169",
+                    "scaling_required": True,
+                    "status": "SCALING_REQUIRED",
+                },
+            ],
+        }
+        report["equivalent_storey_forces"] = {
+            "weight_kn": "152330.36",
+            "directions": [
+                {
+                    "axis": "X",
+                    "rows": [{"story": "+14.5", "height_above_base_m": "19.65", "weight_kn": "7553.74", "fi_kn": "1636.0", "cut_kn": "-1636.0"}],
+                },
+                {
+                    "axis": "Y",
+                    "rows": [{"story": "+14.5", "height_above_base_m": "19.65", "weight_kn": "7553.74", "fi_kn": "1636.0", "cut_kn": "-1636.0"}],
+                },
+            ],
+        }
+        report["building_design"]["columns"].append({
+            "member_id": "99",
+            "label": "C99",
+            "story": "+4.50",
+            "status": "hold",
+            "failures": [],
+            "reason": "WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND",
+        })
+        summary = build_engineer_summary(report)
+        gb = summary["global_behavior"]
+        self.assertTrue(gb["modal_base_shear_scaling"]["any_scaling_required"])
+        self.assertEqual(len(gb["modal_base_shear_scaling"]["directions"]), 2)
+        self.assertGreaterEqual(len(gb["storey_shears"]["rows"]), 1)
+        self.assertEqual(summary["columns"]["hold_reason_counts"]["WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND"], 1)
+
+        html_doc = render_engineer_summary_html(summary)
+        self.assertIn("V08 Beta (X / Y)", html_doc)
+        self.assertIn("1.219 / 1.202", html_doc)
+        self.assertIn("Storey Shears", html_doc)
+        self.assertIn("WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND", html_doc)
+
 
 if __name__ == "__main__":
     unittest.main()
