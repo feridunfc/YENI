@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T00:55:00+00:00",
+  "updated_at_utc": "2026-12-18T03:20:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+  "baseline_implementation_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import b0e0da2 (EV-PHASE2-FAZ1-CLOSURE-20261218). Two physical models tracked separately: (1) Frozen 3-storey kompakt_b (RUN-0ff0b29d: 26/8/2). (2) 4-storey B-BLOK_Revised.EDB sealed RUN-75a16063 with 3 supplemental sources (equivalent-static-source, floor-opening-source, sls-shell-source): 30 DELIVERED_SCOPED_RESULT / 6 HOLD_MISSING_INPUT across V01-V36 (V07 8/8 0.000 kN diff; V10 2/4; V11 4/16 A3 observed; V27-V28/V31 353/353 slabs; V29-V30 657/666 beams); Faz 1 offline fixes additionally verified on B-BLOK_Revised: CHK-149 0/353 -> 155/353, V08 TBDY 4.8.3.1 2/2 SCALING_REQUIRED (beta_090=1.2186/1.2017 -> 31/36 projected), V22 166 -> 708/784 (166 full + 542 conservative Vkol=0), 8 Steel HE160A beams labeled Outside scope. Remaining HOLD cards: V32 (no Section Cuts in EDB), V33 (unbound), V34-V36 (Faz 2 per-element-node COM capture). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import c0eec06 (EV-PHASE2-FAZ2-34OF36-SEALED-20261218). Two physical models tracked separately: (1) Frozen 3-storey kompakt_b (RUN-0ff0b29d: 26/8/2). (2) 4-storey B-BLOK_Revised.EDB sealed RUN-c7300bd1612c47ce943621088971f440 with all 6 supplemental sources (equivalent-static, floor-opening, sls-shell, raft-contact, raft-punching, raft-column): 34 DELIVERED_SCOPED_RESULT / 2 HOLD_MISSING_INPUT across V01-V36 (CHK-149 155/353; V07 8/8 0.000 kN; V08 2/2 SCALING_REQUIRED beta_090=1.2186/1.2017; V10 2/4; V11 4/16 A3 observed; V22 708/784; V27-V31 353/353 slabs & 657/666 beams with 8 Steel HE160A Outside scope; V34 F186 581/581 nodes diff=2.13e-14 kPa; V35 C24 62.16%; V36 51/86 across all 4 mats; 86 supports: 40 FAIL incl. 13 F189 punching exceedances up to 123.05% + 39 Foundation_60cm < 800 mm, 33 HOLD, 13 SATISFIED_IN_SCOPE). Only V32 (no Section Cuts in EDB) and V33 remain held. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",

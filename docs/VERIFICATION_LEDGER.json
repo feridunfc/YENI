@@ -19,21 +19,21 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_FAZ1_OFFLINE_CLOSURE_SYNCED",
+    "status": "PHASE2_FAZ2_34OF36_SEALED_SYNCED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+    "inspected_base_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
+    "evidence_id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
-    "b_blok_revised_partial_run": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
+    "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+    "commit_sha": "c0eec060b970c4d515f2dc82d823dbc86334c520",
     "observed_on": "2026-12-18",
-    "scope": "Synced origin/baseline/local_import tip with Phase 2 supplemental capture, SLS/shell/V10-V11 binders, and Mass-Source V07."
+    "scope": "Synced origin/baseline/local_import tip after Faz 1 (9ec3628) + Faz 2 (c0eec06) and sealed 34/36 B-BLOK_Revised replay (RUN-c7300bd1612c47ce943621088971f440)."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -21838,6 +21838,70 @@
           "exceeds_limit": 304,
           "outside_scope_steel": 8,
           "missing_input_rc": 1
+        }
+      }
+    },
+    {
+      "id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
+      "date": "2026-12-18",
+      "scope": "Sealed 4-storey B-BLOK_Revised full-building replay (RUN-c7300bd1612c47ce943621088971f440) with all 6 supplemental sources -> 34/36 DELIVERED_SCOPED_RESULT",
+      "base_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+      "run_id": "RUN-c7300bd1612c47ce943621088971f440",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "engineering_release": "NOT_READY",
+      "results": {
+        "v01_v36": {
+          "DELIVERED_SCOPED_RESULT": 34,
+          "HOLD_MISSING_INPUT": 2
+        },
+        "supplemental_sources_supplied": [
+          "equivalent-static-source",
+          "floor-opening-source",
+          "raft-contact-source",
+          "raft-punching-source",
+          "raft-column-source",
+          "sls-shell-source"
+        ],
+        "chk149_slab_thickness": {
+          "meets_minimum": 155,
+          "missing_input": 198,
+          "total": 353
+        },
+        "v08_modal_base_shear_scaling": {
+          "status": "SCALING_REQUIRED",
+          "gamma_e": "0.90",
+          "beta_x": "1.2186",
+          "beta_y": "1.2017"
+        },
+        "v22_joint_shear": {
+          "evaluated": 708,
+          "expected": 784,
+          "full_vkol": 166,
+          "conservative_zero_vkol": 542
+        },
+        "v34_raft_contact": {
+          "mat": "F186",
+          "nodes": 581,
+          "qmin_kpa": 20.35,
+          "qmax_kpa": 72.43,
+          "max_leaf_diff_kpa": 2.13e-14
+        },
+        "v35_raft_punching": {
+          "column": "220/C24",
+          "vnet_kn": 2294.01,
+          "utilization": 0.6216
+        },
+        "v36_raft_column_inventory": {
+          "calculated": 51,
+          "total": 86
+        },
+        "supports": {
+          "expected": 86,
+          "failed": 40,
+          "held": 33,
+          "satisfied_in_scope": 13,
+          "f189_punching_fails": 13,
+          "max_punching_pct": 123.05
         }
       }
     }

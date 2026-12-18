@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-18",
-  "inspected_base": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+  "inspected_base": "c0eec060b970c4d515f2dc82d823dbc86334c520",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
+  "evidence_id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -163,34 +163,37 @@
       ],
       "partial_local_progress": {
         "as_of": "2026-12-18",
-        "baseline_commit": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
+        "baseline_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
         "capture_run_id": "RUN-20fcc2fb4e6b499c8faf9714f261641e",
-        "replay_run_id": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
+        "replay_run_id": "RUN-c7300bd1612c47ce943621088971f440",
         "observed_edb_sha256": "4fc26291fbc5429a2a1880ee49b6affb3507f9e1fa366d337f45b9dabe468b4e",
         "analysis_generation_proven": false,
         "supplemental_sources_supplied": [
           "equivalent-static-source",
           "floor-opening-source",
+          "raft-contact-source",
+          "raft-punching-source",
+          "raft-column-source",
           "sls-shell-source"
         ],
         "v01_v36_disposition_counts": {
-          "DELIVERED_SCOPED_RESULT": 30,
-          "HOLD_MISSING_INPUT": 6
+          "DELIVERED_SCOPED_RESULT": 34,
+          "HOLD_MISSING_INPUT": 2
         },
         "delivered_milestones": [
           "4/4 physical storeys census complete (+0.00/+4.50/+9.00/+14.5; 260 cols, 666 beams, 81 walls)",
           "a8af3e9 & 99dac75: 4-story column clear-length, rigid-zone active mesh cuts, and TBDY transverse cages",
           "486de8a & 8e1298d: ETABS Mass Source R03 weight role and V04 story theta_II (8/8 story-directions)",
-          "441e067 & e2ef43a: DEC17 governance reconciliation, C29 fail-open fix, compact Engineer Summary HTML (46.8 KB)",
-          "9119e33 & b0e0da2: Single-session supplemental ETABS capture (supplemental-20261217) + SLS/shell & V10-V11 binders + Mass-Source V07 -> sealed RUN-75a16063 jumps 22/36 -> 30/36 DELIVERED_SCOPED_RESULT",
-          "Faz 1 offline closure: CHK-149 LINEASSIGN merge (0/353 -> 155/353), V08 TBDY 4.8.3.1 scaling (2/2 SCALING_REQUIRED -> 31/36), V22 conservative Vkol=0 transparency (166 -> 708/784), Steel HE160A Outside scope separation (8 steel + 1 RC 415)"
+          "441e067 & e2ef43a: DEC17 governance reconciliation, C29 fail-open fix, compact Engineer Summary HTML (45.9 KB)",
+          "9119e33 & b0e0da2: Single-session supplemental ETABS capture + SLS/shell & V10-V11 binders + Mass-Source V07 (30/36)",
+          "9ec3628 (Faz 1): CHK-149 LINEASSIGN merge (155/353), V08 TBDY 4.8.3.1 scaling (2/2 SCALING_REQUIRED), V22 conservative Vkol=0 transparency (708/784), Steel HE160A Outside scope separation",
+          "c0eec06 (Faz 2): Live ETABS COM auto-mesh raft capture (V34 581/581 nodes diff=2.13e-14 kPa, V35 C24 62.16%, V36 51/86 across all 4 mats) -> sealed RUN-c7300bd1612c47ce943621088971f440 delivers 34/36 DELIVERED_SCOPED_RESULT (only V32 & V33 held)"
         ],
         "remaining_blockers": [
           "capture_metadata.analysis_generation_proven is false on parent RUN-20fcc2fb (modal source table scope only)",
-          "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions",
-          "V33 (6-component support-to-mat transfer): owner/reference not yet bound",
-          "V34-V36 (raft contact/punching): ETABS DB table Joint Displacements outputs only 134 object joints, not 4,832 auto-mesh nodes (requires Faz 2 per-element-node COM capture)",
-          "Genuine model/engineering findings (not code bugs): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; V08 under-scaled (RSX/LC_EQX=0.7385, RSY/LC_EQY=0.7489 -> beta_090=1.2186/1.2017); beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed"
+          "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions (model-side Faz 3)",
+          "V33 (6-component support-to-mat transfer): owner/reference stub in report_card_coverage.py",
+          "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
         ],
         "faz1_verified_offline_counts": {
           "DELIVERED_SCOPED_RESULT": 31,

@@ -1,42 +1,42 @@
 # YENI current state checkpoint · 18 December 2026
 
-> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = b0e0da2`, `evidence_id = EV-PHASE2-FAZ1-CLOSURE-20261218`).
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = c0eec06`, `evidence_id = EV-PHASE2-FAZ2-34OF36-SEALED-20261218`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
 
 ## 1. Active task & engineering release
 
-- **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — Faz 1 offline closure complete; Faz 2 live COM raft capture pending).
+- **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — **Faz 1 & Faz 2 complete; `34/36` sealed on `B-BLOK_Revised`**; Faz 3 model-side revisions & V32/V33 remaining).
 - **Engineering release:** `NOT_READY` (`formal_compliance: NOT_PROVEN`).
-- **Integration branch:** `baseline/local_import` (base `b0e0da2`).
-- **Delivered since 17 December (`441e067..Faz 1`):**
-  1. `441e067` (`DEC17-STATE-RECONCILIATION`): Single active-task governance authority + P1 C29 fail-open fix + CI governance drift test.
-  2. `e2ef43a`: Compact single-authority Engineer Summary Report (`46.8 KB` HTML vs `19.26 MB` forensic report; CLI `engineer-summary` + Web `/report/summary`).
-  3. `9119e33` & `b0e0da2`: Single-session live ETABS supplemental capture (`supplemental-20261217`, `PID 3436`), SLS/shell offline binder (`V27–V31`), deterministic `V10–V11` floor plan binder, and Mass-Source `V07` (`8/8` storey forces matching ETABS to `0.000 kN`). Sealed replay `RUN-75a16063d1ba42b7baa341d78cb96eb7` jumped `B-BLOK_Revised` from **`22/36 → 30/36` `DELIVERED_SCOPED_RESULT`**.
-  4. **Faz 1 offline closure (verified on `B-BLOK_Revised`):**
-     - `slab_thickness.py` (CHK-149): Multi-line `.e2k` `LINEASSIGN` merge (`B46`/`B324`) unlocked **`0/353 → 155/353 Meets minimum`** (`35` two-way + `120` one-way).
-     - `V08` (TBDY 4.8.3.1): Wired `evaluate_modal_base_shear_scaling` (`eq_4_31_base_scale`) -> **`2/2 SCALING_REQUIRED`** (`gamma_E=0.90`, `beta_X=1.2186`, `beta_Y=1.2017`, `rec_sf=12.186/12.017`) -> projects **`31/36` delivered**.
-     - `V22` (TBDY 7.5.2.1): Transparently exposed conservative `V_kol=0` proven interior axes (`166 → 708/784`: `166 full Vkol + 542 conservative Vkol=0`).
-     - `serviceability_checks.py`: Classified `8` non-RC `Steel I/Wide Flange` (`HE160A`) beams explicitly as `Outside scope`, leaving only `1` RC beam (`415/B110`) as `Missing input`.
+- **Integration branch:** `baseline/local_import` (synced with `origin/baseline/local_import` at `c0eec06`; all 68 other remote branches are `0` commits ahead).
+- **Sealed Milestone (`RUN-c7300bd1612c47ce943621088971f440` — `34/36 DELIVERED_SCOPED_RESULT`, `2/36 HOLD_MISSING_INPUT`):**
+  1. `9ec3628` (**Faz 1 Offline Closure**): `CHK-149` multi-line `.e2k` `LINEASSIGN` merge (`0/353 → 155/353 Meets minimum`), `V08` TBDY 4.8.3.1 modal base shear scaling (`2/2 SCALING_REQUIRED`, `beta_090 = 1.2186 / 1.2017`), `V22` conservative `V_kol=0` transparency (`166 → 708/784`), `8` Steel `HE160A` beams labeled `Outside scope`.
+  2. `c0eec06` (**Faz 2 Live ETABS COM Raft Capture**): Single read-only `JointDispl("All", 2)` + `JointReact("All", 2)` + 64-bit solver coordinates (`B-BLOK_Revised.Y_`) unlocked **`V34`** (`F186` `581/581` nodes, `20.35–72.43 kPa`, max equilibrium diff `2.13e-14 kPa`), **`V35`** (`C24/220` `62.16%`), and **`V36`** (`51/86` base columns across all 4 mats `F185/F186/F188/F189`).
+  3. Compact Engineer Summary HTML generated at **`45.9 KB`** (vs `21.78 MB` full forensic `report.html`).
 
-## 2. Dual-model V01–V37 scope summary (do not conflate)
+## 2. Dual-model V01–V36 scope summary (do not conflate)
 
 | Dimension | `kompakt_b` (Frozen 3-storey regression fixture) | `B-BLOK_Revised.EDB` (4-storey Phase 2 sealed run) |
 | --- | --- | --- |
-| **Sealed Run ID** | `RUN-0ff0b29dd4da4e50ba74630f8450a8b1` (Phase 1D) | `RUN-75a16063d1ba42b7baa341d78cb96eb7` (capture `RUN-20fcc2fb...` + `supplemental-20261217`) |
+| **Sealed Run ID** | `RUN-0ff0b29dd4da4e50ba74630f8450a8b1` (Phase 1D) | `RUN-c7300bd1612c47ce943621088971f440` (6/6 supplemental sources) |
 | **Model SHA-256** | `0ce0e970988def97...` | `4fc26291fbc5429a...` (3,369,320 bytes) |
 | **Physical Storeys** | 3 (`+0.00, +4.50, +9.00`) | 4 (`+0.00, +4.50, +9.00, +14.5`; `998` frames, `456` areas, `987` joints, `81` walls) |
-| **Supplemental Sources** | 7 supplied (`drift-*`, `equivalent-static`, `floor-opening`, `raft-*`) | **3 supplied** (`equivalent-static-source`, `floor-opening-source`, `sls-shell-source`) |
-| **V01–V36 Sealed** | **26** delivered, **8** hold, **2** linked | **30** delivered, **6** hold (`31/36` with Faz 1 `V08` on next replay) |
-| **CHK-149 Slab Thickness** | `30/84` evaluated | **`155/353`** `Meets minimum` (Faz 1 verified) |
-| **Columns / Beams / Piers** | `87` cols (`4` fail); `180/180` beams; `192/192` piers | `260` cols (`39` genuine `+0.00` `Foundation_60cm < 800 mm` fail); `657/658` RC beams (`8` steel `HE160A` outside scope, `1` RC `415` station error); `320/320` pier cuts |
+| **V01–V36 Sealed** | **26** delivered, **8** hold, **2** linked | **34** `DELIVERED_SCOPED_RESULT`, **2** `HOLD_MISSING_INPUT` (`V32`, `V33`) |
+| **CHK-149 Slab Thickness** | `30/84` evaluated | **`155/353`** `Meets minimum` (`0` below minimum, `198` non-rectangular/opening/interior-support) |
+| **V08 Base Shear Scaling** | `HOLD_MISSING_INPUT` | **`2/2 SCALING_REQUIRED`** (`gamma_E=0.90`, `beta_X=1.2186`, `beta_Y=1.2017`) |
+| **V22 Joint Shear** | `64/252` | **`708/784`** (`166` full `V_kol` + `542` conservative `V_kol=0`) |
+| **V34–V36 Raft** | `F186` + `12/32` | **`F186` `581/581`** (`2.13e-14 kPa`), **`C24` `62.16%`**, **`51/86`** across all 4 mats (`13` `F189` punching FAIL up to `123.05%`) |
+| **Supports (Base)** | `32`: `4` FAIL, `21` HOLD, `7` OK | **`86`: `40` FAIL** (`39` `Foundation_60cm < 800 mm` + `13` `F189` punching), **`33` HOLD**, **`13` SATISFIED_IN_SCOPE** |
 | **Overall Building / Release** | `FAIL` · `NOT_READY` | `FAIL` · `NOT_READY` |
 
 ## 3. Open engineering GAPs (`6 PARTIAL`, `12 CLOSED`)
 
 All 18 stable GAP IDs are preserved in [`docs/ENGINEERING_GAPS.yaml`](ENGINEERING_GAPS.yaml) (`GAP-006`, `GAP-009`, `GAP-011`, `GAP-012`, `GAP-015`, `GAP-018` remain `PARTIAL`).
 
-## 4. Remaining blockers (`Faz 2` & `Faz 3`)
+## 4. Faz 3 — Real model & deep engineering closure checklist (never hide in code)
 
-1. **Faz 2 (Single live ETABS COM read — `V34–V36`):** Read per-element-node `Results.JointDispl` + `Results.JointReact` across all 4,832 auto-mesh raft nodes (`F185, F186, F188, F189`) + `original_files` manifest, bind to existing `raft_contact` / `raft_punching` / `raft_column_inventory`, then run ONE full replay (`34/36` target).
-2. **Faz 3 (Real model / engineering closures — never hide in code):** Resolve `39` `+0.00` `Foundation_60cm < 800 mm` failures, `V08` spectrum under-scaling (`beta_090 = 1.2186 / 1.2017`), `V32` missing ETABS Section Cuts, `B415/B110` station error, `V33` 6-component transfer, and `79` wall-below stiffness / `32` wall-coupled column mesh holds.
+1. **Thickening `Foundation_60cm` (`F186, F188, F189`) to `>= 800–900 mm` in `B-BLOK_Revised.EDB`:** Resolves BOTH the `39` TBDY 7.3.4.1 foundation continuation failures AND all `13` `F189` TS 500 gravity punching failures (`101.17%–123.05%`).
+2. **Rescaling `RSX` / `RSY` spectrum factors in ETABS (`V08`):** Increase `TransAccSF` from `10.0` to `>= 12.19` (X) / `>= 12.02` (Y) per TBDY 4.8.3.1 (`gamma_E = 0.90`).
+3. **Defining Diaphragm Section Cuts in ETABS (`V32`):** Add `Section Cut Forces - Analysis` cuts along collector/chord interfaces.
+4. **Resolving Model Geometry / Serviceability Findings:** Fix RC beam `415/B110` (`+9.00`) ETABS station error, review `23` slab SLS + `304` beam SLS + `8/16` coupling beam exceedances + `+9.00` `A3` plan irregularity.
+5. **Remaining Software / Research Items (`V33` & deep walls):** Bind `V33` 6-component support-to-mat transfer, `79` wall-below rotational stiffness, `32` wall-coupled column mesh, non-rectangular walls (`strong_wall`), and second independent project verification.

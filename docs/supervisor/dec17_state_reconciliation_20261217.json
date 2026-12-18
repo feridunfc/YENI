@@ -1,23 +1,24 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-FAZ1-CLOSURE-20261218",
+  "evidence_id": "EV-PHASE2-FAZ2-34OF36-SEALED-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "b0e0da2ad4ad9092fbe90ea2df5bcfbb3e4b3318",
-  "inspected_base_short": "b0e0da2",
+  "inspected_base": "c0eec060b970c4d515f2dc82d823dbc86334c520",
+  "inspected_base_short": "c0eec06",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
   "phase2_gaps_remaining": [
     "capture_metadata.analysis_generation_proven is false on parent RUN-20fcc2fb (modal source table scope only)",
-    "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions",
-    "V33 (6-component support-to-mat transfer): owner/reference not yet bound",
-    "V34-V36 (raft contact/punching): ETABS DB table Joint Displacements outputs only 134 object joints, not 4,832 auto-mesh nodes (requires Faz 2 per-element-node COM capture)",
-    "Genuine model/engineering findings (not code bugs): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; V08 under-scaled (RSX/LC_EQX=0.7385, RSY/LC_EQY=0.7489 -> beta_090=1.2186/1.2017); beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed"
+    "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions (model-side Faz 3)",
+    "V33 (6-component support-to-mat transfer): owner/reference stub in report_card_coverage.py",
+    "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "9ec3628 Faz 1 offline closure: CHK-149 LINEASSIGN merge, V08 TBDY 4.8.3.1 scaling, V22 transparency, steel separation, and 5-file governance sync",
+    "c0eec06 Faz 2 live ETABS COM auto-mesh raft capture and V34-V36 original-solver compatibility",
     "441e067 Reconcile project state/governance and fix C29 fail-open defect",
     "e2ef43a Add compact single-authority Engineer Summary Report (CLI + Web)",
     "9119e33 Add Phase 2 supplemental ETABS capture and SLS/shell offline binder for V07 and V27-V31",
@@ -436,8 +437,8 @@
       "receipt_dir_private": ".receipts/phase1d-20261215/compact-run/RUN-0ff0b29dd4da4e50ba74630f8450a8b1"
     },
     "B_BLOK_Revised": {
-      "model_label": "B-BLOK_Revised.EDB (4-storey Phase 2 local run with supplemental-20261217)",
-      "run_id": "RUN-75a16063d1ba42b7baa341d78cb96eb7",
+      "model_label": "B-BLOK_Revised.EDB (4-storey Phase 2 sealed run with all 6 supplemental sources)",
+      "run_id": "RUN-c7300bd1612c47ce943621088971f440",
       "engineering_release": "NOT_READY",
       "formal_compliance": "NOT_PROVEN",
       "physical_story_count": 4,
@@ -456,11 +457,14 @@
       "supplemental_sources_supplied": [
         "equivalent-static-source",
         "floor-opening-source",
+        "raft-contact-source",
+        "raft-punching-source",
+        "raft-column-source",
         "sls-shell-source"
       ],
       "disposition_counts": {
-        "DELIVERED_SCOPED_RESULT": 30,
-        "HOLD_MISSING_INPUT": 6
+        "DELIVERED_SCOPED_RESULT": 34,
+        "HOLD_MISSING_INPUT": 2
       },
       "card_count": 36,
       "v01_v36_accounting": [
@@ -529,12 +533,12 @@
         },
         {
           "card": "V08",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": "",
-          "expected": "",
-          "source": "input.source",
-          "result_path": "vs04_numerics",
-          "detail": "Requires modal shear at the design cut and the applied scale history"
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "2",
+          "expected": "2",
+          "source": "equivalent-static-source",
+          "result_path": "report_evidence.modal_base_shear_scaling",
+          "detail": "TBDY 4.8.3.1 modal base shear scaling (gamma_E=0.90, status=SCALING_REQUIRED)"
         },
         {
           "card": "V09",
@@ -656,11 +660,11 @@
         {
           "card": "V22",
           "disposition": "DELIVERED_SCOPED_RESULT",
-          "evaluated": "166",
+          "evaluated": "708",
           "expected": "784",
           "source": "input.source",
           "result_path": "r10_live.per_member.*.member_joint_ends.*.axes",
-          "detail": "Joint-axis checks with proven face geometry, complete Vkol scope and Ve/Vmax"
+          "detail": "Joint-axis checks with proven face geometry and Ve/Vmax (166 full Vkol, 542 conservative Vkol=0)"
         },
         {
           "card": "V23",
@@ -763,8 +767,8 @@
         },
         {
           "card": "V34",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": "0",
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "1",
           "expected": "1",
           "source": "raft-contact-source",
           "result_path": "report_evidence.raft_contact",
@@ -772,8 +776,8 @@
         },
         {
           "card": "V35",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": "0",
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "1",
           "expected": "1",
           "source": "raft-punching-source",
           "result_path": "report_evidence.raft_punching",
@@ -781,9 +785,9 @@
         },
         {
           "card": "V36",
-          "disposition": "HOLD_MISSING_INPUT",
-          "evaluated": "",
-          "expected": "",
+          "disposition": "DELIVERED_SCOPED_RESULT",
+          "evaluated": "51",
+          "expected": "86",
           "source": "raft-column-source",
           "result_path": "report_evidence.raft_column_inventory.rows",
           "detail": "Mat connections with a TS 500 force check for the recorded step"
@@ -853,6 +857,57 @@
         "projected_v01_v36_counts_on_next_replay": {
           "DELIVERED_SCOPED_RESULT": 31,
           "HOLD_MISSING_INPUT": 5
+        }
+      },
+      "sealed_faz1_faz2_highlights": {
+        "chk149_slab_thickness": {
+          "meets_minimum": 155,
+          "below_minimum": 0,
+          "missing_input": 198,
+          "total": 353
+        },
+        "v08_modal_base_shear_scaling": {
+          "status": "SCALING_REQUIRED",
+          "gamma_e": "0.90",
+          "beta_x": "1.2186",
+          "beta_y": "1.2017"
+        },
+        "v22_joint_shear": {
+          "evaluated": 708,
+          "expected": 784,
+          "full_vkol": 166,
+          "conservative_zero_vkol": 542
+        },
+        "v34_raft_contact_f186": {
+          "nodes": 581,
+          "cells": 555,
+          "qmin_kpa": 20.35,
+          "qmax_kpa": 72.43,
+          "max_leaf_diff_kpa": 2.13e-14
+        },
+        "v35_raft_punching_c24": {
+          "column": "220/C24",
+          "vnet_kn": 2294.01,
+          "utilization": 0.6216,
+          "depth_m": 0.53
+        },
+        "v36_raft_column_inventory": {
+          "calculated": 51,
+          "total": 86,
+          "mats": [
+            "F185",
+            "F186",
+            "F188",
+            "F189"
+          ]
+        },
+        "support_dispositions": {
+          "expected_supports": 86,
+          "failed": 40,
+          "held": 33,
+          "satisfied_in_scope": 13,
+          "f189_punching_exceedances": 13,
+          "max_punching_ratio_pct": 123.05
         }
       }
     }
