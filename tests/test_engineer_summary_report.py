@@ -566,6 +566,158 @@ class EngineerSummaryReportTests(unittest.TestCase):
         ):
             self.assertIn(token, html_doc)
 
+    def test_p0_audit_integrity_provenance_scwb_v22_pmm_supports(self):
+        report = _synthetic_complete_report()
+        # P0-1: empty source_snapshot falls back to design_stage_provenance
+        report["source_snapshot"] = {}
+        report["design_stage_provenance"] = {
+            "snapshot_results_sha256": "d" * 64,
+            "method": {
+                "package_sha256": "e" * 64,
+                "configuration_sha256": "f" * 64,
+                "schema": "tbdy.next.method-fingerprint.v2",
+                "python_version": "3.12.10",
+            },
+        }
+        # P0-2: SCWB governing case (Joint 344) + boundary None (Joint 317)
+        report["r10_live"] = {
+            "scwb_joints": [
+                {
+                    "joint_id": "344",
+                    "column_ids": ["96", "149"],
+                    "beam_ids": ["512", "513"],
+                    "direction": "X",
+                    "low_axial_exception": {"exempt": False},
+                    "sampled_minimum_column_sum_knm": 1187.9,
+                    "sampled_minimum_beam_sum_knm": 817.0,
+                    "scenario_reference_satisfied": False,
+                    "engineer_selected_scwb": {
+                        "sampled_minimum_normalized_ratio": 0.97257,
+                        "reference_satisfied": False,
+                        "cases": [
+                            {
+                                "output_case": "G+Q+EX",
+                                "rotation_sign": 1,
+                                "sum_mrc_reference_knm": 1187.9,
+                                "sum_mrb_reference_knm": 817.0,
+                                "normalized_reference_ratio": 1.2116,
+                                "reference_satisfied": True,
+                                "status": "SATISFIED",
+                            },
+                            {
+                                "output_case": "G+Q-EX",
+                                "rotation_sign": -1,
+                                "sum_mrc_reference_knm": 1187.9,
+                                "sum_mrb_reference_knm": 1017.9,
+                                "normalized_reference_ratio": 0.97257,
+                                "reference_satisfied": False,
+                                "status": "EXCEEDED",
+                            },
+                        ],
+                    },
+                },
+                {
+                    "joint_id": "317",
+                    "column_ids": ["88", "141"],
+                    "beam_ids": ["480", "481"],
+                    "direction": "X",
+                    "low_axial_exception": {"exempt": False},
+                    "sampled_minimum_column_sum_knm": 1171.3,
+                    "sampled_minimum_beam_sum_knm": 973.1,
+                    "scenario_reference_satisfied": False,
+                    "engineer_selected_scwb": {
+                        "sampled_minimum_normalized_ratio": 1.0031,
+                        "reference_satisfied": None,
+                        "cases": [
+                            {
+                                "output_case": "G+Q-EX",
+                                "rotation_sign": -1,
+                                "sum_mrc_reference_knm": 1171.3,
+                                "sum_mrb_reference_knm": 973.1,
+                                "normalized_reference_ratio": 1.0031,
+                                "reference_satisfied": None,
+                                "status": "NUMERIC_BOUNDARY_UNRESOLVED",
+                            },
+                        ],
+                    },
+                },
+            ],
+            "per_member": {
+                "36": {
+                    "confinement_regions": {"lc_mm": 600.0},
+                    "column_transverse_and_shear": {
+                        "capacity_shear_ve": {
+                            "axes": {
+                                "V2": {
+                                    "cases": [{"utilization_ts500": 1.05, "ve_kn": 600.0}]
+                                }
+                            }
+                        }
+                    },
+                }
+            },
+        }
+        # P0-3: Supports all HOLD, 0 failed, 0 satisfied
+        report["support_decision_report"] = {
+            "summary": "Supports: unknown population, 0 failed, 2 held, 0 satisfied.",
+            "headers": ["Support", "Overall"],
+            "rows": [
+                {"key": "1", "cells": ["C1", "HOLD"], "note": "V33 missing"},
+                {"key": "2", "cells": ["C2", "HOLD"], "note": "V33 missing"},
+            ],
+        }
+        # P0-4: Column magnified PMM + shear exceedance (in r10_live.per_member above)
+        report["column_candidate_schedule"]["rows"][0]["pmm_max_utilization"] = 0.172
+        report["column_candidate_schedule"]["rows"][0]["magnified_pmm_utilization"] = 4.58
+        # P0-5: V22 4-bucket reconciliation sums to total
+        report["joint_shear_table"] = {
+            "status": "PROVEN",
+            "rows": [
+                ["+9.00", "C1 / 1", "10 · V2", "2+", "UNENCLOSED", "800x800", "Proven", "100", "50", "50", "500", "10.0", "Within Vmax (proven geometry & Vkol)"],
+                ["+9.00", "C2 / 2", "11 · V2", "2+", "UNENCLOSED", "800x800", "Vkol=0", "100", "0", "100", "500", "20.0", "Within Vmax (Vkol open)"],
+                ["+9.00", "C3 / 3", "12 · V2", "2+", "WALL", "800x800", "Hold", "0", "0", "0", "0", "0", "Wall panel at joint — HOLD"],
+                ["+9.00", "C4 / 4", "13 · V2", "2+", "UNENCLOSED", "800x800", "Hold", "0", "0", "0", "0", "0", "Face offsets unverified"],
+            ],
+        }
+
+        summary = build_engineer_summary(report)
+        # P0-1 assertions
+        self.assertEqual(summary["provenance"]["results_sha256"], "d" * 64)
+        self.assertEqual(summary["provenance"]["snapshot_sha256"], "e" * 64)
+        self.assertEqual(summary["provenance"]["configuration_sha256"], "f" * 64)
+        # P0-2 assertions
+        scwb = summary["joints_and_scwb"]["scwb"]
+        self.assertEqual(scwb["below_1_0_count"], 1)
+        self.assertEqual(scwb["boundary_review_count"], 1)
+        by_joint = {r["joint_id"]: r for r in scwb["bottom_rows"]}
+        self.assertAlmostEqual(by_joint["344"]["sum_mrb"], 1017.9, places=1)
+        self.assertIs(by_joint["344"]["satisfied"], False)
+        self.assertAlmostEqual(by_joint["317"]["norm_ratio"], 1.0031, places=3)
+        self.assertIsNone(by_joint["317"]["satisfied"])
+        # P0-3 assertions
+        self.assertEqual(summary["slabs_and_supports"]["held_support_count"], 2)
+        self.assertEqual(summary["slabs_and_supports"]["satisfied_support_count"], 0)
+        # P0-4 assertions
+        self.assertAlmostEqual(summary["columns"]["failed_columns"][0]["magnified_pmm_utilization"], 4.58, places=2)
+        self.assertEqual(summary["columns"]["critical_schedule_rows"][0]["member_id"], "217")
+        # P0-5 assertions
+        js = summary["joints_and_scwb"]["joint_shear"]
+        cats = js["category_counts"]
+        self.assertEqual(js["total"], 4)
+        self.assertEqual(
+            cats["proven_vkol"] + cats["screening_vkol_zero"] + cats["wall_coupled_hold"] + cats["unverified_face_offsets"],
+            4,
+        )
+
+        html_doc = render_engineer_summary_html(summary)
+        self.assertIn("d" * 64, html_doc)
+        self.assertIn("e" * 64, html_doc)
+        self.assertIn("1 PMM / 1 Shear", html_doc)
+        self.assertIn("0 fail · 2 HOLD", html_doc)
+        self.assertIn("4.580", html_doc)
+        self.assertIn("SINIR (BOUNDARY)", html_doc)
+        self.assertIn("1017.9", html_doc)
+
 
 if __name__ == "__main__":
     unittest.main()

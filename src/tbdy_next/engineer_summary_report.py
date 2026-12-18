@@ -164,10 +164,15 @@ def _format_tie_label(row: Mapping[str, Any]) -> str:
 def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
     provenance = _m(report.get("source_provenance"))
     snapshot = _m(report.get("source_snapshot"))
+    dsp = _m(report.get("design_stage_provenance"))
+    method = _m(dsp.get("method"))
     return {
         "input_sha256": _text(provenance.get("input_sha256")),
-        "results_sha256": _text(snapshot.get("results_sha256")),
-        "snapshot_sha256": _text(snapshot.get("snapshot_sha256")),
+        "results_sha256": _text(snapshot.get("results_sha256") or dsp.get("snapshot_results_sha256")),
+        "snapshot_sha256": _text(snapshot.get("snapshot_sha256") or method.get("package_sha256")),
+        "configuration_sha256": _text(method.get("configuration_sha256")),
+        "method_schema": _text(method.get("schema")),
+        "python_version": _text(method.get("python_version")),
     }
 
 
@@ -378,6 +383,9 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             bucket["failed"] += 1
             uid = _text(column.get("member_id"))
             sched = schedule_by_id.get(uid, {})
+            mag_pmm = _num(sched.get("magnified_pmm_utilization"))
+            if mag_pmm is None:
+                mag_pmm = _num(_m(column.get("magnified_selected_pmm")).get("max_utilization"))
             failed_columns.append({
                 "member_id": uid,
                 "label": _text(column.get("label")),
@@ -386,6 +394,8 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
                 "rebar_label": _text(sched.get("label")),
                 "tie_label": _format_tie_label(sched),
                 "pmm_max_utilization": _num(sched.get("pmm_max_utilization")),
+                "magnified_pmm_utilization": mag_pmm,
+                "magnified_pmm_status": _text(sched.get("magnified_pmm_status")),
                 "status": _text(column.get("status")),
                 "reason": _join_detail(column.get("reason"), column.get("failures")),
             })
@@ -407,14 +417,15 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
     scored: list[tuple[float, int, Mapping[str, Any]]] = []
     for index, item in enumerate(schedule_rows):
         row = _m(item)
-        utilization = _num(row.get("pmm_max_utilization"))
-        if utilization is None:
-            utilization = _num(row.get("magnified_pmm_utilization"))
-        scored.append((utilization if utilization is not None else -math.inf, index, row))
+        first_order = _num(row.get("pmm_max_utilization"))
+        mag_util = _num(row.get("magnified_pmm_utilization"))
+        candidates = [v for v in (first_order, mag_util) if v is not None]
+        score = max(candidates) if candidates else -math.inf
+        scored.append((score, index, row))
     scored.sort(key=lambda entry: (-entry[0], entry[1]))
 
     critical_rows = []
-    for utilization, _index, row in scored[:_MAX_CRITICAL_COLUMNS]:
+    for _score, _index, row in scored[:_MAX_CRITICAL_COLUMNS]:
         critical_rows.append({
             "member_id": _text(row.get("member_id")),
             "label": _text(row.get("label")),
@@ -422,7 +433,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             "section": _text(row.get("section")),
             "tie_label": _format_tie_label(row),
             "rho_percent": _num(row.get("rho_percent")),
-            "pmm_max_utilization": None if utilization == -math.inf else utilization,
+            "pmm_max_utilization": _num(row.get("pmm_max_utilization")),
             "magnified_pmm_utilization": _num(row.get("magnified_pmm_utilization")),
             "pmm_satisfied": row.get("pmm_satisfied"),
             "all_tbdy_checks_met": row.get("all_tbdy_checks_met"),
@@ -602,6 +613,8 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     slab = _m(report.get("slab_thickness_table"))
     support = _m(report.get("support_decision_report"))
     failed_supports: list[dict[str, Any]] = []
+    held_support_count = 0
+    satisfied_support_count = 0
     for item in _seq(support.get("rows")):
         row = _m(item)
         cells = [_text(cell) for cell in _seq(row.get("cells"))]
@@ -611,6 +624,10 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
                 "cells": cells,
                 "note": _short(row.get("note")),
             })
+        elif any("HOLD" in cell.upper() for cell in cells):
+            held_support_count += 1
+        elif any(_is_passed(cell) for cell in cells):
+            satisfied_support_count += 1
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
@@ -618,6 +635,8 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         "support_headers": [_text(header) for header in _seq(support.get("headers"))],
         "failed_supports": failed_supports,
         "failed_support_count": len(failed_supports),
+        "held_support_count": held_support_count,
+        "satisfied_support_count": satisfied_support_count,
     }
 
 
@@ -752,6 +771,11 @@ def _render_header(summary: Mapping[str, Any]) -> str:
             ("Input sha256", prov.get("input_sha256")),
             ("Results sha256", prov.get("results_sha256")),
             ("Snapshot sha256", prov.get("snapshot_sha256")),
+            *(
+                [("Config / Method", f'{prov.get("configuration_sha256")} ({prov.get("method_schema")}; Python {prov.get("python_version")})')]
+                if prov.get("configuration_sha256")
+                else []
+            ),
         ]),
         "</header>",
     ])
@@ -784,16 +808,35 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     beams = _m(summary.get("beams"))
     supports = _m(summary.get("slabs_and_supports"))
     coupling = _m(beams.get("coupling_beams"))
+    pmm_failed = len(_seq(columns.get("failed_columns")))
+    shear_failed = _int(_m(_m(columns.get("column_engineering")).get("shear_confinement")).get("exceedances"))
+    col_fail_label = f"{pmm_failed} PMM / {shear_failed} Shear" if shear_failed > 0 else str(pmm_failed)
+    sup_failed = _int(supports.get("failed_support_count"))
+    sup_held = _int(supports.get("held_support_count"))
+    sup_sat = _int(supports.get("satisfied_support_count"))
+    sup_summary_upper = _text(supports.get("support_decision_summary")).upper()
+    if sup_failed > 0:
+        sup_val: Any = sup_failed
+        sup_bad = True
+    elif sup_held > 0 and sup_sat == 0:
+        sup_val = f"0 fail · {sup_held} HOLD"
+        sup_bad = True
+    elif "0 SATISFIED" in sup_summary_upper and "HELD" in sup_summary_upper:
+        sup_val = "0 fail · HOLD (V33–V36)"
+        sup_bad = True
+    else:
+        sup_val = sup_failed
+        sup_bad = False
     tiles = [
-        ("V-Cards Delivered", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
+        ("V-Cards Delivered (Scoped)", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
         ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
         _beta_kpi_tile(summary),
         ("Columns Scheduled", f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
-        ("Columns Failed", len(_seq(columns.get("failed_columns"))), len(_seq(columns.get("failed_columns"))) > 0),
+        ("Columns Failed", col_fail_label, pmm_failed > 0 or shear_failed > 0),
         ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
         ("Beams Non-Qualified", _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
         ("Coupling Beams (V26)", f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', _int(coupling.get("failed_count")) > 0),
-        ("Supports Failed", _int(supports.get("failed_support_count")), _int(supports.get("failed_support_count")) > 0),
+        ("Supports / Foundation", sup_val, sup_bad),
     ]
     html_tiles = "".join(
         f'<div class="tile{" bad" if bad else ""}"><div class="l">{_esc(label)}</div>'
@@ -906,6 +949,7 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         item.get("rebar_label"),
         item.get("tie_label"),
         _fmt(item.get("pmm_max_utilization")),
+        _fmt(item.get("magnified_pmm_utilization")),
         item.get("reason"),
     ] for item in failed]
 
@@ -946,7 +990,7 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         ),
         f"<h3>Failed columns ({len(failed_rows)})</h3>",
         _table(
-            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM Max", "Failure Reason"],
+            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM 1st", "PMM Mag.", "Failure Reason"],
             failed_rows,
             "No failed columns recorded.",
         ),

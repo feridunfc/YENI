@@ -352,6 +352,11 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
     if _seq(diap.get("rows")):
         out.append("<h3>2.5 · Diyafram Düzlem-İçi Kuvvet Aktarımı (V32 — TBDY 7.11.5)</h3>")
         out.append(_table(_seq(diap.get("headers")), _seq(diap.get("rows"))))
+        out.append(
+            '<p class="muted">Not: Diyafram kapasite sütunu modele özgü onaylı kolektör demiri girilmediği sürece '
+            'nominal döşeme/aktarım tahmini (2Φ16 + ρ_min · 6 m) kullanır; bu satırdaki aşımlar kesin as-built yetersizlik değil, '
+            'kolektör donatısı boyutlandırma gereksinimini gösterir.</p>'
+        )
         if diap.get("note"):
             out.append(f'<p class="muted">{_esc(diap.get("note"))}</p>')
     return out
@@ -914,10 +919,22 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     jrows = _seq(jt.get("rows"))
     j_exceed = 0
     j_max: float | None = None
+    j_cats = {"proven_vkol": 0, "screening_vkol_zero": 0, "wall_coupled_hold": 0, "unverified_face_offsets": 0, "other": 0}
     ranked: list[tuple[float, list[Any]]] = []
     for row in jrows:
         rs = _seq(row)
         pct = _num(rs[11] if len(rs) > 11 else None)
+        dec = _text(rs[12] if len(rs) > 12 else "").lower()
+        if "face offsets unverified" in dec:
+            j_cats["unverified_face_offsets"] += 1
+        elif "wall panel at joint" in dec:
+            j_cats["wall_coupled_hold"] += 1
+        elif "proven geometry & vkol" in dec or ("vkol open" not in dec and "c29 bar-clash" in dec):
+            j_cats["proven_vkol"] += 1
+        elif "vkol open" in dec:
+            j_cats["screening_vkol_zero"] += 1
+        else:
+            j_cats["other"] += 1
         if pct is not None:
             if pct > 100.0:
                 j_exceed += 1
@@ -933,44 +950,82 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     exempt_count = 0
     satisfied_count = 0
     below_count = 0
+    boundary_count = 0
     min_ratio: float | None = None
     for j in scwb_joints:
         if not isinstance(j, Mapping):
             continue
         sel = _m(j.get("engineer_selected_scwb"))
-        src = sel if sel else j
-        ratio = _num(src.get("sampled_minimum_normalized_ratio"))
+        has_sel = bool(sel)
+        src = sel if has_sel else j
+
+        # Pick the exact governing case so (sum_mrc, sum_mrb, norm_ratio, satisfied) come from ONE consistent case+sign!
+        gov_case: Mapping[str, Any] = {}
+        cases = _seq(src.get("cases"))
+        if cases:
+            best_c = None
+            best_r = None
+            for c in cases:
+                cm = _m(c)
+                cr = _num(cm.get("normalized_reference_ratio"))
+                if cr is not None and (best_r is None or cr < best_r):
+                    best_r = cr
+                    best_c = cm
+            if best_c is not None:
+                gov_case = best_c
+
+        ratio = _num(gov_case.get("normalized_reference_ratio"))
+        if ratio is None:
+            ratio = _num(src.get("sampled_minimum_normalized_ratio"))
         if ratio is None:
             ratio = _num(j.get("sampled_minimum_normalized_ratio"))
-        sum_mrc = _num(src.get("sampled_minimum_column_sum_knm"))
+        sum_mrc = _num(gov_case.get("sum_mrc_reference_knm"))
         if sum_mrc is None:
-            sum_mrc = _num(j.get("sampled_minimum_column_sum_knm"))
-        sum_mrb = _num(src.get("sampled_minimum_beam_sum_knm"))
+            sum_mrc = _num(src.get("sampled_minimum_column_sum_knm"))
+        sum_mrb = _num(gov_case.get("sum_mrb_reference_knm"))
         if sum_mrb is None:
-            sum_mrb = _num(j.get("sampled_minimum_beam_sum_knm"))
+            sum_mrb = _num(src.get("sampled_minimum_beam_sum_knm"))
+
         ex_raw = j.get("low_axial_exception")
         exempt = bool(ex_raw.get("exempt")) if isinstance(ex_raw, Mapping) else bool(ex_raw)
-        sat = src.get("reference_satisfied")
-        if sat is None:
+
+        # Do NOT fall back to template scenario_reference_satisfied=False when engineer_selected_scwb has None (boundary review)!
+        if has_sel:
+            sat = gov_case.get("reference_satisfied") if gov_case else sel.get("reference_satisfied")
+            case_st = _text(gov_case.get("status"))
+        else:
             sat = j.get("scenario_reference_satisfied")
+            case_st = _text(j.get("status"))
+
         if exempt:
             exempt_count += 1
-        if sat:
+        if sat is True:
             satisfied_count += 1
+        elif sat is None and (not exempt) and ("BOUNDARY" in case_st.upper() or (ratio is not None and ratio >= 1.0)):
+            boundary_count += 1
         if (not exempt) and ratio is not None and ratio < 1.0:
             below_count += 1
         if (not exempt) and ratio is not None and (min_ratio is None or ratio < min_ratio):
             min_ratio = ratio
+
+        gov_label = ""
+        if gov_case:
+            sgn = gov_case.get("rotation_sign")
+            sgn_txt = f" ({'+' if sgn == 1 else '-'})" if sgn in (1, -1) else ""
+            gov_label = f"{_text(gov_case.get('output_case'))}{sgn_txt}"
+
         recs.append({
             "joint_id": _text(j.get("joint_id")),
             "column_ids": ", ".join(str(x) for x in _seq(j.get("column_ids"))),
             "beam_ids": ", ".join(str(x) for x in _seq(j.get("beam_ids"))),
             "direction": _text(j.get("direction")),
+            "governing_case": gov_label or "—",
             "sum_mrc": sum_mrc,
             "sum_mrb": sum_mrb,
             "norm_ratio": ratio,
             "exempt": exempt,
             "satisfied": sat,
+            "case_status": case_st,
             "status": _text(j.get("status")),
         })
     recs.sort(key=lambda x: (1 if x["exempt"] else 0, 1 if x["norm_ratio"] is None else 0, x["norm_ratio"] if x["norm_ratio"] is not None else 1e18))
@@ -980,6 +1035,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "total": len(jrows),
             "exceedances": j_exceed,
             "max_pct": j_max,
+            "category_counts": j_cats,
             "status": _text(jt.get("status")),
             "note": _text(jt.get("note")),
             "top_rows": j_top,
@@ -989,6 +1045,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "exempt_count": exempt_count,
             "satisfied_count": satisfied_count,
             "below_1_0_count": below_count,
+            "boundary_review_count": boundary_count,
             "min_ratio_non_exempt": min_ratio,
             "bottom_rows": recs[:20],
         },
@@ -1004,9 +1061,11 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
 
     parts: list[str] = []
     if _seq(js.get("top_rows")):
+        cats = _m(js.get("category_counts"))
         parts.append("<h3>7.1 · Kolon-Kiriş Birleşim Bölgesi Kesme Güvenliği (TBDY 7.5.2 — Ve ≤ Vmax · En Kritik 20)</h3>")
         parts.append(_kv([
             ("Toplam Birleşim·Eksen", f"{js.get('total', 0)} · Aşım (>100%): {js.get('exceedances', 0)}"),
+            ("Kapsam Dağılımı (Tam Uzlaşma)", f"Tam Vkol kanıtlı: {cats.get('proven_vkol', 0)} · Vkol=0 tarama (muhafazakâr): {cats.get('screening_vkol_zero', 0)} · Perde bağlı HOLD: {cats.get('wall_coupled_hold', 0)} · Yüz ofseti belirsiz: {cats.get('unverified_face_offsets', 0)}"),
             ("Maksimum Ve / Vmax (%)", _fmt(js.get("max_pct"), 2)),
         ]))
         parts.append(_table(
@@ -1018,22 +1077,34 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
         parts.append("<h3>7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)</h3>")
         parts.append(_kv([
             ("Toplam Birleşim·Yön", f"{sc.get('total', 0)} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
-            ("Sağlayan / <1.0 (Muaf Olmayan)", f"{sc.get('satisfied_count', 0)} sağlayan · {sc.get('below_1_0_count', 0)} aşım (<1.0)"),
+            ("Sağlayan / Aşım / Sınır İnceleme", f"{sc.get('satisfied_count', 0)} sağlayan · {sc.get('below_1_0_count', 0)} aşım (<1.0) · {sc.get('boundary_review_count', 0)} sınır inceleme (≈1.00)"),
             ("Minimum Oran (Muaf Olmayan)", _fmt(sc.get("min_ratio_non_exempt"), 3)),
         ]))
-        s_rows = [[
-            r.get("joint_id"),
-            r.get("column_ids"),
-            r.get("beam_ids"),
-            r.get("direction"),
-            _fmt(r.get("sum_mrc"), 1),
-            _fmt(r.get("sum_mrb"), 1),
-            _fmt(r.get("norm_ratio"), 3),
-            "Muaf (7.3.5.3)" if r.get("exempt") else "Aktif",
-            "OK" if r.get("satisfied") else ("FAIL" if r.get("satisfied") is False else "—"),
-        ] for r in _seq(sc.get("bottom_rows"))]
+        s_rows = []
+        for r in _seq(sc.get("bottom_rows")):
+            sat = r.get("satisfied")
+            if sat is True:
+                st_label = "OK"
+            elif sat is False:
+                st_label = "FAIL"
+            elif "BOUNDARY" in _text(r.get("case_status")).upper():
+                st_label = "SINIR (BOUNDARY)"
+            else:
+                st_label = "—"
+            s_rows.append([
+                r.get("joint_id"),
+                r.get("column_ids"),
+                r.get("beam_ids"),
+                r.get("direction"),
+                r.get("governing_case") or "—",
+                _fmt(r.get("sum_mrc"), 1),
+                _fmt(r.get("sum_mrb"), 1),
+                _fmt(r.get("norm_ratio"), 3),
+                "Muaf (7.3.5.3)" if r.get("exempt") else "Aktif",
+                st_label,
+            ])
         parts.append(_table(
-            ["Düğüm", "Kolonlar", "Kirişler", "Yön", "ΣMr_kol (kNm)", "ΣMr_kir (kNm)", "ΣMrc / 1.2ΣMrb", "Muafiyet", "Durum"],
+            ["Düğüm", "Kolonlar", "Kirişler", "Yön", "Yönetici Durum", "ΣMr_kol (kNm)", "ΣMr_kir (kNm)", "ΣMrc / 1.2ΣMrb", "Muafiyet", "Durum"],
             s_rows,
         ))
     return _section("7. Kolon-Kiriş Birleşim Kesme Güvenliği (TBDY 7.5.2) ve Güçlü Kolon–Zayıf Kiriş (SCWB)", parts)
