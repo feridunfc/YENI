@@ -472,6 +472,10 @@ def _beam_moment_capacity_for_sign(
     diameter_mm: int | str = 20,
 ) -> MemberMomentCapacity:
     """Resolve signed N=0 beam scenario or engineer-selected capacity for one joint rotation sign."""
+    if beam_entry and (beam_entry.get("non_rc_pinned_steel_ends") or {}).get(bend) is True:
+        return MemberMomentCapacity(
+            ctx, beam_id, bend, "BEAM", 0.0, "NON_RC_PINNED_STEEL_ZERO_MOMENT", tolerance_knm=0.0,
+        )
     if not beam_entry or beam_entry.get("status") == "BEAM_INPUTS_INCOMPLETE":
         return MemberMomentCapacity(
             ctx, beam_id, bend, "BEAM", None, None, reason="ACTUAL_OR_SELECTED_BEAM_REINFORCEMENT_NOT_BOUND",
@@ -592,7 +596,11 @@ def _selected_scwb_interval(joint_id, direction, decision, plan, columns, beams,
             for sign in (-1, 1):
                 moment_sign_mapping(base, ends[uid]["end"], direction, sign, axis)
             axes[uid] = axis
-        for b, end in directional_beams:
+        active_directional_beams = [
+            (b, end) for b, end in directional_beams
+            if not (beam_results[b["frame_id"]].get("non_rc_pinned_steel_ends") or {}).get(end)
+        ]
+        for b, end in active_directional_beams:
             recorded = (beam_results[b["frame_id"]]["ends"] or {})[end]
             capacity = (recorded.get("engineer_selection") or {}).get("capacity") or {}
             points = capacity.get("points") or []
@@ -604,7 +612,7 @@ def _selected_scwb_interval(joint_id, direction, decision, plan, columns, beams,
         result["reasons"].append(str(exc))
         return result
     col_ids = sorted((uid, ends[uid]["end"]) for uid in ids)
-    beam_ids = [(b["frame_id"], end) for b, end in directional_beams]
+    beam_ids = [(b["frame_id"], end) for b, end in active_directional_beams]
     for name in names:
         bounds = {}
         case = {"combination": name, "columns": bounds, "sways": []}
@@ -623,7 +631,7 @@ def _selected_scwb_interval(joint_id, direction, decision, plan, columns, beams,
                                              "SELECTED_SECTION_ND_INTERVAL") for uid, end in col_ids]
                 caps.extend(_beam_moment_capacity_for_sign(b["frame_id"], beam_results[b["frame_id"]], end,
                             b["axes_global"], direction, sign, ctx, diameter_mm="ENGINEER_SELECTED")
-                            for b, end in directional_beams)
+                            for b, end in active_directional_beams)
                 check = compute_scwb_joint_result(ctx, col_ids, beam_ids, caps)
                 if check["missing_capacities"] or check["comparison_tolerance_knm"] is None:
                     raise BankError("SCWB_SELECTED_CAPACITY_SUM_UNBOUND")

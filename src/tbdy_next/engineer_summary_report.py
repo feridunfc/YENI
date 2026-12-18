@@ -519,10 +519,59 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
 def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
     wall = _m(report.get("wall_capacity_shear_table"))
     joint = _m(report.get("joint_shear_table"))
-    c29 = _m(_m(report.get("building_design")).get("c29_joint_detail"))
+    design = _m(report.get("building_design"))
+    c29 = _m(design.get("c29_joint_detail"))
+    ws = _m(design.get("wall_sections"))
+
+    pier_rows: list[dict[str, Any]] = []
+    for item in _seq(ws.get("piers")):
+        p = _m(item)
+        reinf = _m(p.get("reinforcement"))
+        dia = _int(reinf.get("web_bar_diameter_mm"))
+        pitch_h = _int(reinf.get("web_horizontal_pitch_mm"))
+        web_label = f"Ø{dia}/{pitch_h}" if dia and pitch_h else ""
+        sec_list = [_m(s) for s in _seq(p.get("seismic_sections"))]
+        sec_axial = [val for val in (_num(s.get("axial_ratio")) for s in sec_list) if val is not None]
+        sec_pmm = [val for val in (_num(_m(s.get("pmm")).get("upper_utilization")) for s in sec_list) if val is not None]
+        sec_shear = [val for val in (_num(s.get("shear_upper_ratio")) for s in sec_list) if val is not None]
+        gov_pmm = max(sec_pmm) if sec_pmm else (_num(_m(p.get("governing_pmm_ratio")).get("pmm_ratio")) if isinstance(p.get("governing_pmm_ratio"), Mapping) else _num(p.get("governing_pmm_ratio")))
+        gov_shear = max(sec_shear) if sec_shear else (_num(_m(p.get("governing_seismic_shear")).get("upper_utilization")) if isinstance(p.get("governing_seismic_shear"), Mapping) else _num(p.get("governing_v2_over_vr")))
+        cjoints = [_m(cj) for cj in _seq(p.get("construction_joints"))]
+        joint_ok = sum(
+            1 for cj in cjoints
+            if cj.get("status") == "ROUGH_JOINT_BOUND_SATISFIED" or cj.get("satisfied") is True
+        )
+        pier_rows.append({
+            "pier": _text(p.get("pier")),
+            "web_rebar": web_label,
+            "boundary_bars_per_end": _int(reinf.get("boundary_bars_per_end")),
+            "total_vertical_bars": _int(reinf.get("total_vertical_bars")),
+            "rho_web_horizontal_pct": (_num(reinf.get("rho_web_horizontal")) or 0.0) * 100.0 if _num(reinf.get("rho_web_horizontal")) is not None else None,
+            "vr_kn": _num(reinf.get("vr_kn")),
+            "max_axial_ratio": max(sec_axial) if sec_axial else None,
+            "governing_pmm_ratio": gov_pmm,
+            "governing_v2_over_vr": gov_shear,
+            "construction_joints_satisfied": joint_ok,
+            "construction_joints_total": len(cjoints),
+        })
+
+    wall_sections_summary = {
+        "evaluated_axial": _int(ws.get("evaluated_axial")),
+        "axial_limit_exceedances": _int(ws.get("axial_limit_exceedances")),
+        "evaluated_capacity_shear": _int(ws.get("evaluated_capacity_shear")),
+        "satisfied_capacity_shear": _int(ws.get("satisfied_capacity_shear")),
+        "evaluated_joints": _int(ws.get("evaluated_joints")),
+        "satisfied_joints": _int(ws.get("satisfied_joints")),
+        "evaluated_pmm_boxes": _int(ws.get("evaluated_pmm_boxes")),
+        "satisfied_pmm_boxes": _int(ws.get("satisfied_pmm_boxes")),
+        "evaluated_detail_panels": _int(ws.get("evaluated_detail_panels")),
+        "satisfied_detail_panels": _int(ws.get("satisfied_detail_panels")),
+        "piers": pier_rows,
+    }
     return {
         "wall_capacity_shear_status": _text(wall.get("status")),
         "wall_capacity_shear_note": _short(wall.get("note")),
+        "wall_sections_summary": wall_sections_summary,
         "joint_shear_status": _text(joint.get("status")),
         "joint_shear_note": _short(joint.get("note")),
         "c29_joint_detail_status": _text(c29.get("status")),
@@ -960,6 +1009,34 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         "Support", "Punching", "Corner", "Force Ratio", "Continuation", "Local", "Overall", "Reasons",
     ]
     failed_rows = [_seq(_m(item).get("cells")) for item in _seq(ss.get("failed_supports"))]
+    ws_sum = _m(wj.get("wall_sections_summary"))
+    pier_rows = [[
+        _m(p).get("pier"),
+        _m(p).get("web_rebar"),
+        f"{_int(_m(p).get('boundary_bars_per_end'))} / {_int(_m(p).get('total_vertical_bars'))}",
+        _fmt(_m(p).get("rho_web_horizontal_pct"), 3),
+        _fmt(_m(p).get("vr_kn"), 1),
+        _fmt(_m(p).get("max_axial_ratio"), 3),
+        _fmt(_m(p).get("governing_pmm_ratio"), 3),
+        _fmt(_m(p).get("governing_v2_over_vr"), 3),
+        f"{_int(_m(p).get('construction_joints_satisfied'))} / {_int(_m(p).get('construction_joints_total'))}",
+    ] for p in _seq(ws_sum.get("piers"))]
+    wall_block: list[str] = []
+    if _int(ws_sum.get("evaluated_axial")) or pier_rows:
+        wall_block = [
+            "<h3>4.1 · Shear Wall Checks (Perde Eksenel, Kesme, Sürtünme Kesmesi &amp; Donatı)</h3>",
+            _kv([
+                ("Wall axial capacity (Perde Eksenel)", f"{_int(ws_sum.get('evaluated_axial'))} evaluated · {_int(ws_sum.get('axial_limit_exceedances'))} exceedances"),
+                ("Wall capacity shear (Perde Kesme)", f"{_int(ws_sum.get('satisfied_capacity_shear'))} / {_int(ws_sum.get('evaluated_capacity_shear'))} satisfied"),
+                ("Wall shear friction / cold joints (Sürtünme Kesmesi)", f"{_int(ws_sum.get('satisfied_joints'))} / {_int(ws_sum.get('evaluated_joints'))} satisfied"),
+                ("Wall PMM & detailing panels", f"PMM {_int(ws_sum.get('satisfied_pmm_boxes'))} / {_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))} / {_int(ws_sum.get('evaluated_detail_panels'))}"),
+            ]),
+            _table(
+                ["Pier", "Web Rebar", "Boundary / Total", "rho_h (%)", "Vr (kN)", "Max Axial", "Max PMM", "Max V2/Vr", "Shear Friction"],
+                pier_rows,
+                "No rectangular pier schedules supplied.",
+            ),
+        ]
     body = [
         _kv([
             ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
@@ -968,6 +1045,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             ("Slab minimum thickness (CHK-149)", ss.get("slab_thickness_status") or "—"),
             ("Physical support disposition", ss.get("support_decision_summary") or "—"),
         ]),
+        *wall_block,
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),

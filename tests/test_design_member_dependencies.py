@@ -139,6 +139,14 @@ class MemberDependencyContracts(unittest.TestCase):
             else: end["engineer_selection"]["capacity"]["negative_m3_knm"] = 60
             self.assertTrue(joint_blockers(bind_joint_candidates(p, sections, selections, beams), "B"))
 
+    def test_pinned_non_rc_steel_beam_does_not_block_rc_joint_scwb(self):
+        source, scope = fixture(); p = build_member_dependency_plan(source, scope, input_sha="input-hash")
+        sections, selections, beams = selected_inputs(p)
+        beams["beams"][0]["status"] = "BEAM_INPUTS_INCOMPLETE"
+        beams["beams"][0]["ends"] = {}
+        beams["beams"][0]["non_rc_pinned_steel_ends"] = {"I": True, "J": True}
+        self.assertFalse(joint_blockers(bind_joint_candidates(p, sections, selections, beams), "B"))
+
 
 class RevisionContracts(unittest.TestCase):
     def test_deterministic_and_each_upstream_revision_exists(self):

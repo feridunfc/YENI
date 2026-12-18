@@ -389,18 +389,53 @@ class EngineerSummaryReportTests(unittest.TestCase):
             "failures": [],
             "reason": "WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND",
         })
+        report["building_design"]["wall_sections"] = {
+            "evaluated_axial": 320,
+            "axial_limit_exceedances": 0,
+            "evaluated_capacity_shear": 320,
+            "satisfied_capacity_shear": 320,
+            "evaluated_joints": 160,
+            "satisfied_joints": 160,
+            "evaluated_pmm_boxes": 320,
+            "satisfied_pmm_boxes": 320,
+            "evaluated_detail_panels": 20,
+            "satisfied_detail_panels": 20,
+            "piers": [
+                {
+                    "pier": "P2",
+                    "reinforcement": {
+                        "web_bar_diameter_mm": 12,
+                        "web_horizontal_pitch_mm": 200,
+                        "boundary_bars_per_end": 10,
+                        "total_vertical_bars": 44,
+                        "rho_web_horizontal": 0.00283,
+                        "vr_kn": 3402.5,
+                    },
+                    "governing_pmm_ratio": 0.42,
+                    "governing_v2_over_vr": 0.35,
+                    "seismic_sections": [{"axial_ratio": 0.08}],
+                    "construction_joints": [{"satisfied": True}],
+                }
+            ],
+        }
         summary = build_engineer_summary(report)
         gb = summary["global_behavior"]
         self.assertTrue(gb["modal_base_shear_scaling"]["any_scaling_required"])
         self.assertEqual(len(gb["modal_base_shear_scaling"]["directions"]), 2)
         self.assertGreaterEqual(len(gb["storey_shears"]["rows"]), 1)
         self.assertEqual(summary["columns"]["hold_reason_counts"]["WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND"], 1)
+        ws_sum = summary["walls_and_joints"]["wall_sections_summary"]
+        self.assertEqual(ws_sum["evaluated_axial"], 320)
+        self.assertEqual(ws_sum["satisfied_joints"], 160)
+        self.assertEqual(ws_sum["piers"][0]["pier"], "P2")
 
         html_doc = render_engineer_summary_html(summary)
         self.assertIn("V08 Beta (X / Y)", html_doc)
         self.assertIn("1.219 / 1.202", html_doc)
         self.assertIn("Storey Shears", html_doc)
         self.assertIn("WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND", html_doc)
+        self.assertIn("Shear Wall Checks", html_doc)
+        self.assertIn("Ø12/200", html_doc)
 
 
 if __name__ == "__main__":

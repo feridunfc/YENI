@@ -632,6 +632,13 @@ def project_beam_r10_live(
     lengths_mm = _beam_lengths_mm(source)
     offsets_mm = _beam_end_offsets_mm(r10_source)
     releases = _released_moment_ends(r10_source)
+    vs06_tables = (source.get("vs06_source") or {}).get("table_reads") or {}
+    frame_sec_tbl = vs06_tables.get("Frame Assignments - Section Properties") or {}
+    frame_shape_by_uid = {
+        str(r.get("UniqueName")): str(r.get("Shape") or "")
+        for r in (frame_sec_tbl.get("rows") or ())
+        if isinstance(r, Mapping) and r.get("UniqueName") is not None
+    }
     reinf_by_sect = _beam_reinforcing_by_section(r10_source)
     design_rows_by_uid, design_tbl_err = _beam_design_rows_by_member(r10_source)
     beam_force_rowsets = ((r10_source or {}).get("beam_force_source") or {}).get("rowsets") or {}
@@ -678,6 +685,13 @@ def project_beam_r10_live(
         if gamma_c is None or gamma_s is None:
             reasons.append("TS500_DESIGN_FACTORS_MISSING")
 
+        rel = releases.get(uid, {"I": False, "J": False})
+        is_steel_shape = "steel" in frame_shape_by_uid.get(uid, "").lower()
+        non_rc_pinned_steel_ends = {
+            "I": bool(is_steel_shape and rel.get("I")),
+            "J": bool(is_steel_shape and rel.get("J")),
+        }
+
         if reasons:
             beam_records.append({
                 "member_id": uid,
@@ -689,6 +703,7 @@ def project_beam_r10_live(
                 "length_mm": len_mm,
                 "clear_span_mm": (len_mm - sum(off_pair)) if (len_mm is not None and off_pair is not None) else None,
                 "horizontal_local2_up": horizontal_local2_up,
+                "non_rc_pinned_steel_ends": non_rc_pinned_steel_ends,
                 "status": "BEAM_INPUTS_INCOMPLETE",
                 "reasons": reasons,
                 "ends": {},
@@ -718,7 +733,6 @@ def project_beam_r10_live(
             },
         }
         ov = reinf["override_areas_mm2"]
-        rel = releases.get(uid, {"I": False, "J": False})
         d_rows = design_rows_by_uid.get(uid, [])
         length_m = len_mm / 1000.0
         ends: dict[str, Any] = {}

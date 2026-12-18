@@ -189,9 +189,13 @@ def bind_joint_candidates(plan: Mapping[str, Any], sections: Mapping[str, Any],
             selection = end_data.get("engineer_selection") or {}
             capacity = selection.get("capacity") or {}
             values = (capacity.get("positive_m3_knm"), capacity.get("negative_m3_knm"))
-            valid = (capacity.get("status") == "BEAM_CAPACITY_REFERENCE" and not end_data.get("released_for_bending")
-                     and all(type(v) in (int, float) and isfinite(v) for v in values)
-                     and values[0] > 0 and values[1] < 0)
+            is_pinned_steel = bool((beam.get("non_rc_pinned_steel_ends") or {}).get(end) is True)
+            valid = is_pinned_steel or (
+                capacity.get("status") == "BEAM_CAPACITY_REFERENCE"
+                and not end_data.get("released_for_bending")
+                and all(type(v) in (int, float) and isfinite(v) for v in values)
+                and values[0] > 0 and values[1] < 0
+            )
             if not valid:
                 blockers.append("JOINT_SELECTED_BEAM_END_UNAVAILABLE:" + bid + ":" + end)
             dependencies["beam:" + bid + ":" + end] = _digest({"selection": selection,
