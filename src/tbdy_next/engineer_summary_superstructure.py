@@ -171,7 +171,65 @@ def build_seismic_and_modal(report: Mapping[str, Any]) -> dict[str, Any]:
             "note": _text(modal_raw.get("note")),
             "total_modes": len(all_rows),
         },
+        "table42_modifiers": build_table42_modifiers(r),
     }
+
+
+def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
+    e2k = _m(_get(report, "building_design", "beam_independent_design", "e2k_modifiers_and_releases"))
+    sections = _m(e2k.get("sections"))
+    beam_sections: list[dict[str, Any]] = []
+    for name, vals in sorted(sections.items()):
+        v = _m(vals)
+        i2 = _num(v.get("I2MOD"))
+        i3 = _num(v.get("I3MOD"))
+        jm = _num(v.get("JMOD"))
+        ok = (
+            i2 is not None
+            and i3 is not None
+            and abs(i2 - 0.35) < 1e-3
+            and abs(i3 - 0.35) < 1e-3
+        )
+        beam_sections.append({
+            "section": str(name),
+            "i2mod": i2,
+            "i3mod": i3,
+            "jmod": jm,
+            "tbdy_target": 0.35,
+            "compliant": ok,
+        })
+    total = len(beam_sections)
+    compliant = sum(1 for b in beam_sections if b["compliant"])
+    beam_obs = f"{compliant}/{total} kesit 0.35" if beam_sections else "—"
+    ref = [
+        {"family": "Kiriş (Eğilme — I2/I3)", "target": "0.35", "observed": beam_obs},
+        {"family": "Kolon (Eğilme — I2/I3)", "target": "0.70", "observed": "ETABS .e2k doğrulaması bekliyor"},
+        {"family": "Perde (Düzlem İçi — f11/f22/f12)", "target": "0.50", "observed": "ETABS .e2k doğrulaması bekliyor"},
+        {"family": "Perde / Döşeme (Düzlem Dışı — m11/m22/m12)", "target": "0.25", "observed": "ETABS .e2k doğrulaması bekliyor"},
+    ]
+    return {"beam_sections": beam_sections, "tbdy_table42_reference": ref}
+
+
+def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
+    d = _m(data)
+    bs = _seq(d.get("beam_sections"))
+    if not bs:
+        return []
+    out: list[str] = ["<h3>1.4 · Etkin Kesit Rijitlik Çarpanları (TBDY 2018 Tablo 4.2)</h3>"]
+    ref = _seq(d.get("tbdy_table42_reference"))
+    if ref:
+        rows = [[_text(_m(r).get("family")), _text(_m(r).get("target")), _text(_m(r).get("observed"))] for r in ref]
+        out.append(_table(["Eleman Grubu", "TBDY 4.2 Hedef", "Model Gözlemi"], rows))
+    b_rows = [[
+        _text(_m(b).get("section")),
+        _fmt(_m(b).get("i2mod"), 2),
+        _fmt(_m(b).get("i3mod"), 2),
+        _fmt(_m(b).get("jmod"), 2),
+        _fmt(_m(b).get("tbdy_target"), 2),
+        "Uygun" if _m(b).get("compliant") else "Uygun Değil",
+    ] for b in bs]
+    out.append(_table(["Kiriş Kesiti", "I2MOD", "I3MOD", "JMOD", "TBDY Hedef", "Durum"], b_rows))
+    return out
 
 
 def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
@@ -179,7 +237,8 @@ def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
     params = _seq(sec.get("seismic_params"))
     materials = _seq(sec.get("materials"))
     modal = _m(sec.get("modal"))
-    if not params and not materials and not _seq(modal.get("rows")):
+    t42 = _m(sec.get("table42_modifiers"))
+    if not params and not materials and not _seq(modal.get("rows")) and not _seq(t42.get("beam_sections")):
         return ""
 
     body: list[str] = []
@@ -198,6 +257,7 @@ def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
         body.append(_table(_seq(modal.get("headers")), m_rows))
         if modal.get("note"):
             body.append(f'<p class="muted">{_esc(modal.get("note"))}</p>')
+    body.extend(render_table42_modifiers_html(t42))
     return _section("1. Depremsellik, Malzeme ve Modal Analiz (Seismic Design Basis & Modal)", body)
 
 
@@ -715,6 +775,135 @@ def render_wall_boundaries_html(data: Mapping[str, Any]) -> list[str]:
             rows,
         ),
     ]
+
+
+def build_wall_overturning_alpha_s(report: Mapping[str, Any]) -> dict[str, Any]:
+    batch = _m(_get(report, "building_design", "wall_sections", "batch"))
+    rows = _seq(batch.get("rows"))
+    base_reactions = _seq(_m(batch.get("modal_base")).get("base_reactions"))
+    eq_forces = _m(report.get("equivalent_storey_forces"))
+    eq_dirs = _seq(eq_forces.get("directions"))
+    v08_dirs = _seq(_m(report.get("modal_base_shear_scaling")).get("directions"))
+
+    super_rows = [_m(row) for row in rows if str(_m(row).get("pier") or "").startswith("P")]
+
+    def _base_moment(axis: str) -> float | None:
+        for br in base_reactions:
+            b = _m(br)
+            if _text(b.get("direction")) == axis:
+                return _num(b.get("native_moment_knm"))
+        return None
+
+    z_cut: float | None = None
+    for d in eq_dirs:
+        for row in _seq(_m(d).get("rows")):
+            rr = _m(row)
+            if _text(rr.get("story")) == "+0.00":
+                h = _num(rr.get("height_above_base_m"))
+                if h is not None:
+                    z_cut = h
+                    break
+        if z_cut is not None:
+            break
+    if z_cut is None:
+        z_cut = 5.15
+
+    def _ratio(axis: str) -> float:
+        for v in v08_dirs:
+            vv = _m(v)
+            if _text(vv.get("axis")) == axis:
+                r = _num(vv.get("modal_to_equivalent_ratio"))
+                if r is not None:
+                    return r
+        return 1.0
+
+    def _upper_m0(axis: str) -> float | None:
+        total = 0.0
+        found = False
+        for d in eq_dirs:
+            dd = _m(d)
+            if _text(dd.get("axis")) != axis:
+                continue
+            for row in _seq(dd.get("rows")):
+                rr = _m(row)
+                h = _num(rr.get("height_above_base_m"))
+                if h is None or h <= z_cut:
+                    continue
+                fi = _num(rr.get("fi_kn")) or 0.0
+                total += abs(fi) * max(0.0, h - z_cut)
+                found = True
+        return (total * _ratio(axis)) if found else None
+
+    table_rows: list[list[Any]] = []
+    bases: list[str] = []
+    for level in ("+4.50", "+0.00"):
+        lr = [r for r in super_rows if _text(r.get("story")) == level]
+        if not lr:
+            continue
+        m_dev_x = sum(_num(_get(r, "overturning", "X", "magnitude_knm")) or 0.0 for r in lr)
+        m_dev_y = sum(_num(_get(r, "overturning", "Y", "magnitude_knm")) or 0.0 for r in lr)
+        pier_names = sorted({str(r.get("pier")) for r in lr})
+
+        if level == "+0.00":
+            m0_x = _base_moment("X")
+            m0_y = _base_moment("Y")
+            basis = "+0.00: Modal Taban Reaksiyonu (M_0)"
+        else:
+            m0_x = _upper_m0("X")
+            m0_y = _upper_m0("Y")
+            basis = "+4.50: Üstyapı Tabanı Modal Ölçekli M_0"
+        if basis not in bases:
+            bases.append(basis)
+
+        alpha_x = (m_dev_x / m0_x) if (m0_x is not None and m0_x > 0) else None
+        alpha_y = (m_dev_y / m0_y) if (m0_y is not None and m0_y > 0) else None
+
+        vals = [a for a in (alpha_x, alpha_y) if a is not None]
+        if vals:
+            amin = min(vals)
+            if amin >= 0.75:
+                cls = "≥0.75 Perdeli"
+            elif amin >= 0.40:
+                cls = "0.40–0.75 Karma"
+            else:
+                cls = "<0.40 Çerçeve Baskın (TBDY 4.3.4.5)"
+        else:
+            cls = "—"
+
+        table_rows.append([
+            level,
+            ", ".join(pier_names),
+            _fmt(m_dev_x, 1),
+            _fmt(m0_x, 1),
+            _fmt(alpha_x * 100.0 if alpha_x is not None else None, 1),
+            _fmt(m_dev_y, 1),
+            _fmt(m0_y, 1),
+            _fmt(alpha_y * 100.0 if alpha_y is not None else None, 1),
+            cls,
+        ])
+
+    return {"rows": table_rows, "bases": bases}
+
+
+def render_wall_overturning_alpha_s_html(data: Mapping[str, Any]) -> list[str]:
+    d = _m(data)
+    table_rows = _seq(d.get("rows"))
+    if not table_rows:
+        return []
+    headers = [
+        "Seviye", "Perdeler",
+        "ΣM_dev,X (kNm)", "M_0,X (kNm)", "α_S,X (%)",
+        "ΣM_dev,Y (kNm)", "M_0,Y (kNm)", "α_S,Y (%)",
+        "Sistem Sınıfı",
+    ]
+    out = [
+        "<h3>6.3 · Perde Devrilme Momenti Oranı (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)</h3>",
+        _table(headers, table_rows),
+    ]
+    bases = _seq(d.get("bases"))
+    if bases:
+        out.append(f'<p class="muted">{_esc("M_0 dayanağı: " + "; ".join(str(b) for b in bases))}</p>')
+    return out
 
 
 # ---------------- Chapter 7: Beam-Column Joint Shear (TBDY 7.5.2) & SCWB (TBDY 7.3.5) ----------------

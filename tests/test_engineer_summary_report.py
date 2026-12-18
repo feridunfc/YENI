@@ -518,20 +518,47 @@ class EngineerSummaryReportTests(unittest.TestCase):
             "status": "PROVEN",
             "rows": [["+9.00", "C51 / 95 · J", "343 · V2", "2+", "UNENCLOSED (1.0)", "800.0 × 800.0", "Proven", "2387", "0", "2387.6", "3786.3", "63.06", "Within Vmax"]],
         }
+        report["building_design"]["beam_independent_design"]["e2k_modifiers_and_releases"] = {
+            "sections": {"B60x70": {"I2MOD": 0.35, "I3MOD": 0.35, "JMOD": 1.0}}
+        }
+        report["building_design"]["wall_sections"] = {
+            "batch": {
+                "modal_base": {
+                    "base_reactions": [
+                        {"direction": "X", "native_moment_knm": 188913.6},
+                        {"direction": "Y", "native_moment_knm": 178937.1},
+                    ]
+                },
+                "rows": [
+                    {"story": "+0.00", "pier": "P1", "overturning": {"X": {"magnitude_knm": 10000.0}, "Y": {"magnitude_knm": 8000.0}}},
+                    {"story": "+4.50", "pier": "P1", "overturning": {"X": {"magnitude_knm": 22586.6}, "Y": {"magnitude_knm": 17401.8}}},
+                ],
+            }
+        }
+        report["equivalent_storey_forces"] = {
+            "directions": [
+                {"axis": "X", "rows": [{"story": "+0.00", "height_above_base_m": "5.15", "fi_kn": "2985"}, {"story": "+4.50", "height_above_base_m": "9.65", "fi_kn": "4365"}, {"story": "+9.00", "height_above_base_m": "14.15", "fi_kn": "6150"}, {"story": "+14.5", "height_above_base_m": "19.65", "fi_kn": "1968"}]},
+                {"axis": "Y", "rows": [{"story": "+0.00", "height_above_base_m": "5.15", "fi_kn": "2985"}, {"story": "+4.50", "height_above_base_m": "9.65", "fi_kn": "4365"}, {"story": "+9.00", "height_above_base_m": "14.15", "fi_kn": "6150"}, {"story": "+14.5", "height_above_base_m": "19.65", "fi_kn": "1968"}]},
+            ]
+        }
         summary = build_engineer_summary(report)
         self.assertEqual(summary["irregularities"]["a1"]["observed_count"], 1)
         self.assertAlmostEqual(summary["columns"]["column_engineering"]["axial"]["max_use_pct"], 44.33, places=2)
         self.assertAlmostEqual(summary["beams"]["beam_engineering"]["rebar_and_shear"]["max_shear_util"], 0.455, places=3)
         self.assertEqual(summary["walls_and_joints"]["wall_boundaries"]["piers"][0]["lw_mm"], 4000.0)
         self.assertEqual(summary["joints_and_scwb"]["scwb"]["below_1_0_count"], 1)
+        self.assertEqual(len(summary["seismic_and_modal"]["table42_modifiers"]["beam_sections"]), 1)
+        self.assertEqual(len(summary["walls_and_joints"]["wall_overturning_alpha_s"]["rows"]), 2)
 
         html_doc = render_engineer_summary_html(summary)
         for token in (
             "Depremsellik, Malzeme ve Modal Analiz",
+            "Etkin Kesit Rijitlik Çarpanları (TBDY 2018 Tablo 4.2)",
             "Bina Düzensizlikleri",
             "Kolon Eksenel Yük Kontrolü",
             "Kiriş Seçilen Donatılar ve Kesme Güvenliği",
             "Wall Boundary Zone",
+            "Perde Devrilme Momenti Oranı",
             "Birleşim Bölgesi Kesme Güvenliği",
             "Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB",
             "1056",

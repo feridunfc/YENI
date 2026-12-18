@@ -24,6 +24,7 @@ from .engineer_summary_superstructure import (
     build_joints_and_scwb,
     build_seismic_and_modal,
     build_wall_boundaries_summary,
+    build_wall_overturning_alpha_s,
     render_beam_engineering_html,
     render_column_engineering_html,
     render_drifts_periods_diaphragm_html,
@@ -31,6 +32,7 @@ from .engineer_summary_superstructure import (
     render_joints_and_scwb_html,
     render_seismic_and_modal_html,
     render_wall_boundaries_html,
+    render_wall_overturning_alpha_s_html,
 )
 
 SCHEMA = "tbdy.next.engineer-summary.v1"
@@ -632,6 +634,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     beams_sec["beam_engineering"] = build_beam_engineering(source)
     walls_sec = _build_walls_and_joints(source)
     walls_sec["wall_boundaries"] = build_wall_boundaries_summary(source)
+    walls_sec["wall_overturning_alpha_s"] = build_wall_overturning_alpha_s(source)
     return {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
@@ -1078,6 +1081,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         ]),
         *wall_block,
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
+        *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
