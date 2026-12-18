@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_REV1_SUPERSTRUCTURE_REPLAY_VERIFIED",
+    "status": "PHASE2_REV1_P0_REPORT_AUDIT_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
+    "inspected_base_commit": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-REV1-SUPERSTRUCTURE-REPLAY-20261218",
+    "evidence_id": "EV-PHASE2-REV1-P0-REPORT-AUDIT-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -34,9 +34,9 @@
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "2cec86e0afe80fd648b12f00abceb677e7e74693",
+    "commit_sha": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
     "observed_on": "2026-12-18",
-    "scope": "Synced origin/baseline/local_import tip after Faz 1 (9ec3628) + Faz 2 (c0eec06) and sealed 34/36 B-BLOK_Revised replay (RUN-c7300bd1612c47ce943621088971f440)."
+    "scope": "P0 Engineer Summary report audit closure (6316fa2) + Chapter 1.4 Table 4.2 & Chapter 6.3 wall alpha_S on RUN-0c81a238."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -22099,6 +22099,20 @@
         "walls_satisfied_cuts": 320,
         "joint_shear_checks": 784
       }
+    },
+    {
+      "id": "EV-PHASE2-REV1-P0-REPORT-AUDIT-20261218",
+      "date": "2026-12-18",
+      "commit": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
+      "branch": "baseline/local_import",
+      "kind": "REPORT_AUDIT_AND_REGRESSION_VERIFICATION",
+      "run_id": "RUN-0c81a238497e4c9686e88d413fa5d0da",
+      "summary": "Closed all 6 P0 Engineer Summary report projection discrepancies found in the Dec 18 independent audit (provenance hashes, SCWB governing case + boundary separation, Supports HOLD KPI, Failed Columns PMM Mag. + unified PMM/Shear KPI, V22 784/784 exact category reconciliation, V32 nominal collector disclaimer). Added regression test test_p0_audit_integrity_provenance_scwb_v22_pmm_supports; 11/11 unit tests PASS; regenerated and verified RUN-0c81a238 engineer_summary.html/.json.",
+      "tests_passed": [
+        "tests/test_engineer_summary_report.py (6/6 PASS)",
+        "tests/test_governance_reconciliation.py (5/5 PASS)"
+      ],
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
