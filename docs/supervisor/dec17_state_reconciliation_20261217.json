@@ -1,12 +1,12 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218",
+  "evidence_id": "EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "a98076e68919131ccb4712f095d277da5189eca7",
-  "inspected_base_short": "a98076e",
+  "inspected_base": "2cec86e0afe80fd648b12f00abceb677e7e74693",
+  "inspected_base_short": "2cec86e",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
@@ -17,6 +17,7 @@
     "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "2cec86e Separate pinned non-RC steel beams from RC SCWB gate and surface Shear Wall axial/shear/friction/rebar schedule in Engineer Summary",
     "a98076e Live-verify ETABS 23.2 Quadrilateral Section Cuts (0.000% equilibrium), BsmntWall-filtered pier alpha_S, and beta_E=1.000 scaling",
     "20c2c85 Add opt-in ETABS Section Cut / beta-apply OAPI CLI and surface V08 beta, storey shears & hold breakdown in Engineer Summary",
     "9ec3628 Faz 1 offline closure: CHK-149 LINEASSIGN merge, V08 TBDY 4.8.3.1 scaling, V22 transparency, steel separation, and 5-file governance sync",

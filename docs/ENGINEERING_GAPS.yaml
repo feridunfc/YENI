@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T07:22:00+00:00",
+  "updated_at_utc": "2026-12-18T08:02:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "a98076e68919131ccb4712f095d277da5189eca7",
+  "baseline_implementation_commit": "2cec86e0afe80fd648b12f00abceb677e7e74693",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import a98076e (EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218). Live-verified ETABS 23.2 Quadrilateral Section Cuts & TBDY 4.8.3.1 beta_E scaling on safe copies of B-BLOK_Revised.EDB: (1) SC_STORY_+0.00..+14.5 matched Story Forces VX/VY/MX/MY to 0.0000% across 8/8 cuts; (2) Individual-pier centroid TBDY 4.3.4.5 alpha_S (P1..P7 excluding 46 BsmntWall_40cm): +4.50 superstructure base X=17.45% / Y=15.08% (<40%), +0.00 foundation X=5.01% / Y=3.90%; (3) apply-beta-scale updated RSX U1 SF 10.0->12.1857 and RSY U2 SF 10.0->12.0168 on B-BLOK_Revised_BetaScaled.EDB and verified post-solve beta_X=1.0000, beta_Y=1.0000 (SCALING_VERIFIED; V_modal=13921.52/13921.85 kN). Two physical models remain tracked separately (kompakt_b 26/8/2; B-BLOK_Revised RUN-c7300bd1 34/36). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import 2cec86e (EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218). Separated pinned non-RC steel secondary beams (Shape contains Steel + released_for_bending=True, e.g. HE160A 760/761/762/985) from RC SCWB / STORY_ALPHA_I joint blockers while preserving fail-closed blocking for released RC beams (23/23 dependency tests + 9/9 R10-R16 closure tests OK). Surfaced Shear Wall Axial (320/320, 0 exceedances), Capacity Shear (320/320), Shear Friction / Cold Joints (160/160), PMM (320/320), Detailing (20/20), and per-pier P2..P7 rebar/utilization schedule in Engineer Summary Report. Two physical models remain tracked separately (kompakt_b 26/8/2; B-BLOK_Revised RUN-c7300bd1 34/36). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",

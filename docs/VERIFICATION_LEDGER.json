@@ -19,19 +19,19 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_LIVE_QUAD_SC_AND_BETA_VERIFIED",
+    "status": "PHASE2_PINNED_STEEL_SCWB_AND_WALL_SUMMARY_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "a98076e68919131ccb4712f095d277da5189eca7",
+    "inspected_base_commit": "2cec86e0afe80fd648b12f00abceb677e7e74693",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218",
+    "evidence_id": "EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "a98076e68919131ccb4712f095d277da5189eca7",
+    "commit_sha": "2cec86e0afe80fd648b12f00abceb677e7e74693",
     "observed_on": "2026-12-18",
     "scope": "Synced origin/baseline/local_import tip after Faz 1 (9ec3628) + Faz 2 (c0eec06) and sealed 34/36 B-BLOK_Revised replay (RUN-c7300bd1612c47ce943621088971f440)."
   },
@@ -21968,6 +21968,33 @@
           "post_beta_y": 1.0,
           "post_v_modal_x_kn": 13921.5225,
           "post_v_modal_y_kn": 13921.8544
+        }
+      }
+    },
+    {
+      "id": "EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218",
+      "date": "2026-12-18",
+      "scope": "Separated pinned non-RC steel secondary beams from RC SCWB/STORY_ALPHA_I blocker and surfaced Shear Wall axial, shear, shear-friction, PMM & rebar schedule (P2..P7) in Engineer Summary Report",
+      "base_commit": "2cec86e0afe80fd648b12f00abceb677e7e74693",
+      "run_id": "RUN-c7300bd1612c47ce943621088971f440",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "engineering_release": "NOT_READY",
+      "results": {
+        "pinned_steel_scwb_separation": "PASS (23/23 dependency contracts, 9/9 R10-R16 closure)",
+        "wall_sections_surfaced": {
+          "axial": "320/320 (0 exceedances)",
+          "capacity_shear": "320/320 satisfied",
+          "shear_friction_joints": "160/160 satisfied",
+          "pmm_boxes": "320/320 satisfied",
+          "detail_panels": "20/20 satisfied",
+          "piers_scheduled": [
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6",
+            "P7"
+          ]
         }
       }
     }
