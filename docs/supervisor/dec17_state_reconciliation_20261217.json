@@ -1,12 +1,12 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-REV1-P0-REPORT-AUDIT-20261218",
+  "evidence_id": "EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
-  "inspected_base_short": "6316fa2",
+  "inspected_base": "9051db13af798468ef298b65a124e2c799f2b366",
+  "inspected_base_short": "9051db1",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
@@ -17,6 +17,7 @@
     "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "9051db1 Reconcile Engineer Summary with report.html (Beam/Slab SLS, engineer shear, SCWB dedup, Wall full-qualified, Period preview, V26)",
     "6316fa2 Fix 6 P0 report integrity discrepancies in Engineer Summary (hashes, SCWB, PMM Mag., V22 sum, Supports KPI, V32 disclaimer)",
     "cac4dc7 Add TBDY 2018 Table 4.2 stiffness modifiers (1.4) and Wall Overturning alpha_S (6.3) to Engineer Summary",
     "b63a48b Sync 5 governance files for B-BLOK_Revised_Rev1 superstructure replay (RUN-0c81a238)",

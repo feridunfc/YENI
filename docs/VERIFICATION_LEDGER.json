@@ -19,24 +19,25 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_REV1_P0_REPORT_AUDIT_VERIFIED",
+    "status": "PHASE2_REV1_CROSS_REPORT_RECONCILIATION_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
+    "inspected_base_commit": "9051db13af798468ef298b65a124e2c799f2b366",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-REV1-P0-REPORT-AUDIT-20261218",
+    "evidence_id": "EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
     "b_blok_betascaled_run": "RUN-2970286667e9407497534b60be06749e",
     "b_blok_rev1_capture_run": "RUN-04175a5be98941dc8211c517caee985e",
-    "b_blok_rev1_replay_run": "RUN-0c81a238497e4c9686e88d413fa5d0da"
+    "b_blok_rev1_replay_run": "RUN-0c81a238497e4c9686e88d413fa5d0da",
+    "b_blok_rev1_rebar_replay_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "6316fa2a8c767b12cf60edfea0f325856748d5f3",
+    "commit_sha": "9051db13af798468ef298b65a124e2c799f2b366",
     "observed_on": "2026-12-18",
-    "scope": "P0 Engineer Summary report audit closure (6316fa2) + Chapter 1.4 Table 4.2 & Chapter 6.3 wall alpha_S on RUN-0c81a238."
+    "scope": "Cross-report P0/P1-1 reconciliation (9051db1) + controlled Rev1-Rebar replay RUN-8a7cb91b."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -22110,6 +22111,21 @@
       "summary": "Closed all 6 P0 Engineer Summary report projection discrepancies found in the Dec 18 independent audit (provenance hashes, SCWB governing case + boundary separation, Supports HOLD KPI, Failed Columns PMM Mag. + unified PMM/Shear KPI, V22 784/784 exact category reconciliation, V32 nominal collector disclaimer). Added regression test test_p0_audit_integrity_provenance_scwb_v22_pmm_supports; 11/11 unit tests PASS; regenerated and verified RUN-0c81a238 engineer_summary.html/.json.",
       "tests_passed": [
         "tests/test_engineer_summary_report.py (6/6 PASS)",
+        "tests/test_governance_reconciliation.py (5/5 PASS)"
+      ],
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218",
+      "date": "2026-12-18",
+      "commit": "9051db13af798468ef298b65a124e2c799f2b366",
+      "branch": "baseline/local_import",
+      "kind": "CROSS_REPORT_RECONCILIATION_AND_CONTROLLED_REBAR_REPLAY",
+      "run_id": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
+      "parent_run_id": "RUN-0c81a238497e4c9686e88d413fa5d0da",
+      "summary": "Closed all cross-report P0 discrepancies between report.html and engineer_summary.html plus P1-1 upgrades: engineer_capacity_shear_ve alignment (0/222 exc, max 0.6505 -> 0.5935), Unified Column Check table, SCWB deduplication (796 raw -> 484 unique, Rev1-Rebar 0 FAIL / 0 BOUNDARY, min 1.086), Beam SLS (297 deflection exc surfaced in KPI & Ch. 5), Slab Flexure/SLS (353/353 component vs 0/353 full, 21 defl / 4 crack exc), Shear Wall component (320/320) vs full qualified design (48/320 conditional, 0/320 full), R03 Table 4.2 modifier gate note, Period 1.4 TpA reference preview, V26 detailed table, and non-qualified beams raw ratios. 12/12 unit tests PASS.",
+      "tests_passed": [
+        "tests/test_engineer_summary_report.py (7/7 PASS)",
         "tests/test_governance_reconciliation.py (5/5 PASS)"
       ],
       "engineering_release": "NOT_READY"
