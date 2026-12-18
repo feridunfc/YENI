@@ -1,0 +1,850 @@
+"""Superstructure TBDY 2018 engineering chapters for the compact Engineer Summary Report.
+
+Pure single-authority projection over ``build_complete_report`` payloads:
+- Chapter 1: Seismic Design Basis, Materials & Modal Participating Mass
+- Chapter 2 additions: Effective Story Drifts, Maximum Period & Diaphragm Transfer (V32)
+- Chapter 3: Structural Irregularities (TBDY 2018 Table 3.6 — A1, A2, A3, B1, B2, B3)
+- Chapter 4 additions: Column Axial (Ndm <= 0.40 fck Ac) & Capacity Shear / Confinement
+- Chapter 5 additions: Beam Rebar Schedule & End Capacity Shear (Ve / Vr)
+- Chapter 6 additions: Shear Wall Boundary Zones & Critical Height (TBDY 7.6.5)
+- Chapter 7: Beam-Column Joint Shear (TBDY 7.5.2) & Strong-Column Weak-Beam (SCWB — TBDY 7.3.5)
+
+No solver calls, no recalculation of ETABS demands, graceful degradation on partial reports.
+"""
+from __future__ import annotations
+
+import html
+from typing import Any, Mapping, Sequence
+
+
+def _m(v: Any) -> Mapping[str, Any]:
+    return v if isinstance(v, Mapping) else {}
+
+
+def _seq(v: Any) -> list[Any]:
+    return list(v) if isinstance(v, (list, tuple)) else []
+
+
+def _text(v: Any) -> str:
+    return "" if v is None else str(v)
+
+
+def _num(v: Any) -> float | None:
+    if v is None or v == "" or isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _fmt(v: Any, d: int = 3) -> str:
+    n = _num(v)
+    return "—" if n is None else f"{n:.{d}f}"
+
+
+def _esc(v: Any) -> str:
+    return html.escape(_text(v), quote=True)
+
+
+def _table(headers: Sequence[Any], rows: Sequence[Sequence[Any]], empty: str = "Veri yok.") -> str:
+    hs = _seq(headers)
+    rs = _seq(rows)
+    if not rs:
+        return f'<p class="muted">{_esc(empty)}</p>'
+    out = ['<table class="grid"><thead><tr>']
+    for h in hs:
+        out.append(f"<th>{_esc(h)}</th>")
+    out.append("</tr></thead><tbody>")
+    for row in rs:
+        cells = row if isinstance(row, (list, tuple)) else [row]
+        out.append("<tr>" + "".join(f"<td>{_esc(c)}</td>" for c in cells) + "</tr>")
+    out.append("</tbody></table>")
+    return "".join(out)
+
+
+def _kv(pairs: Sequence[tuple[Any, Any]]) -> str:
+    rows = [[k, "—" if v is None or v == "" else v] for k, v in _seq(pairs)]
+    if not rows:
+        return '<p class="muted">Parametre yok.</p>'
+    body = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in rows)
+    return f'<table class="grid kv"><tbody>{body}</tbody></table>'
+
+
+def _section(title: str, body: Sequence[str] | str) -> str:
+    inner = "".join(body) if isinstance(body, (list, tuple)) else str(body)
+    return f"<section><h2>{_esc(title)}</h2>{inner}</section>"
+
+
+def _get(d: Any, *keys: str, default: Any = None) -> Any:
+    cur = d
+    for k in keys:
+        if not isinstance(cur, Mapping):
+            return default
+        cur = cur.get(k)
+        if cur is None:
+            return default
+    return cur
+
+
+# ---------------- Chapter 1: Seismic Design Basis, Materials & Modal ----------------
+
+_SEISMIC_KEYS = (
+    ("DD", "Deprem Yer Hareketi Düzeyi (DD)"),
+    ("SiteClass", "Yerel Zemin Sınıfı"),
+    ("Ss", "Kısa Periyot Harita Spektral İvme (Ss)"),
+    ("S1", "1.0 s Periyot Harita Spektral İvme (S1)"),
+    ("Fs", "Zemin Etki Katsayısı (Fs)"),
+    ("F1", "Zemin Etki Katsayısı (F1)"),
+    ("SDS", "Tasarım Spektral İvme Katsayısı (SDS)"),
+    ("SD1", "Tasarım Spektral İvme Katsayısı (SD1)"),
+    ("TL", "Uzun Periyot Geçişi (TL, s)"),
+    ("BKS", "Bina Kullanım Sınıfı (BKS)"),
+    ("I", "Bina Önem Katsayısı (I)"),
+    ("DTS", "Deprem Tasarım Sınıfı (DTS)"),
+    ("HN", "Toplam Bina Yüksekliği (HN, m)"),
+    ("BYS", "Bina Yükseklik Sınıfı (BYS)"),
+    ("Rx", "Taşıyıcı Sistem Davranış Katsayısı (Rx)"),
+    ("Ry", "Taşıyıcı Sistem Davranış Katsayısı (Ry)"),
+    ("Dx", "Dayanım Fazlalığı Katsayısı (Dx)"),
+    ("Dy", "Dayanım Fazlalığı Katsayısı (Dy)"),
+    ("DampRatio", "Sönüm Oranı"),
+)
+
+
+def build_seismic_and_modal(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    fields = _m(_m(r.get("seismic_project_profile")).get("fields"))
+    seismic_params: list[dict[str, Any]] = []
+    for key, label in _SEISMIC_KEYS:
+        f = _m(fields.get(key))
+        val = f.get("value") if f else None
+        if val is not None:
+            seismic_params.append({
+                "key": key,
+                "label": label,
+                "value": val,
+                "origin": _text(f.get("origin")),
+                "basis": _text(f.get("basis")),
+            })
+
+    materials: list[dict[str, Any]] = []
+    for row in _seq(r.get("material_member_groups")):
+        row = _m(row)
+        materials.append({
+            "material_name": _text(row.get("material_name")),
+            "member_type": _text(row.get("member_type")),
+            "member_count": row.get("member_count", 0),
+            "classification": _text(row.get("material_classification")),
+        })
+
+    modal_raw = _m(r.get("modal_mass_table"))
+    headers = _seq(modal_raw.get("headers"))
+    all_rows = _seq(modal_raw.get("rows"))
+
+    def _highlight(row: Any) -> bool:
+        rs = _seq(row)
+        if len(rs) <= 6:
+            return False
+        s = _text(rs[6]).strip()
+        return bool(s) and s != "—"
+
+    picked: list[Any] = []
+    seen: set[int] = set()
+    for i, row in enumerate(all_rows):
+        if i < 10:
+            picked.append(row)
+            seen.add(i)
+    for i, row in enumerate(all_rows):
+        if i in seen or len(picked) >= 16:
+            continue
+        if _highlight(row):
+            picked.append(row)
+            seen.add(i)
+
+    return {
+        "seismic_params": seismic_params,
+        "materials": materials,
+        "modal": {
+            "headers": headers,
+            "rows": picked[:16],
+            "note": _text(modal_raw.get("note")),
+            "total_modes": len(all_rows),
+        },
+    }
+
+
+def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
+    sec = _m(sec)
+    params = _seq(sec.get("seismic_params"))
+    materials = _seq(sec.get("materials"))
+    modal = _m(sec.get("modal"))
+    if not params and not materials and not _seq(modal.get("rows")):
+        return ""
+
+    body: list[str] = []
+    if params:
+        body.append("<h3>1.1 · Depremsellik ve Taşıyıcı Sistem Parametreleri (TBDY 2018 Bölüm 2–4)</h3>")
+        p_rows = [[p.get("key"), p.get("label"), p.get("value"), p.get("origin") or "—"] for p in params]
+        body.append(_table(["Kod", "Parametre", "Değer", "Kaynak"], p_rows))
+    if materials:
+        body.append("<h3>1.2 · Kullanılan Malzemeler ve Eleman Grupları</h3>")
+        m_rows = [[m.get("material_name"), m.get("member_type"), m.get("member_count"), m.get("classification")] for m in materials]
+        body.append(_table(["Malzeme", "Eleman Tipi", "Adet", "Sınıflandırma"], m_rows))
+    m_rows = _seq(modal.get("rows"))
+    if m_rows:
+        total_m = modal.get("total_modes", len(m_rows))
+        body.append(f"<h3>1.3 · Modal Analiz ve Kütle Katılım Oranları (İlk modlar + ≥%95 eşiği · Toplam {total_m} mod)</h3>")
+        body.append(_table(_seq(modal.get("headers")), m_rows))
+        if modal.get("note"):
+            body.append(f'<p class="muted">{_esc(modal.get("note"))}</p>')
+    return _section("1. Depremsellik, Malzeme ve Modal Analiz (Seismic Design Basis & Modal)", body)
+
+
+# ---------------- Chapter 2 Additions: Drifts, Max Period & Diaphragm Transfer (V32) ----------------
+
+def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    fields = _m(_m(r.get("seismic_project_profile")).get("fields"))
+    rx = _num(_m(fields.get("Rx")).get("value")) or 7.0
+    ry = _num(_m(fields.get("Ry")).get("value")) or 7.0
+    imp = _num(_m(fields.get("I")).get("value")) or 1.5
+
+    drift_rows: list[dict[str, Any]] = []
+    for item in _seq(_m(r.get("story_drift")).get("items")):
+        item = _m(item)
+        if not item.get("primary_direction"):
+            continue
+        direction = _text(item.get("direction")).strip().upper()
+        r_val = ry if direction == "Y" else rx
+        ratio = _num(item.get("etabs_story_drift_ratio"))
+        if ratio is None:
+            ratio = _num(item.get("drift_ratio"))
+        delta_mm = _num(item.get("etabs_derived_delta_mm"))
+        height_m = _num(item.get("height_m"))
+        eff = ratio * (r_val / imp) if ratio is not None else None
+        drift_rows.append({
+            "story": _text(item.get("story")),
+            "case": _text(item.get("case")),
+            "direction": direction,
+            "height_m": height_m,
+            "delta_mm": delta_mm,
+            "drift_ratio": ratio,
+            "r_over_i": r_val / imp,
+            "effective_drift_ratio": eff,
+            "ratio_0008": (eff / 0.008) if eff is not None else None,
+            "ratio_0016": (eff / 0.016) if eff is not None else None,
+        })
+
+    period_raw = _m(r.get("equivalent_period_table"))
+    diap_raw = _m(r.get("diaphragm_transfer_table"))
+    return {
+        "Rx": rx,
+        "Ry": ry,
+        "I": imp,
+        "drift_rows": drift_rows,
+        "period_table": {
+            "headers": _seq(period_raw.get("headers")),
+            "rows": _seq(period_raw.get("rows")),
+            "note": _text(period_raw.get("note")),
+        },
+        "diaphragm_table": {
+            "headers": _seq(diap_raw.get("headers")),
+            "rows": _seq(diap_raw.get("rows")),
+            "status": _text(diap_raw.get("status")),
+            "note": _text(diap_raw.get("note")),
+        },
+    }
+
+
+def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
+    data = _m(data)
+    out: list[str] = []
+
+    drift_rows = _seq(data.get("drift_rows"))
+    if drift_rows:
+        out.append("<h3>2.3 · Göreli Kat Ötelemeleri (TBDY 4.9.1 — Ham Δ/h ve Etkin (R/I)·Δ/h)</h3>")
+        rows = [[
+            d.get("story"),
+            f"{d.get('case')} / {d.get('direction')}",
+            _fmt(d.get("height_m"), 2),
+            _fmt(d.get("delta_mm"), 3),
+            _fmt(d.get("drift_ratio"), 6),
+            _fmt(d.get("effective_drift_ratio"), 5),
+            _fmt(d.get("ratio_0008"), 3),
+            _fmt(d.get("ratio_0016"), 3),
+        ] for d in drift_rows]
+        out.append(_table(
+            ["Kat", "Yük / Yön", "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
+            rows,
+        ))
+        out.append(
+            f'<p class="muted">Not: (R/I)·Δ/h değerleri λ(DD-3/DD-2) katsayısı öncesi üst sınır referansıdır '
+            f'(Rx={_esc(_fmt(data.get("Rx"), 1))}, Ry={_esc(_fmt(data.get("Ry"), 1))}, I={_esc(_fmt(data.get("I"), 1))}).</p>'
+        )
+
+    period = _m(data.get("period_table"))
+    if _seq(period.get("rows")):
+        out.append("<h3>2.4 · Maksimum Periyot Kontrolü (TBDY 4.7.3 — T1 vs 1.4 TpA)</h3>")
+        out.append(_table(_seq(period.get("headers")), _seq(period.get("rows"))))
+
+    diap = _m(data.get("diaphragm_table"))
+    if _seq(diap.get("rows")):
+        out.append("<h3>2.5 · Diyafram Düzlem-İçi Kuvvet Aktarımı (V32 — TBDY 7.11.5)</h3>")
+        out.append(_table(_seq(diap.get("headers")), _seq(diap.get("rows"))))
+        if diap.get("note"):
+            out.append(f'<p class="muted">{_esc(diap.get("note"))}</p>')
+    return out
+
+
+# ---------------- Chapter 3: Structural Irregularities (A1..B3) ----------------
+
+def build_irregularities(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    checks = _seq(r.get("checks"))
+
+    a1_items: list[dict[str, Any]] = []
+    for c in checks:
+        c = _m(c)
+        cid = _text(c.get("check_id"))
+        if cid in ("a1_torsion_x", "a1_torsion_y") or "A1" in _text(c.get("category")):
+            for it in _seq(c.get("items")):
+                it = _m(it)
+                a1_items.append({
+                    "story": _text(it.get("story")),
+                    "direction": _text(it.get("direction")),
+                    "source_case": _text(it.get("source_case")),
+                    "eta_bi": _num(it.get("eta_bi")),
+                    "limit": _num(it.get("limit")) or 1.2,
+                    "status": _text(it.get("status")),
+                })
+    etas = [x["eta_bi"] for x in a1_items if x["eta_bi"] is not None]
+    a1_obs = sum(1 for x in a1_items if "OBSERVED" in x["status"].upper() and "NOT_OBSERVED" not in x["status"].upper())
+    a1 = {
+        "items": a1_items,
+        "max_eta_bi": max(etas) if etas else None,
+        "observed_count": a1_obs,
+        "total_count": len(a1_items),
+    }
+
+    a2_raw = _m(r.get("floor_opening_table"))
+    a2_rows = _seq(a2_raw.get("rows"))
+    a2 = {"headers": _seq(a2_raw.get("headers")), "rows": a2_rows, "note": _text(a2_raw.get("note"))}
+
+    a3_raw = _m(r.get("floor_projection_table"))
+    a3_all = _seq(a3_raw.get("rows"))
+    non_hold, hold = [], []
+    a3_counts: dict[str, int] = {}
+    for row in a3_all:
+        rs = _seq(row)
+        last = _text(rs[-1] if rs else "").strip() or "—"
+        a3_counts[last] = a3_counts.get(last, 0) + 1
+        (hold if last.upper() == "HOLD" else non_hold).append(rs)
+    a3 = {
+        "headers": _seq(a3_raw.get("headers")),
+        "rows": (non_hold + hold)[:10],
+        "total_rows": len(a3_all),
+        "status_counts": a3_counts,
+    }
+
+    b1_raw = _m(_m(r.get("vs06_b1_result")).get("b1_numerical"))
+    b1_eta = _num(b1_raw.get("eta_ci_min"))
+    b1 = {
+        "eta_ci_min": b1_eta,
+        "active_physical_stories": b1_raw.get("active_physical_stories"),
+        "computed_pairs": b1_raw.get("computed_story_direction_pairs"),
+        "expected_pairs": b1_raw.get("expected_story_direction_pairs"),
+        "status": ("DÜZENSİZLİK YOK (≥0.80)" if b1_eta is not None and b1_eta >= 0.80 else ("B1 GÖZLENİYOR (<0.80)" if b1_eta is not None else "—")),
+    }
+
+    b2_raw = _m(r.get("soft_story_b2"))
+    b2_items = _seq(b2_raw.get("items")) or _seq(b2_raw.get("story_results"))
+    b2 = {
+        "status": _text(b2_raw.get("status")),
+        "evaluated_count": b2_raw.get("evaluated_count"),
+        "expected_count": b2_raw.get("expected_count"),
+        "threshold_exceeded_comparisons": b2_raw.get("threshold_exceeded_comparisons"),
+        "items": b2_items[:10],
+    }
+
+    b3_raw = _m(r.get("vertical_support_table"))
+    b3_rows = _seq(b3_raw.get("rows"))
+    b3 = {"headers": _seq(b3_raw.get("headers")), "rows": b3_rows, "note": _text(b3_raw.get("note"))}
+
+    a1_st = f"A1 GÖZLENİYOR ({a1_obs}/{len(a1_items)} kat·yön > 1.20)" if a1_obs else ("DÜZENSİZLİK YOK" if a1_items else "—")
+    a2_st = ", ".join(sorted({str(_seq(row)[-1]) for row in a2_rows if _seq(row)})) if a2_rows else "—"
+    a3_st = ", ".join(f"{k}: {v}" for k, v in sorted(a3_counts.items())) if a3_counts else "—"
+    b2_exc = b2.get("threshold_exceeded_comparisons")
+    b2_st = (
+        f"B2 GÖZLENİYOR ({b2_exc} aşım)"
+        if isinstance(b2_exc, int) and b2_exc > 0
+        else (f"Aşım Yok ({b2.get('evaluated_count')}/{b2.get('expected_count')})" if b2.get("evaluated_count") else (b2["status"] or "—"))
+    )
+    b3_st = f"{len(b3_rows)} geçiş/süreksizlik satırı" if b3_rows else "—"
+
+    summary_rows = [
+        ["A1", "Burulma Düzensizliği (η_bi ≤ 1.20)", f"Maks η_bi = {_fmt(a1['max_eta_bi'], 3)}", a1_st],
+        ["A2", "Döşeme Süreksizlikleri (Boşluk ≤ 1/3)", f"{len(a2_rows)} kat incelendi", a2_st],
+        ["A3", "Planda Çıkıntılar (a/L ≤ %20)", f"{len(a3_all)} çıkıntı", a3_st],
+        ["B1", "Zayıf Kat — Dayanım Düzensizliği (η_ci ≥ 0.80)", f"Min η_ci = {_fmt(b1_eta, 3)}", b1["status"]],
+        ["B2", "Yumuşak Kat — Rijitlik Düzensizliği (η_ki ≤ 2.00)", f"{b2.get('evaluated_count') or 0}/{b2.get('expected_count') or 0} kat·yön", b2_st],
+        ["B3", "Düşey Taşıyıcı Eleman Süreksizliği", f"{len(b3_rows)} eleman", b3_st],
+    ]
+
+    return {
+        "a1": a1,
+        "a2": a2,
+        "a3": a3,
+        "b1": b1,
+        "b2": b2,
+        "b3": b3,
+        "summary_rows": summary_rows,
+    }
+
+
+def render_irregularities_html(sec: Mapping[str, Any]) -> str:
+    sec = _m(sec)
+    a1 = _m(sec.get("a1"))
+    a2 = _m(sec.get("a2"))
+    a3 = _m(sec.get("a3"))
+    b1 = _m(sec.get("b1"))
+    b2 = _m(sec.get("b2"))
+    b3 = _m(sec.get("b3"))
+    if not _seq(a1.get("items")) and not _seq(a2.get("rows")) and not _seq(a3.get("rows")) and b1.get("eta_ci_min") is None and not _seq(b3.get("rows")):
+        return ""
+
+    parts: list[str] = [
+        "<h3>3.1 · Düzensizlikler Özet Tablosu</h3>",
+        _table(["Kod", "Düzensizlik Türü", "Yönetici Değer", "Durum"], _seq(sec.get("summary_rows"))),
+    ]
+
+    if _seq(a1.get("items")):
+        parts.append("<h3>3.2 · A1 — Burulma Düzensizliği (η_bi = Δ_max / Δ_ort)</h3>")
+        a1_rows = [[
+            it.get("story"), it.get("direction"), it.get("source_case"),
+            _fmt(it.get("eta_bi"), 3), _fmt(it.get("limit"), 2), it.get("status"),
+        ] for it in _seq(a1.get("items"))]
+        parts.append(_table(["Kat", "Yön", "Durum", "η_bi", "Sınır", "Sonuç"], a1_rows))
+
+    if _seq(a2.get("rows")):
+        parts.append("<h3>3.3 · A2 — Döşeme Süreksizlikleri (A2-I)</h3>")
+        parts.append(_table(_seq(a2.get("headers")), _seq(a2.get("rows"))))
+
+    if _seq(a3.get("rows")):
+        parts.append(f"<h3>3.4 · A3 — Planda Çıkıntılar (Öncelikli 10 / {a3.get('total_rows', 0)} satır)</h3>")
+        parts.append(_table(_seq(a3.get("headers")), _seq(a3.get("rows"))))
+
+    if b1.get("eta_ci_min") is not None or b2.get("evaluated_count") is not None:
+        parts.append("<h3>3.5 · B1 (Zayıf Kat) ve B2 (Yumuşak Kat) Özeti</h3>")
+        parts.append(_kv([
+            ("B1 Min η_ci (Sınır ≥ 0.80)", f"{_fmt(b1.get('eta_ci_min'), 3)} · {b1.get('status')} ({b1.get('computed_pairs')}/{b1.get('expected_pairs')} kat·yön)"),
+            ("B2 Yumuşak Kat (Sınır η_ki ≤ 2.00)", f"Değerlendirilen: {b2.get('evaluated_count')}/{b2.get('expected_count')} · Aşım: {b2.get('threshold_exceeded_comparisons')} · {b2.get('status')}"),
+        ]))
+
+    if _seq(b3.get("rows")):
+        parts.append("<h3>3.6 · B3 — Düşey Taşıyıcı Süreksizliği</h3>")
+        parts.append(_table(_seq(b3.get("headers")), _seq(b3.get("rows"))))
+
+    return _section("3. Bina Düzensizlikleri (TBDY 2018 Tablo 3.6 — A1..B3)", parts)
+
+
+# ---------------- Chapter 4 Additions: Column Axial & Capacity Shear / Confinement ----------------
+
+def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    axial_tbl = _m(r.get("project_seismic_axial_table"))
+    axial_rows = _seq(axial_tbl.get("rows"))
+    axial_exceed = 0
+    axial_max: float | None = None
+    axial_ranked: list[tuple[float, list[Any]]] = []
+    for row in axial_rows:
+        rs = _seq(row)
+        use = _num(rs[13] if len(rs) > 13 else None)
+        if use is not None:
+            if use > 100.0:
+                axial_exceed += 1
+            if axial_max is None or use > axial_max:
+                axial_max = use
+        axial_ranked.append((use if use is not None else -1e18, rs))
+    axial_ranked.sort(key=lambda x: x[0], reverse=True)
+    axial_idx = (0, 1, 2, 5, 11, 12, 13, 16)
+    axial_top = [[rs[i] if i < len(rs) else "" for i in axial_idx] for _, rs in axial_ranked[:15]]
+
+    per_member = _m(_get(r, "r10_live", "per_member"))
+    shear_evaluated = 0
+    shear_exceed = 0
+    shear_max: float | None = None
+    shear_members: list[dict[str, Any]] = []
+    for mid, pm in per_member.items():
+        if not isinstance(pm, Mapping):
+            continue
+        conf = _m(pm.get("confinement_regions"))
+        axes = _m(_get(pm, "column_transverse_and_shear", "capacity_shear_ve", "axes"))
+        best_u: float | None = None
+        best_vd: float | None = None
+        for ad in axes.values():
+            if not isinstance(ad, Mapping):
+                continue
+            case_list = _seq(ad.get("cases")) or [ad]
+            for c_row in case_list:
+                c_row = _m(c_row)
+                u = _num(c_row.get("utilization_ts500"))
+                if u is None:
+                    continue
+                if best_u is None or u > best_u:
+                    best_u = u
+                    best_vd = _num(c_row.get("vd_floor_kn"))
+        if best_u is not None:
+            shear_evaluated += 1
+            if best_u > 1.0:
+                shear_exceed += 1
+            if shear_max is None or best_u > shear_max:
+                shear_max = best_u
+        shear_members.append({
+            "member_id": str(mid),
+            "longitudinal": _text(conf.get("longitudinal")),
+            "end_ties": _text(conf.get("end_ties")),
+            "middle_ties": _text(conf.get("middle_ties")),
+            "lateral_leg_spacing_mm": _num(conf.get("lateral_leg_spacing_mm")),
+            "lateral_leg_limit_mm": _num(conf.get("lateral_leg_limit_mm")),
+            "vd_floor_kn": best_vd,
+            "max_ve_vr": best_u,
+        })
+    shear_members.sort(
+        key=lambda m: (1 if m["max_ve_vr"] is not None else 0, m["max_ve_vr"] if m["max_ve_vr"] is not None else -1e18),
+        reverse=True,
+    )
+
+    return {
+        "axial": {
+            "total": len(axial_rows),
+            "exceedances": axial_exceed,
+            "max_use_pct": axial_max,
+            "top_rows": axial_top,
+        },
+        "shear_confinement": {
+            "evaluated_count": shear_evaluated,
+            "exceedances": shear_exceed,
+            "max_ve_vr_ratio": shear_max,
+            "top_members": shear_members[:15],
+        },
+    }
+
+
+def render_column_engineering_html(data: Mapping[str, Any]) -> list[str]:
+    data = _m(data)
+    ax = _m(data.get("axial"))
+    sh = _m(data.get("shear_confinement"))
+    out: list[str] = []
+
+    if _seq(ax.get("top_rows")):
+        out.append("<h3>4.1 · Kolon Eksenel Yük Kontrolü (TBDY 7.3.1.2 — Ndm ≤ 0.40 Ac fck · En Kritik 15)</h3>")
+        out.append(_kv([
+            ("Değerlendirilen Kolon", f"{ax.get('total', 0)} · Aşım (>100%): {ax.get('exceedances', 0)}"),
+            ("Maksimum Eksenel Oran (%)", _fmt(ax.get("max_use_pct"), 2)),
+        ]))
+        out.append(_table(
+            ["Kat", "Kolon ID", "Kesit", "Kombinasyon", "Ndm (kN)", "0.40 Ac fck (kN)", "Oran (%)", "Karar"],
+            _seq(ax.get("top_rows")),
+        ))
+
+    if _seq(sh.get("top_members")) and sh.get("evaluated_count"):
+        out.append("<h3>4.2 · Kolon Kesme Güvenliği ve Sarılma Bölgesi (Ve ≤ Vr — En Kritik 15)</h3>")
+        out.append(_kv([
+            ("Değerlendirilen Kolon", f"{sh.get('evaluated_count', 0)} · Aşım (>1.0): {sh.get('exceedances', 0)}"),
+            ("Maksimum Ve / Vr (TS 500)", _fmt(sh.get("max_ve_vr_ratio"), 3)),
+        ]))
+        s_rows = [[
+            m.get("member_id"),
+            m.get("longitudinal") or "—",
+            m.get("end_ties") or "—",
+            m.get("middle_ties") or "—",
+            f"{_fmt(m.get('lateral_leg_spacing_mm'), 0)} / {_fmt(m.get('lateral_leg_limit_mm'), 0)}",
+            _fmt(m.get("vd_floor_kn"), 1),
+            _fmt(m.get("max_ve_vr"), 3),
+        ] for m in _seq(sh.get("top_members"))]
+        out.append(_table(
+            ["Kolon ID", "Boyuna", "Sarılma Etriye", "Orta Etriye", "a / a_lim (mm)", "Vd (kN)", "Maks Ve/Vr"],
+            s_rows,
+        ))
+    return out
+
+
+# ---------------- Chapter 5 Additions: Beam Rebar Schedule & Capacity Shear ----------------
+
+def build_beam_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    beams = _seq(_get(r, "beam_r10", "beams"))
+    rows: list[dict[str, Any]] = []
+    shear_exceed = 0
+    max_util: float | None = None
+    for b in beams:
+        if not isinstance(b, Mapping):
+            continue
+        ends = _m(b.get("ends"))
+        i_sel = _m(_m(ends.get("I")).get("engineer_selection"))
+        j_sel = _m(_m(ends.get("J")).get("engineer_selection"))
+        ve = _num(_get(b, "engineer_shear_ve", "scenario_ve_kn"))
+        stirrup = _text(_get(b, "engineer_stirrups", "confinement", "label"))
+        util = _num(_get(b, "engineer_stirrups", "confinement", "utilization_conservative"))
+        if util is None:
+            util = _num(_get(b, "engineer_stirrups", "confinement", "utilization"))
+        if util is not None:
+            if util > 1.0:
+                shear_exceed += 1
+            if max_util is None or util > max_util:
+                max_util = util
+        rows.append({
+            "member_id": _text(b.get("member_id")),
+            "label": _text(b.get("label")),
+            "story": _text(b.get("story")),
+            "section_name": _text(b.get("section_name")),
+            "I_top": _text(i_sel.get("top_label") or i_sel.get("top")),
+            "I_bot": _text(i_sel.get("bottom_label") or i_sel.get("bot")),
+            "J_top": _text(j_sel.get("top_label") or j_sel.get("top")),
+            "J_bot": _text(j_sel.get("bottom_label") or j_sel.get("bot")),
+            "ve_kn": ve,
+            "stirrup": stirrup,
+            "shear_util": util,
+        })
+    rows.sort(
+        key=lambda x: (2, x["shear_util"]) if x["shear_util"] is not None else ((1, x["ve_kn"]) if x["ve_kn"] is not None else (0, -1e18)),
+        reverse=True,
+    )
+    end_tbl = _m(r.get("beam_end_shear_table"))
+    return {
+        "rebar_and_shear": {
+            "total_beams": len(rows),
+            "max_shear_util": max_util,
+            "shear_exceedances": shear_exceed,
+            "rows": rows[:20],
+        },
+        "end_shear_table": {
+            "headers": _seq(end_tbl.get("headers")),
+            "rows": _seq(end_tbl.get("rows"))[:10],
+            "note": _text(end_tbl.get("note")),
+        },
+    }
+
+
+def render_beam_engineering_html(data: Mapping[str, Any]) -> list[str]:
+    data = _m(data)
+    rs = _m(data.get("rebar_and_shear"))
+    et = _m(data.get("end_shear_table"))
+    out: list[str] = []
+
+    if _seq(rs.get("rows")):
+        out.append("<h3>5.1 · Kiriş Seçilen Donatılar ve Kesme Güvenliği (Ve ≤ Vr — En Kritik 20)</h3>")
+        out.append(_kv([
+            ("Seçilen Kiriş Sayısı", f"{rs.get('total_beams', 0)} · Kesme Aşımı (>1.0): {rs.get('shear_exceedances', 0)}"),
+            ("Maksimum Kesme Oranı (Ve/Vr)", _fmt(rs.get("max_shear_util"), 3)),
+        ]))
+        b_rows = [[
+            f"{b.get('label')} / {b.get('member_id')}",
+            b.get("story"),
+            b.get("section_name"),
+            f"{b.get('I_top') or '—'} / {b.get('I_bot') or '—'}",
+            f"{b.get('J_top') or '—'} / {b.get('J_bot') or '—'}",
+            b.get("stirrup") or "—",
+            _fmt(b.get("ve_kn"), 1),
+            _fmt(b.get("shear_util"), 3),
+        ] for b in _seq(rs.get("rows"))]
+        out.append(_table(
+            ["Kiriş / ID", "Kat", "Kesit", "Sol (Üst / Alt)", "Sağ (Üst / Alt)", "Sarılma Etriye", "Ve (kN)", "Ve/Vr"],
+            b_rows,
+        ))
+    if _seq(et.get("rows")):
+        out.append("<h3>5.2 · Kiriş Uç Kapasite Kesmesi Detay Kontrolü (TBDY 7.4.5)</h3>")
+        out.append(_table(_seq(et.get("headers")), _seq(et.get("rows"))))
+    return out
+
+
+# ---------------- Chapter 6 Additions: Shear Wall Boundary Zones (TBDY 7.6.5) ----------------
+
+def build_wall_boundaries_summary(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    piers = _seq(_get(r, "building_design", "wall_boundaries", "piers"))
+    rows: list[dict[str, Any]] = []
+    for p in piers:
+        if not isinstance(p, Mapping):
+            continue
+        hb = _m(p.get("height_branches"))
+        branch = _m(hb.get("LOWEST_MODELLED_WALL_BASE"))
+        if not branch and hb:
+            branch = next((_m(v) for v in hb.values() if isinstance(v, Mapping)), {})
+        acd = _m(p.get("adopted_constant_detail"))
+        rows.append({
+            "pier": _text(p.get("pier") or p.get("pier_id") or p.get("name")),
+            "lw_mm": _num(p.get("length_mm") or p.get("lw_mm")),
+            "bw_mm": _num(p.get("thickness_mm") or p.get("bw_mm")),
+            "hw_over_lw": _num(branch.get("hw_over_lw")),
+            "minimum_hcr_mm": _num(branch.get("minimum_hcr_mm")),
+            "ends_required": branch.get("ends_required"),
+            "end_width_mm": _num(acd.get("end_width_mm")),
+            "bars_per_end": acd.get("bars_per_end"),
+            "diameter_mm": _num(acd.get("diameter_mm")),
+            "provided_as_per_end_mm2": _num(acd.get("provided_as_per_end_mm2")),
+            "minimum_as_per_end_mm2": _num(acd.get("minimum_as_per_end_mm2")),
+            "pitch_limit_mm": _num(acd.get("pitch_limit_mm")),
+            "foundation_tie_continuation_min_mm": _num(p.get("foundation_tie_continuation_min_mm")),
+        })
+    return {"piers": rows, "count": len(rows)}
+
+
+def render_wall_boundaries_html(data: Mapping[str, Any]) -> list[str]:
+    data = _m(data)
+    piers = _seq(data.get("piers"))
+    if not piers:
+        return []
+    rows = [[
+        p.get("pier"),
+        f"{_fmt(p.get('lw_mm'), 0)} × {_fmt(p.get('bw_mm'), 0)}" if p.get("lw_mm") else "—",
+        _fmt(p.get("hw_over_lw"), 2),
+        _fmt(p.get("minimum_hcr_mm"), 0),
+        "Evet" if p.get("ends_required") else "Hayır",
+        _fmt(p.get("end_width_mm"), 0),
+        f"{p.get('bars_per_end')}Φ{_fmt(p.get('diameter_mm'), 0)}" if p.get("bars_per_end") else "—",
+        f"{_fmt(p.get('provided_as_per_end_mm2'), 0)} / {_fmt(p.get('minimum_as_per_end_mm2'), 0)}",
+        _fmt(p.get("pitch_limit_mm"), 0),
+        _fmt(p.get("foundation_tie_continuation_min_mm"), 0),
+    ] for p in piers]
+    return [
+        "<h3>6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (Wall Boundary Zone — TBDY 7.6.5)</h3>",
+        _table(
+            ["Perde", "lw × bw (mm)", "Hw/lw", "H_cr (mm)", "Başlık Gerekli", "u_b (mm)", "Başlık Donatı", "As / As_min (mm²)", "s_max (mm)", "Temel Devamı (mm)"],
+            rows,
+        ),
+    ]
+
+
+# ---------------- Chapter 7: Beam-Column Joint Shear (TBDY 7.5.2) & SCWB (TBDY 7.3.5) ----------------
+
+def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
+    r = _m(report)
+    jt = _m(r.get("joint_shear_table"))
+    jrows = _seq(jt.get("rows"))
+    j_exceed = 0
+    j_max: float | None = None
+    ranked: list[tuple[float, list[Any]]] = []
+    for row in jrows:
+        rs = _seq(row)
+        pct = _num(rs[11] if len(rs) > 11 else None)
+        if pct is not None:
+            if pct > 100.0:
+                j_exceed += 1
+            if j_max is None or pct > j_max:
+                j_max = pct
+        ranked.append((pct if pct is not None else -1e18, rs))
+    ranked.sort(key=lambda x: x[0], reverse=True)
+    j_idx = (0, 1, 2, 4, 5, 9, 10, 11, 12)
+    j_top = [[rs[i] if i < len(rs) else "" for i in j_idx] for _, rs in ranked[:20]]
+
+    scwb_joints = _seq(_get(r, "r10_live", "scwb_joints"))
+    recs: list[dict[str, Any]] = []
+    exempt_count = 0
+    satisfied_count = 0
+    below_count = 0
+    min_ratio: float | None = None
+    for j in scwb_joints:
+        if not isinstance(j, Mapping):
+            continue
+        sel = _m(j.get("engineer_selected_scwb"))
+        src = sel if sel else j
+        ratio = _num(src.get("sampled_minimum_normalized_ratio"))
+        if ratio is None:
+            ratio = _num(j.get("sampled_minimum_normalized_ratio"))
+        sum_mrc = _num(src.get("sampled_minimum_column_sum_knm"))
+        if sum_mrc is None:
+            sum_mrc = _num(j.get("sampled_minimum_column_sum_knm"))
+        sum_mrb = _num(src.get("sampled_minimum_beam_sum_knm"))
+        if sum_mrb is None:
+            sum_mrb = _num(j.get("sampled_minimum_beam_sum_knm"))
+        ex_raw = j.get("low_axial_exception")
+        exempt = bool(ex_raw.get("exempt")) if isinstance(ex_raw, Mapping) else bool(ex_raw)
+        sat = src.get("reference_satisfied")
+        if sat is None:
+            sat = j.get("scenario_reference_satisfied")
+        if exempt:
+            exempt_count += 1
+        if sat:
+            satisfied_count += 1
+        if (not exempt) and ratio is not None and ratio < 1.0:
+            below_count += 1
+        if (not exempt) and ratio is not None and (min_ratio is None or ratio < min_ratio):
+            min_ratio = ratio
+        recs.append({
+            "joint_id": _text(j.get("joint_id")),
+            "column_ids": ", ".join(str(x) for x in _seq(j.get("column_ids"))),
+            "beam_ids": ", ".join(str(x) for x in _seq(j.get("beam_ids"))),
+            "direction": _text(j.get("direction")),
+            "sum_mrc": sum_mrc,
+            "sum_mrb": sum_mrb,
+            "norm_ratio": ratio,
+            "exempt": exempt,
+            "satisfied": sat,
+            "status": _text(j.get("status")),
+        })
+    recs.sort(key=lambda x: (1 if x["exempt"] else 0, 1 if x["norm_ratio"] is None else 0, x["norm_ratio"] if x["norm_ratio"] is not None else 1e18))
+
+    return {
+        "joint_shear": {
+            "total": len(jrows),
+            "exceedances": j_exceed,
+            "max_pct": j_max,
+            "status": _text(jt.get("status")),
+            "note": _text(jt.get("note")),
+            "top_rows": j_top,
+        },
+        "scwb": {
+            "total": len(recs),
+            "exempt_count": exempt_count,
+            "satisfied_count": satisfied_count,
+            "below_1_0_count": below_count,
+            "min_ratio_non_exempt": min_ratio,
+            "bottom_rows": recs[:20],
+        },
+    }
+
+
+def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
+    sec = _m(sec)
+    js = _m(sec.get("joint_shear"))
+    sc = _m(sec.get("scwb"))
+    if not _seq(js.get("top_rows")) and not _seq(sc.get("bottom_rows")):
+        return ""
+
+    parts: list[str] = []
+    if _seq(js.get("top_rows")):
+        parts.append("<h3>7.1 · Kolon-Kiriş Birleşim Bölgesi Kesme Güvenliği (TBDY 7.5.2 — Ve ≤ Vmax · En Kritik 20)</h3>")
+        parts.append(_kv([
+            ("Toplam Birleşim·Eksen", f"{js.get('total', 0)} · Aşım (>100%): {js.get('exceedances', 0)}"),
+            ("Maksimum Ve / Vmax (%)", _fmt(js.get("max_pct"), 2)),
+        ]))
+        parts.append(_table(
+            ["Kat", "Kolon / Uç", "Düğüm·Eksen", "Kuşatma (γj)", "bj × h (mm)", "Ve (kN)", "Vmax (kN)", "Ve/Vmax (%)", "Karar"],
+            _seq(js.get("top_rows")),
+        ))
+
+    if _seq(sc.get("bottom_rows")):
+        parts.append("<h3>7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)</h3>")
+        parts.append(_kv([
+            ("Toplam Birleşim·Yön", f"{sc.get('total', 0)} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
+            ("Sağlayan / <1.0 (Muaf Olmayan)", f"{sc.get('satisfied_count', 0)} sağlayan · {sc.get('below_1_0_count', 0)} aşım (<1.0)"),
+            ("Minimum Oran (Muaf Olmayan)", _fmt(sc.get("min_ratio_non_exempt"), 3)),
+        ]))
+        s_rows = [[
+            r.get("joint_id"),
+            r.get("column_ids"),
+            r.get("beam_ids"),
+            r.get("direction"),
+            _fmt(r.get("sum_mrc"), 1),
+            _fmt(r.get("sum_mrb"), 1),
+            _fmt(r.get("norm_ratio"), 3),
+            "Muaf (7.3.5.3)" if r.get("exempt") else "Aktif",
+            "OK" if r.get("satisfied") else ("FAIL" if r.get("satisfied") is False else "—"),
+        ] for r in _seq(sc.get("bottom_rows"))]
+        parts.append(_table(
+            ["Düğüm", "Kolonlar", "Kirişler", "Yön", "ΣMr_kol (kNm)", "ΣMr_kir (kNm)", "ΣMrc / 1.2ΣMrb", "Muafiyet", "Durum"],
+            s_rows,
+        ))
+    return _section("7. Kolon-Kiriş Birleşim Kesme Güvenliği (TBDY 7.5.2) ve Güçlü Kolon–Zayıf Kiriş (SCWB)", parts)

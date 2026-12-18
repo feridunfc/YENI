@@ -16,6 +16,23 @@ import html
 import math
 from typing import Any, Mapping, Sequence
 
+from .engineer_summary_superstructure import (
+    build_beam_engineering,
+    build_column_engineering,
+    build_drifts_periods_diaphragm,
+    build_irregularities,
+    build_joints_and_scwb,
+    build_seismic_and_modal,
+    build_wall_boundaries_summary,
+    render_beam_engineering_html,
+    render_column_engineering_html,
+    render_drifts_periods_diaphragm_html,
+    render_irregularities_html,
+    render_joints_and_scwb_html,
+    render_seismic_and_modal_html,
+    render_wall_boundaries_html,
+)
+
 SCHEMA = "tbdy.next.engineer-summary.v1"
 
 RELEASE_NOT_READY = "NOT_READY"
@@ -607,6 +624,14 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     source = _m(report)
     release = _text(source.get("engineering_release")).strip() or RELEASE_NOT_READY
     compliance = _text(source.get("formal_compliance")).strip() or COMPLIANCE_NOT_PROVEN
+    global_behavior = _build_global_behavior(source)
+    global_behavior["drifts_periods_diaphragm"] = build_drifts_periods_diaphragm(source)
+    columns_sec = _build_columns(source)
+    columns_sec["column_engineering"] = build_column_engineering(source)
+    beams_sec = _build_beams(source)
+    beams_sec["beam_engineering"] = build_beam_engineering(source)
+    walls_sec = _build_walls_and_joints(source)
+    walls_sec["wall_boundaries"] = build_wall_boundaries_summary(source)
     return {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
@@ -618,10 +643,13 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "provenance": _build_provenance(source),
         "physical_scope": _build_physical_scope(source),
         "coverage": _build_coverage(source),
-        "global_behavior": _build_global_behavior(source),
-        "columns": _build_columns(source),
-        "beams": _build_beams(source),
-        "walls_and_joints": _build_walls_and_joints(source),
+        "seismic_and_modal": build_seismic_and_modal(source),
+        "global_behavior": global_behavior,
+        "irregularities": build_irregularities(source),
+        "columns": columns_sec,
+        "beams": beams_sec,
+        "walls_and_joints": walls_sec,
+        "joints_and_scwb": build_joints_and_scwb(source),
         "slabs_and_supports": _build_slabs_and_supports(source),
     }
 
@@ -842,12 +870,13 @@ def _render_global(summary: Mapping[str, Any]) -> str:
             ("Max V04 theta_II", _fmt(theta.get("max_theta_ii"), 5) or "—"),
         ]),
         *_render_beta_and_shears_html(behavior),
+        *render_drifts_periods_diaphragm_html(_m(behavior.get("drifts_periods_diaphragm"))),
         f"<h3>{_esc(theta.get('title')) or 'V04 Storey Second-Order Indicator (theta_II)'}</h3>",
         _table(headers, rows[:_TABLE_LIMIT], "No storey second-order table supplied."),
         _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
     ]
-    return _section("1. Global Response, Base Shear (V08 Beta) & Storey Shears", body)
+    return _section("2. Global Response, Base Shear (V08 Beta), Storey Shears & Drifts", body)
 
 
 def _render_columns(summary: Mapping[str, Any]) -> str:
@@ -895,6 +924,7 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
             ("Expected columns", columns.get("expected_count")),
             ("Scheduled rows", columns.get("total_schedule_rows")),
         ]),
+        *render_column_engineering_html(_m(columns.get("column_engineering"))),
         "<h3>Column status counts</h3>",
         _table(["Status", "Count"], status_rows, "No column status counts supplied."),
         "<h3>Columns by storey</h3>",
@@ -924,7 +954,7 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
             "No column candidate schedule supplied.",
         ),
     ]
-    return _section("2. Columns & Reinforcement Schedule", body)
+    return _section("4. Columns — Axial, Shear, PMM & Reinforcement Schedule", body)
 
 
 def _render_beams(summary: Mapping[str, Any]) -> str:
@@ -974,6 +1004,7 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             ("Concurrent stirrup exceedances", beams.get("concurrent_stirrup_exceedances")),
             ("Combined web crushing exceedances", beams.get("combined_web_crushing_exceedances")),
         ]),
+        *render_beam_engineering_html(_m(beams.get("beam_engineering"))),
         "<h3>TS 500 §8.2 torsion classification counts</h3>",
         _table(["Classification", "Count"], torsion_rows, "No torsion classifications supplied."),
         f"<h3>Non-qualified / exceedance beams ({_int(beams.get('non_qualified_total'))})</h3>",
@@ -999,7 +1030,7 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         ]),
         _table(["Member", "Label", "Storey", "Status"], coupling_rows, "No coupling beams evaluated."),
     ]
-    return _section("3. Beams & Coupling Beams", body)
+    return _section("5. Beams & Coupling Beams", body)
 
 
 def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
@@ -1046,11 +1077,12 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             ("Physical support disposition", ss.get("support_decision_summary") or "—"),
         ]),
         *wall_block,
+        *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
     ]
-    return _section("4. Walls, Joints, Slabs & Foundation Supports", body)
+    return _section("6. Shear Walls (Boundary Zone, Axial, Shear, Friction, PMM) & Supports", body)
 
 
 def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
@@ -1113,10 +1145,13 @@ def render_engineer_summary_html(summary: Mapping[str, Any]) -> str:
         f"{_render_banner(summary)}\n"
         f"{_render_kpi(summary)}\n"
         '<h2 class="part">Part A — Delivered Engineering Scope &amp; Calculations</h2>\n'
+        f"{render_seismic_and_modal_html(_m(summary.get('seismic_and_modal')))}\n"
         f"{_render_global(summary)}\n"
+        f"{render_irregularities_html(_m(summary.get('irregularities')))}\n"
         f"{_render_columns(summary)}\n"
         f"{_render_beams(summary)}\n"
         f"{_render_walls_joints_slabs(summary)}\n"
+        f"{render_joints_and_scwb_html(_m(summary.get('joints_and_scwb')))}\n"
         f"{delivered_cards}\n"
         '<h2 class="part part-hold">Part B — Pending / Missing ETABS Inputs (HOLD_MISSING_INPUT)</h2>\n'
         f"{held_cards}\n"

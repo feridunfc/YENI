@@ -437,6 +437,108 @@ class EngineerSummaryReportTests(unittest.TestCase):
         self.assertIn("Shear Wall Checks", html_doc)
         self.assertIn("Ø12/200", html_doc)
 
+    def test_surfaces_all_7_superstructure_chapters(self) -> None:
+        report = _synthetic_complete_report()
+        report["seismic_project_profile"] = {
+            "fields": {
+                "DD": {"value": "DD-2", "origin": "PROJECT_DEFAULT"},
+                "SiteClass": {"value": "ZD", "origin": "ETABS_FUNCTION"},
+                "SDS": {"value": 0.52578, "origin": "ETABS_FUNCTION"},
+                "SD1": {"value": 0.263958, "origin": "ETABS_FUNCTION"},
+                "DTS": {"value": "2a", "origin": "DERIVED"},
+                "BYS": {"value": 5, "origin": "DERIVED"},
+                "Rx": {"value": 7.0, "origin": "ETABS_FUNCTION"},
+                "Ry": {"value": 7.0, "origin": "ETABS_FUNCTION"},
+                "I": {"value": 1.5, "origin": "ETABS_FUNCTION"},
+            }
+        }
+        report["material_member_groups"] = [
+            {"material_name": "C35/45", "member_type": "Column", "member_count": 260, "material_classification": "RESOLVED_CONCRETE_USAGE"}
+        ]
+        report["modal_mass_table"] = {
+            "headers": ["Mode", "UX (%)", "UY (%)", "SumUX (%)", "SumUY (%)", "Contribution > 3% in", "First ≥ 95% in"],
+            "rows": [["1", "54.41", "12.20", "54.41", "12.20", "X, Y", "—"]],
+            "note": "Case Modal, 100 modes.",
+        }
+        report["story_drift"]["items"] = [
+            {"story": "+14.5", "case": "RSX", "direction": "X", "primary_direction": True, "height_m": "5.5", "etabs_derived_delta_mm": "7.062", "etabs_story_drift_ratio": "0.001284"}
+        ]
+        report["checks"] = [
+            {"check_id": "a1_torsion_x", "category": "A1_SOURCE_CLASSIFICATION", "items": [{"story": "+0.00", "direction": "X", "source_case": "RSX", "eta_bi": "1.877", "limit": "1.2", "status": "A1_OBSERVED"}]}
+        ]
+        report["vs06_b1_result"] = {"b1_numerical": {"eta_ci_min": "1.064", "active_physical_stories": 4, "computed_story_direction_pairs": 6, "expected_story_direction_pairs": 6}}
+        report["project_seismic_axial_table"] = {
+            "rows": [["+0.00", "272", "Column_80x80", "640000", "35.00", "Duct_SeisY_Soil", "0", "272", "0", "Min", "-3971.6", "3971.6", "8960.0", "44.33", "8/8", "48/48", "Within limit", "—"]]
+        }
+        report["r10_live"] = {
+            "per_member": {
+                "279": {
+                    "confinement_regions": {"longitudinal": "32Φ16", "end_ties": "Φ10/90", "middle_ties": "Φ10/90", "lateral_leg_spacing_mm": 180.0, "lateral_leg_limit_mm": 250.0},
+                    "column_transverse_and_shear": {"capacity_shear_ve": {"axes": {"V2": {"cases": [{"utilization_ts500": 1.018, "vd_floor_kn": 10.2}]}}}},
+                }
+            },
+            "scwb_joints": [
+                {
+                    "joint_id": "1056",
+                    "column_ids": ["287"],
+                    "beam_ids": ["974", "992"],
+                    "direction": "X",
+                    "low_axial_exception": {"exempt": False},
+                    "engineer_selected_scwb": {"sampled_minimum_column_sum_knm": 1220.6, "sampled_minimum_beam_sum_knm": 1110.5, "sampled_minimum_normalized_ratio": 0.892, "reference_satisfied": False},
+                    "status": "SCENARIO_SCWB_EVALUATED_NOT_PROVEN",
+                }
+            ],
+        }
+        report["beam_r10"] = {
+            "beams": [
+                {
+                    "member_id": "942",
+                    "label": "B325",
+                    "story": "+0.00",
+                    "section_name": "B60x100",
+                    "ends": {"I": {"engineer_selection": {"top_label": "2Φ14 + 3Φ22", "bottom_label": "2Φ14 + 9Φ16"}}, "J": {"engineer_selection": {"top_label": "2Φ14 + 9Φ16", "bottom_label": "2Φ14 + 3Φ22"}}},
+                    "engineer_shear_ve": {"scenario_ve_kn": 1249.1},
+                    "engineer_stirrups": {"confinement": {"label": "Φ10/80", "utilization_conservative": 0.455}},
+                }
+            ]
+        }
+        report["building_design"]["wall_boundaries"] = {
+            "piers": [
+                {
+                    "pier": "P2",
+                    "length_mm": 4000.0,
+                    "thickness_mm": 400.0,
+                    "foundation_tie_continuation_min_mm": 400.0,
+                    "height_branches": {"LOWEST_MODELLED_WALL_BASE": {"hw_over_lw": 3.54, "minimum_hcr_mm": 4000.0, "ends_required": True}},
+                    "adopted_constant_detail": {"end_width_mm": 800.0, "bars_per_end": 10, "diameter_mm": 22.0, "provided_as_per_end_mm2": 3801.3, "minimum_as_per_end_mm2": 3200.0, "pitch_limit_mm": 132.0},
+                }
+            ]
+        }
+        report["joint_shear_table"] = {
+            "status": "PROVEN",
+            "rows": [["+9.00", "C51 / 95 · J", "343 · V2", "2+", "UNENCLOSED (1.0)", "800.0 × 800.0", "Proven", "2387", "0", "2387.6", "3786.3", "63.06", "Within Vmax"]],
+        }
+        summary = build_engineer_summary(report)
+        self.assertEqual(summary["irregularities"]["a1"]["observed_count"], 1)
+        self.assertAlmostEqual(summary["columns"]["column_engineering"]["axial"]["max_use_pct"], 44.33, places=2)
+        self.assertAlmostEqual(summary["beams"]["beam_engineering"]["rebar_and_shear"]["max_shear_util"], 0.455, places=3)
+        self.assertEqual(summary["walls_and_joints"]["wall_boundaries"]["piers"][0]["lw_mm"], 4000.0)
+        self.assertEqual(summary["joints_and_scwb"]["scwb"]["below_1_0_count"], 1)
+
+        html_doc = render_engineer_summary_html(summary)
+        for token in (
+            "Depremsellik, Malzeme ve Modal Analiz",
+            "Bina Düzensizlikleri",
+            "Kolon Eksenel Yük Kontrolü",
+            "Kiriş Seçilen Donatılar ve Kesme Güvenliği",
+            "Wall Boundary Zone",
+            "Birleşim Bölgesi Kesme Güvenliği",
+            "Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB",
+            "1056",
+            "4000 × 400",
+        ):
+            self.assertIn(token, html_doc)
+
 
 if __name__ == "__main__":
     unittest.main()
