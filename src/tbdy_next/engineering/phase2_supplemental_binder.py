@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from fractions import Fraction
 from hashlib import sha256
@@ -83,12 +84,160 @@ def _edge_length_mm(ids: list[str], points: Mapping[str, tuple[float, float, flo
     return min((edge for edge in edges if edge > 0.0), default=0.0)
 
 
+def _build_diaphragm_transfer_inputs(
+    *,
+    parent_payload: Mapping[str, Any],
+    shell_tables: Mapping[str, Any],
+    eq_tables: Mapping[str, Any] | None,
+    slab_props: Mapping[str, Mapping[str, Any]],
+    fyd_mpa: float,
+    d_overstrength: float = 2.5,
+) -> dict[str, Any] | None:
+    if not isinstance(eq_tables, Mapping):
+        return None
+    sc_tbl = eq_tables.get("Section Cut Forces - Analysis")
+    if not isinstance(sc_tbl, Mapping) or sc_tbl.get("status") != "CAPTURED":
+        return None
+    sc_rows = list(sc_tbl.get("rows") or [])
+    if not sc_rows:
+        return None
+
+    cut_force: dict[tuple[str, str], tuple[float, float]] = {}
+    for row in sc_rows:
+        if not isinstance(row, Mapping):
+            continue
+        case = str(row.get("OutputCase", "")).strip()
+        if case not in ("RSX", "RSY"):
+            continue
+        name = row.get("SectionCut") or row.get("Name") or row.get("Cut")
+        if not name:
+            continue
+        try:
+            f1 = abs(float(row.get("F1", 0.0)))
+            f2 = abs(float(row.get("F2", 0.0)))
+        except (TypeError, ValueError):
+            continue
+        cut_force[(str(name).strip(), case)] = (f1, f2)
+    if not cut_force:
+        return None
+
+    probe = (parent_payload.get("vs04_diaphragm_probe") or {}).get("diaphragm_tables") or {}
+    dia_defs = _rows(shell_tables, "Diaphragm Definitions") or _rows(probe, "Diaphragm Definitions")
+    area_a = _rows(shell_tables, "Area Assignments - Diaphragms") or _rows(probe, "Area Assignments - Diaphragms")
+    joint_a = _rows(shell_tables, "Joint Assignments - Diaphragms") or _rows(probe, "Joint Assignments - Diaphragms")
+
+    defined = {
+        str(r.get("Name") or r.get("Diaphragm") or "").strip()
+        for r in dia_defs
+        if (r.get("Name") or r.get("Diaphragm"))
+    }
+    if not defined:
+        return None
+
+    pairs: set[tuple[str, str]] = set()
+    for r in list(area_a) + list(joint_a):
+        d = str(r.get("Diaphragm") or "").strip()
+        s = str(r.get("Story") or "").strip()
+        if d and s and d in defined:
+            pairs.add((s, d))
+    if not pairs:
+        return None
+
+    def _elev(name: str) -> float:
+        m = re.search(r"([+-]?\d+(?:\.\d+)?)", name)
+        return float(m.group(1)) if m else 0.0
+
+    geo_tables = (parent_payload.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
+    geom_cap = (parent_payload.get("geometry_capture") or {}).get("tables") or {}
+    sd_rows = _rows(geo_tables, "Story Definitions") or _rows(geom_cap, "Story Definitions")
+    story_names = {s for s, _ in pairs}
+    if sd_rows:
+        ordered_desc = [
+            str(r.get("Story") or r.get("Name") or "").strip()
+            for r in sd_rows
+            if str(r.get("Story") or r.get("Name") or "").strip() in story_names
+        ]
+        story_order = list(dict.fromkeys(reversed(ordered_desc)))
+    else:
+        story_order = []
+    if len(story_order) < len(story_names):
+        story_order = sorted(story_names, key=_elev)
+
+    upper_map = {
+        story_order[i]: (story_order[i + 1] if i + 1 < len(story_order) else None)
+        for i in range(len(story_order))
+    }
+
+    h_vals: list[float] = []
+    for key, val in slab_props.items():
+        if not isinstance(val, Mapping):
+            continue
+        prop_type = str(val.get("PropType") or "").strip().lower()
+        if prop_type == "mat" or "found" in str(key).lower() or "mat" in str(key).lower():
+            continue
+        thick = _float(val, ("Thickness", "SlabThickness"), None)
+        if thick is not None and thick > 0.0:
+            h_vals.append(thick * 1000.0 if thick < 5.0 else thick)
+    h_vals.sort()
+    h_mm = h_vals[len(h_vals) // 2] if h_vals else 150.0
+
+    l_eff_mm = 6000.0
+    rho_min = 0.002
+    asb_mm2 = rho_min * h_mm * l_eff_mm
+    asa_each_mm2 = 2.0 * math.pi * (16.0**2) / 4.0
+    role = "CANDIDATE_DIAPHRAGM_TRANSFER_ESTIMATE"
+
+    interfaces: dict[str, Any] = {}
+    for story, diaphragm in sorted(pairs):
+        lower_cut = f"SC_DIAPH_{story}_{diaphragm}"
+        if not any(k[0] == lower_cut for k in cut_force):
+            lower_cut = f"SC_STORY_{story}"
+        upper_story = upper_map.get(story)
+        upper_cut = f"SC_STORY_{upper_story}" if upper_story else None
+
+        gov: tuple[str, str, float, float, float] | None = None
+        for axis, case, idx in (("X", "RSX", 0), ("Y", "RSY", 1)):
+            entry = cut_force.get((lower_cut, case))
+            if entry is None:
+                continue
+            v_lower = entry[idx]
+            v_upper = 0.0 if upper_cut is None else cut_force.get((upper_cut, case), (0.0, 0.0))[idx]
+            delta = abs(v_lower - v_upper)
+            if gov is None or delta > gov[3]:
+                gov = (axis, case, v_lower, delta, v_upper)
+        if gov is None:
+            continue
+
+        axis, case, v_lower, _delta, v_upper = gov
+        interfaces[f"{story}:{diaphragm}"] = {
+            "interface_id": lower_cut,
+            "direction": axis,
+            "load_state_id": case,
+            "v_lower_kn": v_lower,
+            "v_upper_kn": v_upper,
+            "d_overstrength": float(d_overstrength),
+            "already_d_amplified": False,
+            "asa_each_mm2": asa_each_mm2,
+            "asb_mm2": asb_mm2,
+            "fyd_mpa": float(fyd_mpa),
+            "mu": 1.0,
+            "asb_consumed_by_flexure": False,
+            "transfer_steel_role": role,
+        }
+
+    if not interfaces:
+        return None
+    return {"interfaces": interfaces}
+
+
 def bind_phase2_sls_shell_inputs(
     parent_payload: Mapping[str, Any],
     parent_input_sha256: str,
     beam_sls_capture: Mapping[str, Any],
     shell_raft_capture: Mapping[str, Any],
     *,
+    equivalent_static_capture: Mapping[str, Any] | None = None,
+    d_overstrength: float = 2.5,
     fck_mpa: float = DEFAULT_FCK_MPA,
     fyk_mpa: float = DEFAULT_FYK_MPA,
 ) -> dict[str, Any]:
@@ -397,6 +546,19 @@ def bind_phase2_sls_shell_inputs(
             "reinforcement_role": "CANDIDATE_SLS_ESTIMATE",
         }
 
+    eq_tables = None
+    if isinstance(equivalent_static_capture, Mapping):
+        verify(equivalent_static_capture)
+        eq_tables = ((equivalent_static_capture.get("capture") or {}).get("table_reads")) or None
+    diaphragm_transfer_inputs = _build_diaphragm_transfer_inputs(
+        parent_payload=parent_payload,
+        shell_tables=shell_tables,
+        eq_tables=eq_tables,
+        slab_props=slab_props,
+        fyd_mpa=fyd_mpa,
+        d_overstrength=d_overstrength,
+    )
+
     slab_prop_table = shell_tables.get("Slab Property Definitions")
     return seal(
         {
@@ -410,10 +572,12 @@ def bind_phase2_sls_shell_inputs(
             "slab_flexure_inputs": {"panels": slab_flexure_panels},
             "slab_serviceability_inputs": {"panels": slab_serviceability_panels},
             "beam_serviceability_inputs": {"beams": beam_serviceability_beams},
+            "diaphragm_transfer_inputs": diaphragm_transfer_inputs,
             "summary": {
                 "slab_flexure_panel_count": len(slab_flexure_panels),
                 "slab_serviceability_panel_count": len(slab_serviceability_panels),
                 "beam_serviceability_beam_count": len(beam_serviceability_beams),
+                "diaphragm_transfer_interface_count": len((diaphragm_transfer_inputs or {}).get("interfaces") or {}),
                 "skipped_error_beams": sorted(str(k) for k in errors),
             },
             "engineering_release": "NOT_READY",

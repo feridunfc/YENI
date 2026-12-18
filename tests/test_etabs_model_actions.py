@@ -239,9 +239,9 @@ class EtabsModelActionsTests(unittest.TestCase):
             self.assertEqual(receipt["schema"], ema.BETA_SCALING_RECEIPT_SCHEMA)
             self.assertEqual(receipt["status"], "SCALING_VERIFIED")
             self.assertEqual(sap.analysis_runs, 1)
-            self.assertAlmostEqual(receipt["applied"]["X"]["scale_factors_after"][0], 12.1861, places=3)
+            self.assertAlmostEqual(receipt["applied"]["X"]["scale_factors_after"][0], 12.187, places=3)
             self.assertAlmostEqual(receipt["applied"]["X"]["scale_factors_after"][1], 9.81, places=6)
-            self.assertAlmostEqual(receipt["applied"]["Y"]["scale_factors_after"][0], 12.0169, places=3)
+            self.assertAlmostEqual(receipt["applied"]["Y"]["scale_factors_after"][0], 12.017, places=3)
             self.assertEqual(len(receipt["story_shears_after"]), 1)
 
     def test_define_standard_section_cuts_mocked(self) -> None:

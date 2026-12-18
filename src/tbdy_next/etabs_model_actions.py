@@ -735,7 +735,7 @@ def apply_beta_scaling(
     ):
         if beta > 1.0 + 1e-9:
             new_sfs = [
-                sf * beta if ln in ("U1", "U2") else sf
+                (math.ceil(sf * beta * 1000.0) / 1000.0) if ln in ("U1", "U2") else sf
                 for ln, sf in zip(before["load_names"], before["scale_factors"])
             ]
             res = sap.LoadCases.ResponseSpectrum.SetLoads(
@@ -773,6 +773,10 @@ def apply_beta_scaling(
         run_res = sap.Analyze.RunAnalysis()
         if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+
+        in_place_res = sap.File.Save("")
+        if _rc(in_place_res, "File.Save.InPlace") != 0:
+            raise SourceError("ETABS_SAVE_FAILED")
 
         post_tables = _capture_tables(
             sap,
@@ -1204,6 +1208,10 @@ def define_standard_section_cuts(
         run_res = sap.Analyze.RunAnalysis()
         if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+
+        in_place_res = sap.File.Save("")
+        if _rc(in_place_res, "File.Save.InPlace") != 0:
+            raise SourceError("ETABS_SAVE_FAILED")
 
         post_tables = _capture_tables(
             sap,

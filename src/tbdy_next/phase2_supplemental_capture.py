@@ -31,6 +31,7 @@ EQUIVALENT_STATIC_TABLES = (
     "Base Reactions",
     "Story Forces",
     "Load Case Definitions - Response Spectrum",
+    "Section Cut Forces - Analysis",
 )
 BEAM_SLS_COMBINATIONS = ("Grav_Service", "LC_DL", "LC_SDL", "LC_WDL", "LC_LL")
 SHELL_COMBINATIONS = ("Grav_Service", "Grav_Ult")

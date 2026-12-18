@@ -232,6 +232,77 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             verify(tampered)
 
+    def test_binds_diaphragm_transfer_when_seismic_section_cuts_captured(self):
+        from tbdy_next.diaphragm_linkage import evaluate_building_diaphragm_transfer
+
+        # Fail-closed when no seismic section cuts provided
+        no_eq = bind_phase2_sls_shell_inputs(
+            self.parent_payload, self.parent_sha, self.beam_capture, self.shell_capture
+        )
+        self.assertIsNone(no_eq["diaphragm_transfer_inputs"])
+
+        # Happy path: seismic Section Cut Forces - Analysis binds V32 interfaces
+        parent_with_diaph = copy.deepcopy(self.parent_payload)
+        diaph_tables = {
+            "Diaphragm Definitions": {
+                "status": "CAPTURED",
+                "row_count": 2,
+                "rows": [
+                    {"Name": "D1", "Rigidity": "Rigid"},
+                    {"Name": "D2", "Rigidity": "Rigid"},
+                ],
+            },
+            "Area Assignments - Diaphragms": {
+                "status": "CAPTURED",
+                "row_count": 2,
+                "rows": [
+                    {"Story": "+0.00", "UniqueName": "A1", "Diaphragm": "D1"},
+                    {"Story": "+4.50", "UniqueName": "A2", "Diaphragm": "D2"},
+                ],
+            },
+            "Joint Assignments - Diaphragms": {
+                "status": "CAPTURED",
+                "row_count": 2,
+                "rows": [
+                    {"Story": "+0.00", "UniqueName": "J1", "Diaphragm": "D1"},
+                    {"Story": "+4.50", "UniqueName": "J2", "Diaphragm": "D2"},
+                ],
+            },
+        }
+        parent_with_diaph["vs04_diaphragm_probe"] = {"diaphragm_tables": diaph_tables}
+
+        eq_cap = seal(
+            {
+                "capture": {
+                    "table_reads": {
+                        "Section Cut Forces - Analysis": {
+                            "status": "CAPTURED",
+                            "row_count": 4,
+                            "rows": [
+                                {"SectionCut": "SC_DIAPH_+0.00_D1", "OutputCase": "RSX", "F1": "13922.0", "F2": "100.0"},
+                                {"SectionCut": "SC_STORY_+0.00", "OutputCase": "RSX", "F1": "13922.0", "F2": "100.0"},
+                                {"SectionCut": "SC_DIAPH_+4.50_D2", "OutputCase": "RSX", "F1": "11838.0", "F2": "100.0"},
+                                {"SectionCut": "SC_STORY_+4.50", "OutputCase": "RSX", "F1": "11838.0", "F2": "100.0"},
+                            ],
+                        }
+                    }
+                }
+            }
+        )
+        pkt = bind_phase2_sls_shell_inputs(
+            parent_with_diaph,
+            self.parent_sha,
+            self.beam_capture,
+            self.shell_capture,
+            equivalent_static_capture=eq_cap,
+        )
+        self.assertEqual(pkt["summary"]["diaphragm_transfer_interface_count"], 2)
+        diaph_out = evaluate_building_diaphragm_transfer(
+            {**parent_with_diaph, "diaphragm_transfer_inputs": pkt["diaphragm_transfer_inputs"]}
+        )
+        self.assertEqual(diaph_out["expected"], 2)
+        self.assertEqual(diaph_out["evaluated"], 2)
+
 
 class Phase2FloorOpeningPlanBinderTests(unittest.TestCase):
     @staticmethod
