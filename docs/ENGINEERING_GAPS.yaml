@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T18:40:00+00:00",
+  "updated_at_utc": "2026-12-18T19:00:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "9051db13af798468ef298b65a124e2c799f2b366",
+  "baseline_implementation_commit": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import 9051db1 (EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218). Completed controlled reinforcement-only replay RUN-8a7cb91b (Rev1-Rebar, zero section enlargements, same parent capture RUN-04175a5b) and full cross-report P0/P1-1 reconciliation between report.html and engineer_summary.html on both RUN-0c81a238 and RUN-8a7cb91b: (1) Column shear switched to engineer_capacity_shear_ve (ENGINEER_SELECTED_CAGE: 0/222 exc, max 0.6505 in Rev1 -> 0.5935 in Rev1-Rebar, matching R14); (2) Unified Column Check Reconciliation table (Axial + PMM + Capacity Shear); (3) SCWB deduplicated to 484 unique (joint, direction) controls from 796 raw per-column-end rows (Rev1 4 FAIL+1 BOUNDARY -> Rev1-Rebar 0 FAIL+0 BOUNDARY, min 1.086); (4) Chapter 2.4 Period check explains HN PROJECT_DEFAULT Unresolved cause with TBDY 4.7.3.4 reference (1.4 TpA = 0.915 s vs 0.557 s); (5) V26 coupling beams (16 rows) and non-qualified beams upgraded with full TBDY ratios/reasons (Rev1-Rebar: 0 longitudinal/stirrup/web exc, 815/B90 axial 1.149); (6) Surfaced Beam SLS (297 deflection exc / 657, 0 crack exc), Slab Flexure (353/353 component vs 0/353 full), Slab SLS (21 defl, 4 crack exc), Shear Wall component (320/320) vs full qualified design (48/320 conditional, 0/320 full), and R03 Table 4.2 gate note. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import ba6e620 (EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218). Re-ran tools/verify_g2_frame.py end-to-end (bit-for-bit numerical reproduction of both two-storey physical frame examples after 2cec86e pinned-steel SCWB separation), registered PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256 in g2_contract.py/test_bridge_g2.py to fix CI #624/#625 (2,050/2,050 Python tests + all JS/CJS + Golden PASS), and updated WORKER_PLAN.json PHASE2-FULL-BUILDING-ACQUISITION.partial_local_progress to RUN-8a7cb91b / RUN-0c81a238 with Stage 1-4 product acceptance criteria. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-18",
-  "inspected_base": "9051db13af798468ef298b65a124e2c799f2b366",
+  "inspected_base": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218",
+  "evidence_id": "EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -159,26 +159,26 @@
       "work_order": "docs/supervisor/RECOVERY_AFTER_V36.md#5-qualify-the-design-model-and-acquire-the-shared-packet",
       "assignment": "Freeze kompakt_b as a regression fixture, lock the responsible engineer full 4-storey design model (+14.50 m occupied, F186 >= 800 mm foundation continuation, approved mat self-weight and lateral base restraint), and capture all missing tables (V08 modal base shear/scale history, V04 mass breakdown, +/-5% signed drift, V27-V32 shell/strip/SLS/diaphragm cuts, V33-V37 JointReact and seismic punching) in one shared ETABS acquisition.",
       "acceptance": [
-        "One single-generation acquisition packet binding all missing V08, V27-V32 and V33-V37 inputs to their existing production owners with frozen physical populations."
+        "Stage 1 (Source & Report Integrity): report.html and engineer_summary.html project the same sealed results; tools/test_offline.py (2,050+ tests) and GitHub CI pass 3/3; analysis_generation_proven verified on a single-generation capture.",
+        "Stage 2 (B-BLOK Engineering Closure): Resolve basement +0.00 column sway/k=4.05 basis (P1-A), 297 beam SLS / 21 slab SLS / 4 crack exceedances (P1-B), R03/HN period/A2-A3/B3/wall full-qualified design (P1-C), and V33-V37 foundation packet (P2).",
+        "Stage 3 (Model Independence): Repeat the supported ETABS adapter and TBDY/TS500 calculation pipeline end-to-end on a second unrelated ETABS project with different storeys, section names, wall layout and frame splits.",
+        "Stage 4 (Independent Verification): Cross-check critical TBDY/TS500 outputs against hand/independent reference calculations including edge cases and invalid-source rejection."
       ],
       "partial_local_progress": {
         "as_of": "2026-12-18",
-        "baseline_commit": "c0eec060b970c4d515f2dc82d823dbc86334c520",
-        "capture_run_id": "RUN-20fcc2fb4e6b499c8faf9714f261641e",
-        "replay_run_id": "RUN-c7300bd1612c47ce943621088971f440",
+        "baseline_commit": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
+        "capture_run_id": "RUN-04175a5be98941dc8211c517caee985e",
+        "replay_run_id": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
         "observed_edb_sha256": "4fc26291fbc5429a2a1880ee49b6affb3507f9e1fa366d337f45b9dabe468b4e",
         "analysis_generation_proven": false,
         "supplemental_sources_supplied": [
           "equivalent-static-source",
           "floor-opening-source",
-          "raft-contact-source",
-          "raft-punching-source",
-          "raft-column-source",
           "sls-shell-source"
         ],
         "v01_v36_disposition_counts": {
-          "DELIVERED_SCOPED_RESULT": 34,
-          "HOLD_MISSING_INPUT": 2
+          "DELIVERED_SCOPED_RESULT": 32,
+          "HOLD_MISSING_INPUT": 4
         },
         "delivered_milestones": [
           "4/4 physical storeys census complete (+0.00/+4.50/+9.00/+14.5; 260 cols, 666 beams, 81 walls)",
@@ -187,17 +187,40 @@
           "441e067 & e2ef43a: DEC17 governance reconciliation, C29 fail-open fix, compact Engineer Summary HTML (45.9 KB)",
           "9119e33 & b0e0da2: Single-session supplemental ETABS capture + SLS/shell & V10-V11 binders + Mass-Source V07 (30/36)",
           "9ec3628 (Faz 1): CHK-149 LINEASSIGN merge (155/353), V08 TBDY 4.8.3.1 scaling (2/2 SCALING_REQUIRED), V22 conservative Vkol=0 transparency (708/784), Steel HE160A Outside scope separation",
-          "c0eec06 (Faz 2): Live ETABS COM auto-mesh raft capture (V34 581/581 nodes diff=2.13e-14 kPa, V35 C24 62.16%, V36 51/86 across all 4 mats) -> sealed RUN-c7300bd1612c47ce943621088971f440 delivers 34/36 DELIVERED_SCOPED_RESULT (only V32 & V33 held)"
+          "c0eec06 (Faz 2): Live ETABS COM auto-mesh raft capture (V34 581/581 nodes diff=2.13e-14 kPa, V35 C24 62.16%, V36 51/86 across all 4 mats) -> sealed RUN-c7300bd1612c47ce943621088971f440 delivers 34/36 DELIVERED_SCOPED_RESULT (only V32 & V33 held)",
+          "81736db & 89b1f2b & cac4dc7: Live B-BLOK_Revised_Rev1.EDB (90cm mat, V08 beta=1.000, StartDesign, 77 seismic Section Cuts -> V32 5/5) + 7-chapter TBDY 2018 Engineer Summary (Table 4.2, wall alpha_S)",
+          "6316fa2 & 9051db1: Full cross-report P0/P1-1 reconciliation between report.html and engineer_summary.html (hashes, SCWB 484 unique, engineer_capacity_shear_ve 0/222 exc, Beam/Slab SLS, Wall component vs full design, Period HN preview, V26 details) + controlled Rev1-Rebar replay RUN-8a7cb91b",
+          "ba6e620: Re-verified G2 two-storey physical frame replay via tools/verify_g2_frame.py (bit-for-bit numerical reproduction after 2cec86e) -> fixed CI #624/#625 test_bridge_g2 failure (2,050/2,050 offline Python tests + all CJS + Golden PASS)"
         ],
         "remaining_blockers": [
-          "capture_metadata.analysis_generation_proven is false on parent RUN-20fcc2fb (modal source table scope only)",
-          "V32 (diaphragm transfer): B-BLOK_Revised.EDB has no Section Cut Forces - Analysis definitions (model-side Faz 3)",
-          "V33 (6-component support-to-mat transfer): owner/reference stub in report_card_coverage.py",
-          "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
+          "analysis_generation_proven remains false on parent capture RUN-04175a5b (requires single-generation proof)",
+          "P1-A: +0.00 basement 5 Column_80x80 sway/effective-length basis (k=4.00-4.05, lk=18 m, 71.7x magnification) requires physical wall-column-slab restraint audit",
+          "P1-B: 297 beam deflection exceedances (V29) and 21 slab deflection / 4 crack exceedances (V28/V31)",
+          "P1-C: R03 analysis basis (MODIFIERS_INCOMPLETE_OR_MISMATCHED, 24/35 100/30 combos), verified HN PROJECT_INPUT for 1.4 TpA, A2/A3 (+4.50/+14.50), B3 (C70/C71/W22), wall full-qualified design (0/320), V26 8/16 exceedances",
+          "P2: Foundation V33-V36 intentionally omitted in superstructure replay RUN-0c81/RUN-8a7 (retained as explicit HOLD)",
+          "Stage 3 (Product Gate): Repeat full ETABS adapter + TBDY/TS500 pipeline on a second unrelated ETABS project for model independence"
         ],
         "faz1_verified_offline_counts": {
           "DELIVERED_SCOPED_RESULT": 31,
           "HOLD_MISSING_INPUT": 5
+        },
+        "rev1_superstructure_replay_run_id": "RUN-0c81a238497e4c9686e88d413fa5d0da",
+        "prior_raft_34_of_36_replay_run_id": "RUN-c7300bd1612c47ce943621088971f440",
+        "rev1_vs_rev1_rebar_summary": {
+          "parent_capture_input_sha256": "f5f722b8b8d42097a6183da862e29acae68e009219ae2fe46f3237652b004bc6",
+          "scenario_diff_keys": [
+            "beam_selection",
+            "column_selection",
+            "scenario_id"
+          ],
+          "section_enlargements": 0,
+          "scwb_unique_484": "Rev1: 4 FAIL + 1 BOUNDARY (min 0.8903) -> Rev1-Rebar: 0 FAIL + 0 BOUNDARY (min 1.0860, 476/484 sat)",
+          "column_shear_engineer_selected": "Rev1: 0/222 exc (max 0.6505) -> Rev1-Rebar: 0/222 exc (max 0.5935)",
+          "column_gate_260": "Rev1: 0 cond / 255 hold / 5 fail -> Rev1-Rebar: 43 cond / 212 hold / 5 fail (+0.00 sway k=4.05 unchanged)",
+          "beams_uls_666": "Rev1: 647/666 qual (5 long exc) -> Rev1-Rebar: 655/666 qual (0 long/stirrup/web exc; 815/B90 axial 1.149)",
+          "beams_sls_v29_v30": "297 deflection exc / 657 RC beams, 0 crack exc (8 steel excluded, 1 missing SLS)",
+          "slabs_v27_v28_v31": "353/353 strip flexure component (0/353 full incl. punching); 21 deflection exc, 4 crack exc",
+          "walls_component_vs_full": "320/320 component checks OK; 48/320 conditional seismic; 0/320 full project-qualified"
         }
       }
     },

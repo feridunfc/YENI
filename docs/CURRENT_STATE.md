@@ -1,6 +1,6 @@
 # YENI current state checkpoint · 18 December 2026
 
-> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 9051db1`, `evidence_id = EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218`).
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = ba6e620`, `evidence_id = EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
 
@@ -8,7 +8,7 @@
 
 - **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — controlled reinforcement-only replay `RUN-8a7cb91b` + full cross-report P0/P1-1 reconciliation between `report.html` and `engineer_summary.html` verified).
 - **Engineering release:** `NOT_READY` (`formal_compliance: NOT_PROVEN`).
-- **Integration branch:** `baseline/local_import` (synced at `9051db1`).
+- **Integration branch:** `baseline/local_import` (synced at `ba6e620`).
 
 ## 2. Controlled Superstructure Comparison (`B-BLOK_Revised_Rev1.EDB` — Same Parent Capture `RUN-04175a5b`)
 
@@ -31,3 +31,5 @@
 2. **P1-B (Beam & Slab SLS):** Resolve the `297` beam deflection exceedances (`V29`) and `21` slab deflection / `4` crack exceedances (`V28/V31`) at element level.
 3. **P1-C (Seismic Basis & Irregularities):** Close R03 analysis basis (`MODIFIERS_INCOMPLETE_OR_MISMATCHED`, 100/30 combinations), declare verified `H_N` (`PROJECT_INPUT`) for `1.4 TpA`, verify `A2/A3` (`+4.50, +14.50`) and `B3` (`C70, C71, W22`), and advance wall full-qualified design.
 4. **P2 (Foundation):** Retain `V33–V36` explicitly as HOLD until superstructure closures are complete.
+
+- **CI & G2 Verification (`ba6e620`):** Re-verified `tools/verify_g2_frame.py` end-to-end after `2cec86e` (bit-for-bit numerical match), closing the sole `test_bridge_g2` CI failure (`2,050/2,050` offline Python tests + all CJS + Golden PASS) and syncing `WORKER_PLAN.json` `partial_local_progress` to `RUN-8a7cb91b`.

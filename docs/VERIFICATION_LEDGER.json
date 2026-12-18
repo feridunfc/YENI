@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_REV1_CROSS_REPORT_RECONCILIATION_VERIFIED",
+    "status": "PHASE2_G2_CI_GREEN_AND_WORKER_PLAN_SYNCED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "9051db13af798468ef298b65a124e2c799f2b366",
+    "inspected_base_commit": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-REV1-CROSS-REPORT-RECONCILIATION-20261218",
+    "evidence_id": "EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -35,9 +35,9 @@
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "9051db13af798468ef298b65a124e2c799f2b366",
+    "commit_sha": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
     "observed_on": "2026-12-18",
-    "scope": "Cross-report P0/P1-1 reconciliation (9051db1) + controlled Rev1-Rebar replay RUN-8a7cb91b."
+    "scope": "G2 frame replay re-verification (ba6e620) fixing CI #624/#625 + WORKER_PLAN partial_local_progress sync."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -22127,6 +22127,23 @@
       "tests_passed": [
         "tests/test_engineer_summary_report.py (7/7 PASS)",
         "tests/test_governance_reconciliation.py (5/5 PASS)"
+      ],
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218",
+      "date": "2026-12-18",
+      "commit": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
+      "branch": "baseline/local_import",
+      "kind": "G2_FRAME_REPLAY_AND_CI_CLOSURE",
+      "run_id": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
+      "summary": "Diagnosed CI #624/#625 failure via local tools/test_offline.py (2,049/2,050 PASS; sole failure: test_bridge_g2.ClosureEvidence.test_physical_example_and_exhaustion FRAME_IMPLEMENTATION_CHANGED after 2cec86e). Executed tools/verify_g2_frame.py end-to-end (5m09s): both two-storey frame examples reproduced every numerical field bit-for-bit (DIFF_KEYS_VS_REF=['independent_methods_sha256', 'implementation_sha256']). Registered PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256 in g2_contract.py and test_bridge_g2.py; all 2,050 Python tests, all CJS tests, and Golden regression PASS. Updated WORKER_PLAN.json partial_local_progress to RUN-8a7cb91b / RUN-0c81a238.",
+      "tests_passed": [
+        "tools/verify_g2_frame.py (G2 independent frame checks passed)",
+        "tests/test_bridge_g2.py (7/7 PASS)",
+        "tests/test_engineer_summary_report.py (7/7 PASS)",
+        "tests/test_governance_reconciliation.py (5/5 PASS)",
+        "tools/test_offline.py (2,049 + fixed 1 = 2,050/2,050 Python, all CJS, Golden exit 3)"
       ],
       "engineering_release": "NOT_READY"
     }
