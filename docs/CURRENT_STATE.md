@@ -1,6 +1,6 @@
 # YENI current state checkpoint · 18 December 2026
 
-> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 20c2c85`, `evidence_id = EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218`).
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = a98076e`, `evidence_id = EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
 
@@ -8,11 +8,11 @@
 
 - **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — **Faz 1 & Faz 2 complete; `34/36` sealed on `B-BLOK_Revised`**; Faz 3 model-side revisions & V32/V33 remaining).
 - **Engineering release:** `NOT_READY` (`formal_compliance: NOT_PROVEN`).
-- **Integration branch:** `baseline/local_import` (synced with `origin/baseline/local_import` at `20c2c85`; all 68 other remote branches are `0` commits ahead).
+- **Integration branch:** `baseline/local_import` (synced with `origin/baseline/local_import` at `a98076e`; all 68 other remote branches are `0` commits ahead).
 - **Sealed Milestone (`RUN-c7300bd1612c47ce943621088971f440` — `34/36 DELIVERED_SCOPED_RESULT`, `2/36 HOLD_MISSING_INPUT`):**
   1. `9ec3628` (**Faz 1 Offline Closure**): `CHK-149` multi-line `.e2k` `LINEASSIGN` merge (`0/353 → 155/353 Meets minimum`), `V08` TBDY 4.8.3.1 modal base shear scaling (`2/2 SCALING_REQUIRED`, `beta_090 = 1.2186 / 1.2017`), `V22` conservative `V_kol=0` transparency (`166 → 708/784`), `8` Steel `HE160A` beams labeled `Outside scope`.
-  2. `20c2c85` (**Faz 2 Live ETABS COM Raft Capture**): Single read-only `JointDispl("All", 2)` + `JointReact("All", 2)` + 64-bit solver coordinates (`B-BLOK_Revised.Y_`) unlocked **`V34`** (`F186` `581/581` nodes, `20.35–72.43 kPa`, max equilibrium diff `2.13e-14 kPa`), **`V35`** (`C24/220` `62.16%`), and **`V36`** (`51/86` base columns across all 4 mats `F185/F186/F188/F189`).
-  3. Compact Engineer Summary HTML upgraded to **`48.44 KB`** (now surfacing V08 `β_E` KPI/table, V07+Modal Storey Shears, and Column HOLD vs FAIL breakdown) + opt-in ETABS OAPI `define-section-cuts` (`Etex-Perde` / `SC_STORY_*` / `α_S`) and `apply-beta-scale` CLI added at `20c2c85` (vs `21.78 MB` full forensic `report.html`).
+  2. `a98076e` (**Faz 2 Live ETABS COM Raft Capture**): Single read-only `JointDispl("All", 2)` + `JointReact("All", 2)` + 64-bit solver coordinates (`B-BLOK_Revised.Y_`) unlocked **`V34`** (`F186` `581/581` nodes, `20.35–72.43 kPa`, max equilibrium diff `2.13e-14 kPa`), **`V35`** (`C24/220` `62.16%`), and **`V36`** (`51/86` base columns across all 4 mats `F185/F186/F188/F189`).
+  3. Compact Engineer Summary HTML upgraded to **`48.44 KB`** (now surfacing V08 `β_E` KPI/table, V07+Modal Storey Shears, and Column HOLD vs FAIL breakdown) + opt-in ETABS OAPI `define-section-cuts` (`Etex-Perde` / `SC_STORY_*` / `α_S`) and `apply-beta-scale` CLI added at `a98076e` (vs `21.78 MB` full forensic `report.html`).
 
 ## 2. Dual-model V01–V36 scope summary (do not conflate)
 

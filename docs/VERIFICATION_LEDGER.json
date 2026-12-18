@@ -19,19 +19,19 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_ETABS_ACTIONS_AND_BETA_SUMMARY_VERIFIED",
+    "status": "PHASE2_LIVE_QUAD_SC_AND_BETA_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "20c2c851e040473e82b914fd21daad22dd83ebce",
+    "inspected_base_commit": "a98076e68919131ccb4712f095d277da5189eca7",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-ETABS-ACTIONS-BETA-SUMMARY-20261218",
+    "evidence_id": "EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "20c2c851e040473e82b914fd21daad22dd83ebce",
+    "commit_sha": "a98076e68919131ccb4712f095d277da5189eca7",
     "observed_on": "2026-12-18",
     "scope": "Synced origin/baseline/local_import tip after Faz 1 (9ec3628) + Faz 2 (c0eec06) and sealed 34/36 B-BLOK_Revised replay (RUN-c7300bd1612c47ce943621088971f440)."
   },
@@ -21931,6 +21931,43 @@
           "WALL_BELOW_ROTATIONAL_STIFFNESS_UNBOUND": 79,
           "ETABS_WALL_COUPLED_COLUMN_MESH": 32,
           "MODEL_CLEAR_LENGTH_UNRESOLVED": 9
+        }
+      }
+    },
+    {
+      "id": "EV-PHASE2-LIVE-QUAD-SC-AND-BETA-VERIFIED-20261218",
+      "date": "2026-12-18",
+      "scope": "Live ETABS 23.2 verification of Quadrilateral Section Cuts (0.000% Story Forces equilibrium), individual-pier alpha_S (excluding BsmntWall_40cm), and apply-beta-scale (beta_X=1.0000, beta_Y=1.0000 SCALING_VERIFIED) on safe copies of B-BLOK_Revised.EDB",
+      "base_commit": "a98076e68919131ccb4712f095d277da5189eca7",
+      "run_id": "RUN-c7300bd1612c47ce943621088971f440",
+      "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
+      "engineering_release": "NOT_READY",
+      "results": {
+        "story_equilibrium_check": {
+          "status": "EQUILIBRIUM_VERIFIED",
+          "checked_count": 8,
+          "max_shear_rel_error": 0.0
+        },
+        "pier_centroid_alpha_s_superstructure_plus450": {
+          "X": 0.1745,
+          "Y": 0.1508,
+          "classification": "<0.40_FRAME_DOMINANT"
+        },
+        "pier_centroid_alpha_s_foundation_plus000": {
+          "X": 0.0501,
+          "Y": 0.039,
+          "classification": "<0.40_FRAME_DOMINANT"
+        },
+        "live_beta_scaling": {
+          "status": "SCALING_VERIFIED",
+          "rsx_sf_before": 10.0,
+          "rsx_sf_after": 12.1857,
+          "rsy_sf_before": 10.0,
+          "rsy_sf_after": 12.0168,
+          "post_beta_x": 1.0,
+          "post_beta_y": 1.0,
+          "post_v_modal_x_kn": 13921.5225,
+          "post_v_modal_y_kn": 13921.8544
         }
       }
     }
