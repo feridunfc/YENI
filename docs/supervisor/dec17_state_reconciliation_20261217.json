@@ -1,12 +1,12 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218",
+  "evidence_id": "EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
   "integration_branch": "baseline/local_import",
-  "inspected_base": "2cec86e0afe80fd648b12f00abceb677e7e74693",
-  "inspected_base_short": "2cec86e",
+  "inspected_base": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
+  "inspected_base_short": "be0cc49",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
   "phase2_status": "ACTIVE_PARTIAL_LOCAL_PROGRESS_NOT_COMPLETE",
@@ -17,6 +17,8 @@
     "Faz 3 genuine model/engineering findings in B-BLOK_Revised.EDB (must NOT be hidden in code): 39 +0.00 columns FAIL TBDY 7.3.4.1 on Foundation_60cm < 800 mm; 13 F189 columns FAIL TS 500 gravity punching up to 123.05% (C16/281); V08 under-scaled (beta_090 = 1.2186 X / 1.2017 Y, rec TransAccSF = 12.186 / 12.017); RC beam 415/B110 ETABS station error; 23 slab SLS + 304 beam SLS + 8/16 coupling beam exceedances; +9.00 A3 observed; 79 wall-below rotational stiffness + 32 wall-coupled column mesh holds"
   ],
   "commits_since_dec15_base_c00a2e32": [
+    "be0cc49 Resolve ETABS .$et model path to .EDB in Phase 2 supplemental SHA check",
+    "cdd38be Sync governance files for pinned-steel SCWB separation and Shear Wall summary",
     "2cec86e Separate pinned non-RC steel beams from RC SCWB gate and surface Shear Wall axial/shear/friction/rebar schedule in Engineer Summary",
     "a98076e Live-verify ETABS 23.2 Quadrilateral Section Cuts (0.000% equilibrium), BsmntWall-filtered pier alpha_S, and beta_E=1.000 scaling",
     "20c2c85 Add opt-in ETABS Section Cut / beta-apply OAPI CLI and surface V08 beta, storey shears & hold breakdown in Engineer Summary",
@@ -932,5 +934,59 @@
       ],
       "summary": "Enforce single active-task authority (WORKER_PLAN.json), baseline alignment, GAP stability, append-only ledger integrity, and concise CURRENT_STATE.md in offline CI."
     }
-  ]
+  ],
+  "betascaled_comparison_20261218": {
+    "before_run_id": "RUN-c7300bd1612c47ce943621088971f440",
+    "before_model": "B-BLOK_Revised.EDB",
+    "after_capture_run_id": "RUN-7ade578e17754d17a41dc4affce600b3",
+    "after_replay_run_id": "RUN-2970286667e9407497534b60be06749e",
+    "after_model": "B-BLOK_Revised_BetaScaled.EDB",
+    "after_edb_sha256": "8bf61a103fbafb4ac0a8d30b223edff86dc641053381d081842ab74762581b7d",
+    "after_prepared_input_sha256": "8ddb8b69cf2ffa995f3a5634f14bb466a2d24817e173bf21caa452c5b647eda2",
+    "after_snapshot_sha256": "27cb883dd4e1b49c2690d60c4f01d191bee5592b2a311ac2e4b0d1891c44d1bd",
+    "after_results_sha256": "a258b017f9a1a08411312f64f903f118825d8a66ad151bf3fa9ae46632e381b9",
+    "cards_delivered": 34,
+    "cards_held": 2,
+    "section_cut_rows_captured": 66,
+    "v08_before": {
+      "sf_x": 10.0,
+      "sf_y": 10.0,
+      "vt_x_kn": 11424.5,
+      "vt_y_kn": 11585.37,
+      "beta_x": 1.2186,
+      "beta_y": 1.2017
+    },
+    "v08_after": {
+      "sf_x": 12.1857,
+      "sf_y": 12.0168,
+      "vt_x_kn": 13921.56,
+      "vt_y_kn": 13921.9,
+      "beta_x": 1.00003,
+      "beta_y": 1.00001
+    },
+    "drift_max_before": {
+      "X": 0.001383,
+      "Y": 0.001504
+    },
+    "drift_max_after": {
+      "X": 0.001685,
+      "Y": 0.001807
+    },
+    "theta_ii_max_before": 0.00939012,
+    "theta_ii_max_after": 0.00938949,
+    "beams_longitudinal_exceedances_before": 2,
+    "beams_longitudinal_exceedances_after": 123,
+    "beams_max_n0_m3_before": 1.0005,
+    "beams_max_n0_m3_after": 1.109,
+    "walls_satisfied_cuts": "320/320 (P2..P7 PMM max 0.599, V2/Vr max 0.755, 0 exceedances)",
+    "columns_status": {
+      "hold": 221,
+      "failed": 39
+    },
+    "supports_status": {
+      "FAIL": 40,
+      "HOLD": 33,
+      "SATISFIED_IN_SCOPE": 13
+    }
+  }
 }

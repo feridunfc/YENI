@@ -19,15 +19,16 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_PINNED_STEEL_SCWB_AND_WALL_SUMMARY_VERIFIED",
+    "status": "PHASE2_BETASCALED_REPLAY_AND_COMPARISON_VERIFIED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "2cec86e0afe80fd648b12f00abceb677e7e74693",
+    "inspected_base_commit": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218",
+    "evidence_id": "EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
-    "engineering_release": "NOT_READY"
+    "engineering_release": "NOT_READY",
+    "b_blok_betascaled_run": "RUN-2970286667e9407497534b60be06749e"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -21997,6 +21998,42 @@
           ]
         }
       }
+    },
+    {
+      "id": "EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218",
+      "observed_at": "2026-12-18T10:45:00+00:00",
+      "implementation_commit": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
+      "implementation_commit_role": "CLEAN_BASELINE_COMMIT",
+      "dirty_worktree": false,
+      "untracked_code_included": false,
+      "status": "VERIFIED_BETASCALED_WHOLE_BUILDING_REPLAY",
+      "engineering_release_granted": false,
+      "scope": "Live ETABS 23.2 solve, full Phase 2 capture (RUN-7ade578e, 66 Section Cut rows + 6/6 supplemental packets), sealed whole-building replay (RUN-29702866, 34/36 DELIVERED_SCOPED_RESULT) and compact Engineer Summary on B-BLOK_Revised_BetaScaled.EDB (RSX SF=12.1857, RSY SF=12.0168, 11 Quadrilateral Section Cuts), compared apples-to-apples against unscaled B-BLOK_Revised.EDB (RUN-c7300bd1). Also fixed ETABS .$et -> .EDB path resolution in phase2_supplemental_capture._live_edb_sha256 (6/6 unit tests PASS).",
+      "source_run_id": "RUN-7ade578e17754d17a41dc4affce600b3",
+      "replay_run_id": "RUN-2970286667e9407497534b60be06749e",
+      "reference_before_run_id": "RUN-c7300bd1612c47ce943621088971f440",
+      "source_sha256": "8ddb8b69cf2ffa995f3a5634f14bb466a2d24817e173bf21caa452c5b647eda2",
+      "snapshot_sha256": "27cb883dd4e1b49c2690d60c4f01d191bee5592b2a311ac2e4b0d1891c44d1bd",
+      "results_sha256": "a258b017f9a1a08411312f64f903f118825d8a66ad151bf3fa9ae46632e381b9",
+      "counts": {
+        "cards_delivered": 34,
+        "cards_held": 2,
+        "section_cut_rows_captured": 66,
+        "columns_failed": 39,
+        "columns_hold": 221,
+        "beams_conditional": 657,
+        "beams_hold": 9,
+        "beams_longitudinal_exceedances_before": 2,
+        "beams_longitudinal_exceedances_after": 123,
+        "walls_satisfied_cuts": 320,
+        "supports_fail": 40,
+        "supports_hold": 33,
+        "supports_satisfied_in_scope": 13
+      },
+      "diff_scope": [
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "tests/test_phase2_supplemental_capture.py"
+      ]
     }
   ],
   "new_record_template": {

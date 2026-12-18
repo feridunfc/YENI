@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T08:02:00+00:00",
+  "updated_at_utc": "2026-12-18T10:45:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "2cec86e0afe80fd648b12f00abceb677e7e74693",
+  "baseline_implementation_commit": "be0cc4971e416c1a19a0e92b62524213cad8f3b6",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import 2cec86e (EV-PHASE2-PINNED-STEEL-SCWB-AND-WALL-SUMMARY-20261218). Separated pinned non-RC steel secondary beams (Shape contains Steel + released_for_bending=True, e.g. HE160A 760/761/762/985) from RC SCWB / STORY_ALPHA_I joint blockers while preserving fail-closed blocking for released RC beams (23/23 dependency tests + 9/9 R10-R16 closure tests OK). Surfaced Shear Wall Axial (320/320, 0 exceedances), Capacity Shear (320/320), Shear Friction / Cold Joints (160/160), PMM (320/320), Detailing (20/20), and per-pier P2..P7 rebar/utilization schedule in Engineer Summary Report. Two physical models remain tracked separately (kompakt_b 26/8/2; B-BLOK_Revised RUN-c7300bd1 34/36). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import be0cc49 (EV-PHASE2-BETASCALED-REPLAY-AND-COMPARISON-20261218). Completed live ETABS 23.2 full Phase 2 capture (RUN-7ade578e, 66 Section Cut Forces rows + 6/6 supplemental packets) and sealed whole-building replay (RUN-29702866, 34/36 DELIVERED_SCOPED_RESULT) on B-BLOK_Revised_BetaScaled.EDB (RSX SF=12.1857, RSY SF=12.0168, 11 Quadrilateral Section Cuts). V08 base shear rose from 11,424.5/11,585.4 kN (beta=1.2186/1.2017) to 13,921.6/13,921.9 kN (beta=1.00003/1.00001); primary drifts scaled linearly (0.001383->0.001685 X, 0.001504->0.001807 Y) while theta_II stayed invariant (0.009390->0.009389). Under true TBDY 4.8.3.1 scaled seismic demand, all 320/320 rectangular pier wall cuts (P2..P7) remain satisfied (max PMM 0.599, max V2/Vr 0.755), whereas beam concurrent longitudinal exceedances increased honestly from 2 to 123 (max n0 M3 1.001->1.109; stirrup/web crushing 0). 39 Foundation_60cm < 800 mm column fails, 13 F189 punching fails, and 221 column holds remain honestly reported. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",
