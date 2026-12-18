@@ -1,11 +1,11 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-18T11:46:00+00:00",
+  "updated_at_utc": "2026-12-18T12:15:00+00:00",
   "repository": "feridunfc/YENI",
   "baseline_implementation_commit": "89b1f2b43cbc46861cfe3c18f9d4b86f7e60bf2b",
   "local_reconciled": true,
-  "scope_note": "Synced on 2026-12-18 at baseline/local_import 89b1f2b (EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218). Upgraded compact Engineer Summary Report (90 KB A4-printable HTML) into a 7-chapter TBDY 2018 superstructure calculation report matching B_BLOK_HESAP_RAPORU.docx (Seismic/Modal, Global Beta/Shears/Drifts/Period/theta_II/V32, Irregularities A1..B3, Column Axial 260/260 + Shear Ve/Vr 222 [3 exc >1.0] + PMM, Beam Rebar & Shear Schedule 666, Shear Wall 320/320 + 6 Wall Boundary Zones TBDY 7.6.5, Joint Shear 784 [max 63.06%] + SCWB 796 [2 non-exempt <1.0 min 0.892]). Also landed upward beta rounding (81736db) and V32 seismic Section Cut binding (5/5 diaphragms captured on Rev1 RUN-04175a5b). 24/24 unit tests + 5/5 governance tests PASS. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
+  "scope_note": "Synced on 2026-12-18 at baseline/local_import 89b1f2b (EV-PHASE2-REV1-SUPERSTRUCTURE-REPLAY-20261218). Completed superstructure-focused sealed replay RUN-0c81a238 on B-BLOK_Revised_Rev1.EDB (Foundation_90cm, RSX/RSY SF=12.187/12.017, DesignConcrete.StartDesign(), 77 seismic Section Cut rows). V08 reached WITHIN_LIMIT (beta=1.0000/1.0000, Vt=14,071.0/13,975.9 kN); V32 reached DELIVERED_SCOPED_RESULT (5/5 diaphragms evaluated); all 39 Foundation_60cm < 800 mm column continuation failures cleared (failed columns 39 -> 5, leaving 5 real +0.00 C10/C11/C13/C15/C16 magnified-PMM fails); beam longitudinal exceedances dropped 123 -> 5 (max n0 M3 1.0006, shear Ve/Vr 0.951, 0 exc); shear walls 320/320 OK (0 exc), joint shear 784/784 OK (max 64.41%), column shear 4 exc (max 1.020), SCWB 4 non-exempt < 1.0 (min 0.890). 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY.",
   "status_policy": {
     "allowed": [
       "OPEN",

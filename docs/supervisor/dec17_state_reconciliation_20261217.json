@@ -1,6 +1,6 @@
 {
   "schema": "yeni.state-reconciliation.v1",
-  "evidence_id": "EV-PHASE2-SUPERSTRUCTURE-7CHAPTER-REPORT-20261218",
+  "evidence_id": "EV-PHASE2-REV1-SUPERSTRUCTURE-REPLAY-20261218",
   "reconciliation_task": "DEC17-STATE-RECONCILIATION",
   "date": "2026-12-18",
   "repository": "feridunfc/YENI",
@@ -1014,6 +1014,56 @@
         "DesignConcrete.StartDesign() run",
         "77 seismic Section Cut rows captured (V32 5/5 bound)"
       ]
+    }
+  },
+  "rev1_superstructure_replay_20261218": {
+    "model": "C:\\tmp\\B-BLOK_Revised_Rev1.EDB",
+    "capture_run_id": "RUN-04175a5be98941dc8211c517caee985e",
+    "replay_run_id": "RUN-0c81a238497e4c9686e88d413fa5d0da",
+    "input_sha256": "70c51e3f841703c8d3aea9d9e894aa6dbcbeaf105da94a95a4261d0e480d6227",
+    "snapshot_sha256": "86ac1748b1c08132fc9895c9aba1e7c2f854f5e4f29ce2c52b140f2d68619358",
+    "results_sha256": "32365544bc4fe76be219a927d10e0ea060fbaf714fba9c7aed0c94e167942159",
+    "html_bytes": 72073,
+    "v08": {
+      "status": "WITHIN_LIMIT",
+      "beta_x": 1.0,
+      "beta_y": 1.0,
+      "vt_x_kn": 14071.0,
+      "vt_y_kn": 13975.9
+    },
+    "v32_diaphragm": {
+      "disposition": "DELIVERED_SCOPED_RESULT",
+      "evaluated": 5,
+      "expected": 5
+    },
+    "columns": {
+      "failed": 5,
+      "hold": 255,
+      "foundation_continuation_fails": 0,
+      "remaining_5_fail_reason": "SECOND_ORDER_MAGNIFIED_SELECTED_PMM_EXCEEDED (C10/271, C11/272, C13/274, C15/280, C16/281 on +0.00)",
+      "axial_max_pct": 45.06,
+      "shear_exceedances": 4,
+      "shear_max_ve_vr": 1.02
+    },
+    "beams": {
+      "longitudinal_exceedances": 5,
+      "max_n0_m3": 1.0006,
+      "shear_exceedances": 0,
+      "max_ve_vr": 0.951
+    },
+    "walls": {
+      "satisfied_cuts": "320/320 (0 exc, P7 max V2/Vr 0.816, P2 max PMM 0.597)",
+      "boundary_piers": 6
+    },
+    "joints_and_scwb": {
+      "joint_shear_total": 784,
+      "joint_shear_max_pct": 64.41,
+      "joint_shear_exceedances": 0,
+      "scwb_total": 796,
+      "scwb_exempt": 420,
+      "scwb_satisfied": 779,
+      "scwb_non_exempt_below_1_0": 4,
+      "scwb_min_ratio": 0.89
     }
   }
 }
