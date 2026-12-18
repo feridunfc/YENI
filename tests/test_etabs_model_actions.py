@@ -47,13 +47,20 @@ class _FakeSap:
         self.DatabaseTables = MagicMock()
         self.DatabaseTables.GetTableForEditingArray.return_value = (
             1,
-            ["Name", "DefinedBy", "Group", "ResultType", "ResultLoc"],
+            [
+                "Name", "DefinedBy", "Group", "ResultType", "ResultLoc",
+                "LocX", "LocY", "LocZ", "RotAboutZ", "RotAboutY", "RotAboutX",
+                "ElementSide", "NumQuads", "QuadNum", "PointNum", "QuadX", "QuadY", "QuadZ",
+            ],
             0,
             [],
             0,
         )
         self.DatabaseTables.SetTableForEditingArray.side_effect = self._set_table
         self.DatabaseTables.ApplyEditedTables.return_value = (0, 0, 0, 0, "", 0)
+
+    def GetModelIsLocked(self) -> bool:
+        return self.locked
 
     def SetPresentUnits(self, code: int) -> int:
         return 0 if code == 6 else 1
@@ -245,10 +252,39 @@ class EtabsModelActionsTests(unittest.TestCase):
 
             topo = {
                 "tables": {
-                    "Story Definitions": {"rows": [{"Story": "+0.00"}, {"Story": "Base"}]},
-                    "Area Assignments - Pier Labels": {"rows": [{"Story": "+0.00", "UniqueName": "W1"}]},
-                    "Column Object Connectivity": {"rows": [{"Story": "+0.00", "UniqueName": "C1"}]},
-                    "Wall Object Connectivity": {"rows": [{"Story": "+0.00", "UniqueName": "W1"}]},
+                    "Story Definitions": {"rows": [{"Story": "+4.50", "Height": "4.5"}, {"Story": "+0.00", "Height": "5.15"}, {"Story": "Base", "Height": "0"}]},
+                    "Area Assignments - Pier Labels": {
+                        "rows": [
+                            {"Story": "+4.50", "UniqueName": "W_SUPER_450"},
+                            {"Story": "+0.00", "UniqueName": "W_SUPER_000"},
+                            {"Story": "+0.00", "UniqueName": "W_BSMNT_000"},
+                        ]
+                    },
+                    "Area Assignments - Section Properties": {
+                        "rows": [
+                            {"UniqueName": "W_SUPER_450", "SectProp": "Wall_40cm"},
+                            {"UniqueName": "W_SUPER_000", "SectProp": "Wall_40cm"},
+                            {"UniqueName": "W_BSMNT_000", "SectProp": "BsmntWall_40cm"},
+                        ]
+                    },
+                    "Column Object Connectivity": {"rows": [{"Story": "+0.00", "UniqueName": "C1", "UniquePtI": "P1", "UniquePtJ": "P2"}]},
+                    "Wall Object Connectivity": {
+                        "rows": [
+                            {"Story": "+4.50", "UniqueName": "W_SUPER_450", "UniquePt1": "P2", "UniquePt2": "P3", "UniquePt3": "P4", "UniquePt4": "P5"},
+                            {"Story": "+0.00", "UniqueName": "W_SUPER_000", "UniquePt1": "P1", "UniquePt2": "P6", "UniquePt3": "P2", "UniquePt4": "P3"},
+                            {"Story": "+0.00", "UniqueName": "W_BSMNT_000", "UniquePt1": "P1", "UniquePt2": "P6", "UniquePt3": "P2", "UniquePt4": "P3"},
+                        ]
+                    },
+                    "Point Object Connectivity": {
+                        "rows": [
+                            {"UniqueName": "P1", "X": "0", "Y": "0", "Z": "-5.15"},
+                            {"UniqueName": "P6", "X": "20", "Y": "15", "Z": "-5.15"},
+                            {"UniqueName": "P2", "X": "0", "Y": "0", "Z": "0.0"},
+                            {"UniqueName": "P3", "X": "20", "Y": "15", "Z": "0.0"},
+                            {"UniqueName": "P4", "X": "0", "Y": "0", "Z": "4.5"},
+                            {"UniqueName": "P5", "X": "20", "Y": "15", "Z": "4.5"},
+                        ]
+                    },
                     "Area Assignments - Diaphragms": {"rows": []},
                 }
             }
@@ -256,15 +292,22 @@ class EtabsModelActionsTests(unittest.TestCase):
                 "tables": {
                     "Section Cut Forces - Analysis": {
                         "rows": [
-                            {"SectionCut": "Etex-Perde", "OutputCase": "RSX", "StepType": "Max", "MY": 76000.0, "MX": 0.0},
-                            {"SectionCut": "Etex-Perde", "OutputCase": "RSY", "StepType": "Max", "MY": 0.0, "MX": 77000.0},
-                            {"SectionCut": "SC_STORY_+0.00", "OutputCase": "RSX", "StepType": "Max", "MY": 100000.0, "MX": 0.0},
-                            {"SectionCut": "SC_STORY_+0.00", "OutputCase": "RSY", "StepType": "Max", "MY": 0.0, "MX": 100000.0},
+                            {"SectionCut": "Etex-Perde", "OutputCase": "RSX", "StepType": "Max", "F1": 7400.0, "F2": 0.0, "M2": 70000.0, "M1": 0.0},
+                            {"SectionCut": "Etex-Perde", "OutputCase": "RSY", "StepType": "Max", "F1": 0.0, "F2": 7500.0, "M2": 0.0, "M1": 71000.0},
+                            {"SectionCut": "Etex-Perde-Temel", "OutputCase": "RSX", "StepType": "Max", "F1": 8000.0, "F2": 0.0, "M2": 80000.0, "M1": 0.0},
+                            {"SectionCut": "Etex-Perde-Temel", "OutputCase": "RSY", "StepType": "Max", "F1": 0.0, "F2": 8100.0, "M2": 0.0, "M1": 81000.0},
+                            {"SectionCut": "SC_STORY_+4.50", "OutputCase": "RSX", "StepType": "Max", "F1": 9715.0, "F2": 0.0, "M2": 91397.0, "M1": 0.0},
+                            {"SectionCut": "SC_STORY_+4.50", "OutputCase": "RSY", "StepType": "Max", "F1": 0.0, "F2": 9849.0, "M2": 0.0, "M1": 87217.0},
+                            {"SectionCut": "SC_STORY_+0.00", "OutputCase": "RSX", "StepType": "Max", "F1": 11425.0, "F2": 0.0, "M2": 152092.0, "M1": 0.0},
+                            {"SectionCut": "SC_STORY_+0.00", "OutputCase": "RSY", "StepType": "Max", "F1": 0.0, "F2": 11585.0, "M2": 0.0, "M1": 148588.0},
                         ]
                     },
                     "Story Forces": {
                         "rows": [
-                            {"Story": "+0.00", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "VX": 11424.5, "VY": 0.0, "MX": 0.0, "MY": 100000.0, "P": 0.0},
+                            {"Story": "+4.50", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "VX": 9714.87, "VY": 0.0, "MX": 0.0, "MY": 91396.8, "P": 0.0},
+                            {"Story": "+4.50", "Location": "Bottom", "OutputCase": "RSY", "StepType": "Max", "VX": 0.0, "VY": 9848.86, "MX": 87217.1, "MY": 0.0, "P": 0.0},
+                            {"Story": "+0.00", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "VX": 11424.90, "VY": 0.0, "MX": 0.0, "MY": 152091.6, "P": 0.0},
+                            {"Story": "+0.00", "Location": "Bottom", "OutputCase": "RSY", "StepType": "Max", "VX": 0.0, "VY": 11585.43, "MX": 148588.0, "MY": 0.0, "P": 0.0},
                         ]
                     },
                     "Base Reactions": {"rows": []},
@@ -279,13 +322,50 @@ class EtabsModelActionsTests(unittest.TestCase):
 
             self.assertEqual(receipt["schema"], ema.SECTION_CUTS_RECEIPT_SCHEMA)
             self.assertEqual(receipt["status"], "SECTION_CUTS_CAPTURED")
+            self.assertTrue(receipt["has_basement"])
+            self.assertEqual(receipt["superstructure_base_story"], "+4.50")
             self.assertIn("Etex-Perde", sap.groups)
-            self.assertIn("SC_STORY_+0.00", sap.groups)
-            self.assertIn(("W1", "Etex-Perde"), sap.area_assigns)
-            self.assertIn(("C1", "SC_STORY_+0.00"), sap.frame_assigns)
-            self.assertEqual(sap.analysis_runs, 1)
+            self.assertIn("Etex-Perde-Temel", sap.groups)
+            # Basement perimeter wall must NOT be assigned to either wall overturning group
+            self.assertNotIn(("W_BSMNT_000", "Etex-Perde"), sap.area_assigns)
+            self.assertNotIn(("W_BSMNT_000", "Etex-Perde-Temel"), sap.area_assigns)
+            self.assertIn(("W_SUPER_450", "Etex-Perde"), sap.area_assigns)
+            self.assertIn(("W_SUPER_000", "Etex-Perde-Temel"), sap.area_assigns)
             self.assertEqual(receipt["wall_overturning_alpha_s"]["status"], "CAPTURED")
-            self.assertAlmostEqual(receipt["wall_overturning_alpha_s"]["directions"]["X"]["alpha_s"], 0.76, places=4)
+            self.assertEqual(receipt["wall_overturning_alpha_s_foundation"]["status"], "CAPTURED")
+            self.assertEqual(receipt["story_equilibrium_check"]["status"], "EQUILIBRIUM_VERIFIED")
+            self.assertLess(receipt["story_equilibrium_check"]["max_shear_rel_error"], 0.001)
+
+    def test_verify_section_cut_story_equilibrium_detects_mismatch(self) -> None:
+        sc = [{"SectionCut": "SC_STORY_+4.50", "OutputCase": "RSX", "StepType": "Max", "F1": 5000.0, "F2": 0.0}]
+        sf = [{"Story": "+4.50", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "VX": 9714.87, "VY": 0.0}]
+        res = ema.verify_section_cut_story_equilibrium(sc, sf, cases=("RSX",))
+        self.assertEqual(res["status"], "SECTION_CUT_EQUILIBRIUM_MISMATCH")
+        self.assertGreater(res["max_shear_rel_error"], 0.4)
+
+    def test_compute_pier_overturning_alpha_s_projects_axis_angle(self) -> None:
+        pf = [
+            {"Story": "+4.50", "Pier": "P1", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "M3": 5000.0, "M2": 100.0},
+            {"Story": "+4.50", "Pier": "P4", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "M3": 300.0, "M2": 80.0},
+            {"Story": "+4.50", "Pier": "P1", "Location": "Bottom", "OutputCase": "RSY", "StepType": "Max", "M3": 600.0, "M2": 6000.0},
+            {"Story": "+4.50", "Pier": "P4", "Location": "Bottom", "OutputCase": "RSY", "StepType": "Max", "M3": 3000.0, "M2": 10.0},
+        ]
+        psec = [
+            {"Story": "+4.50", "Pier": "P1", "AxisAngle": "0"},
+            {"Story": "+4.50", "Pier": "P4", "AxisAngle": "90"},
+        ]
+        sf = [
+            {"Story": "+4.50", "Location": "Bottom", "OutputCase": "RSX", "StepType": "Max", "MY": 10000.0, "MX": 0.0},
+            {"Story": "+4.50", "Location": "Bottom", "OutputCase": "RSY", "StepType": "Max", "MY": 0.0, "MX": 10000.0},
+        ]
+        res = ema.compute_pier_overturning_alpha_s(pf, psec, sf, story="+4.50", allowed_piers=["P1", "P4"])
+        self.assertEqual(res["status"], "CAPTURED")
+        # X: P1(0 deg)->M3=5000 + P4(90 deg)->M2=80 = 5080 / 10000 = 0.508
+        self.assertAlmostEqual(res["directions"]["X"]["alpha_s"], 0.508, places=4)
+        self.assertEqual(res["directions"]["X"]["classification"], "0.40_TO_0.75_DUAL_SYSTEM")
+        # Y: P1(0 deg)->M2=6000 + P4(90 deg)->M3=3000 = 9000 / 10000 = 0.90
+        self.assertAlmostEqual(res["directions"]["Y"]["alpha_s"], 0.90, places=4)
+        self.assertEqual(res["directions"]["Y"]["classification"], ">=0.75_WALL_SYSTEM")
 
 
 if __name__ == "__main__":

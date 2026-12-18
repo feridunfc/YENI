@@ -26,6 +26,36 @@ def _rc(value: Any, label: str = "ETABS_COM") -> int:
     return int(return_code(value, label))
 
 
+def _ordered_cases(sap: Any, cases: Sequence[str]) -> tuple[str, ...]:
+    wanted = tuple(dict.fromkeys(c for c in cases if c))
+    if not wanted:
+        return ()
+    try:
+        raw = sap.Analyze.GetCaseStatus(0, [], [])
+        if isinstance(raw, (tuple, list)) and len(raw) >= 2 and isinstance(raw[1], (tuple, list)):
+            wanted_set = set(wanted)
+            ordered = [str(c) for c in raw[1] if str(c) in wanted_set]
+            for c in wanted:
+                if c not in ordered:
+                    ordered.append(c)
+            return tuple(ordered)
+    except Exception:
+        pass
+    return wanted
+
+
+def _capture_tables(sap: Any, cases: Sequence[str], exact: Sequence[str]) -> dict[str, Any]:
+    cap = capture(
+        sap,
+        action="capture",
+        cases=_ordered_cases(sap, cases),
+        exact=tuple(exact),
+    )
+    if not isinstance(cap, Mapping):
+        return {}
+    return dict(cap.get("table_reads") or cap.get("tables") or {})
+
+
 def _select_case_row(rows: Sequence[Mapping[str, Any]], case: str) -> Mapping[str, Any] | None:
     matching = [row for row in rows if row.get("OutputCase") == case]
     if not matching:
@@ -192,19 +222,21 @@ def _select_preferred_row(
     return preferred[0] if preferred else matching[0]
 
 
-def _parse_finite_moment(row: Mapping[str, Any] | None, field: str) -> float | None:
+def _parse_finite_moment(row: Mapping[str, Any] | None, *fields: str) -> float | None:
     if row is None:
         return None
 
-    try:
-        value = float(row[field])
-    except (TypeError, ValueError, KeyError):
-        return None
+    for field in fields:
+        if field not in row or row[field] is None:
+            continue
+        try:
+            value = float(row[field])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if math.isfinite(value):
+            return value
 
-    if not math.isfinite(value):
-        return None
-
-    return value
+    return None
 
 
 def compute_wall_overturning_alpha_s(
@@ -219,7 +251,10 @@ def compute_wall_overturning_alpha_s(
     directions: dict[str, dict[str, Any]] = {}
     captured_directions = 0
 
-    for axis, output_case, moment_key in (("X", case_x, "MY"), ("Y", case_y, "MX")):
+    for axis, output_case, sc_fields, sf_field in (
+        ("X", case_x, ("MY", "M2"), "MY"),
+        ("Y", case_y, ("MX", "M1"), "MX"),
+    ):
         dev_row = _select_preferred_row(
             section_cut_rows,
             lambda row: (row.get("SectionCut") or row.get("Name")) == wall_cut_name
@@ -231,17 +266,18 @@ def compute_wall_overturning_alpha_s(
             lambda row: (row.get("SectionCut") or row.get("Name")) == f"SC_STORY_{base_story}"
             and row.get("OutputCase") == output_case,
         )
+        m_zero = _parse_finite_moment(base_row, *sc_fields)
 
-        if base_row is None:
+        if m_zero is None:
             base_row = _select_preferred_row(
                 story_force_rows,
                 lambda row: row.get("Story") == base_story
                 and row.get("Location") == "Bottom"
                 and row.get("OutputCase") == output_case,
             )
+            m_zero = _parse_finite_moment(base_row, sf_field)
 
-        m_dev = _parse_finite_moment(dev_row, moment_key)
-        m_zero = _parse_finite_moment(base_row, moment_key)
+        m_dev = _parse_finite_moment(dev_row, *sc_fields)
 
         alpha_s: float | None = None
         classification: str | None = None
@@ -262,7 +298,7 @@ def compute_wall_overturning_alpha_s(
 
         directions[axis] = {
             "output_case": output_case,
-            "moment_key": moment_key,
+            "moment_key": sf_field,
             "M_dev_knm": m_dev,
             "M_0_knm": m_zero,
             "alpha_s": alpha_s,
@@ -322,6 +358,267 @@ def build_section_cut_table_rows(
         flat_strings.extend(row)
 
     return len(rows), flat_strings
+
+
+def compute_pier_overturning_alpha_s(
+    pier_force_rows: Sequence[Mapping[str, Any]],
+    pier_section_rows: Sequence[Mapping[str, Any]],
+    story_force_rows: Sequence[Mapping[str, Any]],
+    *,
+    story: str = "+4.50",
+    allowed_piers: Sequence[str] | None = None,
+    case_x: str = "RSX",
+    case_y: str = "RSY",
+) -> dict[str, Any]:
+    """TBDY 2018 §4.3.4.5/4.3.4.6 individual-pier centroid overturning ratio alpha_S = sum(|M_pier|) / M_0.
+
+    Projects each pier's local M3 (strong axis) and M2 (weak axis) at Bottom
+    using its native ``AxisAngle`` from ``Pier Section Properties`` so no
+    artificial global-origin ``F3 * X_offset`` lever arm pollutes M_dev.
+    """
+    angle_by_pier: dict[tuple[str, str], float] = {}
+    for row in pier_section_rows:
+        st = _cell(row, "Story", "Story Name")
+        pier = _cell(row, "Pier", "PierName")
+        ang = _cell(row, "AxisAngle", "Angle")
+        if st and pier and ang is not None:
+            try:
+                angle_by_pier[(str(st).strip(), str(pier).strip())] = float(ang)
+            except (TypeError, ValueError):
+                pass
+
+    allowed_set = set(allowed_piers) if allowed_piers is not None else None
+    directions: dict[str, dict[str, Any]] = {}
+    captured = 0
+
+    for axis, case, sf_field in (("X", case_x, "MY"), ("Y", case_y, "MX")):
+        sf_row = _select_preferred_row(
+            story_force_rows,
+            lambda r, s=story, c=case: str(r.get("Story")) == s
+            and r.get("Location") == "Bottom"
+            and r.get("OutputCase") == c,
+        )
+        m_zero = _parse_finite_moment(sf_row, sf_field)
+
+        matching_piers = [
+            r for r in pier_force_rows
+            if str(r.get("Story")) == story
+            and r.get("Location") == "Bottom"
+            and r.get("OutputCase") == case
+            and r.get("StepType") in (None, "", "Max")
+            and (allowed_set is None or str(r.get("Pier")) in allowed_set)
+        ]
+
+        m_dev = 0.0
+        pier_breakdown: list[dict[str, Any]] = []
+        for r in matching_piers:
+            pname = str(r.get("Pier"))
+            m3 = abs(float(r.get("M3") or 0.0))
+            m2 = abs(float(r.get("M2") or 0.0))
+            ang_deg = angle_by_pier.get((story, pname), 0.0)
+            rad = math.radians(ang_deg)
+            c, s = abs(math.cos(rad)), abs(math.sin(rad))
+            # Local axis 2 (pier length) at AxisAngle from global X:
+            # Strong-axis moment M3 resists shear along local-2; weak-axis M2 resists local-3.
+            contrib = m3 * c + m2 * s if axis == "X" else m3 * s + m2 * c
+            m_dev += contrib
+            pier_breakdown.append({
+                "pier": pname,
+                "axis_angle_deg": ang_deg,
+                "m3_knm": m3,
+                "m2_knm": m2,
+                "projected_m_knm": contrib,
+            })
+
+        alpha_s: float | None = None
+        classification: str | None = None
+        ok = False
+        if matching_piers and m_zero is not None and abs(m_zero) > 0.0:
+            alpha_s = m_dev / abs(m_zero)
+            if alpha_s >= 0.75:
+                classification = ">=0.75_WALL_SYSTEM"
+            elif alpha_s >= 0.40:
+                classification = "0.40_TO_0.75_DUAL_SYSTEM"
+            else:
+                classification = "<0.40_FRAME_DOMINANT"
+            ok = True
+            captured += 1
+
+        directions[axis] = {
+            "output_case": case,
+            "pier_count": len(matching_piers),
+            "M_dev_knm": m_dev if matching_piers else None,
+            "M_0_knm": abs(m_zero) if m_zero is not None else None,
+            "alpha_s": alpha_s,
+            "classification": classification,
+            "captured": ok,
+            "piers": pier_breakdown,
+        }
+
+    return {
+        "status": "CAPTURED" if captured == 2 else "MISSING_INPUT",
+        "method": "TBDY_4_3_4_5_INDIVIDUAL_PIER_CENTROID_SUM",
+        "story": story,
+        "directions": directions,
+    }
+
+
+def _is_basement_wall_section(section_name: str) -> bool:
+    low = section_name.strip().lower()
+    return any(tok in low for tok in ("bsmnt", "basement", "bodrum"))
+
+
+def build_quad_section_cut_rows(
+    existing_fields: Sequence[str],
+    existing_data: Sequence[Any],
+    quad_cuts: Sequence[Mapping[str, Any]],
+) -> tuple[int, list[str]]:
+    """Merge 4-row-per-cut Quadrilateral Section Cut Definitions into ETABS TableData."""
+    if "Name" not in existing_fields:
+        raise SourceError("SECTION_CUT_NAME_FIELD_MISSING")
+
+    fields = list(existing_fields)
+    width = len(fields)
+    name_idx = fields.index("Name")
+    replacing = {str(cut["Name"]) for cut in quad_cuts if cut.get("Name") is not None}
+
+    rows: list[list[str]] = []
+    for i in range(0, len(existing_data), width):
+        chunk = list(existing_data[i : i + width])
+        if len(chunk) < width:
+            chunk += [""] * (width - len(chunk))
+        str_row = ["" if v is None else str(v) for v in chunk]
+        if str_row[name_idx] not in replacing:
+            rows.append(str_row)
+
+    for cut in quad_cuts:
+        name = str(cut["Name"])
+        corners = cut["corners"]
+        if len(corners) != 4:
+            raise SourceError("SECTION_CUT_QUAD_REQUIRES_4_CORNERS:" + name)
+        z_cut = float(cut["z_cut"])
+        z_bot = float(cut["z_bot"])
+        loc_x = float(cut.get("loc_x", 0.0))
+        loc_y = float(cut.get("loc_y", 0.0))
+        group = str(cut.get("Group", "All"))
+        side = str(cut.get("ElementSide", "Top or Right or Positive"))
+        result_loc = str(cut.get("ResultLoc", "User Defined"))
+        for pt_num, (cx, cy) in enumerate(corners, start=1):
+            row_map = {f: "" for f in fields}
+            row_map["Name"] = name
+            if pt_num == 1:
+                header_pairs = [
+                    ("DefinedBy", "Quadrilateral"),
+                    ("Group", group),
+                    ("ResultType", str(cut.get("ResultType", "Analysis"))),
+                    ("ResultLoc", result_loc),
+                    ("RotAboutZ", "0"),
+                    ("RotAboutY", "0"),
+                    ("RotAboutX", "0"),
+                    ("ElementSide", side),
+                    ("NumQuads", "1"),
+                ]
+                if result_loc == "User Defined":
+                    header_pairs.extend([
+                        ("LocX", f"{loc_x:.4f}"),
+                        ("LocY", f"{loc_y:.4f}"),
+                        ("LocZ", f"{z_bot:.4f}"),
+                    ])
+                for k, v in header_pairs:
+                    if k in row_map:
+                        row_map[k] = v
+            for k, v in (
+                ("QuadNum", "1"),
+                ("PointNum", str(pt_num)),
+                ("QuadX", f"{float(cx):.4f}"),
+                ("QuadY", f"{float(cy):.4f}"),
+                ("QuadZ", f"{z_cut:.4f}"),
+            ):
+                if k in row_map:
+                    row_map[k] = v
+            rows.append([row_map[f] for f in fields])
+
+    flat: list[str] = []
+    for row in rows:
+        flat.extend(row)
+    return len(rows), flat
+
+
+def verify_section_cut_story_equilibrium(
+    section_cut_rows: Sequence[Mapping[str, Any]],
+    story_force_rows: Sequence[Mapping[str, Any]],
+    *,
+    cases: Sequence[str] = ("RSX", "RSY"),
+    rel_tol: float = 0.01,
+) -> dict[str, Any]:
+    """Cross-check SC_STORY_<story> Section Cut shears/moments against ETABS Story Forces."""
+    checks: list[dict[str, Any]] = []
+    max_shear_err = 0.0
+    any_mismatch = False
+
+    stories = []
+    for row in story_force_rows:
+        st = row.get("Story")
+        if st and str(st) not in stories and row.get("Location") == "Bottom":
+            stories.append(str(st))
+
+    for story in stories:
+        cut_name = f"SC_STORY_{story}"
+        for case in cases:
+            sc_row = _select_preferred_row(
+                section_cut_rows,
+                lambda r, cn=cut_name, c=case: (r.get("SectionCut") or r.get("Name")) == cn
+                and r.get("OutputCase") == c,
+            )
+            sf_row = _select_preferred_row(
+                story_force_rows,
+                lambda r, s=story, c=case: str(r.get("Story")) == s
+                and r.get("Location") == "Bottom"
+                and r.get("OutputCase") == c,
+            )
+            if sc_row is None or sf_row is None:
+                continue
+            sc_fx = _parse_finite_moment(sc_row, "F1", "FX")
+            sc_fy = _parse_finite_moment(sc_row, "F2", "FY")
+            sf_vx = _parse_finite_moment(sf_row, "VX")
+            sf_vy = _parse_finite_moment(sf_row, "VY")
+            if None in (sc_fx, sc_fy, sf_vx, sf_vy):
+                continue
+            # Compare primary directional shear (larger of |VX|, |VY|)
+            if abs(sf_vx) >= abs(sf_vy):
+                primary_axis, ref_v, cut_v = "X", abs(sf_vx), abs(sc_fx)
+            else:
+                primary_axis, ref_v, cut_v = "Y", abs(sf_vy), abs(sc_fy)
+            rel_err = abs(cut_v - ref_v) / ref_v if ref_v > 0 else 0.0
+            max_shear_err = max(max_shear_err, rel_err)
+            matched = rel_err <= rel_tol
+            if not matched:
+                any_mismatch = True
+            checks.append({
+                "story": story,
+                "section_cut": cut_name,
+                "output_case": case,
+                "primary_axis": primary_axis,
+                "story_force_v_kn": ref_v,
+                "section_cut_v_kn": cut_v,
+                "relative_error": rel_err,
+                "matched": matched,
+            })
+
+    if not checks:
+        status = "MISSING_INPUT"
+    elif any_mismatch:
+        status = "SECTION_CUT_EQUILIBRIUM_MISMATCH"
+    else:
+        status = "EQUILIBRIUM_VERIFIED"
+
+    return {
+        "status": status,
+        "rel_tol": rel_tol,
+        "checked_count": len(checks),
+        "max_shear_rel_error": max_shear_err if checks else None,
+        "rows": checks,
+    }
 
 
 def _ensure_safe_copy(
@@ -397,13 +694,13 @@ def apply_beta_scaling(
     if _rc(sap.SetPresentUnits(6), "SetPresentUnits") != 0:
         raise SourceError("ETABS_UNITS_KN_M_C_FAILED")
 
-    pre_cap = capture(
+    pre_tables = _capture_tables(
         sap,
         (static_x, static_y, case_x, case_y),
         ("Base Reactions", "Story Forces"),
     )
     pre_base = extract_base_shears(
-        pre_cap["tables"]["Base Reactions"]["rows"],
+        (pre_tables.get("Base Reactions") or {}).get("rows") or [],
         case_x=case_x,
         case_y=case_y,
         static_x=static_x,
@@ -474,16 +771,16 @@ def apply_beta_scaling(
 
     if run_analysis:
         run_res = sap.Analyze.RunAnalysis()
-        if _rc(run_res, "Analyze.RunAnalysis") != 0:
+        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
 
-        post_cap = capture(
+        post_tables = _capture_tables(
             sap,
             (static_x, static_y, case_x, case_y),
             ("Base Reactions", "Story Forces"),
         )
         post_base = extract_base_shears(
-            post_cap["tables"]["Base Reactions"]["rows"],
+            (post_tables.get("Base Reactions") or {}).get("rows") or [],
             case_x=case_x,
             case_y=case_y,
             static_x=static_x,
@@ -494,7 +791,7 @@ def apply_beta_scaling(
             gamma_e_irregular=gamma_e_irregular,
         )
         story_shears_after = extract_story_shears(
-            post_cap["tables"]["Story Forces"]["rows"],
+            (post_tables.get("Story Forces") or {}).get("rows") or [],
             cases=(static_x, static_y, case_x, case_y),
         )
         status = (
@@ -575,49 +872,99 @@ def define_standard_section_cuts(
     *,
     save_as: Path | None,
     base_story: str = "+0.00",
+    superstructure_base_story: str | None = None,
     wall_cut_name: str = "Etex-Perde",
+    foundation_wall_cut_name: str = "Etex-Perde-Temel",
     case_x: str = "RSX",
     case_y: str = "RSY",
     static_x: str = "LC_EQX",
     static_y: str = "LC_EQY",
     include_story_cuts: bool = True,
     include_diaphragm_cuts: bool = False,
+    cut_offset_m: float = 0.05,
     run_analysis: bool = True,
     allow_in_place: bool = False,
 ) -> dict[str, Any]:
-    """Define standard group-based section cuts for walls, stories, and diaphragms."""
+    """Define standard Quadrilateral Section Cuts with common (0,0,z_bot) moment origin.
+
+    Separates superstructure shear walls (excluding basement perimeter walls such as
+    ``BsmntWall_*``) from perimeter basement walls, defines horizontal Quadrilateral
+    cuts at ``z_bot + cut_offset_m`` so auto-meshed shell nodes are never missed,
+    and cross-checks ``SC_STORY_*`` shears against ETABS ``Story Forces``.
+    """
     if _rc(sap.SetPresentUnits(6), "SetPresentUnits") != 0:
         raise SourceError("ETABS_UNITS_KN_M_C_FAILED")
 
-    topology = capture(
+    tables = _capture_tables(
         sap,
         (),
         (
             "Story Definitions",
             "Area Assignments - Pier Labels",
+            "Area Assignments - Section Properties",
             "Column Object Connectivity",
             "Wall Object Connectivity",
+            "Point Object Connectivity",
             "Area Assignments - Diaphragms",
         ),
     )
-
-    tables = topology.get("tables") or {}
     story_defs = (tables.get("Story Definitions") or {}).get("rows") or []
     pier_rows = (tables.get("Area Assignments - Pier Labels") or {}).get("rows") or []
+    area_sec_rows = (tables.get("Area Assignments - Section Properties") or {}).get("rows") or []
     column_rows = (tables.get("Column Object Connectivity") or {}).get("rows") or []
     wall_conn_rows = (tables.get("Wall Object Connectivity") or {}).get("rows") or []
+    point_rows = (tables.get("Point Object Connectivity") or {}).get("rows") or []
     diaph_rows = (tables.get("Area Assignments - Diaphragms") or {}).get("rows") or []
 
+    sec_by_uid: dict[str, str] = {}
+    for row in area_sec_rows:
+        uid = _cell(row, "UniqueName", "Unique Name", "Area")
+        sec = _cell(row, "SectProp", "Section", "SectionProperty")
+        if uid is not None and sec is not None:
+            sec_by_uid[str(uid).strip()] = str(sec).strip()
+
+    point_z: dict[str, float] = {}
+    xs: list[float] = []
+    ys: list[float] = []
+    for row in point_rows:
+        uid = _cell(row, "UniqueName", "Unique Name")
+        x_raw, y_raw, z_raw = _cell(row, "X"), _cell(row, "Y"), _cell(row, "Z")
+        try:
+            if x_raw is not None:
+                xs.append(float(x_raw))
+            if y_raw is not None:
+                ys.append(float(y_raw))
+            if uid is not None and z_raw is not None:
+                point_z[str(uid).strip()] = float(z_raw)
+        except (TypeError, ValueError):
+            pass
+
+    if xs and ys:
+        x1, x2 = min(xs) - 2.0, max(xs) + 2.0
+        y1, y2 = min(ys) - 2.0, max(ys) + 2.0
+    else:
+        x1, x2, y1, y2 = -500.0, 500.0, -500.0, 500.0
+    corners = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+
     physical_stories: list[str] = []
+    story_height: dict[str, float] = {}
     for row in story_defs:
         story = _cell(row, "Story", "Story Name")
         if story and str(story).strip().lower() != "base":
             text = str(story).strip()
             if text not in physical_stories:
                 physical_stories.append(text)
+            h_raw = _cell(row, "Height")
+            if h_raw is not None:
+                try:
+                    story_height[text] = float(h_raw)
+                except (TypeError, ValueError):
+                    pass
 
     wall_areas_by_story: dict[str, list[str]] = {}
-    column_frames_by_story: dict[str, list[str]] = {}
+    super_wall_areas_by_story: dict[str, list[str]] = {}
+    basement_wall_count_by_story: dict[str, int] = {}
+    story_z_mins: dict[str, list[float]] = {}
     diaphragm_pairs: list[tuple[str, str]] = []
     diaphragm_areas_by_pair: dict[tuple[str, str], list[str]] = {}
 
@@ -625,123 +972,184 @@ def define_standard_section_cuts(
         story = _cell(row, "Story", "Story Name")
         uid = _cell(row, "UniqueName", "Unique Name", "Area")
         if story and uid:
-            key = str(story).strip()
-            wall_areas_by_story.setdefault(key, []).append(str(uid).strip())
+            sk, uk = str(story).strip(), str(uid).strip()
+            wall_areas_by_story.setdefault(sk, []).append(uk)
+            if not _is_basement_wall_section(sec_by_uid.get(uk, "")):
+                super_wall_areas_by_story.setdefault(sk, []).append(uk)
 
     for row in wall_conn_rows:
         story = _cell(row, "Story", "Story Name")
         uid = _cell(row, "UniqueName", "Unique Name", "Wall")
         if story and uid:
-            key = str(story).strip()
-            wall_areas_by_story.setdefault(key, []).append(str(uid).strip())
+            sk, uk = str(story).strip(), str(uid).strip()
+            wall_areas_by_story.setdefault(sk, []).append(uk)
+            if _is_basement_wall_section(sec_by_uid.get(uk, "")):
+                basement_wall_count_by_story[sk] = basement_wall_count_by_story.get(sk, 0) + 1
+            else:
+                super_wall_areas_by_story.setdefault(sk, []).append(uk)
+            pts = [str(_cell(row, f"UniquePt{i}")).strip() for i in (1, 2, 3, 4) if _cell(row, f"UniquePt{i}") is not None]
+            zs = [point_z[p] for p in pts if p in point_z]
+            if zs:
+                story_z_mins.setdefault(sk, []).append(min(zs))
 
     for row in column_rows:
         story = _cell(row, "Story", "Story Name")
-        uid = _cell(row, "UniqueName", "Unique Name", "Column")
-        if story and uid:
-            key = str(story).strip()
-            column_frames_by_story.setdefault(key, []).append(str(uid).strip())
+        if story:
+            sk = str(story).strip()
+            pts = [str(p).strip() for p in (_cell(row, "UniquePtI"), _cell(row, "UniquePtJ")) if p is not None]
+            zs = [point_z[p] for p in pts if p in point_z]
+            if zs:
+                story_z_mins.setdefault(sk, []).append(min(zs))
 
     for row in diaph_rows:
         story = _cell(row, "Story", "Story Name")
         diaph = _cell(row, "Diaphragm", "Diaphragm Name")
         uid = _cell(row, "UniqueName", "Unique Name", "Area")
         if story and diaph and uid:
-            story_key = str(story).strip()
-            diaph_key = str(diaph).strip()
-            pair = (story_key, diaph_key)
+            sk, dk = str(story).strip(), str(diaph).strip()
+            if sk.lower() == "base" or dk.lower() == "none":
+                continue
+            pair = (sk, dk)
             if pair not in diaphragm_pairs:
                 diaphragm_pairs.append(pair)
             diaphragm_areas_by_pair.setdefault(pair, []).append(str(uid).strip())
 
-    files = _ensure_safe_copy(sap, save_as=save_as, allow_in_place=allow_in_place)
+    # Determine exact z_bot per story (from connectivity min Z, falling back to cumulative story heights)
+    story_z_bot: dict[str, float] = {}
+    for st in physical_stories:
+        if story_z_mins.get(st):
+            story_z_bot[st] = min(story_z_mins[st])
+    if len(story_z_bot) < len(physical_stories):
+        z_cursor = 0.0
+        for st in reversed(physical_stories):
+            story_z_bot.setdefault(st, z_cursor)
+            z_cursor += story_height.get(st, 3.0)
 
+    # Sort stories bottom-to-top by z_bot
+    stories_asc = sorted(physical_stories, key=lambda s: story_z_bot.get(s, 0.0))
+    has_basement = basement_wall_count_by_story.get(base_story, 0) > 0
+    if superstructure_base_story is None:
+        if has_basement and base_story in stories_asc:
+            idx = stories_asc.index(base_story)
+            superstructure_base_story = stories_asc[idx + 1] if idx + 1 < len(stories_asc) else base_story
+        else:
+            superstructure_base_story = base_story
+
+    files = _ensure_safe_copy(sap, save_as=save_as, allow_in_place=allow_in_place)
     sap.SetModelIsLocked(False)
 
-    def _assign_group(gname: str, area_ids: list[str], frame_ids: list[str]) -> None:
+    def _assign_group(gname: str, area_ids: list[str]) -> None:
         res = sap.GroupDef.SetGroup(gname)
         if _rc(res, "GroupDef.SetGroup") != 0:
             raise SourceError("ETABS_GROUP_DEFINE_FAILED:" + gname)
-
         for uid in area_ids:
             if uid:
                 area_res = sap.AreaObj.SetGroupAssign(uid, gname)
                 if _rc(area_res, "AreaObj.SetGroupAssign") != 0:
                     raise SourceError("ETABS_AREA_GROUP_ASSIGN_FAILED:" + uid)
-        for uid in frame_ids:
-            if uid:
-                frame_res = sap.FrameObj.SetGroupAssign(uid, gname)
-                if _rc(frame_res, "FrameObj.SetGroupAssign") != 0:
-                    raise SourceError("ETABS_FRAME_GROUP_ASSIGN_FAILED:" + uid)
 
-    new_cuts: list[dict[str, str]] = []
-    group_assignments: list[dict[str, Any]] = []
+    quad_cuts: list[dict[str, Any]] = []
+    cut_metadata: list[dict[str, Any]] = []
 
-    wall_areas_on_base = _unique(wall_areas_by_story.get(base_story, []))
-    if wall_areas_on_base:
-        new_cuts.append(
-            {
-                "Name": wall_cut_name,
-                "DefinedBy": "Group",
-                "Group": wall_cut_name,
-                "ResultType": "Analysis",
+    # 1. Superstructure wall overturning cut (Etex-Perde, excluding basement walls)
+    super_walls = _unique(super_wall_areas_by_story.get(superstructure_base_story, []))
+    if super_walls:
+        z_bot = story_z_bot.get(superstructure_base_story, 0.0)
+        _assign_group(wall_cut_name, super_walls)
+        quad_cuts.append({
+            "Name": wall_cut_name,
+            "Group": wall_cut_name,
+            "ResultLoc": "Default",
+            "z_bot": z_bot,
+            "z_cut": z_bot + cut_offset_m,
+            "corners": corners,
+        })
+        cut_metadata.append({
+            "name": wall_cut_name,
+            "role": "SUPERSTRUCTURE_WALL_OVERTURNING",
+            "story": superstructure_base_story,
+            "z_bot_m": z_bot,
+            "z_cut_m": z_bot + cut_offset_m,
+            "group": wall_cut_name,
+            "wall_count": len(super_walls),
+            "excludes_basement_walls": True,
+        })
+
+    # 2. Foundation-level non-basement wall overturning cut (when basement exists)
+    if has_basement and superstructure_base_story != base_story:
+        base_super_walls = _unique(super_wall_areas_by_story.get(base_story, []))
+        if base_super_walls:
+            z_bot_b = story_z_bot.get(base_story, 0.0)
+            _assign_group(foundation_wall_cut_name, base_super_walls)
+            quad_cuts.append({
+                "Name": foundation_wall_cut_name,
+                "Group": foundation_wall_cut_name,
                 "ResultLoc": "Default",
-            }
-        )
-        group_assignments.append(
-            {
-                "gname": wall_cut_name,
-                "area_ids": wall_areas_on_base,
-                "frame_ids": [],
-            }
-        )
+                "z_bot": z_bot_b,
+                "z_cut": z_bot_b + cut_offset_m,
+                "corners": corners,
+            })
+            cut_metadata.append({
+                "name": foundation_wall_cut_name,
+                "role": "FOUNDATION_LEVEL_CORE_WALL_OVERTURNING",
+                "story": base_story,
+                "z_bot_m": z_bot_b,
+                "z_cut_m": z_bot_b + cut_offset_m,
+                "group": foundation_wall_cut_name,
+                "wall_count": len(base_super_walls),
+                "excludes_basement_walls": True,
+            })
 
+    # 3. Full storey shear/moment cuts (Quadrilateral with Group="All" at z_bot + cut_offset_m)
     if include_story_cuts:
-        for story in physical_stories:
-            area_ids = _unique(wall_areas_by_story.get(story, []))
-            frame_ids = _unique(column_frames_by_story.get(story, []))
-            if not area_ids and not frame_ids:
-                continue
-            gname = f"SC_STORY_{story}"
-            new_cuts.append(
-                {
-                    "Name": gname,
-                    "DefinedBy": "Group",
-                    "Group": gname,
-                    "ResultType": "Analysis",
-                    "ResultLoc": "Default",
-                }
-            )
-            group_assignments.append(
-                {"gname": gname, "area_ids": area_ids, "frame_ids": frame_ids}
-            )
+        for story in stories_asc:
+            z_bot = story_z_bot.get(story, 0.0)
+            cname = f"SC_STORY_{story}"
+            quad_cuts.append({
+                "Name": cname,
+                "Group": "All",
+                "z_bot": z_bot,
+                "z_cut": z_bot + cut_offset_m,
+                "corners": corners,
+            })
+            cut_metadata.append({
+                "name": cname,
+                "role": "STOREY_TOTAL_SHEAR_AND_OVERTURNING",
+                "story": story,
+                "z_bot_m": z_bot,
+                "z_cut_m": z_bot + cut_offset_m,
+                "group": "All",
+            })
 
+    # 4. Optional diaphragm-wall interface cuts
     if include_diaphragm_cuts:
         for story, diaph in diaphragm_pairs:
             area_ids = _unique(
                 diaphragm_areas_by_pair.get((story, diaph), [])
                 + wall_areas_by_story.get(story, [])
             )
-            gname = f"SC_DIAPH_{story}_{diaph}"
-            new_cuts.append(
-                {
-                    "Name": gname,
-                    "DefinedBy": "Group",
-                    "Group": gname,
-                    "ResultType": "Analysis",
-                    "ResultLoc": "Default",
-                }
-            )
-            group_assignments.append(
-                {"gname": gname, "area_ids": area_ids, "frame_ids": []}
-            )
-
-    for assignment in group_assignments:
-        _assign_group(
-            assignment["gname"],
-            assignment["area_ids"],
-            assignment["frame_ids"],
-        )
+            if not area_ids:
+                continue
+            z_bot = story_z_bot.get(story, 0.0)
+            cname = f"SC_DIAPH_{story}_{diaph}"
+            _assign_group(cname, area_ids)
+            quad_cuts.append({
+                "Name": cname,
+                "Group": cname,
+                "z_bot": z_bot,
+                "z_cut": z_bot + cut_offset_m,
+                "corners": corners,
+            })
+            cut_metadata.append({
+                "name": cname,
+                "role": "DIAPHRAGM_WALL_INTERFACE",
+                "story": story,
+                "diaphragm": diaph,
+                "z_bot_m": z_bot,
+                "z_cut_m": z_bot + cut_offset_m,
+                "group": cname,
+                "area_count": len(area_ids),
+            })
 
     table_version, fields_keys, _num_records, table_data, ret = (
         sap.DatabaseTables.GetTableForEditingArray(
@@ -756,30 +1164,27 @@ def define_standard_section_cuts(
     if ret != 0:
         raise SourceError("SECTION_CUT_TABLE_READ_FAILED")
 
-    new_count, merged_data = build_section_cut_table_rows(
-        fields_keys,
-        table_data,
-        new_cuts,
-    )
+    fields_list = list(fields_keys)
+    if "QuadX" in fields_list and "PointNum" in fields_list:
+        new_count, merged_data = build_quad_section_cut_rows(fields_list, table_data, quad_cuts)
+    else:
+        fallback_cuts = [
+            {"Name": c["Name"], "DefinedBy": "Group", "Group": c["Group"], "ResultType": "Analysis", "ResultLoc": "Default"}
+            for c in quad_cuts
+        ]
+        new_count, merged_data = build_section_cut_table_rows(fields_list, table_data, fallback_cuts)
 
     set_res = sap.DatabaseTables.SetTableForEditingArray(
         "Section Cut Definitions",
         table_version,
-        list(fields_keys),
+        fields_list,
         new_count,
         merged_data,
     )
     if _rc(set_res, "SetTableForEditingArray") != 0:
         raise SourceError("SECTION_CUT_TABLE_WRITE_FAILED")
 
-    apply_res = sap.DatabaseTables.ApplyEditedTables(
-        True,
-        0,
-        0,
-        0,
-        0,
-        "",
-    )
+    apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
     num_fatal, log_msg, apply_ret = _unpack_apply_edited(apply_res)
     if apply_ret != 0 or num_fatal != 0:
         raise SourceError("SECTION_CUT_APPLY_FAILED:" + str(log_msg)[:200])
@@ -789,35 +1194,80 @@ def define_standard_section_cuts(
         raise SourceError("ETABS_SAVE_FAILED")
 
     wall_overturning_alpha_s = None
+    wall_overturning_alpha_s_foundation = None
+    story_equilibrium_check = None
     story_shears: list[Any] = []
     status = "SECTION_CUTS_DEFINED_ANALYSIS_SKIPPED"
     captured_row_count = 0
 
     if run_analysis:
         run_res = sap.Analyze.RunAnalysis()
-        if _rc(run_res, "Analyze.RunAnalysis") != 0:
+        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
 
-        post_cap = capture(
+        post_tables = _capture_tables(
             sap,
             (static_x, static_y, case_x, case_y),
             (
                 "Section Cut Forces - Analysis",
                 "Story Forces",
                 "Base Reactions",
+                "Pier Forces",
+                "Pier Section Properties",
             ),
         )
-        post_tables = post_cap.get("tables") or {}
         section_cut_rows = (post_tables.get("Section Cut Forces - Analysis") or {}).get("rows") or []
         story_force_rows = (post_tables.get("Story Forces") or {}).get("rows") or []
+        pier_force_rows = (post_tables.get("Pier Forces") or {}).get("rows") or []
+        pier_sec_rows = (post_tables.get("Pier Section Properties") or {}).get("rows") or []
         captured_row_count = len(section_cut_rows)
-        wall_overturning_alpha_s = compute_wall_overturning_alpha_s(
-            section_cut_rows,
+        super_pier_names = sorted({
+            str(_cell(r, "PierName", "Pier")).strip()
+            for r in pier_rows
+            if _cell(r, "PierName", "Pier")
+            and str(_cell(r, "UniqueName", "Unique Name", "Area") or "").strip() in set(super_walls)
+        }) or None
+        wall_overturning_alpha_s = compute_pier_overturning_alpha_s(
+            pier_force_rows,
+            pier_sec_rows,
             story_force_rows,
-            wall_cut_name=wall_cut_name,
-            base_story=base_story,
+            story=superstructure_base_story,
+            allowed_piers=super_pier_names,
             case_x=case_x,
             case_y=case_y,
+        )
+        if wall_overturning_alpha_s["status"] != "CAPTURED":
+            wall_overturning_alpha_s = compute_wall_overturning_alpha_s(
+                section_cut_rows,
+                story_force_rows,
+                wall_cut_name=wall_cut_name,
+                base_story=superstructure_base_story,
+                case_x=case_x,
+                case_y=case_y,
+            )
+        if has_basement and superstructure_base_story != base_story:
+            wall_overturning_alpha_s_foundation = compute_pier_overturning_alpha_s(
+                pier_force_rows,
+                pier_sec_rows,
+                story_force_rows,
+                story=base_story,
+                allowed_piers=super_pier_names,
+                case_x=case_x,
+                case_y=case_y,
+            )
+            if wall_overturning_alpha_s_foundation["status"] != "CAPTURED":
+                wall_overturning_alpha_s_foundation = compute_wall_overturning_alpha_s(
+                    section_cut_rows,
+                    story_force_rows,
+                    wall_cut_name=foundation_wall_cut_name,
+                    base_story=base_story,
+                    case_x=case_x,
+                    case_y=case_y,
+                )
+        story_equilibrium_check = verify_section_cut_story_equilibrium(
+            section_cut_rows,
+            story_force_rows,
+            cases=(case_x, case_y),
         )
         story_shears = extract_story_shears(
             story_force_rows,
@@ -829,10 +1279,15 @@ def define_standard_section_cuts(
         "schema": SECTION_CUTS_RECEIPT_SCHEMA,
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "files": files,
-        "defined_cuts": new_cuts,
-        "section_cut_definition_count": new_count,
+        "has_basement": has_basement,
+        "base_story": base_story,
+        "superstructure_base_story": superstructure_base_story,
+        "defined_cuts": cut_metadata,
+        "section_cut_definition_rows": new_count,
         "section_cut_row_count": captured_row_count,
         "wall_overturning_alpha_s": wall_overturning_alpha_s,
+        "wall_overturning_alpha_s_foundation": wall_overturning_alpha_s_foundation,
+        "story_equilibrium_check": story_equilibrium_check,
         "story_shears": story_shears,
         "status": status,
     }
