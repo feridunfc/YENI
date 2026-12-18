@@ -207,7 +207,16 @@ def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
         {"family": "Perde (Düzlem İçi — f11/f22/f12)", "target": "0.50", "observed": "ETABS .e2k doğrulaması bekliyor"},
         {"family": "Perde / Döşeme (Düzlem Dışı — m11/m22/m12)", "target": "0.25", "observed": "ETABS .e2k doğrulaması bekliyor"},
     ]
-    return {"beam_sections": beam_sections, "tbdy_table42_reference": ref}
+    r03 = _m(report.get("analysis_setup"))
+    r03_rec = _m(report.get("analysis_setup_reconciliation"))
+    r03_status = _text(r03.get("status"))
+    r03_mod_status = _text(_m(r03_rec.get("effective_stiffness")).get("status") or _m(r03_rec.get("stiffness_modifiers")).get("status"))
+    return {
+        "beam_sections": beam_sections,
+        "tbdy_table42_reference": ref,
+        "r03_gate_status": r03_status,
+        "r03_modifier_status": r03_mod_status,
+    }
 
 
 def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
@@ -229,6 +238,14 @@ def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
         "Uygun" if _m(b).get("compliant") else "Uygun Değil",
     ] for b in bs]
     out.append(_table(["Kiriş Kesiti", "I2MOD", "I3MOD", "JMOD", "TBDY Hedef", "Durum"], b_rows))
+    r03_st = _text(d.get("r03_gate_status"))
+    r03_mod = _text(d.get("r03_modifier_status"))
+    if r03_st or r03_mod:
+        extra = f" (R03 kapı: {r03_st}" + (f", rijitlik kontrolü: {r03_mod}" if r03_mod else "") + ")"
+        out.append(
+            f'<p class="muted"><strong>Kapsam Notu:</strong> Yukarıdaki kiriş tablosu yalnızca .e2k kesit tanımlarını gösterir; '
+            f'bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{_esc(extra)}.</p>'
+        )
     return out
 
 
@@ -297,6 +314,31 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
         })
 
     period_raw = _m(r.get("equivalent_period_table"))
+    period_rows = _seq(period_raw.get("rows"))
+    hn_field = _m(_get(r, "seismic_project_profile", "fields", "HN"))
+    hn_val = _num(hn_field.get("value"))
+    hn_origin = _text(hn_field.get("origin"))
+    hn_basis = _text(hn_field.get("basis"))
+    period_ref: dict[str, Any] = {}
+    if period_rows and hn_val and hn_val > 0:
+        first_row = _seq(period_rows[0])
+        ct_val = _num(first_row[5] if len(first_row) > 5 else None)
+        tpa_cell = _text(first_row[6] if len(first_row) > 6 else "")
+        used_vals = [v for v in (_num(_seq(pr)[12] if len(_seq(pr)) > 12 else None) for pr in period_rows) if v is not None]
+        t_used = max(used_vals) if used_vals else None
+        if ct_val and ct_val > 0 and tpa_cell in ("", "—", "-"):
+            tpa = ct_val * (hn_val ** 0.75)
+            cap = 1.4 * tpa
+            period_ref = {
+                "hn_m": hn_val,
+                "hn_origin": hn_origin,
+                "hn_basis": hn_basis,
+                "ct": ct_val,
+                "tpa_s": tpa,
+                "cap_1_4_tpa_s": cap,
+                "t_used_s": t_used,
+                "used_over_cap": (t_used / cap) if (t_used is not None and cap > 0) else None,
+            }
     diap_raw = _m(r.get("diaphragm_transfer_table"))
     return {
         "Rx": rx,
@@ -305,8 +347,9 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
         "drift_rows": drift_rows,
         "period_table": {
             "headers": _seq(period_raw.get("headers")),
-            "rows": _seq(period_raw.get("rows")),
+            "rows": period_rows,
             "note": _text(period_raw.get("note")),
+            "reference_preview": period_ref,
         },
         "diaphragm_table": {
             "headers": _seq(diap_raw.get("headers")),
@@ -347,6 +390,17 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
     if _seq(period.get("rows")):
         out.append("<h3>2.4 · Maksimum Periyot Kontrolü (TBDY 4.7.3 — T1 vs 1.4 TpA)</h3>")
         out.append(_table(_seq(period.get("headers")), _seq(period.get("rows"))))
+        pref = _m(period.get("reference_preview"))
+        if pref.get("cap_1_4_tpa_s"):
+            ratio_txt = f", T_kullanılan / 1.4TpA = {_fmt(pref.get('used_over_cap'), 3)}" if pref.get("used_over_cap") is not None else ""
+            out.append(
+                f'<p class="muted"><strong>Unresolved Nedeni &amp; Referans Hesap (TBDY 4.7.3.4):</strong> '
+                f'Motor, HN = {_esc(_fmt(pref.get("hn_m"), 2))} m değeri "{_esc(pref.get("hn_origin"))}" '
+                f'(rijit bodrum üstü / temel tabanı onayı bekleniyor) olduğu için resmi sınırı Unresolved bırakır. '
+                f'Referans girdiyle (Ct = {_esc(_fmt(pref.get("ct"), 2))}, HN = {_esc(_fmt(pref.get("hn_m"), 2))} m): '
+                f'TpA = {_esc(_fmt(pref.get("tpa_s"), 3))} s, 1.4·TpA = {_esc(_fmt(pref.get("cap_1_4_tpa_s"), 3))} s'
+                f'{_esc(ratio_txt)}. Kesin kapanış için onaylı bina taban yüksekliği (HN) PROJECT_INPUT olarak bağlanmalıdır.</p>'
+            )
 
     diap = _m(data.get("diaphragm_table"))
     if _seq(diap.get("rows")):
@@ -539,14 +593,28 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
     shear_evaluated = 0
     shear_exceed = 0
     shear_max: float | None = None
+    shear_basis_selected = 0
+    shear_basis_template = 0
+    shear_exceed_ids: list[str] = []
     shear_members: list[dict[str, Any]] = []
     for mid, pm in per_member.items():
         if not isinstance(pm, Mapping):
             continue
         conf = _m(pm.get("confinement_regions"))
-        axes = _m(_get(pm, "column_transverse_and_shear", "capacity_shear_ve", "axes"))
+        cts = _m(pm.get("column_transverse_and_shear"))
+        eng_axes = _m(_get(cts, "engineer_capacity_shear_ve", "axes"))
+        if eng_axes:
+            axes = eng_axes
+            shear_basis_selected += 1
+        else:
+            axes = _m(_get(cts, "capacity_shear_ve", "axes"))
+            if axes:
+                shear_basis_template += 1
         best_u: float | None = None
         best_vd: float | None = None
+        best_ve: float | None = None
+        best_vr: float | None = None
+        best_combo = ""
         for ad in axes.values():
             if not isinstance(ad, Mapping):
                 continue
@@ -559,10 +627,14 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
                 if best_u is None or u > best_u:
                     best_u = u
                     best_vd = _num(c_row.get("vd_floor_kn"))
+                    best_ve = _num(c_row.get("ve_scwb_scenario_kn")) or _num(c_row.get("ve_unreduced_kn"))
+                    best_vr = _num(c_row.get("vr_ts500_min_kn"))
+                    best_combo = _text(c_row.get("combination"))
         if best_u is not None:
             shear_evaluated += 1
             if best_u > 1.0:
                 shear_exceed += 1
+                shear_exceed_ids.append(str(mid))
             if shear_max is None or best_u > shear_max:
                 shear_max = best_u
         shear_members.append({
@@ -573,12 +645,16 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
             "lateral_leg_spacing_mm": _num(conf.get("lateral_leg_spacing_mm")),
             "lateral_leg_limit_mm": _num(conf.get("lateral_leg_limit_mm")),
             "vd_floor_kn": best_vd,
+            "ve_kn": best_ve,
+            "vr_kn": best_vr,
+            "combination": best_combo,
             "max_ve_vr": best_u,
         })
     shear_members.sort(
         key=lambda m: (1 if m["max_ve_vr"] is not None else 0, m["max_ve_vr"] if m["max_ve_vr"] is not None else -1e18),
         reverse=True,
     )
+    shear_basis = "ENGINEER_SELECTED_CAGE" if shear_basis_selected > 0 else ("SCENARIO_TEMPLATE_CAGE" if shear_basis_template > 0 else "")
 
     return {
         "axial": {
@@ -590,6 +666,8 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
         "shear_confinement": {
             "evaluated_count": shear_evaluated,
             "exceedances": shear_exceed,
+            "exceedance_member_ids": shear_exceed_ids,
+            "basis": shear_basis,
             "max_ve_vr_ratio": shear_max,
             "top_members": shear_members[:15],
         },
@@ -614,9 +692,11 @@ def render_column_engineering_html(data: Mapping[str, Any]) -> list[str]:
         ))
 
     if _seq(sh.get("top_members")) and sh.get("evaluated_count"):
+        basis_txt = sh.get("basis") or "—"
         out.append("<h3>4.2 · Kolon Kesme Güvenliği ve Sarılma Bölgesi (Ve ≤ Vr — En Kritik 15)</h3>")
         out.append(_kv([
             ("Değerlendirilen Kolon", f"{sh.get('evaluated_count', 0)} · Aşım (>1.0): {sh.get('exceedances', 0)}"),
+            ("Kesme Kafes Dayanağı", basis_txt),
             ("Maksimum Ve / Vr (TS 500)", _fmt(sh.get("max_ve_vr_ratio"), 3)),
         ]))
         s_rows = [[
@@ -625,11 +705,13 @@ def render_column_engineering_html(data: Mapping[str, Any]) -> list[str]:
             m.get("end_ties") or "—",
             m.get("middle_ties") or "—",
             f"{_fmt(m.get('lateral_leg_spacing_mm'), 0)} / {_fmt(m.get('lateral_leg_limit_mm'), 0)}",
-            _fmt(m.get("vd_floor_kn"), 1),
+            _fmt(m.get("ve_kn"), 1) or "—",
+            _fmt(m.get("vr_kn"), 1) or "—",
             _fmt(m.get("max_ve_vr"), 3),
+            m.get("combination") or "—",
         ] for m in _seq(sh.get("top_members"))]
         out.append(_table(
-            ["Kolon ID", "Boyuna", "Sarılma Etriye", "Orta Etriye", "a / a_lim (mm)", "Vd (kN)", "Maks Ve/Vr"],
+            ["Kolon ID", "Boyuna", "Sarılma Etriye", "Orta Etriye", "a / a_lim (mm)", "Ve (kN)", "Vr (kN)", "Maks Ve/Vr", "Yönetici Durum"],
             s_rows,
         ))
     return out
@@ -946,6 +1028,8 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     j_top = [[rs[i] if i < len(rs) else "" for i in j_idx] for _, rs in ranked[:20]]
 
     scwb_joints = _seq(_get(r, "r10_live", "scwb_joints"))
+    raw_scwb_count = len(scwb_joints)
+    seen_scwb_keys: set[tuple[str, str, tuple[str, ...], tuple[str, ...]]] = set()
     recs: list[dict[str, Any]] = []
     exempt_count = 0
     satisfied_count = 0
@@ -955,6 +1039,14 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     for j in scwb_joints:
         if not isinstance(j, Mapping):
             continue
+        jid_txt = _text(j.get("joint_id"))
+        dir_txt = _text(j.get("direction"))
+        col_tuple = tuple(sorted(str(x) for x in _seq(j.get("column_ids"))))
+        beam_tuple = tuple(sorted(str(x) for x in _seq(j.get("beam_ids"))))
+        dedup_key = (jid_txt, dir_txt, col_tuple, beam_tuple)
+        if dedup_key in seen_scwb_keys:
+            continue
+        seen_scwb_keys.add(dedup_key)
         sel = _m(j.get("engineer_selected_scwb"))
         has_sel = bool(sel)
         src = sel if has_sel else j
@@ -1042,6 +1134,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
         },
         "scwb": {
             "total": len(recs),
+            "raw_entry_count": raw_scwb_count,
             "exempt_count": exempt_count,
             "satisfied_count": satisfied_count,
             "below_1_0_count": below_count,
@@ -1074,9 +1167,11 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
         ))
 
     if _seq(sc.get("bottom_rows")):
+        raw_n = sc.get("raw_entry_count") or sc.get("total", 0)
+        dedup_note = f" (ham kolon-ucu satırı: {raw_n}, mükerrer temizlendi)" if raw_n != sc.get("total", 0) else ""
         parts.append("<h3>7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)</h3>")
         parts.append(_kv([
-            ("Toplam Birleşim·Yön", f"{sc.get('total', 0)} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
+            ("Tekil Birleşim·Yön Kontrolü", f"{sc.get('total', 0)}{dedup_note} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
             ("Sağlayan / Aşım / Sınır İnceleme", f"{sc.get('satisfied_count', 0)} sağlayan · {sc.get('below_1_0_count', 0)} aşım (<1.0) · {sc.get('boundary_review_count', 0)} sınır inceleme (≈1.00)"),
             ("Minimum Oran (Muaf Olmayan)", _fmt(sc.get("min_ratio_non_exempt"), 3)),
         ]))

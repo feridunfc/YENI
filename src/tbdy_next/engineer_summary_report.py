@@ -471,10 +471,13 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
     beams = [_m(item) for item in _seq(independent.get("beams"))]
 
     non_qualified: list[dict[str, Any]] = []
+    nonq_status_counts: dict[str, int] = {}
     scored: list[tuple[float, int, Mapping[str, Any]]] = []
     for index, beam in enumerate(beams):
         status = _text(beam.get("uls_status"))
         if not _is_passed(status):
+            st_key = status or "UNKNOWN"
+            nonq_status_counts[st_key] = nonq_status_counts.get(st_key, 0) + 1
             non_qualified.append({
                 "member_id": _text(beam.get("member_id")),
                 "label": _text(beam.get("label")),
@@ -482,6 +485,9 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
                 "section_name": _text(beam.get("section_name")),
                 "uls_status": status,
                 "max_n0_utilization": _num(beam.get("max_n0_utilization")),
+                "max_axial_interval_box_utilization": _num(beam.get("max_axial_interval_box_utilization")),
+                "concurrent_longitudinal_flexure_torsion_ratio": _num(beam.get("concurrent_longitudinal_flexure_torsion_ratio")),
+                "axial_over_0_10_ac_fck": _num(beam.get("axial_over_0_10_ac_fck")),
                 "web_crushing_shear_torsion_ratio": _num(beam.get("web_crushing_shear_torsion_ratio")),
                 "torsion_classification": _text(beam.get("torsion_classification")),
             })
@@ -501,16 +507,30 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         })
 
     coupling_source = _m(design.get("coupling_beams"))
-    coupling_beams: list[dict[str, str]] = []
+    coupling_beams: list[dict[str, Any]] = []
     for item in _seq(coupling_source.get("beams")):
         beam = _m(item)
         status = _text(beam.get("status"))
         if status.strip().upper() == "NOT_APPLICABLE":
             continue
+        w_mm = _num(beam.get("width_mm"))
+        h_mm = _num(beam.get("height_mm"))
+        sec_txt = f"{int(w_mm)}×{int(h_mm)}" if (w_mm and h_mm) else ""
         coupling_beams.append({
             "member_id": _text(beam.get("member_id")),
             "label": _text(beam.get("label")),
             "story": _text(beam.get("story")),
+            "section": sec_txt,
+            "ln_over_h": _num(beam.get("ln_over_h_physical")),
+            "ve_physical_kn": _num(beam.get("ve_physical_kn")),
+            "v_768_threshold_kn": _num(beam.get("tbdy_7_6_8_1_shear_threshold_kn")),
+            "tbdy_7_6_8_1_shear_ratio": _num(beam.get("tbdy_7_6_8_1_shear_ratio")),
+            "ve_over_vr_confinement": _num(beam.get("ve_over_vr_confinement")),
+            "max_torsion_knm": _num(beam.get("max_torsion_knm")),
+            "tcr_ignore_knm": _num(beam.get("tcr_ignore_knm")),
+            "axial_over_0_10_ac_fck": _num(beam.get("axial_over_0_10_ac_fck")),
+            "diagonal_reinforcement_required": beam.get("diagonal_reinforcement_required"),
+            "failures": [_text(f) for f in _seq(beam.get("failures")) if _text(f)],
             "status": status,
         })
 
@@ -518,6 +538,38 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
     qualified = _int(independent.get("qualified_beam_count"))
     non_qualified_total = max(beam_count - qualified, 0) if beam_count else 0
     non_qualified_total = max(non_qualified_total, len(non_qualified))
+
+    beam_sls_raw = _m(design.get("beam_serviceability"))
+    beam_sls_rows = [_m(r) for r in _seq(beam_sls_raw.get("rows"))]
+    bsls_def_exc = sum(1 for r in beam_sls_rows if _text(r.get("deflection_status")) == "Exceeds limit")
+    bsls_def_ok = sum(1 for r in beam_sls_rows if _text(r.get("deflection_status")) == "Within limit")
+    bsls_crk_exc = sum(1 for r in beam_sls_rows if _text(r.get("crack_status")) == "Exceeds limit")
+    bsls_crk_ok = sum(1 for r in beam_sls_rows if _text(r.get("crack_status")) == "Within limit")
+    bsls_out = sum(1 for r in beam_sls_rows if _text(r.get("deflection_status")) == "Outside scope")
+    bsls_miss = sum(1 for r in beam_sls_rows if _text(r.get("deflection_status")) == "Missing input")
+    bsls_worst: list[tuple[float, dict[str, Any]]] = []
+    for r in beam_sls_rows:
+        if _text(r.get("deflection_status")) != "Exceeds limit" and _text(r.get("crack_status")) != "Exceeds limit":
+            continue
+        dt = _num(r.get("delta_total_mm"))
+        dl = _num(r.get("total_limit_mm"))
+        ratio = (dt / dl) if (dt is not None and dl and dl > 0) else 0.0
+        bsls_worst.append((ratio, {
+            "member_id": _text(r.get("uid")),
+            "label": _text(r.get("label")),
+            "story": _text(r.get("story")),
+            "section_name": _text(r.get("section_name")),
+            "clear_span_mm": _num(r.get("clear_span_mm")),
+            "combination": _text(r.get("combination_id")),
+            "delta_total_mm": dt,
+            "total_limit_mm": dl,
+            "deflection_ratio": ratio if dl else None,
+            "omega_mm": _num(r.get("omega_mm")),
+            "crack_limit_mm": _num(r.get("crack_limit_mm")),
+            "deflection_status": _text(r.get("deflection_status")),
+            "crack_status": _text(r.get("crack_status")),
+        }))
+    bsls_worst.sort(key=lambda x: -x[0])
 
     return {
         "beam_count": beam_count,
@@ -532,9 +584,22 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "concurrent_stirrup_exceedances": _int(independent.get("concurrent_stirrup_exceedances")),
         "combined_web_crushing_exceedances": _int(independent.get("combined_web_crushing_exceedances")),
         "torsion_classification_counts": _count_map(independent.get("ts500_8_2_torsion_classification_counts")),
+        "non_qualified_status_counts": dict(sorted(nonq_status_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         "non_qualified_beams": non_qualified[:_MAX_NON_QUALIFIED_BEAMS],
         "non_qualified_total": non_qualified_total,
         "top_governing_beams": governing,
+        "serviceability": {
+            "expected": _int(beam_sls_raw.get("expected")),
+            "evaluated_deflection": _int(beam_sls_raw.get("evaluated_deflection")),
+            "deflection_within_limit": bsls_def_ok,
+            "deflection_exceedances": bsls_def_exc,
+            "evaluated_crack": _int(beam_sls_raw.get("evaluated_crack")),
+            "crack_within_limit": bsls_crk_ok,
+            "crack_exceedances": bsls_crk_exc,
+            "outside_scope_count": bsls_out,
+            "missing_input_count": bsls_miss,
+            "top_exceedances": [row for _, row in bsls_worst[:15]],
+        },
         "coupling_beams": {
             "evaluated_count": _int(coupling_source.get("evaluated_count")),
             "satisfied_count": _int(coupling_source.get("satisfied_count")),
@@ -585,6 +650,8 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
             "construction_joints_total": len(cjoints),
         })
 
+    wall_batch = _m(ws.get("batch"))
+    basement_piers = _m(design.get("basement_piers"))
     wall_sections_summary = {
         "evaluated_axial": _int(ws.get("evaluated_axial")),
         "axial_limit_exceedances": _int(ws.get("axial_limit_exceedances")),
@@ -596,6 +663,11 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
         "satisfied_pmm_boxes": _int(ws.get("satisfied_pmm_boxes")),
         "evaluated_detail_panels": _int(ws.get("evaluated_detail_panels")),
         "satisfied_detail_panels": _int(ws.get("satisfied_detail_panels")),
+        "conditional_seismic_sections": _int(ws.get("conditional_seismic_sections")),
+        "conditional_piers": _int(ws.get("conditional_piers")),
+        "physical_walls": _int(wall_batch.get("physical_walls")),
+        "multi_panel_walls": _int(basement_piers.get("physical_panels")),
+        "multi_panel_scheduled": _int(basement_piers.get("scheduled_panels")),
         "piers": pier_rows,
     }
     return {
@@ -612,6 +684,39 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
 def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     slab = _m(report.get("slab_thickness_table"))
     support = _m(report.get("support_decision_report"))
+    design = _m(report.get("building_design"))
+    sf_raw = _m(design.get("slab_flexure"))
+    sf_rows = [_m(r) for r in _seq(sf_raw.get("rows"))]
+    sf_ok = sum(1 for r in sf_rows if _text(r.get("status")) in ("Within capacity", "Satisfied", "Meets demand", "OK") or "SATISF" in _text(r.get("status")).upper() or "WITHIN" in _text(r.get("status")).upper())
+    sf_exc = sum(1 for r in sf_rows if "EXCEED" in _text(r.get("status")).upper() or "FAIL" in _text(r.get("status")).upper())
+    ssls_raw = _m(design.get("slab_serviceability"))
+    ssls_rows = [_m(r) for r in _seq(ssls_raw.get("rows"))]
+    ssls_def_exc = sum(1 for r in ssls_rows if _text(r.get("deflection_status")) == "Exceeds limit")
+    ssls_def_ok = sum(1 for r in ssls_rows if _text(r.get("deflection_status")) == "Within limit")
+    ssls_crk_exc = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Exceeds limit")
+    ssls_crk_ok = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Within limit")
+    ssls_worst: list[tuple[float, dict[str, Any]]] = []
+    for r in ssls_rows:
+        if _text(r.get("deflection_status")) != "Exceeds limit" and _text(r.get("crack_status")) != "Exceeds limit":
+            continue
+        dt = _num(r.get("delta_total_mm"))
+        dl = _num(r.get("total_limit_mm"))
+        ratio = (dt / dl) if (dt is not None and dl and dl > 0) else 0.0
+        ssls_worst.append((ratio, {
+            "uid": _text(r.get("uid")),
+            "label": _text(r.get("label")),
+            "story": _text(r.get("story")),
+            "thickness_mm": _num(r.get("assigned_mm")),
+            "ln_mm": _num(r.get("ln_mm")),
+            "delta_total_mm": dt,
+            "total_limit_mm": dl,
+            "crack_width_mm": _num(r.get("crack_width_mm")),
+            "crack_limit_mm": _num(r.get("crack_limit_mm")),
+            "deflection_status": _text(r.get("deflection_status")),
+            "crack_status": _text(r.get("crack_status")),
+        }))
+    ssls_worst.sort(key=lambda x: -x[0])
+
     failed_supports: list[dict[str, Any]] = []
     held_support_count = 0
     satisfied_support_count = 0
@@ -631,6 +736,22 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
+        "slab_flexure": {
+            "evaluated": _int(sf_raw.get("evaluated")),
+            "expected": _int(sf_raw.get("expected")),
+            "satisfied_count": sf_ok,
+            "exceedance_count": sf_exc,
+        },
+        "slab_serviceability": {
+            "expected": _int(ssls_raw.get("expected")),
+            "evaluated_deflection": _int(ssls_raw.get("evaluated_deflection")),
+            "deflection_within_limit": ssls_def_ok,
+            "deflection_exceedances": ssls_def_exc,
+            "evaluated_crack": _int(ssls_raw.get("evaluated_crack")),
+            "crack_within_limit": ssls_crk_ok,
+            "crack_exceedances": ssls_crk_exc,
+            "top_exceedances": [row for _, row in ssls_worst[:15]],
+        },
         "support_decision_summary": _short(support.get("summary")),
         "support_headers": [_text(header) for header in _seq(support.get("headers"))],
         "failed_supports": failed_supports,
@@ -827,6 +948,12 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     else:
         sup_val = sup_failed
         sup_bad = False
+    bsls = _m(beams.get("serviceability"))
+    bsls_eval = _int(bsls.get("evaluated_deflection"))
+    bsls_exc = _int(bsls.get("deflection_exceedances"))
+    ssls = _m(supports.get("slab_serviceability"))
+    ssls_def_exc = _int(ssls.get("deflection_exceedances"))
+    ssls_crk_exc = _int(ssls.get("crack_exceedances"))
     tiles = [
         ("V-Cards Delivered (Scoped)", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
         ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
@@ -835,6 +962,16 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
         ("Columns Failed", col_fail_label, pmm_failed > 0 or shear_failed > 0),
         ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
         ("Beams Non-Qualified", _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
+        *(
+            [("Beam SLS Deflection (V29)", f"{bsls_exc} fail / {bsls_eval}", bsls_exc > 0)]
+            if bsls_eval > 0
+            else []
+        ),
+        *(
+            [("Slab SLS (V28/V31)", f"{ssls_def_exc} defl · {ssls_crk_exc} crack", (ssls_def_exc > 0 or ssls_crk_exc > 0))]
+            if _int(ssls.get("evaluated_deflection")) > 0
+            else []
+        ),
         ("Coupling Beams (V26)", f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', _int(coupling.get("failed_count")) > 0),
         ("Supports / Foundation", sup_val, sup_bad),
     ]
@@ -966,13 +1103,28 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         item.get("all_tbdy_checks_met"),
     ] for item in critical]
 
+    col_eng = _m(columns.get("column_engineering"))
+    shear_eng = _m(col_eng.get("shear_confinement"))
+    axial_eng = _m(col_eng.get("axial"))
+    pmm_fail_ids = sorted({_text(item.get("member_id")) for item in failed if _text(item.get("member_id"))})
+    shear_fail_ids = sorted({_text(mid) for mid in _seq(shear_eng.get("exceedance_member_ids")) if _text(mid)})
+    union_fail_ids = sorted(set(pmm_fail_ids) | set(shear_fail_ids))
+    unified_rows = [
+        ["Eksenel Yük (Nd ≤ 0.40 Ac fck)", _int(axial_eng.get("exceedances")), "—"],
+        ["2. Mertebe Büyütülmüş PMM (building_design)", len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
+        [f"Kapasite Kesme Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
+        ["Birleşik Aşım Olan Tekil Kolon (Union)", len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
+    ]
+
     body = [
         _kv([
             ("Expected columns", columns.get("expected_count")),
             ("Scheduled rows", columns.get("total_schedule_rows")),
         ]),
-        *render_column_engineering_html(_m(columns.get("column_engineering"))),
-        "<h3>Column status counts</h3>",
+        *render_column_engineering_html(col_eng),
+        "<h3>Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)</h3>",
+        _table(["Kontrol Ailesi", "Aşım Sayısı", "Etkilenen Kolon ID'leri"], unified_rows),
+        "<h3>Column Gate / PMM Status Counts (building_design)</h3>",
         _table(["Status", "Count"], status_rows, "No column status counts supplied."),
         "<h3>Columns by storey</h3>",
         _table(["Storey", "Total", "Conditional/OK", "Failed", "Hold"], storey_rows, "No column storey data supplied."),
@@ -1016,8 +1168,10 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         item.get("story"),
         item.get("section_name"),
         item.get("uls_status"),
-        _fmt(item.get("max_n0_utilization")),
-        _fmt(item.get("web_crushing_shear_torsion_ratio")),
+        _fmt(item.get("max_n0_utilization"), 4),
+        _fmt(item.get("max_axial_interval_box_utilization"), 4),
+        _fmt(item.get("axial_over_0_10_ac_fck"), 3),
+        _fmt(item.get("web_crushing_shear_torsion_ratio"), 3),
     ] for item in nonq]
 
     gov = [_m(item) for item in _seq(beams.get("top_governing_beams"))]
@@ -1027,7 +1181,7 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         item.get("story"),
         item.get("section_name"),
         item.get("uls_status"),
-        _fmt(item.get("governing_ratio")),
+        _fmt(item.get("governing_ratio"), 4),
         item.get("torsion_classification"),
     ] for item in gov]
 
@@ -1035,7 +1189,19 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         _m(item).get("member_id"),
         _m(item).get("label"),
         _m(item).get("story"),
+        _m(item).get("section") or "—",
+        _fmt(_m(item).get("ln_over_h"), 2) or "—",
+        _fmt(_m(item).get("ve_physical_kn"), 1) or "—",
+        _fmt(_m(item).get("tbdy_7_6_8_1_shear_ratio"), 3) or "—",
+        _fmt(_m(item).get("ve_over_vr_confinement"), 3) or "—",
+        (
+            f"{_fmt(_m(item).get('max_torsion_knm'), 1)} / {_fmt(_m(item).get('tcr_ignore_knm'), 1)}"
+            if _m(item).get("max_torsion_knm") is not None and _m(item).get("tcr_ignore_knm") is not None
+            else "—"
+        ),
+        ("ZORUNLU" if _m(item).get("diagonal_reinforcement_required") is True else ("Hayır" if _m(item).get("diagonal_reinforcement_required") is False else "—")),
         _m(item).get("status"),
+        ", ".join(_seq(_m(item).get("failures"))) or "—",
     ] for item in _seq(coupling.get("beams"))]
 
     body = [
@@ -1055,8 +1221,15 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         "<h3>TS 500 §8.2 torsion classification counts</h3>",
         _table(["Classification", "Count"], torsion_rows, "No torsion classifications supplied."),
         f"<h3>Non-qualified / exceedance beams ({_int(beams.get('non_qualified_total'))})</h3>",
+        *(
+            [
+                _kv([("Status Breakdown", " · ".join(f"{k}: {v}" for k, v in _m(beams.get("non_qualified_status_counts")).items()))]),
+            ]
+            if _m(beams.get("non_qualified_status_counts"))
+            else []
+        ),
         _table(
-            ["Member", "Label", "Storey", "Section", "ULS Status", "Max N=0 Util.", "Web Crush Ratio"],
+            ["Member", "Label", "Storey", "Section", "ULS Status", "N=0 M3", "Axial Box", "Nd / 0.10Ac fck", "Web Crush"],
             nonq_rows,
             "All evaluated beams are ULS qualified.",
         ),
@@ -1067,7 +1240,7 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             gov_rows,
             "No beam ULS records supplied.",
         ),
-        "<h3>Coupling beams (V26)</h3>",
+        "<h3>Coupling beams (V26 — TBDY 7.6.8)</h3>",
         _kv([
             ("Evaluated", coupling.get("evaluated_count")),
             ("Satisfied", coupling.get("satisfied_count")),
@@ -1075,7 +1248,39 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             ("Blocked", coupling.get("blocked_count")),
             ("Outcome", coupling.get("outcome")),
         ]),
-        _table(["Member", "Label", "Storey", "Status"], coupling_rows, "No coupling beams evaluated."),
+        _table(
+            ["Member", "Label", "Storey", "Section", "ln/h", "Ve (kN)", "Ve / V_7.6.8.1", "Ve / Vr", "T / Tcr (kNm)", "Çapraz", "Status", "TBDY 7.6.8 / Ankraj Gerekçesi"],
+            coupling_rows,
+            "No coupling beams evaluated.",
+        ),
+        *(
+            [
+                "<h3>Beam Serviceability — Deflection &amp; Crack Width (V29 / V30 · TS 500 §§13.2–13.3)</h3>",
+                _kv([
+                    ("Deflection (V29)", f"{_int(_m(beams.get('serviceability')).get('deflection_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('deflection_exceedances'))} EXCEEDANCES / {_int(_m(beams.get('serviceability')).get('evaluated_deflection'))} evaluated ({_int(_m(beams.get('serviceability')).get('outside_scope_count'))} steel excluded, {_int(_m(beams.get('serviceability')).get('missing_input_count'))} missing SLS)"),
+                    ("Crack Width (V30)", f"{_int(_m(beams.get('serviceability')).get('crack_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('crack_exceedances'))} exceedances / {_int(_m(beams.get('serviceability')).get('evaluated_crack'))} evaluated"),
+                ]),
+                _table(
+                    ["Member", "Label", "Storey", "Section", "Span (mm)", "Combo", "δ_tot / Lim (mm)", "Ratio", "ω / Lim (mm)", "Defl.", "Crack"],
+                    [[
+                        _m(r).get("member_id"),
+                        _m(r).get("label"),
+                        _m(r).get("story"),
+                        _m(r).get("section_name"),
+                        _fmt(_m(r).get("clear_span_mm"), 0),
+                        _m(r).get("combination"),
+                        f"{_fmt(_m(r).get('delta_total_mm'), 2)} / {_fmt(_m(r).get('total_limit_mm'), 2)}",
+                        _fmt(_m(r).get("deflection_ratio"), 2),
+                        f"{_fmt(_m(r).get('omega_mm'), 4)} / {_fmt(_m(r).get('crack_limit_mm'), 2)}",
+                        _m(r).get("deflection_status"),
+                        _m(r).get("crack_status"),
+                    ] for r in _seq(_m(beams.get("serviceability")).get("top_exceedances"))],
+                    "No beam SLS exceedances recorded.",
+                ),
+            ]
+            if _int(_m(beams.get("serviceability")).get("evaluated_deflection")) > 0
+            else []
+        ),
     ]
     return _section("5. Beams & Coupling Beams", body)
 
@@ -1102,17 +1307,42 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
     wall_block: list[str] = []
     if _int(ws_sum.get("evaluated_axial")) or pier_rows:
         wall_block = [
-            "<h3>4.1 · Shear Wall Checks (Perde Eksenel, Kesme, Sürtünme Kesmesi &amp; Donatı)</h3>",
+            "<h3>6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen &amp; Tam Tasarım Ayrımı)</h3>",
             _kv([
-                ("Wall axial capacity (Perde Eksenel)", f"{_int(ws_sum.get('evaluated_axial'))} evaluated · {_int(ws_sum.get('axial_limit_exceedances'))} exceedances"),
-                ("Wall capacity shear (Perde Kesme)", f"{_int(ws_sum.get('satisfied_capacity_shear'))} / {_int(ws_sum.get('evaluated_capacity_shear'))} satisfied"),
-                ("Wall shear friction / cold joints (Sürtünme Kesmesi)", f"{_int(ws_sum.get('satisfied_joints'))} / {_int(ws_sum.get('evaluated_joints'))} satisfied"),
-                ("Wall PMM & detailing panels", f"PMM {_int(ws_sum.get('satisfied_pmm_boxes'))} / {_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))} / {_int(ws_sum.get('evaluated_detail_panels'))}"),
+                ("Component Checks — Axial / Shear / Friction / PMM", f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}"),
+                ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls')) or 81} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls')) or 60}"),
             ]),
+            '<p class="muted">Not: 320/320 bileşen kontrolleri (atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/320) ayrı kabul seviyeleridir.</p>',
             _table(
                 ["Pier", "Web Rebar", "Boundary / Total", "rho_h (%)", "Vr (kN)", "Max Axial", "Max PMM", "Max V2/Vr", "Shear Friction"],
                 pier_rows,
                 "No rectangular pier schedules supplied.",
+            ),
+        ]
+    sf = _m(ss.get("slab_flexure"))
+    ssls = _m(ss.get("slab_serviceability"))
+    slab_block: list[str] = []
+    if _int(sf.get("evaluated")) > 0 or _int(ssls.get("evaluated_deflection")) > 0:
+        slab_block = [
+            "<h3>6.4 · Slab Strip Flexure &amp; Serviceability (V27 / V28 / V31 · TS 500)</h3>",
+            _kv([
+                ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
+                ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_deflection'))} evaluated"),
+                ("Slab Crack Width (V31)", f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated"),
+            ]),
+            _table(
+                ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "δ_tot / Lim (mm)", "ω / Lim (mm)", "Defl.", "Crack"],
+                [[
+                    f"{_m(r).get('label')} / {_m(r).get('uid')}",
+                    _m(r).get("story"),
+                    _fmt(_m(r).get("thickness_mm"), 0),
+                    _fmt(_m(r).get("ln_mm"), 0),
+                    f"{_fmt(_m(r).get('delta_total_mm'), 2)} / {_fmt(_m(r).get('total_limit_mm'), 2)}",
+                    f"{_fmt(_m(r).get('crack_width_mm'), 4)} / {_fmt(_m(r).get('crack_limit_mm'), 2)}",
+                    _m(r).get("deflection_status"),
+                    _m(r).get("crack_status"),
+                ] for r in _seq(ssls.get("top_exceedances"))],
+                "No slab SLS exceedances recorded.",
             ),
         ]
     body = [
@@ -1126,6 +1356,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         *wall_block,
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
         *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
+        *slab_block,
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),

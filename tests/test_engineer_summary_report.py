@@ -717,6 +717,165 @@ class EngineerSummaryReportTests(unittest.TestCase):
         self.assertIn("4.580", html_doc)
         self.assertIn("SINIR (BOUNDARY)", html_doc)
         self.assertIn("1017.9", html_doc)
+        self.assertIn("Unified Column Check Reconciliation", html_doc)
+
+    def test_p1_1_scwb_dedup_engineer_shear_period_preview_v26_and_nonq_beams(self):
+        report = _synthetic_complete_report()
+        # 1. SCWB Joint 80 duplicated twice (once per connected column end)
+        j80_x = {
+            "joint_id": "80",
+            "column_ids": ["195", "278"],
+            "beam_ids": ["936", "937"],
+            "direction": "X",
+            "low_axial_exception": {"exempt": False},
+            "engineer_selected_scwb": {
+                "cases": [{
+                    "output_case": "G+Q+EX",
+                    "rotation_sign": 1,
+                    "sum_mrc_reference_knm": 1300.0,
+                    "sum_mrb_reference_knm": 900.0,
+                    "normalized_reference_ratio": 1.2037,
+                    "reference_satisfied": True,
+                    "status": "SATISFIED",
+                }]
+            },
+        }
+        report["r10_live"] = {
+            "scwb_joints": [j80_x, dict(j80_x)],
+            # 2. Engineer-selected shear preferred over template shear
+            "per_member": {
+                "279": {
+                    "confinement_regions": {"longitudinal": "20Φ24", "end_ties": "Φ12/75", "middle_ties": "Φ12/80"},
+                    "column_transverse_and_shear": {
+                        "capacity_shear_ve": {"axes": {"V3": {"cases": [{"utilization_ts500": 1.0196, "ve_unreduced_kn": 1151.0, "vr_ts500_min_kn": 1128.9, "combination": "Grav_Ult"}]}}},
+                        "engineer_capacity_shear_ve": {"axes": {"V3": {"cases": [{"utilization_ts500": 0.5935, "ve_unreduced_kn": 1200.0, "vr_ts500_min_kn": 2021.9, "combination": "Grav_Ult"}]}}},
+                    },
+                }
+            },
+        }
+        # 3. Period table Unresolved because HN.origin == PROJECT_DEFAULT
+        report["seismic_project_profile"] = {
+            "fields": {"HN": {"value": 19.65, "origin": "PROJECT_DEFAULT", "basis": "Verify building base."}}
+        }
+        report["equivalent_period_table"] = {
+            "headers": ["Direction", "Modal case", "Mode", "Modal T (s)", "HN (m)", "Ct (s/m^0.75)", "TpA (s)", "1.4 TpA (s)", "min(modal T, cap) (s)", "Static case", "Load pattern", "ETABS period setting", "T used for static load (s)", "Used T vs cap"],
+            "rows": [["X", "Modal", "2", "0.543", "—", "0.07", "—", "—", "—", "LC_EQX", "LC_EQX", "USER", "0.557", "Unresolved"]],
+        }
+        # 4. Rich V26 coupling beam
+        report["building_design"]["coupling_beams"] = {
+            "evaluated_count": 1,
+            "satisfied_count": 0,
+            "failed_count": 1,
+            "blocked_count": 0,
+            "outcome": "NUMERICAL_EXCEEDANCE",
+            "beams": [{
+                "member_id": "449",
+                "label": "B148",
+                "story": "+9.00",
+                "width_mm": 400.0,
+                "height_mm": 700.0,
+                "ln_over_h_physical": 2.93,
+                "ve_physical_kn": 543.0,
+                "tbdy_7_6_8_1_shear_threshold_kn": 530.1,
+                "tbdy_7_6_8_1_shear_ratio": 1.024,
+                "ve_over_vr_confinement": 0.497,
+                "max_torsion_knm": 140.5,
+                "tcr_ignore_knm": 33.5,
+                "diagonal_reinforcement_required": True,
+                "failures": ["TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED"],
+                "status": "NUMERICAL_EXCEEDANCE",
+            }],
+        }
+        # 5. Non-qualified beam with axial > 0.10 Ac fck
+        report["building_design"]["beam_independent_design"]["beams"][1]["axial_over_0_10_ac_fck"] = 1.149
+        report["building_design"]["beam_independent_design"]["beams"][1]["max_axial_interval_box_utilization"] = 0.9044
+        # 6. Cross-report P0 items: Beam SLS, Slab Flexure/SLS, Wall full-qualified separation, R03 modifier note
+        report["building_design"]["beam_serviceability"] = {
+            "expected": 2,
+            "evaluated_deflection": 2,
+            "evaluated_crack": 2,
+            "rows": [
+                {"uid": "10", "label": "B1", "story": "+4.50", "section_name": "B60x70", "clear_span_mm": 6000.0, "combination_id": "Grav_Service", "delta_total_mm": 5.0, "total_limit_mm": 12.5, "omega_mm": 0.10, "crack_limit_mm": 0.30, "deflection_status": "Within limit", "crack_status": "Within limit"},
+                {"uid": "11", "label": "B2", "story": "+4.50", "section_name": "B60x70", "clear_span_mm": 6000.0, "combination_id": "Grav_Service", "delta_total_mm": 18.0, "total_limit_mm": 12.5, "omega_mm": 0.15, "crack_limit_mm": 0.30, "deflection_status": "Exceeds limit", "crack_status": "Within limit"},
+            ],
+        }
+        report["building_design"]["slab_flexure"] = {
+            "expected": 2,
+            "evaluated": 2,
+            "rows": [{"status": "Within capacity"}, {"status": "Within capacity"}],
+        }
+        report["building_design"]["slab_serviceability"] = {
+            "expected": 2,
+            "evaluated_deflection": 2,
+            "evaluated_crack": 2,
+            "rows": [
+                {"uid": "100", "label": "F1", "story": "+4.50", "assigned_mm": 200.0, "ln_mm": 6000.0, "delta_total_mm": 30.0, "total_limit_mm": 25.0, "crack_width_mm": 0.35, "crack_limit_mm": 0.30, "deflection_status": "Exceeds limit", "crack_status": "Exceeds limit"},
+                {"uid": "101", "label": "F2", "story": "+4.50", "assigned_mm": 200.0, "ln_mm": 6000.0, "delta_total_mm": 10.0, "total_limit_mm": 25.0, "crack_width_mm": 0.10, "crack_limit_mm": 0.30, "deflection_status": "Within limit", "crack_status": "Within limit"},
+            ],
+        }
+        report["building_design"]["wall_sections"] = {
+            "evaluated_axial": 320,
+            "axial_limit_exceedances": 0,
+            "evaluated_capacity_shear": 320,
+            "satisfied_capacity_shear": 320,
+            "evaluated_joints": 160,
+            "satisfied_joints": 160,
+            "evaluated_pmm_boxes": 320,
+            "satisfied_pmm_boxes": 320,
+            "evaluated_detail_panels": 20,
+            "satisfied_detail_panels": 20,
+            "conditional_seismic_sections": 48,
+            "batch": {"physical_walls": 81},
+        }
+        report["building_design"]["basement_piers"] = {"physical_panels": 60, "scheduled_panels": 0}
+        report["building_design"]["beam_independent_design"]["e2k_modifiers_and_releases"] = {
+            "sections": {"B60x70": {"I2MOD": 0.35, "I3MOD": 0.35, "JMOD": 1.0}}
+        }
+        report["analysis_setup"] = {"status": "BLOCKED"}
+        report["analysis_setup_reconciliation"] = {"effective_stiffness": {"status": "MODIFIERS_INCOMPLETE_OR_MISMATCHED"}}
+
+        summary = build_engineer_summary(report)
+        # SCWB deduplicated
+        scwb = summary["joints_and_scwb"]["scwb"]
+        self.assertEqual(scwb["total"], 1)
+        self.assertEqual(scwb["raw_entry_count"], 2)
+        # Engineer-selected shear preferred (0.5935, 0 exceedances)
+        sh = summary["columns"]["column_engineering"]["shear_confinement"]
+        self.assertEqual(sh["basis"], "ENGINEER_SELECTED_CAGE")
+        self.assertEqual(sh["exceedances"], 0)
+        self.assertAlmostEqual(sh["max_ve_vr_ratio"], 0.5935, places=4)
+        # Period reference preview computed without mutating Unresolved row
+        pref = summary["global_behavior"]["drifts_periods_diaphragm"]["period_table"]["reference_preview"]
+        self.assertAlmostEqual(pref["tpa_s"], 0.65331, places=4)
+        self.assertAlmostEqual(pref["cap_1_4_tpa_s"], 0.91464, places=4)
+        self.assertAlmostEqual(pref["used_over_cap"], 0.557 / pref["cap_1_4_tpa_s"], places=4)
+        # V26 & non-qualified beams rich fields
+        cb = summary["beams"]["coupling_beams"]["beams"][0]
+        self.assertEqual(cb["section"], "400×700")
+        self.assertAlmostEqual(cb["tbdy_7_6_8_1_shear_ratio"], 1.024, places=3)
+        self.assertEqual(summary["beams"]["non_qualified_status_counts"], {"EXCEEDANCE_DETECTED": 1})
+        # Cross-report SLS, Slab, Wall full-qualified separation
+        self.assertEqual(summary["beams"]["serviceability"]["deflection_exceedances"], 1)
+        self.assertEqual(summary["slabs_and_supports"]["slab_flexure"]["satisfied_count"], 2)
+        self.assertEqual(summary["slabs_and_supports"]["slab_serviceability"]["deflection_exceedances"], 1)
+        self.assertEqual(summary["slabs_and_supports"]["slab_serviceability"]["crack_exceedances"], 1)
+        self.assertEqual(summary["walls_and_joints"]["wall_sections_summary"]["conditional_seismic_sections"], 48)
+
+        html_doc = render_engineer_summary_html(summary)
+        for token in (
+            "ENGINEER_SELECTED_CAGE",
+            "0.915",
+            "TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED",
+            "ZORUNLU",
+            "1.149",
+            "mükerrer temizlendi",
+            "1 fail / 2",
+            "1 defl · 1 crack",
+            "Full qualified 0/320",
+            "Full slab design incl. punching remains 0/2",
+            "MODIFIERS_INCOMPLETE_OR_MISMATCHED",
+        ):
+            self.assertIn(token, html_doc)
 
 
 if __name__ == "__main__":
