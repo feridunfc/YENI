@@ -196,3 +196,9 @@ a generic evidence-driven audit-gate output with a rule card, negative tests (mi
 evidence → conservative envelope + HOLD) and its own evidence ID; never a silent constant.
 The five basement-column FAILs are expected to close legitimately under braced k, to be
 confirmed by the actual recalculation through the existing owners after bindings land.
+
+**Standing discipline (user reconfirmed 2026-12-20):** this memo and the private probes are
+investigation evidence only. The formal classification lands exclusively through the
+pipeline-bound path in `SPRINT_PLAN_20261220.md` §S3 (capture fix → owner extension →
+`EnginePipelineRunner` sealed replay → report); single authority `WORKER_PLAN.json`,
+single calculation owner, no second solver, no report-side re-derivation.

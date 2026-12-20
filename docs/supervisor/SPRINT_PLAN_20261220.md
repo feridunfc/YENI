@@ -92,6 +92,14 @@ worked examples; S3 uses `sway1.docx` as its method reference.
   one full offline suite run per sprint gate, focused tests during iteration.
 - **Evidence discipline:** every sprint ends with an appended verification ID, exact commands,
   tested-file manifest on dirty trees, and a CURRENT_STATE checkpoint update.
+- **Single authority + single pipeline (user standing reconfirmation, 2026-12-20):**
+  `WORKER_PLAN.json` remains the only active-task authority; derived documents never
+  contradict it. Every engineering number that reaches a report is produced by the existing
+  owners through `engineering/pipeline.py::EnginePipelineRunner` stages → sealed receipts →
+  report projection. Private `.receipts` probes (e.g. the S3 Q probes) are read-only
+  investigation artifacts, never product entry points and never sealed results; their
+  findings land only by extending the existing owners/DAG and re-running the pipeline.
+  No second solver, no ad hoc calculation entry point, no report-side re-derivation.
 
 ## 2. Sprints
 
@@ -151,6 +159,21 @@ the +0.00 storey in both directions from signed native rows (critical combinatio
 not assumed), corroborate with the wall-enclosure topology, and document the per-column
 k/β chain. The example itself shows one storey-direction Q = 0.057 → Permitted: the
 classification is numerical, never blanket. Wall-qualification coupling (S5) still applies.
+
+**Pipeline-bound landing path (single-owner discipline; round-3 Q table is investigation
+evidence only, see `S3_SWAY_DATA_MAP_20261220.md`):**
+1. Capture fix (S6-early): resolve `live_model_basename` through the model profile so
+   `story_second_order_capture` accepts the actual source copy (R08 MISMATCH root cause);
+   capture the Q operand tables in the same session with restoration proof.
+2. Owner extension: extend the existing R08/second-order owner family with a per-storey Q
+   stage (same-combo/same-step operands, complete compression-member scope), gated by the
+   S2 rule card (TS 500 7.13 / 7.6.2.1 bindings, drift-population semantics); unqualified
+   operands → conservative envelope + HOLD.
+3. Sealed replay: one fresh full capture + `EnginePipelineRunner` replay; the per-storey
+   sway class feeds `column_effective_length` → PMM magnification → column gates → report;
+   the five basement columns are recalculated, not patched.
+4. Acceptance: rule card + negative tests + new evidence ID + supervisor review; only then
+   is the classification a reportable engineering result. `formal_release` stays NOT_READY.
 
 ### S4 — P1-B SLS root cause (read-only; worker drafts comparison tables)
 297/657 beam deflection exceedances (ratios 2.2–2.7×; limit ≈ L/480 observed) + 21 slab
