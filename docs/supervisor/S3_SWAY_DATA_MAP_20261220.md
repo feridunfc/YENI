@@ -135,3 +135,64 @@ Q cannot be computed from qualified operands until results exist in a capturable
 
 Until then S3 stays at: method verified, operands partially sealed, k-envelope confirmed
 as an unapproved adopted assumption, and **no sway classification issued**.
+
+## Round 3 — Q computed from live operands (2026-12-20, user ran the analysis)
+
+The user ran Run Analysis in the open session (option 1). Read-only capture then succeeded
+(`s3_q_probe_20261220.py`, all selections restored and verified): per combo Duct_SeisX /
+Duct_SeisY — Story Drifts 16, Story Max Over Avg Drifts 16, Story Forces 8, Pier Forces 116,
+Story Definitions 4 rows. Operands are same-session, same-combo, same-step, same-story:
+average drift = `Avg Drift` ratio × story height; ΣNd = Story Forces `P` at Bottom
+(**all vertical members incl. walls**: +0.00 P = 208,224 kN vs columns-only 169,623 kN);
+ΣVf = |VX| or |VY|. Q computed through the existing owner
+`ts500_column.sway_phi_reference` (TS 500 Eq. 7.13 scalar; no reimplemented arithmetic).
+
+| Combo | Dir | Story | Step | Δd_avg (mm) | ΣNd (kN) | ΣVf (kN) | Q | Threshold |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Duct_SeisX | X | +0.00 | Max | 11.047 | 208,224.0 | 14,222.0 | **0.047107** | PREVENTED |
+| Duct_SeisX | X | +0.00 | Min | 8.317 | 207,003.3 | 14,219.6 | 0.035266 | PREVENTED |
+| Duct_SeisY | Y | +0.00 | Max | 9.450 | 208,225.6 | 14,224.9 | **0.040291** | PREVENTED |
+| Duct_SeisY | Y | +0.00 | Min | 8.812 | 207,001.7 | 14,224.9 | 0.037348 | PREVENTED |
+| Duct_SeisX | X | +4.50 | Max | 25.902 | 126,882.6 | 12,075.7 | 0.090719 | PERMITTED |
+| Duct_SeisX | X | +9.00 | Max | 27.648 | 68,496.7 | 8,095.7 | 0.077975 | PERMITTED |
+| Duct_SeisX | X | +14.5 | Max | 40.672 | 10,227.1 | 2,074.7 | 0.054679 | PERMITTED |
+| Duct_SeisY | Y | +4.50 | Max | 25.155 | 126,864.2 | 12,065.2 | 0.088167 | PERMITTED |
+| Duct_SeisY | Y | +9.00 | Max | 26.240 | 68,524.8 | 8,458.8 | 0.070856 | PERMITTED |
+| Duct_SeisY | Y | +14.5 | Max | 53.652 | 10,246.5 | 2,361.5 | 0.063491 | PERMITTED |
+
+(Full 16-row table incl. Min steps: private `.receipts/s3_q_results_20261220.json`.)
+
+**Numerical threshold outcome (NOT yet an engineering classification):** the +0.00 basement
+is PREVENTED in both directions (governing Max steps), while +4.50/+9.00/+14.5 are PERMITTED.
+The building is a **per-storey mixed system** — the reference example behaves the same way.
+The current whole-building `TS500_SWAY_WITH_TBDY_UNITY` envelope therefore over-penalizes the
+basement columns; a per-storey classification is the correct generic procedure.
+
+### Caveats and required bindings before any policy change
+
+1. **Basement X is near the limit:** Q = 0.0471 = 94% of 0.05. Sensitive to drift-population
+   semantics, stiffness basis and combo choice. Columns-only ΣNd would give 0.0384 (still
+   PREVENTED) — the outcome is robust to the wall-scope choice, but not to method bindings.
+2. **Drift-table semantics open:** `Story Drifts` +0.00 X Max = 0.000701 while
+   `Story Max Over Avg Drifts` Max = 0.003609 / Avg = 0.002145 (same combo/step). The two
+   tables use different point populations; the reference method's "average relative storey
+   drift" maps to the Avg Drift column, but the population difference must be documented
+   in the S2 rule card (TS 500 7.13 / 7.6.2.1 bindings, uncracked stiffness, combo rules).
+3. **Generation identity NOT proven:** live RSX +14.5 X Max = 0.001284 (1/779, label 59) vs
+   sealed 12/18 = 0.001264 (1/791, label 59) — ~1.6% apart. Today's Q table belongs to the
+   **current live model generation (USER_RUN_20261220)**, internally consistent but not
+   sealed-run-bound. A fresh full capture + replay must bind the final classification.
+4. **Owner docstring boundary:** ≤ 0.05 is only the numerical threshold; engineering
+   classification requires population/direction/stiffness/combination bindings, and the
+   paired-analysis criterion (column end moments) is the separate alternative check.
+5. **Wall coupling (S5):** a braced basement assigns storey shear to the basement walls;
+   their full-qualified design chain must advance before acceptance.
+
+### Recommended decision (proposal, pending bindings)
+
+Adopt **per-storey sway classification**: +0.00 → SWAY_PREVENTED candidate (braced k per
+TS 500 7.14–15 with qualified end restraints), upper storeys → SWAY_PERMITTED. Implement as
+a generic evidence-driven audit-gate output with a rule card, negative tests (missing
+evidence → conservative envelope + HOLD) and its own evidence ID; never a silent constant.
+The five basement-column FAILs are expected to close legitimately under braced k, to be
+confirmed by the actual recalculation through the existing owners after bindings land.

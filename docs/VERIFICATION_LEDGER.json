@@ -22219,6 +22219,21 @@
       ],
       "log_path_private": ".receipts/s3_q_probe_20261220.json; .receipts/s3_diag_probe.json",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S3-Q-COMPUTED-LIVE-20261220",
+      "date": "2026-12-20",
+      "commit": "c96bebd67ceedef893a663cda6b7a4c69c671a6e",
+      "branch": "baseline/local_import",
+      "kind": "READ_ONLY_SWAY_Q_COMPUTATION",
+      "summary": "User ran Run Analysis in the open ETABS session (option 1); read-only capture then succeeded via gateway primitives with all selections restored and verified (Story Drifts/Max Over Avg/Story Forces/Pier Forces/Story Definitions for Duct_SeisX and Duct_SeisY). Q computed through ts500_column.sway_phi_reference from same-session/same-combo/same-step operands: average drift = Avg Drift ratio x height, SumNd = Story Forces P (all vertical members incl. walls, +0.00 P=208224 kN), SigmaVf = |VX|/|VY|. Numerical threshold outcome: +0.00 PREVENTED both directions (X Max Q=0.047107, Y Max Q=0.040291; Min steps lower), +4.50/+9.00/+14.5 PERMITTED (0.055-0.091). Per-storey mixed system; whole-building sway envelope over-penalizes basement. NOT an engineering classification: basement X at 94% of limit; Story Drifts vs Max Over Avg population semantics open; generation identity NOT proven (live RSX +14.5 X 0.001284 vs sealed 0.001264, ~1.6%); bindings (S2 rule card TS500 7.13/7.6.2.1, S5 wall qualification, fresh sealed capture) required before any policy change. No model mutation, no analysis run by the engine, no save.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B .receipts/s3_q_probe_20261220.py (restored: True; 5/6 tables CAPTURED, Column Forces name invalid -> Element Forces - Columns identified)",
+        ".\\.venv\\Scripts\\python.exe -B .receipts/s3_q_compute_20261220.py (16 Q rows via existing owner)",
+        "live RSX/RSY Story Drifts cross-check vs sealed vs05 (generation difference observed, selections restored)"
+      ],
+      "log_path_private": ".receipts/s3_q_probe_20261220.json; .receipts/s3_q_results_20261220.json",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
