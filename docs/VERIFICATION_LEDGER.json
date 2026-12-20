@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S1D_G2_SINGLE_DIGEST_INTEGRATED",
+    "status": "S6E_CASE_ROLE_RESOLUTION_SLICE1_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6e54bcb2b0e7efeb525ea4a42140bddd6064bdda",
+    "inspected_base_commit": "6ab0a9fc714cbbe6c4978bf6c2dafc966d5b59c8",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S1D-G2-SINGLE-DIGEST-20261220",
+    "evidence_id": "EV-S6E-CASE-ROLE-RESOLUTION-20261220",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22320,6 +22320,36 @@
         "tools/test_offline.py (2,071/2,071 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s1d_g2_replay.json; .receipts/s1d_g2_replay_stdout.log; .receipts/s1d_g2_replay_exit.txt; .receipts/s1d_g2_gated_test.log; .receipts/s1d_g2_gated_exit.txt; .receipts/s1d_offline_stdout.log; .receipts/s1d_offline_stderr.log; .receipts/s1d_offline_exit.txt; .receipts/s1d_tested_files_manifest.json; .receipts/s1d_tracked_diff.patch",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E-CASE-ROLE-RESOLUTION-20261220",
+      "date": "2026-12-20",
+      "commit": "6ab0a9fc714cbbe6c4978bf6c2dafc966d5b59c8",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": ["6ab0a9f (S6-early slice 1, work/s6e-case-role-resolution, ff-integrated)"],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "3d70d2908d56079d6fc918fabe16687a049a39587a027264625ae133a2380171",
+      "diff_sha256": "030f48110aad8b32f033e5a46ed4d869b015dbf9eb868264befe6187ee682c8f",
+      "tested_files": [
+        "src/tbdy_next/engineering/case_roles.py",
+        "src/tbdy_next/engineering/story_pdelta.py",
+        "tests/test_case_roles.py"
+      ],
+      "summary": "S6-early slice 1 for AUD-04 (project literals compiled into kernels). Scope decision: build on the EXISTING profile machinery (candidate_model_contracts consumer_roles, analysis_setup case_roles/model_profile, compiled_dag declarations) instead of a parallel root-config skeleton; config/model_profiles + config/combo_books files land with their consumers in later slices (no dead skeleton without a consumer, per single-owner discipline). New engineering/case_roles.py owns the reference-family naming template (Mode A: LC_LL/RSX/RSY/Grav_Service/Grav_Ult as one explicit constant) and strict fail-closed resolution of explicit source declarations (Mode B): exact five-role key set, non-empty trimmed printable names <=160 chars, distinct spectrum directions and gravity combinations; any defect raises CaseRoleError, never a silent default. story_pdelta.review_story_pdelta now reads live-load pattern, both spectrum case names and both gravity combination names through the resolver. Byte compatibility proven: the Mode A template result digest was frozen BEFORE the wiring (904ff2e5e1777488dd8c3e629d44f6ac08e23588cca1d2846305a585536882b2) and is asserted unchanged; no new keys on the template path, so sealed replays and report hashes are untouched (test_whole_building_packet_replay and test_bridge_g2 pass). A completely differently-named second model (LIVE_P/SPEC_X/SPEC_Y/GRAV_S/GRAV_U, stories Z1/Z2) reproduces identical theta_II/limits with its own names and echoes case_roles + EXPLICIT_SOURCE_DECLARATION provenance; without a declaration it HOLDs (LIVE_LOAD_MASS_PARTICIPATION_MISSING), mismatched declarations HOLD (MIXED_CASE), invalid declarations HOLD before any scalar evaluation (owner mock not called), and renamed gravity names still cannot impersonate seismic weight. story_pdelta.py is outside the 17-file G2 implementation fingerprint, so the G2 contract digest is unaffected. 13 new tests; remaining AUD-04 surface (30+ modules with RSX/RSY literals, C29 IDs, CLI defaults, embedded EDB hash) stays open for later S6 slices.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -c (freeze default result digest 904ff2e5... BEFORE wiring)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_case_roles tests.test_engine_r08_story tests.test_r08_story_second_order tests.test_adopted_second_order_basis tests.test_whole_building_packet_replay tests.test_bridge_g2 (Ran 79 tests in 29.490s OK, skipped=1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2084 tests in 423.714s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "tests_passed": [
+        "tests/test_case_roles.py (13/13 PASS)",
+        "focused consumer batch (79/79 PASS incl. sealed whole-building replay byte parity and G2)",
+        "tools/test_offline.py (2,084/2,084 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6e_offline_stdout.log; .receipts/s6e_offline_stderr.log; .receipts/s6e_offline_exit.txt; .receipts/s6e_tested_files_manifest.json; .receipts/s6e_tracked_diff.patch",
       "engineering_release": "NOT_READY"
     }
   ],

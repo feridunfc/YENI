@@ -244,6 +244,17 @@ the full adapter + TBDY/TS500 pipeline. Also schedule the single-report-owner re
 or as S6a — it is a Stage 1/3 integrity prerequisite, not cosmetic.
 **Gate:** same pipeline passes on differently-named model; both reports project identical numbers.
 
+**Status (2026-12-20):** S6-early slice 1 delivered at `6ab0a9f`
+(`EV-S6E-CASE-ROLE-RESOLUTION-20261220`): `engineering/case_roles.py` fail-closed resolver
+(reference-family Mode A template + strict Mode B declarations), `story_pdelta` wired through it,
+template path byte-identical (pinned digest), differently-named second model reproduces identical
+theta, invalid/missing declarations HOLD; 2,084/2,084 offline PASS. Scope decision: extend the
+existing `candidate_model_contracts` consumer_roles / `analysis_setup` case_roles machinery rather
+than a parallel skeleton; `config/model_profiles/` + `config/combo_books/` files land together with
+their consumers in slices 2+ (no dead skeleton). Remaining: wire further kernels (story_second_order
+capture side, effective_drift_readiness, base_shear_screening, r05, CLI defaults), C29 identities,
+embedded EDB hash, second real EDB end-to-end, CI grep gate.
+
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source
 rejection (Drive `example_calcs` as references); reopen V33–V36 foundation packet on the
