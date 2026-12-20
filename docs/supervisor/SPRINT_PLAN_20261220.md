@@ -251,9 +251,13 @@ template path byte-identical (pinned digest), differently-named second model rep
 theta, invalid/missing declarations HOLD; 2,084/2,084 offline PASS. Scope decision: extend the
 existing `candidate_model_contracts` consumer_roles / `analysis_setup` case_roles machinery rather
 than a parallel skeleton; `config/model_profiles/` + `config/combo_books/` files land together with
-their consumers in slices 2+ (no dead skeleton). Remaining: wire further kernels (story_second_order
-capture side, effective_drift_readiness, base_shear_screening, r05, CLI defaults), C29 identities,
-embedded EDB hash, second real EDB end-to-end, CI grep gate.
+their consumers in slices 2+ (no dead skeleton). Slice 2 delivered at `8aebcb7`
+(`EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220`): normative spectrum identity gate wired (Mode B
+second model identical arithmetic, fail-closed declarations), resolver moved to leaf
+`tbdy_next/case_roles.py`, CLI/acquisition defaults centralized on the template constant, drift gate
+forbids bare literals in all 8 wired files; 2,091/2,091 offline PASS. Remaining: deep VS04/VS06
+receipt-chain literals (basis_probe/spectrum_reconstruction/diaphragm_linkage/r05/story_second_order
+capture side), C29 identities, embedded EDB hash, second real EDB end-to-end, CI grep gate widening.
 
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source

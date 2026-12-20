@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E_CASE_ROLE_RESOLUTION_SLICE1_INTEGRATED",
+    "status": "S6E2_NORMATIVE_GATE_AND_DEFAULTS_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6ab0a9fc714cbbe6c4978bf6c2dafc966d5b59c8",
+    "inspected_base_commit": "8aebcb7f9fb5c9bef7c99478146b8d9d0990eabf",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6E-CASE-ROLE-RESOLUTION-20261220",
+    "evidence_id": "EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22350,6 +22350,43 @@
         "tools/test_offline.py (2,084/2,084 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s6e_offline_stdout.log; .receipts/s6e_offline_stderr.log; .receipts/s6e_offline_exit.txt; .receipts/s6e_tested_files_manifest.json; .receipts/s6e_tracked_diff.patch",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220",
+      "date": "2026-12-20",
+      "commit": "8aebcb7f9fb5c9bef7c99478146b8d9d0990eabf",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": ["c971383 (case_roles leaf move, work/s6e2-normative-gate-and-defaults)", "8aebcb7 (slice 2 content, same branch, ff-integrated)"],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "12afaddcc4889ecda607b6f9fe32b853db8c14b28b250ead1470fe68dbfc2e50",
+      "diff_sha256": "6b8cd3fcc2458a541ef139aa5b5a786241faaf56888e18cd53feae873c48dfd5",
+      "tested_files": [
+        "src/tbdy_next/case_roles.py",
+        "src/tbdy_next/engineering/story_pdelta.py",
+        "src/tbdy_next/normative_checks.py",
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/etabs_model_actions.py",
+        "src/tbdy_next/basis_linkage.py",
+        "src/tbdy_next/analysis_sources.py",
+        "src/tbdy_next/next_capture.py",
+        "src/tbdy_next/diaphragm_probe.py",
+        "tests/test_case_roles.py"
+      ],
+      "summary": "S6-early slice 2 for AUD-04. (1) normative_checks._valid_case - the spectrum identity gate behind directional_base_shear_check and directional_effective_drift_check - now resolves case names through resolve_case_roles(facts.case_roles): Mode A template path unchanged, Mode B second model (SPEC_X + full declaration + matching source_refs.analysis_case) reproduces identical calculation/status, missing declaration or declaration/facts mismatch denies with CASE_OR_DIRECTION_SOURCE_IDENTITY_MISMATCH, invalid declaration blocks with CASE_ROLE_DECLARATION_KEYS_INVALID before any arithmetic (calculation stays None). (2) case_roles.py moved from engineering/ to the package leaf tbdy_next/case_roles.py so top-level acquisition modules can import the template constant without triggering the heavy engineering package init (story_pdelta import updated; slice-1 behavior and pinned digest unchanged). (3) CLI/acquisition parameter defaults centralized on REFERENCE_FAMILY_CASE_ROLES with identical values: cli.py --case-x/--case-y (beta + section-cut commands), etabs_model_actions case_x/case_y defaults (5 functions) and both cases tuples, basis_linkage LoadRoleBook dataclass + from_mapping defaults, analysis_sources.capture_analysis_sources, next_capture.capture_next_facts, diaphragm_probe.capture_diaphragm_modal_probe; signature/default identity asserted in tests. (4) Drift gate: no bare \"RSX\"/\"RSY\"/\"LC_LL\" string literals may appear in any of the 8 wired files (case_roles.py is the single declaration site). Process notes: an intermediate PowerShell regex-replacement pass wrote empty replacement strings and corrupted default sites; detected immediately by import/syntax checks, repaired via literal String.Replace and editor edits, trailing-whitespace gate (git diff --check) cleaned, and the full suite re-run green before commit; one git add aborted on the stale pre-move path so the rename and content landed as two commits. No engineering number, capacity or sealed report output changed; 7 new tests (20 total in test_case_roles). Remaining AUD-04 surface: deep VS04/VS06 receipt-chain literals (basis_probe/spectrum_reconstruction/diaphragm_linkage/r05/story_second_order capture side), C29 identities, embedded EDB hash, second real EDB end-to-end.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_case_roles tests.test_vs05_normative_checks tests.test_engine_r08_story tests.test_r08_story_second_order tests.test_whole_building_packet_replay tests.test_bridge_g2 (Ran 78 tests in 35.192s OK, skipped=1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (first attempt failed at git diff --check whitespace gate after the repair; cleaned; final: Ran 2091 tests in 546.501s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean before commit)"
+      ],
+      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "tests_passed": [
+        "tests/test_case_roles.py (20/20 PASS)",
+        "focused consumer batch (78/78 PASS incl. sealed whole-building replay byte parity and G2)",
+        "tools/test_offline.py (2,091/2,091 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6e2_offline_stdout.log; .receipts/s6e2_offline_stderr.log; .receipts/s6e2_offline_exit.txt; .receipts/s6e2_tested_files_manifest.json; .receipts/s6e2_tracked_diff.patch",
       "engineering_release": "NOT_READY"
     }
   ],
