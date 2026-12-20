@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-18",
+  "updated_on": "2026-12-20",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -35,9 +35,9 @@
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
-    "commit_sha": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
-    "observed_on": "2026-12-18",
-    "scope": "G2 frame replay re-verification (ba6e620) fixing CI #624/#625 + WORKER_PLAN partial_local_progress sync."
+    "commit_sha": "0c46baf0191e9a28644f61430a0c2aa2c02349f4",
+    "observed_on": "2026-12-20",
+    "scope": "Verified via git ls-remote: governance sync of 5 files + WORKER_PLAN partial_local_progress to RUN-8a7cb91b with Stage 1-4 acceptance gates (one documentation-only commit after ba6e620)."
   },
   "record_policy": {
     "append_new_ids": true,
@@ -22144,6 +22144,18 @@
         "tests/test_engineer_summary_report.py (7/7 PASS)",
         "tests/test_governance_reconciliation.py (5/5 PASS)",
         "tools/test_offline.py (2,049 + fixed 1 = 2,050/2,050 Python, all CJS, Golden exit 3)"
+      ],
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-AUDIT-TRIAGE-AND-SPRINT-PLAN-20261220",
+      "date": "2026-12-20",
+      "commit": "0c46baf0191e9a28644f61430a0c2aa2c02349f4",
+      "branch": "baseline/local_import",
+      "kind": "AUDIT_TRIAGE_AND_SPRINT_PLAN",
+      "summary": "Independently reproduced AUD-01 (support_disposition fail-open: {} / key-absent detail returns SATISFIED_IN_SCOPE; tests/test_c29_fail_closed.py:157-163 enshrines PASS) and AUD-09 (corner None adds no missing input) by direct source read; the DEC17 'C29 fail-open fixed' claim is contradicted and the repair is queued as S1-A. Other AUDIT_20261220 findings (AUD-02..08, 10, 11) recorded as reported-not-reproduced; external GitHub/Engineer-Summary audit claims (CI #626, ledger #204-206, alpha_S, KPI counts) marked unverified pending their consuming sprint gate. Remote baseline verified 0c46baf via git ls-remote. ROADMAP.md synced to the Rev1/Rev1-Rebar state; sprint plan S0-S7 issued (docs/supervisor/SPRINT_PLAN_20261220.md); AUD-01 work order issued; untracked root master-handoff recipe archived under docs/archive/ with a superseded header (root original preserved untracked; citation repoint deferred to the S1 digest lane). Live ETABS PID 29364 (B-BLOK_Revised_Rev1, v23.2.0) and Drive TBDY_ENGINE reference inventory observed; no live read, no model mutation, no new engineering calculation executed for this record.",
+      "tests_passed": [
+        "tests/test_governance_reconciliation.py (5/5 PASS)"
       ],
       "engineering_release": "NOT_READY"
     }

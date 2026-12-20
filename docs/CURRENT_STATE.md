@@ -1,4 +1,4 @@
-# YENI current state checkpoint · 18 December 2026
+# YENI current state checkpoint · 20 December 2026
 
 > **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = ba6e620`, `evidence_id = EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
@@ -33,3 +33,9 @@
 4. **P2 (Foundation):** Retain `V33–V36` explicitly as HOLD until superstructure closures are complete.
 
 - **CI & G2 Verification (`ba6e620`):** Re-verified `tools/verify_g2_frame.py` end-to-end after `2cec86e` (bit-for-bit numerical match), closing the sole `test_bridge_g2` CI failure (`2,050/2,050` offline Python tests + all CJS + Golden PASS) and syncing `WORKER_PLAN.json` `partial_local_progress` to `RUN-8a7cb91b`.
+
+## 5. Audit triage & sprint plan (20 December 2026)
+
+- The 2026-12-20 code/architecture audit is committed (`docs/supervisor/AUDIT_20261220_CODE_ARCHITECTURE.md`). **AUD-01 and AUD-09 were independently reproduced in source**: `support_disposition.py` still fails open (`{}` / key-absent detail → `SATISFIED_IN_SCOPE`; `corner is None` adds no missing input), contradicting the DEC17 "fail-open fixed" claim. Repair is queued as sprint S1-A (`WORK_ORDER_AUD01_FAIL_CLOSED_20261220.md`). Remaining findings AUD-02…AUD-08/10/11 are recorded as reported-not-reproduced; external audit claims (CI #626, ledger #204–#206, α_S, KPI counts) stay unverified until their consuming sprint gate.
+- Delivery is sprinted in [`docs/supervisor/SPRINT_PLAN_20261220.md`](supervisor/SPRINT_PLAN_20261220.md) (S0–S7 → Stage 1–4 gates); `ROADMAP.md` synced to the Rev1-Rebar state. Root master-handoff recipe archived under `docs/archive/` with a superseded header (root original preserved untracked; citation repoint deferred to S1). Evidence: `EV-AUDIT-TRIAGE-AND-SPRINT-PLAN-20261220`.
+- Resources verified this session: live ETABS PID 29364 (`B-BLOK_Revised_Rev1`, v23.2.0, read-only authority), Drive `TBDY_ENGINE` references (`example_reports`, `example_calcs`, `TS500.pdf`), worker MCP (`alibaba-qwen-worker`) operational. No live read, model mutation or engineering release action was performed for this checkpoint.
