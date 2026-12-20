@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from collections import Counter
 from decimal import Decimal, InvalidOperation
-from hashlib import sha256
-import json
 from typing import Any, Mapping
+
+from .canonical import legacy_newline_bytes as _canonical, legacy_newline_digest as _digest
 
 REPORT_SCHEMA = "tbdy.next.complete.engineering.report.v1"
 D4_SCHEMA = "tbdy.next.vs05.d4.source-authority-review.v1"
@@ -56,15 +56,6 @@ DRIFT_REQUIRED = (
 
 class SourceContractError(ValueError):
     """Malformed, contradictory or missing source data; do not silently infer."""
-
-
-def _canonical(obj: Mapping[str, Any]) -> bytes:
-    return (json.dumps(obj, sort_keys=True, separators=(",", ":"),
-                       ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-
-
-def _digest(obj: Mapping[str, Any]) -> str:
-    return sha256(_canonical(obj)).hexdigest()
 
 
 def _text(raw: Any, label: str) -> str:

@@ -19,7 +19,7 @@ def _check(value, reason):
         raise SourceError(reason)
 
 
-def _digest(path):
+def _file_digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
@@ -110,7 +110,7 @@ def _private_session(sap, original, target, original_sha, switch):
         try:
             active = _session_state(sap)
             if switch and Path(active["file"]) == target:
-                _check(_safe(original) and _digest(original) == original_sha, "ORIGINAL_CHANGED_BEFORE_SESSION_RESTORE")
+                _check(_safe(original) and _file_digest(original) == original_sha, "ORIGINAL_CHANGED_BEFORE_SESSION_RESTORE")
                 _native(sap.File.OpenFile(str(original)), "Restore original ETABS model")
                 restored = _session_state(sap)
                 _check(Path(restored["file"]) == original, "ORIGINAL_SESSION_RESTORE_FAILED")
@@ -152,7 +152,7 @@ def active_wall_reference(sap, previous, parent_sha, output_root):
            and current["model_sha256"] == previous["model_sha256"] == control["input_sha256"] == stamp["input_sha256"]
            and Path(stamp["original"]).name.casefold() == active.name.casefold()
            and control["method"] == "INPUT_IDENTICAL_PRIVATE_REANALYSIS"
-           and control["solved_sha256"] == _digest(active) and control["frame_control_matched"] is True
+           and control["solved_sha256"] == _file_digest(active) and control["frame_control_matched"] is True
            and control["pier_controls"]["outside_tolerance"] == 0
            and not pier_controls(previous, current)["outside_tolerance"], "ACTIVE_PRIVATE_WALL_CONTROL_MISMATCH")
     return seal({**{k:v for k,v in previous.items() if k != "payload_sha256"}, "transition_shells":shell})
@@ -166,7 +166,7 @@ def solve_private_wall_source(sap, pid, parent, parent_sha, previous, output_roo
     )
     base = Path(parent["capture_metadata"]["model_filename"]).with_suffix(".EDB").resolve(strict=True)
     initial_sha = previous["model_sha256"]
-    _check(_digest(base) == initial_sha, "ORIGINAL_EDB_HASH_DIFFERS")
+    _check(_file_digest(base) == initial_sha, "ORIGINAL_EDB_HASH_DIFFERS")
     root = Path(output_root).absolute() / "wall-analysis-copies"
     _check(_safe(root), "PRIVATE_WALL_DIRECTORY_MUST_BE_LOCAL_AND_DIRECT")
     root.mkdir(parents=True, exist_ok=True)
@@ -177,7 +177,7 @@ def solve_private_wall_source(sap, pid, parent, parent_sha, previous, output_roo
         _check(active.parent.parent == root and active.name == base.name and _safe(manifest) and _safe(active)
                and manifest.is_file() and json.loads(manifest.read_bytes()) ==
                {"original":str(base),"parent_sha256":parent_sha,"input_sha256":initial_sha}
-               and proof.get("input_sha256") == initial_sha and _digest(active) == proof.get("solved_sha256"),
+               and proof.get("input_sha256") == initial_sha and _file_digest(active) == proof.get("solved_sha256"),
                "OPEN_ORIGINAL_OR_IDENTIFIED_PRIVATE_PRESSURE_MODEL")
     if active == base or pressure_plan:
         folder = root / uuid4().hex
@@ -186,7 +186,7 @@ def solve_private_wall_source(sap, pid, parent, parent_sha, previous, output_roo
         with base.open("rb") as src, target.open("xb") as dst:
             copyfileobj(src, dst)
         _check(
-            _digest(target) == initial_sha and not target.samefile(base),
+            _file_digest(target) == initial_sha and not target.samefile(base),
             "INPUT_IDENTICAL_PRIVATE_COPY_REQUIRED",
         )
         _write_new(
@@ -206,7 +206,7 @@ def solve_private_wall_source(sap, pid, parent, parent_sha, previous, output_roo
             "PRIVATE_WALL_COPY_PARENT_DIFFERS",
         )
 
-    with _private_session(sap, active, target, _digest(active), switch=active != target):
+    with _private_session(sap, active, target, _file_digest(active), switch=active != target):
         captured = _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial_sha)
         if pressure_plan:
             from .wall_pressure_capture import extend_pressure_read
@@ -229,7 +229,7 @@ def _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial
             and _safe(target)
             and target.stat().st_nlink == 1
             and not target.samefile(base)
-            and _digest(base) == initial_sha,
+            and _file_digest(base) == initial_sha,
             "PRIVATE_WALL_ANALYSIS_FILE_GUARD_FAILED",
         )
 
@@ -240,7 +240,7 @@ def _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial
         verify(data)
         _check(
             data["parent_input_sha256"] == parent_sha
-            and data["transition_shells"]["solution"]["solved_sha256"] == _digest(target),
+            and data["transition_shells"]["solution"]["solved_sha256"] == _file_digest(target),
             "PREVIOUS_PRIVATE_WALL_SOLUTION_DIFFERS",
         )
         return data
@@ -262,7 +262,7 @@ def _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial
 
     saved = statuses()
     if not sap.GetModelIsLocked() or any(saved[n] != 4 for n in cases):
-        _check(_digest(target) == initial_sha, "PRISTINE_UNSOLVED_PRIVATE_COPY_REQUIRED")
+        _check(_file_digest(target) == initial_sha, "PRISTINE_UNSOLVED_PRIVATE_COPY_REQUIRED")
         guard()
         if sap.GetModelIsLocked():
             _native(sap.SetModelIsLocked(False), "Unlock only the private copy")
@@ -275,7 +275,7 @@ def _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial
         guard()
         saved = statuses()
     _check(sap.GetModelIsLocked() and all(saved[n] == 4 for n in cases), "PRIVATE_WALL_CASES_UNFINISHED")
-    solved_sha = _digest(target)
+    solved_sha = _file_digest(target)
     observed = capture_assigned_pier_forces(sap, pid, parent, parent_sha, private_reference=target)
     _write_new(folder / ("native-controls-" + uuid4().hex + ".json"), observed)
     labels = previous["tables"]["table_reads"]["Area Assignments - Pier Labels"]["rows"]
@@ -283,7 +283,7 @@ def _read_or_solve(sap, pid, parent, parent_sha, previous, base, target, initial
     _check(shell is not None, "PRIVATE_WALL_TRANSITION_POPULATION_EMPTY")
     guard()
     _check(
-        sap.GetModelIsLocked() and _digest(target) == solved_sha and sap.GetPresentUnits() == 6,
+        sap.GetModelIsLocked() and _file_digest(target) == solved_sha and sap.GetPresentUnits() == 6,
         "PRIVATE_SOLUTION_CHANGED_DURING_READ",
     )
     acquisition = seal(

@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 from hashlib import sha256
-import json
 from pathlib import Path
 import platform
 from typing import Any, Mapping
 
 from ..archive_blobs import archive_bytes, copy_archive
+from ..canonical import digest as _digest
 from ..history import _MAX_SOURCE_BYTES, _read_receipt_file
 from ..receipts import ReceiptRun, receipt_paths
 
@@ -25,12 +25,6 @@ _LEGACY_KEYS = frozenset((
 ))
 _EVIDENCE_KEYS = _LEGACY_KEYS | {"report_evidence"}
 REQUIRED_KEYS = _EVIDENCE_KEYS | {"building_design"}
-
-
-def _digest(value: Any) -> str:
-    raw = json.dumps(value, ensure_ascii=False, sort_keys=True,
-                     separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return sha256(raw).hexdigest()
 
 
 DISPLAY_ONLY_MODULES = frozenset((

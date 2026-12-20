@@ -9,11 +9,11 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 from pathlib import Path
 import re
 from typing import Any, Mapping
 
+from ..canonical import canonical_bytes as _bytes, digest as _digest
 from ..column_engine.native_archive import decode
 from ..archive_blobs import MAX_SOURCE_BYTES as _MAX_SOURCE_BYTES, archive_bytes, store_archive
 from .rebar_selection import (
@@ -42,15 +42,6 @@ class PreparedPipelineSource:
     def archive_parent(self, directory: Path) -> None:
         if self.parent_raw is not None:
             store_archive(directory / PARENT_FILE, self.parent_raw)
-
-
-def _bytes(value: Any) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True,
-                      separators=(",", ":"), allow_nan=False).encode("utf-8")
-
-
-def _digest(value: Any) -> str:
-    return sha256(_bytes(value)).hexdigest()
 
 
 def _source_data(payload: Mapping[str, Any]) -> dict[str, Any]:

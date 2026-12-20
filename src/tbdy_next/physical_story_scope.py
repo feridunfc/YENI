@@ -7,10 +7,9 @@ This source census does not authorize the seismic analysis or code compliance.
 from __future__ import annotations
 from copy import deepcopy
 from decimal import Decimal
-from hashlib import sha256
-import json
 from typing import Any, Mapping
 
+from .canonical import legacy_newline_digest as _digest
 from .story_drift_binding import _verify_generic_capture
 from .story_geometry import read_source_table, read_story_levels
 from .story_delta import dec
@@ -18,11 +17,6 @@ from .story_delta import dec
 SCHEMA = "tbdy.next.physical-story-scope.v1"
 INVENTORY_SCHEMA = "tbdy.next.etabs.physical-object-inventory.v1"
 TOLERANCE = Decimal("0.000001")
-
-
-def _digest(value: Any) -> str:
-    return sha256((json.dumps(value, sort_keys=True, ensure_ascii=False,
-                             separators=(",", ":"), allow_nan=False) + "\n").encode()).hexdigest()
 
 
 def _index(rows: list[dict], key: str) -> dict[str, dict]:

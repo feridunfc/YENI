@@ -11,8 +11,8 @@ from typing import Any, Mapping
 
 from .basis_linkage import SPECTRUM_CASE
 from .diaphragm_probe import SCHEMA as DIAPHRAGM_SCHEMA, SPECTRUM_MODAL_TABLE
+from .canonical import legacy_newline_digest as _digest
 from .next_checks import _material_items
-from .physical_story_scope import _digest
 from .quick_checks import CheckDefinition
 from .source import parse_modal_capture
 from .spectrum_reconstruction import _capture_rows

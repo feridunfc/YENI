@@ -7,10 +7,9 @@ are temporary and verified on restoration.
 """
 from __future__ import annotations
 
-from hashlib import sha256
-import json
 from typing import Any, Mapping
 
+from .canonical import digest as _digest
 from .etabs_geometry import _read_one
 from .etabs_modal import ModalCaptureError, _selected_cases, _set_cases
 
@@ -20,12 +19,6 @@ TABLES = (
     "Story Drifts",
 )
 CAPTURE_SCHEMA = "tbdy.next.vs04.analysis-sources.v1"
-
-
-def _digest(payload: Any) -> str:
-    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                     separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return sha256(raw).hexdigest()
 
 
 def _full_metadata(db: Any, table_key: str) -> dict[str, Any]:

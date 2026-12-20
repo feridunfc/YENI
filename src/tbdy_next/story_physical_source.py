@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from collections import Counter
 from hashlib import sha256
-import json
 from typing import Any, Mapping
 
+from .canonical import legacy_newline_bytes as _canonical
 from .story_delta import dec, story_heights, tbl
 from .story_slot_ledger import build_story_slot_ledger
 
@@ -20,11 +20,6 @@ SCHEMA = "tbdy.next.vs06.physical-source-review.v1"
 
 class PhysicalSourceError(ValueError):
     """Contradictory observed topology or source projection."""
-
-
-def _canonical(value: Mapping[str, Any]) -> bytes:
-    return (json.dumps(value, ensure_ascii=False, sort_keys=True,
-                       separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
 
 
 def review_story_physical_source(

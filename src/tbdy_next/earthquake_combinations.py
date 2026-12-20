@@ -11,7 +11,7 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 from typing import Any, Mapping
 
-from .physical_story_scope import _digest
+from .canonical import legacy_newline_digest as _digest
 from .quick_checks import CheckDefinition
 from .source_control_bundle import MET, UNMET, UNKNOWN, _finish
 from .spectrum_reconstruction import _capture_rows

@@ -16,10 +16,11 @@ trusted approval-verification facility; intentionally not provided here.
 from __future__ import annotations
 
 from collections import Counter
-from hashlib import sha256
 import json
 from pathlib import Path
 from typing import Any, Mapping
+
+from .canonical import legacy_newline_bytes, legacy_newline_digest
 
 CATALOG_SCHEMA = "tbdy.next.vs05.candidate-engineering-dag.v1"
 CANDIDATE_CATALOG_PATH = (
@@ -44,12 +45,12 @@ class CompilationRejected(ValueError):
 
 
 def canonical_json(value: Mapping[str, Any]) -> bytes:
-    return (json.dumps(value, sort_keys=True, ensure_ascii=False,
-                       separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+    # Frozen trailing-newline convention; stored plan/catalog digests replay against it.
+    return legacy_newline_bytes(value)
 
 
 def _canonical_sha(value: Mapping[str, Any]) -> str:
-    return sha256(canonical_json(value)).hexdigest()
+    return legacy_newline_digest(value)
 
 
 def _identifier(value: Any, name: str) -> str:

@@ -10,11 +10,14 @@ from tempfile import NamedTemporaryFile
 import uuid
 
 from .archive_blobs import PACK_THRESHOLD, store_archive
+from .canonical import legacy_newline_bytes
 from typing import Any, Mapping
 
 
 def canonical_bytes(value: Mapping[str, Any]) -> bytes:
-    return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    # Frozen historical receipt envelope: trailing newline; NaN was tolerated
+    # here before the canonical layer existed, so that exact behavior is kept.
+    return legacy_newline_bytes(value, allow_nan=True)
 
 
 def receipt_paths(directory: Path) -> list[Path]:

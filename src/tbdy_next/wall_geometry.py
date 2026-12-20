@@ -10,7 +10,8 @@ from __future__ import annotations
 from decimal import Decimal, localcontext
 from typing import Any, Mapping, Sequence
 
-from .physical_story_scope import _digest, geometry_fingerprint, verified_excluded_stories
+from .canonical import legacy_newline_digest as _digest
+from .physical_story_scope import geometry_fingerprint, verified_excluded_stories
 from .quick_checks import CheckDefinition
 from .story_delta import dec
 from .story_drift_binding import _verify_generic_capture

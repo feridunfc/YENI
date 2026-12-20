@@ -7,10 +7,9 @@ physical story, normative PASS, displacement concurrence, or generation joins.
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
-from hashlib import sha256
-import json
 from typing import Any, Mapping
 
+from .canonical import digest as _digest
 from .story_drift_binding import bind_story_drift
 from .story_slot_ledger import build_story_slot_ledger
 from .story_physical_source import review_story_physical_source
@@ -42,12 +41,6 @@ def _equal_numeric(a: Any, b: Any, code: str) -> None:
         _require(x.is_finite() and y.is_finite() and x == y, code)
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise R05EvidenceError(code) from exc
-
-
-def _digest(value: Mapping[str, Any]) -> str:
-    raw = json.dumps(value, ensure_ascii=False, sort_keys=True,
-                     separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return sha256(raw).hexdigest()
 
 
 def _blocked(reason: str, source_sha: str, run_id: str | None) -> dict[str, Any]:
