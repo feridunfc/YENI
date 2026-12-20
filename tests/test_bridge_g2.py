@@ -1,14 +1,18 @@
 """Serial interfaces, receiving-cage clearance and Supervisor candidate evidence."""
 from copy import deepcopy
+import importlib.util
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from tbdy_next.engineering import g2_contract
 from tbdy_next.engineering.design_scenario import _digest
 from tbdy_next.engineering.design_dependencies import _uncredited_directions
 from tbdy_next.engineering.g2_contract import (
-    PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256, _c29, _golden, _reference, frame_implementation_sha256,
+    FRAME_REPLAY_SHA256, _c29, _golden, _reference, frame_implementation_sha256,
     verification_record, verify_frame_evidence,
 )
 from tbdy_next.engineering.wall_bridge_layout import series_interface_checks
@@ -91,7 +95,7 @@ class ClosureEvidence(unittest.TestCase):
         doc,_=_reference("g2_frame_examples.json")
         self.assertTrue(verify_frame_evidence(doc)["positive"]["cage_changes"])
         replay = {**doc, "implementation_sha256": frame_implementation_sha256()}
-        self.assertEqual(_digest(replay), PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256)
+        self.assertEqual(_digest(replay), FRAME_REPLAY_SHA256)
         self.assertEqual(verify_frame_evidence(doc)["positive"], verify_frame_evidence(replay)["positive"])
         with self.assertRaisesRegex(ValueError, "FRAME_IMPLEMENTATION_CHANGED"):
             verify_frame_evidence({**doc, "implementation_sha256":"0"*64})
@@ -99,3 +103,45 @@ class ClosureEvidence(unittest.TestCase):
         altered["positive"]["cases"][0]["factor"]=.5
         with self.assertRaises(ValueError):
             verify_frame_evidence(altered)
+
+    def test_unexplained_implementation_change_turns_g2_red(self):
+        # AUD-02: the frozen example must stop verifying the moment the implementation
+        # fingerprint changes, until an independent replay explains and attests the change.
+        doc,_=_reference("g2_frame_examples.json")
+        for drifted in ("0"*64, "f"*64, frame_implementation_sha256()[:-1]+"0"):
+            with self.subTest(drifted=drifted), \
+                    patch.object(g2_contract, "frame_implementation_sha256", return_value=drifted):
+                with self.assertRaisesRegex(ValueError, "FRAME_IMPLEMENTATION_CHANGED"):
+                    verify_frame_evidence(doc)
+
+    def test_exactly_one_accepted_replay_digest(self):
+        # Drift gate: the append-only whitelist must never grow back.
+        names=[name for name in vars(g2_contract) if name.endswith("FRAME_REPLAY_SHA256")]
+        self.assertEqual(names, ["FRAME_REPLAY_SHA256"])
+
+    @unittest.skipUnless(os.environ.get("YENI_G2_REPLAY")=="1",
+                         "full independent G2 replay (~5 min); set YENI_G2_REPLAY=1 at milestone gates")
+    def test_independent_replay_reproduces_contract_digest(self):
+        root=Path(__file__).resolve().parents[1]
+        spec=importlib.util.spec_from_file_location("verify_g2_frame", root/"tools"/"verify_g2_frame.py")
+        tool=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        doc,_=_reference("g2_frame_examples.json")
+        current=frame_implementation_sha256()
+        with TemporaryDirectory() as tmp:
+            work=Path(tmp)
+            packet={"schema":"tbdy.next.g2-frame-examples.v1","implementation_sha256":current,
+                    "independent_methods_sha256":{p:tool.sha256((tool.ROOT/p).read_text(encoding="utf-8").encode()).hexdigest()
+                        for p in ("tests/g2_frame_fixture.py","tests/g2_section_oracle.py",
+                                  "tests/vertical_slice_fixture.py","tools/verify_g2_frame.py")}}
+            for name in ("positive","negative"):
+                raw,request,st=tool.solve(work/name,name=="negative")
+                packet[name]=tool.example(raw,request,st,name=="negative")
+        # Every frozen numerical field must reproduce bit-for-bit; only the producer and
+        # independent-method fingerprints may differ, and those must hash to current files.
+        expected={**doc,"implementation_sha256":current}
+        self.assertEqual({k:v for k,v in packet.items() if k!="independent_methods_sha256"},
+                         {k:v for k,v in expected.items() if k!="independent_methods_sha256"})
+        self.assertEqual(packet["implementation_sha256"], current)
+        self.assertEqual(_digest(expected), FRAME_REPLAY_SHA256)
+        self.assertTrue(verify_frame_evidence(packet)["positive"]["cage_changes"])

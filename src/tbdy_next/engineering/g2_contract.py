@@ -99,10 +99,13 @@ def verify_frame_evidence(doc):
     if doc["implementation_sha256"] != current:
         # A frozen example may be consumed by another producer only after its
         # independent end-to-end replay reproduces every field except producer identity.
+        # AUD-02: exactly ONE accepted replay digest. An implementation change turns this
+        # check red until tools/verify_g2_frame.py reproduces every frozen numerical field
+        # and the single constant below is REPLACED (never appended) with a recorded
+        # evidence ID. Retired replay constants live in git history and the verification
+        # ledger, not in an acceptance whitelist.
         require(_digest(doc) == FRAME_REFERENCE_SHA256
-                and _digest({**doc, "implementation_sha256": current}) in (
-                    PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256, PHASE2_SLS_SHELL_FRAME_REPLAY_SHA256, PHASE2_R03_V04_FRAME_REPLAY_SHA256, PHASE2_COLUMN_CONFINEMENT_FRAME_REPLAY_SHA256, PHASE2_COLUMN_FRAME_REPLAY_SHA256, V25_FRAME_REPLAY_SHA256, V22_FRAME_REPLAY_SHA256, SPRINT06_FRAME_REPLAY_SHA256, FRAME_REPLAY_SHA256, COLUMN_CORNER_FRAME_REPLAY_SHA256, CONTINUOUS_BEAM_FRAME_REPLAY_SHA256, SUPPORT_FRAME_REPLAY_SHA256, STEP2_FRAME_REPLAY_SHA256, SIGNED_END_SHEAR_FRAME_REPLAY_SHA256, COMPILED_FRAME_REPLAY_SHA256,
-                    G4_FRAME_REPLAY_SHA256, G3_FRAME_REPLAY_SHA256, PREVIOUS_FRAME_REPLAY_SHA256),
+                and _digest({**doc, "implementation_sha256": current}) == FRAME_REPLAY_SHA256,
                 "FRAME_IMPLEMENTATION_CHANGED")
     report = doc["positive"]
     require(report["feedback_consumed"] is True and report["terminal"]=="FIXED_POINT_REFERENCE" and report["feasibility"]=="FEASIBLE_REFERENCE"
@@ -186,56 +189,19 @@ def _frame():
 
 
 FRAME_REFERENCE_SHA256="80a75a9d6b1dd6a9d9efdbf4ba7aedd4c98442c5a3518ae60757e3f8efa3d1a3"
-# The independent complete replay includes the producer fingerprint in its checksummed data.
-# The later producer treats missing legacy story terms as ineligible for SCWB credit.
-PREVIOUS_FRAME_REPLAY_SHA256="5b4c97c6ca9c5d059f7495a3e0537d0a22e27d0fee11d5a284d9b50bd08567ce"
-G3_FRAME_REPLAY_SHA256="73dc686908d0236a78d7e10382bdbbffb9a331f2ffa322b17bcff265eaa95a54"
-G4_FRAME_REPLAY_SHA256="21d0633569e536ee981aa657cd563a2eb370c3bb0918aa02c0844ee25fb99a65"
-# Both two-storey examples were rerun with the compiled receipt graph. Every
-# field of the independent evidence except producer identity was reproduced.
-COMPILED_FRAME_REPLAY_SHA256="cbcbec7aed8b97e974837278dd6dfd54695037ec2eea968990d90a3cc760216a"
-# Two-storey frame replay with the signed physical beam-end shear implementation.
-SIGNED_END_SHEAR_FRAME_REPLAY_SHA256="b529a2ab279903f3cbcf7563f463abe7910e15fa0cf1bee7fdec981a140fe6bc"
-# Two-storey frame replay with registered supplemental source contracts before sealing.
-STEP2_FRAME_REPLAY_SHA256="de347995e547857ea44f358d2c732166fcf1c531a57a178ea3a46c51d5b2d3cb"
-SUPPORT_FRAME_REPLAY_SHA256="c331efdb5755d2efe0e9937285043a4a89eb41a8e2ffd4b84c0a9939fc594eb4"
-# The two-storey fixture uses its original fixed beam selection policy.
-CONTINUOUS_BEAM_FRAME_REPLAY_SHA256="e3d12a5236878c28f16cd3ca95e659a71d23902a8969147ae319acf624b77efd"
-COLUMN_CORNER_FRAME_REPLAY_SHA256="9cb757845ac849c4b2aa9b3c1d40e831eced36d0fc3ff222fa8f0636829edfab"
-# Frame replay after adding the slab-thickness stage binding.
-FRAME_REPLAY_SHA256="2eae8f1154d1c3fbbafb200dde4b96636c7e67564f790b4314752161493323b3"
-# Frame replay after binding the Sprint 06 slab-flexure, serviceability and
-# diaphragm-transfer stages (building-design.v4). Both two-storey examples
-# reproduced every numerical field; only producer fingerprints differ.
-SPRINT06_FRAME_REPLAY_SHA256="d1f507be47f8024a22ea1dbcbf5f3f689550ad7e87b3457dfe872724ce2bdeb2"
-# Frame replay after binding V22 archived .e2k joint face-offset proofs and
-# JOINT_CENSUS_GATE (column-r10-joint-geometry.v9). Both two-storey examples
-# reproduced every numerical field; only producer fingerprints differ.
-V22_FRAME_REPLAY_SHA256="f5782514fdd33c4a275180f5c6e26a03d11ccc6e8a420c97d4ff78ec25f80f00"
-# Frame replay after binding V25 primary wall capacity-shear and WALL_DEMAND,
-# WALL_FLEXURE, WALL_REBAR, WALL_SHEAR on building-design.v5. Both two-storey
-# examples reproduced every numerical field; only producer fingerprints differ.
-V25_FRAME_REPLAY_SHA256="dd7e95eee578157e345247318eaf4085e001259d6230427932f917c92e35e00d"
-# Frame replay after Phase 2 column clear-length, rigid-zone active mesh cuts,
-# and zero-Euler-credit storey isolation updates. Both two-storey examples
-# reproduced every numerical field; only producer fingerprints differ.
-PHASE2_COLUMN_FRAME_REPLAY_SHA256="369dd5ec3de9762e12b690e930c2371fcc80e4c7ea0162eee001ff68d4ef641a"
-# Frame replay after prioritizing all_tbdy_checks_met in select_column_rebar.
-# Both two-storey examples reproduced every numerical field; only producer
-# fingerprints differ.
-PHASE2_COLUMN_CONFINEMENT_FRAME_REPLAY_SHA256="6ebecbec096c884ef93dcbb4ec876c88f054fc6065464a37e6f0b82bff455069"
-# Frame replay after binding R08 mass-source V04 fallback in pipeline.py. Both
-# two-storey examples reproduced every numerical field; only producer
-# fingerprints differ.
-PHASE2_R03_V04_FRAME_REPLAY_SHA256="2c243c39f437f05ef91400687790088a08bb06431c5d5e4bd52ebf2b80835fd1"
-# Frame replay after registering optional supplemental-sls-shell-source stage in
-# pipeline.py. Both two-storey examples reproduced every numerical field; only
-# producer fingerprints differ.
-PHASE2_SLS_SHELL_FRAME_REPLAY_SHA256="31815331520f0136ef34dcbeec3cffc4c18cc53ca842e926d2e979ae89ae390e"
-# Frame replay after separating pinned non-RC steel beams from RC SCWB gate in
-# column_r10_live.py (2cec86e). Verified via tools/verify_g2_frame.py: both
-# two-storey examples reproduced every numerical field; only producer fingerprints differ.
-PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256="0497d9602fd6ae86356f169ab2dc693a6407874e7792789602121ec4798389e9"
+# Single accepted independent-replay digest (AUD-02). Value = _digest of the frozen
+# g2_frame_examples.json with implementation_sha256 replaced by the current fingerprint.
+# Replacement protocol (never append a second constant):
+#   1. Run tools/verify_g2_frame.py --output <private path>; it must exit 0 and its packet
+#      must reproduce every frozen numerical field bit-for-bit (only the producer and
+#      independent-method fingerprints may differ; method files must hash to the packet).
+#   2. Replace this constant with _digest({**frozen_doc, "implementation_sha256": current}).
+#   3. Record the replay command, packet digest and evidence ID in VERIFICATION_LEDGER.json.
+# Attested 2026-12-20 (EV-S1D-G2-SINGLE-DIGEST-20261220): replay exit 0 in 321 s; the only
+# packet difference vs the frozen doc is tests/g2_section_oracle.py's fingerprint, revised
+# at 6230e8f (four inset C29 corners) after the e01063d freeze; every numerical field matched.
+# The 18 retired whitelist constants are preserved in git history (ba6e620 and ancestors).
+FRAME_REPLAY_SHA256="0497d9602fd6ae86356f169ab2dc693a6407874e7792789602121ec4798389e9"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"
