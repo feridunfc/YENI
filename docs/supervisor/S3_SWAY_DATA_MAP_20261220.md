@@ -46,9 +46,58 @@ A braced classification additionally requires the wall full-qualified design cha
 because it assigns the storey shear to the walls. Classification switch ships with a rule
 card, negative tests and its own evidence ID — never a silent constant change.
 
+## Extraction round 1 — verified findings (2026-12-20, read-only via `archive_blobs`)
+
+1. **Current k basis is an explicit adopted assumption, not an approval.** Column 271
+   sealed record (`r08_local_slenderness.per_member["271"]`): M2 k = 4.0013476,
+   `k_source = LOWER_SUPPORT_SWAY_ENVELOPE / alpha_web`;
+   `adopted_second_order_basis.basis_role = ADOPTED_CALCULATION_ASSUMPTIONS`,
+   `engineering_approval = NOT_GRANTED`, `global_factor_policy = TS500_SWAY_WITH_TBDY_UNITY`
+   ("Sway permitted, rectangular webs, Rm=1, TS 500 Eq. 7.21, unity Cm, effective length
+   in Eq. 7.29 and the TBDY unity precheck"). The 70× magnification is this envelope's
+   consequence, exactly as the audits stated.
+2. **ΣNd and ΣNk already exist per combination** in `story_aggregates` — scope
+   "All 86 frame columns on +0.00" (walls EXCLUDED → recipe complete-compression-member
+   scope not yet met). Examples (kN): Duct_SeisX ΣNd 169,623.308 / ΣNk 491,034.515;
+   Duct_SeisY ΣNd 169,590.520; Duct_SeisX_Up ΣNd 101,719.120; Grav_TempNeg ΣNd 154,776.463.
+3. **Global θ candidates (Rev1-Rebar):** X 0.0089583, Y 0.0080101 vs limit 0.0857143;
+   β_II = 1.0, `applied_to_design_forces = false`, `SOURCE_NUMERICAL_ONLY`. The stage's own
+   `missing_authorities` include `COLUMN_AND_WALL_AVERAGE_DRIFT` and
+   `FULL_PHYSICAL_STORY_SCOPE` — the engine already declares the exact S3 gaps.
+4. **Dedicated R08 story capture failed in this run:**
+   `input.source.r08_second_order_capture_error =
+   "StorySecondOrderCaptureError: R08_PROJECT_MODEL_CONFIGURATION_MISMATCH"` —
+   root cause pending (configuration vs model case naming).
+5. **ΣVf is not in this replay's capture:** `analysis_sources.tables` holds only
+   Base Reactions, Modal Periods And Frequencies, Story Drifts (RSX/RSY; max drift,
+   selection restored and verified). Story Forces / 77 seismic section cuts live in the
+   parent capture `RUN-04175a5b`. Cross-run operand mixing is forbidden without an
+   explicit same-generation reconciliation (Rev1-Rebar is rebar-only on the same parent
+   capture, but that identity must be proven from seals, not assumed).
+6. **Average drift** (required by the sway1 method) is not sealed anywhere in this run;
+   max drift cannot silently substitute for it.
+
+## Resolution routes (decision point)
+
+- **Route A — offline reconciliation:** prove parent-capture same-generation identity from
+  seals, reconcile Story Forces into the Q operand set; still needs joint-level data for
+  average drift, which no sealed table currently provides. Likely insufficient alone.
+- **Route B — live read-only capture (recommended):** ETABS v23.2.0 PID 29364 has
+  `B-BLOK_Revised_Rev1` open. Through the existing capture owners (not ad hoc COM):
+  rediscover PID, connect, set kN/m/C, identify ONE critical combination from the combo
+  book (R03 gate), read Story Forces + joint displacements at +0.00 and the base for that
+  combo, compute average drift over the frozen column+wall roster, ΣNd incl. walls, ΣVf;
+  restore and verify all temporary selections (restoration failure blocks capture).
+  No analysis run, no model mutation, no save.
+
+**Order-of-magnitude hypothesis (NOT a result):** θ_max ≈ 0.009 ≪ 0.0857 suggests Q would
+fall well below 0.05 with consistent operands — but no classification is issued until Q is
+computed from a qualified, same-case operand set through `sway_phi_reference`.
+
 ## Next concrete step
 
-Extract the five-column effective-length records and the θ-stage average-drift/shear
-operands from `engine-results.payload` / `input.source` (read-only, `archive_blobs`),
-freeze the ΣNd roster and critical combo, then compute Q(+0.00, X/Y) in-process through
-the existing owner and record the memo result with full operand provenance.
+Execute Route B under the standing live-read authority (user confirmed ETABS open for this
+work): freeze the ΣNd roster (86 columns + basement walls at +0.00) and the critical combo,
+capture the missing operands read-only with restoration proof, compute Q(+0.00, X/Y) via
+the existing owner, and append the memo result with full operand provenance and a new
+verification ID. Investigate `R08_PROJECT_MODEL_CONFIGURATION_MISMATCH` in the same pass.
