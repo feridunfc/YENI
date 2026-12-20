@@ -25,7 +25,11 @@ independently reproduced this session; each owning sprint must reproduce before 
 
 ## 0a. Product goal — standing user decision, 2026-12-20
 
-**Not a B-BLOK-specific pipeline: a full, model-independent TBDY engine.** Required flow:
+**Not a B-BLOK-specific pipeline: a full, model-independent TBDY engine.** This restates
+the existing recipe contract (`docs/engineering/reference/recipe_20261118/delivery/RECIPE.md`:
+profile → catalogue → expected-combination difference flow, worked-example bank classes
+SOURCE_RECALC / SOURCE_REPORTED / DERIVED_BENCHMARK / CONTRACT_FIXTURE, per-axis sway
+classification); user confirmed it as the standing product goal on 2026-12-20. Required flow:
 
 1. **Model audit first:** read any ETABS model; qualify the model profile (storeys,
    sections, materials, wall/frame roles), load patterns, load combinations (combo book),
