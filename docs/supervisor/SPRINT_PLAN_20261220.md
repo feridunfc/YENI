@@ -160,8 +160,12 @@ one `_digest` definition; behavior change turns G2 red.
 (`EV-S1C-CANONICAL-DIGEST-20261220`): one canonical layer `tbdy_next/canonical.py`, zero local
 `_digest`/`_bytes`/`_canonical` definitions in product source (drift-gated by
 `tests/test_canonical_digest.py`), the trailing-newline convention frozen as explicitly named
-legacy for historical seal compatibility, 2,068/2,068 offline PASS. AUD-02 (G2 single
-independently-replayed digest) remains the open serial lane.
+legacy for historical seal compatibility, 2,068/2,068 offline PASS. Serial AUD-02 delivered at
+`6e54bcb` (`EV-S1D-G2-SINGLE-DIGEST-20261220`): the 18-entry G2 replay whitelist replaced by one
+`FRAME_REPLAY_SHA256` with a replay-backed replacement protocol; fresh independent replay exit 0
+(321 s, every frozen numerical field bit-for-bit; only the `6230e8f`-revised oracle fingerprint
+differs); negative + drift-gate + `YENI_G2_REPLAY=1`-gated real-replay tests; 2,071/2,071 offline
+PASS. **S1 is complete.** The embedded raw EDB hash in `_calibrated_c29` moves to S6/AUD-04.
 
 ### S2 — Normative provenance (worker C drafts, supervisor verifies against Drive)
 Rule cards + clause excerpts + independent reference tests for: `k1` interpolation (AUD-06),

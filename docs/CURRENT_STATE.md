@@ -1,6 +1,6 @@
 # YENI current state checkpoint · 20 December 2026
 
-> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 3349062`, `evidence_id = EV-S1C-CANONICAL-DIGEST-20261220`).
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 6e54bcb`, `evidence_id = EV-S1D-G2-SINGLE-DIGEST-20261220`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
 
@@ -8,7 +8,7 @@
 
 - **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — controlled reinforcement-only replay `RUN-8a7cb91b` + full cross-report P0/P1-1 reconciliation between `report.html` and `engineer_summary.html` verified).
 - **Engineering release:** `NOT_READY` (`formal_compliance: NOT_PROVEN`).
-- **Integration branch:** `baseline/local_import` (S0 + S1-A/B + S1-serial AUD-03 integrated 2026-12-20 at `3349062`).
+- **Integration branch:** `baseline/local_import` (S0 + S1-A/B + S1-serial AUD-03/AUD-02 integrated 2026-12-20 at `6e54bcb`).
 
 ## 2. Controlled Superstructure Comparison (`B-BLOK_Revised_Rev1.EDB` — Same Parent Capture `RUN-04175a5b`)
 
@@ -44,3 +44,4 @@
 - **S8 Word projection slice v0 (2026-12-20, `ec36ccc`):** user-approved `python-docx` (optional `docx-report` group); `reporting_docx.py` purely projects the sealed engineer-summary into the Drive Word template — identity tokens filled verbatim, 49 unmapped tokens visibly unfilled (33 status markers), template immutable, no calculation. `2,059/2,059` offline PASS. Evidence: `EV-S8-DOCX-PROJECTION-V0-20261220`. Full coverage waits for S6a + section→stage mapping.
 - **Second external audit triaged (2026-12-20):** it inspected pre-repair base `3bf3f90`; its "fail-open still open" and "no recovery test" claims are stale at `51957bb` (fixed in S1-A/B). Valid findings already mapped to S1-serial…S6; new backlog B1 (CLI mutation defaults verified at `cli.py:184`), B2 (ROADMAP consolidation), B3 (static analysis/coverage/tags). Triage: [`AUDIT2_TRIAGE_20261220.md`](supervisor/AUDIT2_TRIAGE_20261220.md), evidence `EV-AUDIT2-TRIAGE-20261220`.
 - **S1-serial AUD-03 delivered (2026-12-20, `3349062`):** single canonical hashing layer `src/tbdy_next/canonical.py` — `digest()` (no-newline, canonical for new code) + frozen `legacy_newline_digest()` for historical seal compatibility; all 8 local payload-digest copies removed (incl. `story_physical_source._canonical` found by the new drift gate), wall file hash renamed `_file_digest`; no byte convention changed, historical receipts stay verifiable. 9 contract tests (audit digests pinned, entry-point identity, unicode/float/empty-container parity, NaN rejection, no-local-definitions CI gate); `2,068/2,068` offline PASS (skipped=1). Evidence: `EV-S1C-CANONICAL-DIGEST-20261220`. Next serial lane: AUD-02 G2 single independently-replayed digest (seal-affecting, own evidence via `tools/verify_g2_frame.py`).
+- **S1-serial AUD-02 delivered — S1 complete (2026-12-20, `6e54bcb`):** G2's 18-entry append-only replay whitelist replaced by ONE `FRAME_REPLAY_SHA256` with a documented replacement protocol (fresh `tools/verify_g2_frame.py` replay + ledger evidence before replacement, never append). Fresh independent replay exit 0 (321 s): every frozen numerical field bit-for-bit; only `g2_section_oracle.py`'s fingerprint differs (revised at `6230e8f` after the `e01063d` freeze — retired whitelist constants never matched the actual packet digest after that revision). Negative test proves an unexplained implementation change turns G2 red; drift gate forbids whitelist regrowth; `YENI_G2_REPLAY=1`-gated test runs the real replay in CI (310 s PASS). `2,071/2,071` offline PASS (skipped=2). Evidence: `EV-S1D-G2-SINGLE-DIGEST-20261220`. Embedded raw EDB hash in `_calibrated_c29` remains for S6/AUD-04. Next: S6-early model-profile skeleton / S2 rule cards per sprint plan.

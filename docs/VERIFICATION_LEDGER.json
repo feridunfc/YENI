@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S1C_CANONICAL_DIGEST_INTEGRATED",
+    "status": "S1D_G2_SINGLE_DIGEST_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "33490623ec37e940632d740c80695ed07071fcdf",
+    "inspected_base_commit": "6e54bcb2b0e7efeb525ea4a42140bddd6064bdda",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S1C-CANONICAL-DIGEST-20261220",
+    "evidence_id": "EV-S1D-G2-SINGLE-DIGEST-20261220",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22289,6 +22289,37 @@
         "tools/test_offline.py (2,068/2,068 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s1c_offline_stdout.log; .receipts/s1c_offline_stderr.log; .receipts/s1c_offline_exit.txt; .receipts/s1c_tested_files_manifest.json; .receipts/s1c_tracked_diff.patch",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S1D-G2-SINGLE-DIGEST-20261220",
+      "date": "2026-12-20",
+      "commit": "6e54bcb2b0e7efeb525ea4a42140bddd6064bdda",
+      "branch": "baseline/local_import",
+      "kind": "CODE_INTEGRITY_REPAIR",
+      "work_commits": ["6e54bcb (S1-serial AUD-02, work/aud02-g2-single-digest, ff-integrated)"],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "1f602832ea521c044898153525fd5f93c90f147bcc54237145ab7656df5d50f2",
+      "diff_sha256": "276a3410b3dbda23018523ee14f876ee1187a3a8ea4dd92367addf53b035caa7",
+      "tested_files": [
+        "src/tbdy_next/engineering/g2_contract.py",
+        "tests/test_bridge_g2.py"
+      ],
+      "summary": "AUD-02 reproduced before repair: verify_frame_evidence accepted 18 alternative replay digests (append-only whitelist); the frozen g2_frame_examples.json identity is pinned but its numerical fields are static, so the whitelist only checked 'is the current implementation fingerprint known', never that the current implementation reproduces the frozen numbers; no test ran the actual independent replay. Independent replay executed fresh (tools/verify_g2_frame.py, exit 0, 321 s): every frozen numerical field reproduced bit-for-bit; the ONLY packet difference is tests/g2_section_oracle.py's fingerprint in independent_methods_sha256 (oracle legitimately revised at 6230e8f 'four inset C29 corners' after the e01063d freeze; packet digest 6b2e27dfe1a47d2a2550fa677f035dc4daa76d78c9c7c3b6c8a65be905e40c65, packet file sha256 1baba6d5264c308036e2a16a53a12e34149f3b8ee380959e1dedfa1d850cc35c). This also proves the retired whitelist constants never matched the tool's actual packet digest after 6230e8f; historical 'bit-for-bit' claims covered numerical fields only. Repair: the 18-entry whitelist is replaced by ONE FRAME_REPLAY_SHA256 (0497d960..., the frozen doc digest under the current implementation fingerprint) with a documented replacement protocol - a fresh independent replay plus a ledger evidence ID before the single constant is REPLACED, never appended; the 17 retired constants are preserved in git history (ba6e620 and ancestors). New tests: unexplained implementation-fingerprint change (3 drifted values via mock) raises FRAME_IMPLEMENTATION_CHANGED; drift gate asserts exactly one *FRAME_REPLAY_SHA256 module attribute so the whitelist cannot regrow; YENI_G2_REPLAY=1-gated test runs the real two-example independent replay end-to-end and asserts bit-for-bit numerical reproduction plus the contract digest (PASS in 310 s; skipped by default to keep the offline suite light). No engineering number, capacity or report output changed; the contract is strictly stricter (fail-closed on implementation drift). Remaining from the audit's AUD-02 text: the raw EDB hash embedded in _calibrated_c29 stays until the S6 model-profile refactor (AUD-04 scope).",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -c (reproduction: 18 whitelist entries; frozen doc digest == FRAME_REFERENCE_SHA256; doc implementation != current)",
+        ".\\.venv\\Scripts\\python.exe -B tools/verify_g2_frame.py --output .receipts/s1d_g2_replay.json (EXIT=0, 321 s; packet-vs-frozen diff = 1 field, the oracle fingerprint only)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_bridge_g2 tests.test_canonical_digest (19 tests OK, skipped=1) + tests.test_coordinated_g3 tests.test_g5_package (15 OK)",
+        "$env:YENI_G2_REPLAY='1'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_bridge_g2.ClosureEvidence.test_independent_replay_reproduces_contract_digest (Ran 1 test in 310.084s OK, EXIT=0)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2071 tests in 418.913s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "tests_passed": [
+        "tests/test_bridge_g2.py (7/7 default PASS + 1 gated replay PASS at YENI_G2_REPLAY=1)",
+        "tests/test_coordinated_g3.py + tests/test_g5_package.py (15/15 PASS)",
+        "tools/test_offline.py (2,071/2,071 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s1d_g2_replay.json; .receipts/s1d_g2_replay_stdout.log; .receipts/s1d_g2_replay_exit.txt; .receipts/s1d_g2_gated_test.log; .receipts/s1d_g2_gated_exit.txt; .receipts/s1d_offline_stdout.log; .receipts/s1d_offline_stderr.log; .receipts/s1d_offline_exit.txt; .receipts/s1d_tested_files_manifest.json; .receipts/s1d_tracked_diff.patch",
       "engineering_release": "NOT_READY"
     }
   ],
