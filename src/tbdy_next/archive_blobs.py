@@ -191,8 +191,22 @@ def store_archive(path, raw, *, digest=None):
     if digest is not None and actual_sha != digest:
         raise ValueError("ARCHIVE_INPUT_HASH_MISMATCH")
     if len(raw) < PACK_THRESHOLD:
-        with path.open("xb") as stream:
-            stream.write(raw)
+        with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+            pending = Path(temp.name)
+        try:
+            with pending.open("wb") as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            # On Windows rename is atomic and fails if a concurrent writer published first.
+            if os.name == "nt":
+                os.rename(pending, path)
+            else:
+                os.link(pending, path)
+                pending.unlink()
+        except BaseException:
+            pending.unlink(missing_ok=True)
+            raise
         return
     digest = actual_sha
     directory = _blob_root(path)

@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import uuid
 
 from .archive_blobs import PACK_THRESHOLD, store_archive
@@ -73,8 +75,25 @@ class ReceiptRun:
                 store_archive(self.root / "engine-results.payload", body, digest=digest)
                 record["payload"] = {"archived_payload_sha256": digest}
         target = self.root / f"{self._counter+1:02d}-{stage.lower()}.json"
-        with target.open("x", encoding="utf-8") as stream:
-            stream.write(json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        if target.exists():
+            raise FileExistsError(f"Receipt already published: {target.name}")
+        body = json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        with NamedTemporaryFile(dir=self.root, delete=False, suffix=".tmp") as temp:
+            pending = Path(temp.name)
+        try:
+            with pending.open("w", encoding="utf-8") as stream:
+                stream.write(body)
+                stream.flush()
+                os.fsync(stream.fileno())
+            # On Windows rename is atomic and fails if a concurrent writer published first.
+            if os.name == "nt":
+                os.rename(pending, target)
+            else:
+                os.link(pending, target)
+                pending.unlink()
+        except BaseException:
+            pending.unlink(missing_ok=True)
+            raise
         self._counter += 1
         if self.stage_graph is not None:
             self.stage_graph.accepted(stage, payload)
