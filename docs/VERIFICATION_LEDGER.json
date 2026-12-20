@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "PHASE2_G2_CI_GREEN_AND_WORKER_PLAN_SYNCED",
+    "status": "S1_FAIL_CLOSED_AND_ATOMIC_RECEIPTS_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
+    "inspected_base_commit": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218",
+    "evidence_id": "EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22157,6 +22157,36 @@
       "tests_passed": [
         "tests/test_governance_reconciliation.py (5/5 PASS)"
       ],
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220",
+      "date": "2026-12-20",
+      "commit": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
+      "branch": "baseline/local_import",
+      "kind": "CODE_INTEGRITY_REPAIR",
+      "work_commits": ["c16f09d (S1-A, work/aud01-fail-closed)", "5f96e12 (S1-B, work/aud01-fail-closed, ff-integrated)"],
+      "dirty_worktree": true,
+      "tested_files": [
+        "src/tbdy_next/engineering/support_disposition.py",
+        "tests/test_c29_fail_closed.py",
+        "src/tbdy_next/receipts.py",
+        "src/tbdy_next/archive_blobs.py",
+        "tests/test_receipt_atomic_write.py"
+      ],
+      "summary": "S1-A (AUD-01/AUD-09): support_dispositions now requires applicability_proven is True for NOT_APPLICABLE statuses, holds empty/missing detail status, filters and holds partial joint/beam detail rows instead of KeyError, and treats missing corner stress as GRAVITY_PUNCHING_CORNER_STRESS_REQUIRED; the enshrined PASS assertions in test_c29_fail_closed were inverted and two negative tests added. S1-B (AUD-10): ReceiptRun.record and store_archive small-payload branch publish via temp+fsync+atomic rename/link with cleanup on failure, preserving exclusive-create semantics; crash-recovery, overwrite-rejection and small-blob atomicity tests added. Worker drafts (qwen3-coder-flash via alibaba-qwen-worker MCP) were reviewed and corrected by the supervisor before application (wrong variable name, missing fail-closed branches, POSIX overwrite risk, test fixture errors). Supersedes the DEC17 'fail-open fixed' claim. No live ETABS read, no model mutation, no engineering stage output or capacity changed; dispositions now HOLD where they previously passed open.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_c29_fail_closed tests.test_support_disposition tests.test_receipt_atomic_write",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (after S1-A: Ran 2052 tests in 494.070s OK skipped=1; after S1-B: Ran 2055 tests in 569.587s OK skipped=1; OFFLINE_SOFTWARE_REGRESSIONS=PASS both)"
+      ],
+      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "tests_passed": [
+        "tests/test_c29_fail_closed.py (7/7 PASS)",
+        "tests/test_support_disposition.py (6/6 PASS)",
+        "tests/test_receipt_atomic_write.py (3/3 PASS)",
+        "tools/test_offline.py (2,055/2,055 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s1a_offline_stderr.log; .receipts/s1b_offline_stderr.log; .receipts/s1a_offline_stdout.log; .receipts/s1b_offline_stdout.log",
       "engineering_release": "NOT_READY"
     }
   ],

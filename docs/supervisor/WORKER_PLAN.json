@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-18",
-  "inspected_base": "ba6e62042951fcf331c4b530f7c9c2f6182459ad",
+  "as_of": "2026-12-20",
+  "inspected_base": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218",
+  "evidence_id": "EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
@@ -150,7 +150,8 @@
       "worker_evidence": "EV-DEC17-STATE-RECONCILIATION-20261217",
       "manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
       "assignment": "Freeze local repository/receipt ground truth, build dual-model V01-V37 accounting (kompakt_b vs B-BLOK_Revised), reconcile ENGINEERING_GAPS.yaml / VERIFICATION_LEDGER.json / WORKER_PLAN.json / CURRENT_STATE.md / MASTER_HANDOFF.md / ROADMAP.md / AGENTS.md under WORKER_PLAN.json as single active-task authority, fix P1 C29 fail-open defect with negative tests, and add an automated CI governance drift gate.",
-      "result": "Reconciled at baseline/local_import 8e1298d. kompakt_b (RUN-0ff0b29d: 26/8/2) and partial 4-storey B-BLOK_Revised (RUN-bbc1506: 22/14, analysis_generation_proven=false, supplemental_sources_supplied=[]) frozen separately; PHASE2-FULL-BUILDING-ACQUISITION remains ACTIVE. C29 fail-open fixed in c29_joint_detail.py and support_disposition.py with negative tests; governance drift test added to offline suite."
+      "result": "Reconciled at baseline/local_import 8e1298d. kompakt_b (RUN-0ff0b29d: 26/8/2) and partial 4-storey B-BLOK_Revised (RUN-bbc1506: 22/14, analysis_generation_proven=false, supplemental_sources_supplied=[]) frozen separately; PHASE2-FULL-BUILDING-ACQUISITION remains ACTIVE. C29 fail-open fixed in c29_joint_detail.py and support_disposition.py with negative tests; governance drift test added to offline suite.",
+      "correction_20261220": "The 'C29 fail-open fixed' claim above was contradicted by the 2026-12-20 audit: AUD-01 was reproduced in support_disposition.py ({} / key-absent detail returned SATISFIED_IN_SCOPE) and the negative test enshrined PASS. Actually repaired in c16f09d (fail-closed detail policy + AUD-09 missing corner stress) and integrated at 5f96e12; see EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220. Historical result text preserved unchanged."
     },
     {
       "id": "PHASE2-FULL-BUILDING-ACQUISITION",
