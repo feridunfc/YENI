@@ -3,6 +3,7 @@
 > **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 8aebcb7`, `evidence_id = EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
+> **New-chat resume recipe:** [`docs/context/WORKER_HANDOFF_20261220.md`](context/WORKER_HANDOFF_20261220.md) (method, resources, invariants, next lanes).
 
 ## 1. Active task & engineering release
 
