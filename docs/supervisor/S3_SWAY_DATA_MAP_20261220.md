@@ -94,10 +94,44 @@ card, negative tests and its own evidence ID — never a silent constant change.
 fall well below 0.05 with consistent operands — but no classification is issued until Q is
 computed from a qualified, same-case operand set through `sway_phi_reference`.
 
-## Next concrete step
+## Extraction round 2 — live session probe and root causes (2026-12-20)
 
-Execute Route B under the standing live-read authority (user confirmed ETABS open for this
-work): freeze the ΣNd roster (86 columns + basement walls at +0.00) and the critical combo,
-capture the missing operands read-only with restoration proof, compute Q(+0.00, X/Y) via
-the existing owner, and append the memo result with full operand provenance and a new
-verification ID. Investigate `R08_PROJECT_MODEL_CONFIGURATION_MISMATCH` in the same pass.
+Live attachment via `live_etabs.read_etabs_session(29364)` (existing owner, PROCESS_ID):
+model `B-BLOK_Revised_Rev1.$et`, **locked = true**, units already 6 (kN·m·°C), API agrees.
+
+1. **Route B is BLOCKED: the current live session has no analysis results.** Definition
+   tables read fine (`Story Definitions` CAPTURED, 4 rows); every result table
+   (`Story Drifts`, `Story Forces`, `Story Max Over Avg Drifts`, `Base Reactions`) returns
+   `CAPTURE_ERROR / ETABS_RET_CODE_1` under every selection state tried (original,
+   cases+combo, combo-only with `SetComboSelectedForOutput`, single RSX case). Lock does
+   not prove results. **No analysis was run** — running it is not within the standing
+   read-only authority. All display/setup selections were restored and verified
+   (`restored: true` in every probe; private artifacts
+   `.receipts/s3_q_probe_20261220.{py,json}`, `.receipts/s3_diag_probe.{py,json}`).
+2. **R08 MISMATCH root cause found:** the 12/18 captures ran against the safe copy
+   `B-BLOK_Revised_Rev1.EDB` (`.receipts/phase2-20261218-rev1/source-copy/`), while the
+   passed configuration expects `live_model_basename = B-BLOK_Revised_Rev1.$et`
+   (`story_second_order_capture.py:55` casefold basename equality). Caller-side naming
+   mismatch, not a model defect; fix by passing the copy's actual basename (or the S6
+   model-profile resolution). The live `.$et` session matches the config but lacks results.
+3. **Route A is insufficient for the exact reference method:** none of the three sealed
+   captures (RUN-04175a5b, RUN-7ade578e, RUN-8a7cb91b) ever read
+   `Story Max Over Avg Drifts` (R08 failed in all), so **average drift is not derivable
+   offline**; max drift cannot silently substitute. `analysis_sources.tables` in all three
+   holds only Base Reactions / Modal / Story Drifts (RSX/RSY).
+4. **Sealed ΣNd/ΣNk extracted** (column 271 record, story-level, +0.00, 86 frame columns):
+   X (M3): Duct_SeisX ΣNd 169,623.308 / ΣNk 546,852.835 kN; Duct_SeisY ΣNd 169,590.520 kN.
+   Y (M2): same ΣNd, ΣNk 491,034.515 kN. Column 271 k: M2 4.0013, M3 3.7404. Walls excluded.
+
+## Unblocking decision (user action required)
+
+Q cannot be computed from qualified operands until results exist in a capturable session:
+
+- **Option 1 (preferred):** the user runs the analysis in the open ETABS session
+  (Run Analysis on `B-BLOK_Revised_Rev1.$et`); then Route B proceeds read-only with the
+  existing gateway + restoration proof. No model change, no save by the engine.
+- **Option 2:** explicit user authority to run analysis on the private safe copy
+  (`.EDB` + `.bak` pattern), then capture there with the corrected basename configuration.
+
+Until then S3 stays at: method verified, operands partially sealed, k-envelope confirmed
+as an unapproved adopted assumption, and **no sway classification issued**.

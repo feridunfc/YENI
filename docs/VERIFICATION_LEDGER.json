@@ -22204,6 +22204,21 @@
       ],
       "tests_passed": ["tests/test_governance_reconciliation.py (5/5 PASS after triage sync)"],
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S3-LIVE-READONLY-PROBE-20261220",
+      "date": "2026-12-20",
+      "commit": "a8053885c0787184e239b63b876cc0fb6f6e3719",
+      "branch": "baseline/local_import",
+      "kind": "READ_ONLY_LIVE_SESSION_PROBE",
+      "summary": "Attached to live ETABS PID 29364 (B-BLOK_Revised_Rev1.$et, locked, units 6) via live_etabs.read_etabs_session and gateway primitives only. Definition tables readable (Story Definitions 4 rows CAPTURED); all result tables (Story Drifts, Story Forces, Story Max Over Avg Drifts, Base Reactions) return ETABS_RET_CODE_1 under every selection state tried -> current session has NO analysis results; Route B blocked without an analysis run, which was NOT performed (outside standing read-only authority). All display and Results.Setup selections restored and verified in every probe. Root cause of R08_PROJECT_MODEL_CONFIGURATION_MISMATCH identified: captures ran against safe copy B-BLOK_Revised_Rev1.EDB while configuration expects basename .$et (story_second_order_capture.py:55). Average drift not derivable from any sealed capture (Story Max Over Avg Drifts never read). Sealed story aggregates extracted: +0.00 86 columns, Duct_SeisX SumNd 169623.308 kN, SumNk X 546852.835 / Y 491034.515 kN; column 271 k M2 4.0013 / M3 3.7404, policy ADOPTED_CALCULATION_ASSUMPTIONS / NOT_GRANTED. No sway classification issued. See docs/supervisor/S3_SWAY_DATA_MAP_20261220.md rounds 1-2.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B .receipts/s3_q_probe_20261220.py (restored: True; all reads CAPTURE_ERROR)",
+        ".\\.venv\\Scripts\\python.exe -B .receipts/s3_diag_probe.py (4 selection states, all CAPTURE_ERROR; restored)",
+        "read_etabs_session(29364); available_tables + Story Definitions read (CAPTURED)"
+      ],
+      "log_path_private": ".receipts/s3_q_probe_20261220.json; .receipts/s3_diag_probe.json",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
