@@ -11,6 +11,8 @@ from decimal import Decimal
 
 from tbdy_next.column_engine.native_archive import digest
 
+from .case_roles import CaseRoleError, resolve_case_roles
+
 
 class StorySourceError(ValueError):
     pass
@@ -67,10 +69,21 @@ def review_story_pdelta(source: dict) -> dict:
 
     Required rows are individual story weights, *not cumulative ETEX Wi*.
     Each direction has its own response-spectrum shear and average drift.
+
+    Case/pattern names are resolved through ``case_roles`` (S6-early/AUD-04):
+    an explicit ``case_roles`` declaration in the source selects a
+    differently-named model (Mode B) and is echoed into the result; without a
+    declaration the reference-family template applies (Mode A) and the result
+    stays byte-identical to the pre-resolution contract.
     """
     need(isinstance(source, dict)
          and source.get("schema") == "tbdy.next.r08.story-source.v1",
          "STORY_SOURCE_SCHEMA_REQUIRED")
+    declared_roles = source.get("case_roles")
+    try:
+        roles = resolve_case_roles(declared_roles)
+    except CaseRoleError as exc:
+        raise StorySourceError(str(exc)) from exc
     need(source.get("weight_basis") == "G_PLUS_NQ"
          and source.get("weight_kind") == "INDIVIDUAL_STORY_WEIGHT"
          and source.get("weight_units") == "kN"
@@ -78,7 +91,8 @@ def review_story_pdelta(source: dict) -> dict:
          and source.get("drift_units") == "m"
          and source.get("height_units") == "m",
          "STORY_WEIGHT_OR_UNITS_SEMANTICS_UNPROVEN")
-    need(source.get("combination_name") not in ("Grav_Service", "Grav_Ult")
+    need(source.get("combination_name") not in (
+             roles["gravity_service_combination"], roles["gravity_ultimate_combination"])
          and source.get("weight_operator") in ("Linear Add", "Mass Source"),
          "GRAVITY_COMBINATION_IS_NOT_SEISMIC_WEIGHT")
     weight_factors = source.get("weight_terms")
@@ -88,14 +102,15 @@ def review_story_pdelta(source: dict) -> dict:
              and math.isfinite(v) and v >= 0
              for k, v in weight_factors.items()),
          "INVALID_WEIGHT_COEFFICIENT")
-    need("LC_LL" in weight_factors, "LIVE_LOAD_MASS_PARTICIPATION_MISSING")
+    live_pattern = roles["live_load_pattern"]
+    need(live_pattern in weight_factors, "LIVE_LOAD_MASS_PARTICIPATION_MISSING")
     n = finite(source.get("n_live"), "n_live")
-    need(n <= 1 and abs(weight_factors["LC_LL"] - n) < 1e-12,
+    need(n <= 1 and abs(weight_factors[live_pattern] - n) < 1e-12,
          "N_LIVE_FACTOR_NOT_RECONCILED")
     source_path = source.get("directions")
     need(isinstance(source_path, dict)
          and set(source_path) == {"X", "Y"}, "MISSING_DIRECTION_SOURCE_PATH")
-    for axis, desired in (("X", "RSX"), ("Y", "RSY")):
+    for axis, desired in (("X", roles["spectrum_case_x"]), ("Y", roles["spectrum_case_y"])):
         p = source_path[axis]
         need(isinstance(p, dict) and p.get("shear_case") == desired
              and p.get("drift_case") == desired
@@ -171,5 +186,10 @@ def review_story_pdelta(source: dict) -> dict:
         "design_demand_approved": False,
         "engineering_verdict": "NOT_PROVEN", "engineering_release": "NOT_READY",
     }
+    if declared_roles is not None:
+        # Mode B only: the explicit declaration is echoed for provenance. The
+        # Mode A template path keeps the historical result shape byte-for-byte.
+        out["case_roles"] = roles
+        out["case_roles_provenance"] = "EXPLICIT_SOURCE_DECLARATION"
     out["result_sha256"] = digest(out)
     return out
