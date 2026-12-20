@@ -22188,6 +22188,22 @@
       ],
       "log_path_private": ".receipts/s1a_offline_stderr.log; .receipts/s1b_offline_stderr.log; .receipts/s1a_offline_stdout.log; .receipts/s1b_offline_stdout.log",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-AUDIT2-TRIAGE-20261220",
+      "date": "2026-12-20",
+      "commit": "51957bb6b760db194564083718c05f602fed28e9",
+      "branch": "baseline/local_import",
+      "kind": "EXTERNAL_AUDIT_TRIAGE",
+      "summary": "Second external 'ruthless' audit inspected 3bf3f90 (pre-repair S0 base; verified ancestor of HEAD 51957bb). Its headline claims AUD-01 fail-open still open and missing interrupted-receipt recovery test are STALE: both repaired in c16f09d/5f96e12 with inverted negative tests and 2,055/2,055 offline PASS. Valid claims (P1-A sway policy, two report engines, seal-HTML coupling, G2 whitelist, dual digest conventions, schema gap, hard-coded names, rule-card coverage, SLS exceedances, governance bloat) confirmed or consistent and already mapped to S1-serial/S2/S3/S4/S5/S6. New verified backlog items: B1 CLI mutation defaults (run_analysis default ON at cli.py:184, --allow-in-place), capture-surface fragmentation review inside S6, V32 nominal-capacity disclaimer consistent. Triage report: docs/supervisor/AUDIT2_TRIAGE_20261220.md. No code change, no live ETABS, no engineering acceptance in this record.",
+      "commands": [
+        "git merge-base --is-ancestor 3bf3f90 HEAD (true)",
+        "Select-String support_disposition.py (invalid_rows, GRAVITY_PUNCHING_CORNER_STRESS_REQUIRED present)",
+        "Test-Path tests/test_receipt_atomic_write.py (True)",
+        "Select-String cli.py (run_analysis=not args.no_run_analysis at 184; --allow-in-place at 140/155)"
+      ],
+      "tests_passed": ["tests/test_governance_reconciliation.py (5/5 PASS after triage sync)"],
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
