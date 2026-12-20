@@ -155,6 +155,14 @@ engineering claim added.
 **Gate:** full offline suite + golden + wheel tests green; negative tests prove HOLD paths;
 one `_digest` definition; behavior change turns G2 red.
 
+**Status (2026-12-20):** A+B delivered and integrated at `5f96e12`
+(`EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220`). Serial AUD-03 delivered at `3349062`
+(`EV-S1C-CANONICAL-DIGEST-20261220`): one canonical layer `tbdy_next/canonical.py`, zero local
+`_digest`/`_bytes`/`_canonical` definitions in product source (drift-gated by
+`tests/test_canonical_digest.py`), the trailing-newline convention frozen as explicitly named
+legacy for historical seal compatibility, 2,068/2,068 offline PASS. AUD-02 (G2 single
+independently-replayed digest) remains the open serial lane.
+
 ### S2 — Normative provenance (worker C drafts, supervisor verifies against Drive)
 Rule cards + clause excerpts + independent reference tests for: `k1` interpolation (AUD-06),
 TS 500 §11.2.2 one-way thickness incl. the 1-vs-2 continuous-support branch (AUD-07),

@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S1_FAIL_CLOSED_AND_ATOMIC_RECEIPTS_INTEGRATED",
+    "status": "S1C_CANONICAL_DIGEST_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
+    "inspected_base_commit": "33490623ec37e940632d740c80695ed07071fcdf",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220",
+    "evidence_id": "EV-S1C-CANONICAL-DIGEST-20261220",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22247,6 +22247,48 @@
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2059 tests in 477.555s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s8_offline_stderr.log; .receipts/s8_projection_v0_report.json; .receipts/s8_docx_outline.txt",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S1C-CANONICAL-DIGEST-20261220",
+      "date": "2026-12-20",
+      "commit": "33490623ec37e940632d740c80695ed07071fcdf",
+      "branch": "baseline/local_import",
+      "kind": "CODE_INTEGRITY_REPAIR",
+      "work_commits": ["3349062 (S1-serial AUD-03, work/aud03-canonical-digest, ff-integrated)"],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "5ebf28ec432b1c2df4ae35014e7f6932f5420a3ebb6036d3e4f8b5e5faa0157f",
+      "diff_sha256": "024bebbd2423922d931eca2670fe0bd740a53e8d1b0fd564dddf6db8ff961b9d",
+      "tested_files": [
+        "src/tbdy_next/canonical.py",
+        "src/tbdy_next/analysis_sources.py",
+        "src/tbdy_next/compiled_dag.py",
+        "src/tbdy_next/earthquake_combinations.py",
+        "src/tbdy_next/engineering/design_scenario.py",
+        "src/tbdy_next/engineering/pipeline_snapshot.py",
+        "src/tbdy_next/physical_story_scope.py",
+        "src/tbdy_next/r05_story_irregularity.py",
+        "src/tbdy_next/receipts.py",
+        "src/tbdy_next/source_control_bundle.py",
+        "src/tbdy_next/story_physical_source.py",
+        "src/tbdy_next/vs05_d4_source_authority.py",
+        "src/tbdy_next/wall_analysis_replay.py",
+        "src/tbdy_next/wall_geometry.py",
+        "tests/test_canonical_digest.py"
+      ],
+      "summary": "AUD-03 reproduced in-process before repair: {'x':1,'y':'tr'} gives 6bb9b67e... under design_scenario/pipeline_snapshot/analysis_sources/r05 and 7cf89f02... under physical_story_scope/vs05, exactly the audit's measured values. Single canonical hashing layer src/tbdy_next/canonical.py now owns both frozen conventions: digest()/canonical_bytes() (compact sorted UTF-8 JSON, no trailing newline, NaN/Inf rejected) is canonical for all new code; legacy_newline_digest()/legacy_newline_bytes() (identical plus one trailing newline) is frozen for the receipt/scope families whose stored digests are recomputed on replay (physical_story_scope scope/identity/topology hashes, vs05 source-snapshot hash, compiled_dag plan/catalog hashes, receipts.canonical_bytes envelope). All 8 local payload-digest definitions removed: the 7 audit-cited copies plus story_physical_source._canonical discovered by the new drift gate; wall_analysis_replay._digest was a file-byte hash and is renamed _file_digest. receipts.canonical_bytes keeps its exact historical NaN tolerance via explicit allow_nan=True delegation. No byte convention changed anywhere, so historical sealed receipts remain verifiable; no engineering stage output, capacity or report number changed. 9 contract tests pin the audit digests, assert every former entry point IS the canonical function, hash a nested unicode/float/empty-container payload through all former entry points, prove the families differ only by the trailing newline, reject NaN/Inf in both digest conventions, preserve the receipt NaN envelope, and scan product source so any new local _digest/_bytes/_canonical definition fails CI. Next serial lane: AUD-02 G2 single independently-replayed digest (seal-affecting, own evidence).",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -c (in-process reproduction: both conventions on {'x':1,'y':'tr'} match the audit digests bit-for-bit)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_canonical_digest tests.test_receipt_atomic_write tests.test_verified_history_catalog tests.test_offline_design_scenario tests.test_vs05_compiled_dag tests.test_vs07_physical_story_scope tests.test_vs08_wall_geometry tests.test_vs09_source_controls tests.test_vs10_earthquake_combinations tests.test_bridge_g2 tests.test_audit_hardening (Ran 188 tests OK)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2068 tests in 573.756s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "tests_passed": [
+        "tests/test_canonical_digest.py (9/9 PASS)",
+        "focused consumer batch (188/188 PASS incl. test_bridge_g2, test_audit_hardening, test_receipt_atomic_write)",
+        "tools/test_offline.py (2,068/2,068 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s1c_offline_stdout.log; .receipts/s1c_offline_stderr.log; .receipts/s1c_offline_exit.txt; .receipts/s1c_tested_files_manifest.json; .receipts/s1c_tracked_diff.patch",
       "engineering_release": "NOT_READY"
     }
   ],

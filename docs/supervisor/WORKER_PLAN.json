@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-20",
-  "inspected_base": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
+  "inspected_base": "33490623ec37e940632d740c80695ed07071fcdf",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220",
+  "evidence_id": "EV-S1C-CANONICAL-DIGEST-20261220",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

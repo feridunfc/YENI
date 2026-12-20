@@ -1,6 +1,6 @@
 # YENI current state checkpoint · 20 December 2026
 
-> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 5f96e12`, `evidence_id = EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220`).
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = 3349062`, `evidence_id = EV-S1C-CANONICAL-DIGEST-20261220`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical log (through 15 December 2026):** [`docs/archive/CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md).
 
@@ -8,7 +8,7 @@
 
 - **Active task:** `PHASE2-FULL-BUILDING-ACQUISITION` (`STATUS: ACTIVE` — controlled reinforcement-only replay `RUN-8a7cb91b` + full cross-report P0/P1-1 reconciliation between `report.html` and `engineer_summary.html` verified).
 - **Engineering release:** `NOT_READY` (`formal_compliance: NOT_PROVEN`).
-- **Integration branch:** `baseline/local_import` (synced at `5f96e12`; S0 + S1-A/B integrated 2026-12-20).
+- **Integration branch:** `baseline/local_import` (S0 + S1-A/B + S1-serial AUD-03 integrated 2026-12-20 at `3349062`).
 
 ## 2. Controlled Superstructure Comparison (`B-BLOK_Revised_Rev1.EDB` — Same Parent Capture `RUN-04175a5b`)
 
@@ -43,3 +43,4 @@
 - **S3 sway Q computed (2026-12-20, live read-only after user-run analysis):** per-storey numerical threshold outcome — **+0.00 basement PREVENTED both directions** (Q_X 0.0471, Q_Y 0.0403 ≤ 0.05; ΣNd incl. walls 208,224 kN), upper storeys PERMITTED (0.055–0.091). Mixed per-storey system; the whole-building sway envelope over-penalizes the 5 basement columns. **Not yet an engineering classification**: basement X at 94% of limit, drift-table population semantics open, today's generation ≠ sealed 12/18 (~1.6% drift difference), S2 rule-card + S5 wall-qualification bindings required. Evidence: `EV-S3-LIVE-READONLY-PROBE-20261220`, `EV-S3-Q-COMPUTED-LIVE-20261220`; memo `S3_SWAY_DATA_MAP_20261220.md` rounds 1–3. R08 MISMATCH root cause: safe-copy `.EDB` vs config `.$et` basename.
 - **S8 Word projection slice v0 (2026-12-20, `ec36ccc`):** user-approved `python-docx` (optional `docx-report` group); `reporting_docx.py` purely projects the sealed engineer-summary into the Drive Word template — identity tokens filled verbatim, 49 unmapped tokens visibly unfilled (33 status markers), template immutable, no calculation. `2,059/2,059` offline PASS. Evidence: `EV-S8-DOCX-PROJECTION-V0-20261220`. Full coverage waits for S6a + section→stage mapping.
 - **Second external audit triaged (2026-12-20):** it inspected pre-repair base `3bf3f90`; its "fail-open still open" and "no recovery test" claims are stale at `51957bb` (fixed in S1-A/B). Valid findings already mapped to S1-serial…S6; new backlog B1 (CLI mutation defaults verified at `cli.py:184`), B2 (ROADMAP consolidation), B3 (static analysis/coverage/tags). Triage: [`AUDIT2_TRIAGE_20261220.md`](supervisor/AUDIT2_TRIAGE_20261220.md), evidence `EV-AUDIT2-TRIAGE-20261220`.
+- **S1-serial AUD-03 delivered (2026-12-20, `3349062`):** single canonical hashing layer `src/tbdy_next/canonical.py` — `digest()` (no-newline, canonical for new code) + frozen `legacy_newline_digest()` for historical seal compatibility; all 8 local payload-digest copies removed (incl. `story_physical_source._canonical` found by the new drift gate), wall file hash renamed `_file_digest`; no byte convention changed, historical receipts stay verifiable. 9 contract tests (audit digests pinned, entry-point identity, unicode/float/empty-container parity, NaN rejection, no-local-definitions CI gate); `2,068/2,068` offline PASS (skipped=1). Evidence: `EV-S1C-CANONICAL-DIGEST-20261220`. Next serial lane: AUD-02 G2 single independently-replayed digest (seal-affecting, own evidence via `tools/verify_g2_frame.py`).
