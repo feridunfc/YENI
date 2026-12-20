@@ -81,6 +81,32 @@ XML parsing (docx/xlsx are zip containers); `openpyxl`/`python-docx` are NOT in 
 no new dependency without explicit approval. S2 rule cards cite TS500.pdf plus these
 worked examples; S3 uses `sway1.docx` as its method reference.
 
+### 0a.3 Long-term output target — dynamic Word report (user goal, 2026-12-20)
+
+Template (private, never commit): `G:\Drive'ım\TBDY_ENGINE\Yapisal_Tasarim_Raporu_v2_Kapsamli.docx`.
+Probed read-only (stdlib zipfile): 12 chapters + 2 appendices, 64 headings, 48 tables,
+1,387 paragraphs; fill-in placeholders are square-bracket tokens (`[PROJE ADI]`, `[X.XX] m`).
+
+| Template chapter | Engine scope (sealed stages) |
+| --- | --- |
+| 1–4 Giriş / Standartlar / Malzeme / Zemin | model profile, materials, geotech inputs (PROJECT_INPUT) |
+| 5 Yükler ve Kombinasyonlar | combo book + R03 audit gate |
+| 6 Depremsellik, 7 Bina Deprem Parametreleri | seismic profile (DD-2, BKS/DTS/BYS, R/D, n, Tablo 4.2) |
+| 8 Analiz Modeli ve Yöntemi | analysis setup audit, drift 4.9.1, second order 4.9.2 |
+| 9 Eleman Tasarımı (temel/perde/kolon/kiriş/döşeme/SLS/sehpa/min) | V16–V36 member stages |
+| 10 Analiz Sonuçları (β 4.8.4, düzensizlik 3.6.2, öteleme, II. mertebe) | V01, V08–V15 |
+| 11 Değerlendirme ve Öneriler | disposition summary — completed vs HOLD/FAIL, honest denominators |
+| EK-1/EK-2 Sehim (ACI + ETABS yöntemleri) | S4 SLS deflection chain |
+
+**S8 lane (after S6a single-report-owner repair):** a Word renderer that is a **pure
+projection of the sealed pipeline payload** — the third projection surface beside
+`report.html` / `engineer_summary.html`, never a fourth calculation engine. Acceptance:
+every chapter/table maps to a sealed stage output or an explicit missing-input/HOLD marker;
+bracket tokens resolved from sealed data or left visibly unfilled; numbers identical to the
+HTML projections for the same run; template formatting preserved. Dependency decision
+pending: `python-docx` is NOT in the venv — either stdlib OOXML template-fill (preserves the
+template exactly, no new dependency) or `python-docx` with explicit user approval.
+
 ## 1. Execution model (minimum token, no quality loss)
 
 - **Supervisor (this session):** scope freezing, prompt preparation, targeted verification,
