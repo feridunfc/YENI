@@ -41,6 +41,42 @@ with S2/S3 as soon as S1-serial lands; a differently-named second fixture become
 standing CI target. The sway classification (S3) must be a **generic, evidence-driven
 procedure** computed from model topology and stiffness — never a project constant.
 
+### 0a.1 Two input modes (user refinement, 2026-12-20)
+
+- **Mode A — template contract:** models built to a prescribed load-case/naming format
+  (the ETABS model as a template). Roles are known by contract; the audit verifies
+  contract compliance (patterns, combos, modifiers, storey/section conventions) and
+  rejects deviations explicitly.
+- **Mode B — general TBDY-2018 post-processor:** any model claiming TBDY 2018 compliance.
+  The audit discovers and maps roles (gravity/live/spectrum/capacity combos), qualifies
+  irregularity inputs, modifiers and geometry; unqualified items HOLD. Same calculation
+  owners and sealed reporting in both modes; only the qualification front end differs.
+
+### 0a.2 Output benchmark — Drive reference library (acceptance target)
+
+`G:\Drive'ım\TBDY_ENGINE` (private; never commit contents): `example_reports/` (26 files:
+`ex_Hesap Raporu1–7.pdf` full reports, `tr1–tr6`, `strongcol*` SCWB, `col*`, `m1–m4`,
+`sway1.docx`) and `example_calcs/` (18 numbered Excel checks). The engine must be able to
+produce reports/calcs of this scope and format. Reference-to-card mapping (name-level only):
+
+| Drive reference | Engine scope |
+| --- | --- |
+| 2018 TBDY Eşdeğer Deprem Yükü v6.xlsm | V07/V08 equivalent static + scaling |
+| 07_GORELI_KAT_OTELEME / 16_IKINCI_MERTEBE / 17_DUZENSIZLIKLER | V01 / V15–V16 / V09–V14 |
+| 02_KOLON_EKSENEL / 05_KOLON_DONATI / 09_KOLON_KESME | V02–V03 / V17+rebar / R10 |
+| 08_KIRIS_KESME / Egilme_Kesme | V19 / V18 |
+| 03_PERDE_KESME / 13_SURTUNME / 14_DEVRILME / 18_EKSENEL / 19_DUSEY_DONATI / Pier Egilme | V23–V25, α_S, wall axial/rebar |
+| KUSATILMISLIK_HESABI_B_BLOK.xlsm | confinement (C29 family) |
+| sway1.docx | S3 sway classification + moment magnification chain |
+
+**S7 acceptance:** on the reference model, reproduce the corresponding example-calc rows
+within recorded tolerances using independent arithmetic (the Excel files are external to
+production code — ideal Stage 4 oracles); report scope/structure matches the example
+reports; every discrepancy is recorded, not hidden. Extraction route: stdlib `zipfile` +
+XML parsing (docx/xlsx are zip containers); `openpyxl`/`python-docx` are NOT in the venv —
+no new dependency without explicit approval. S2 rule cards cite TS500.pdf plus these
+worked examples; S3 uses `sway1.docx` as its method reference.
+
 ## 1. Execution model (minimum token, no quality loss)
 
 - **Supervisor (this session):** scope freezing, prompt preparation, targeted verification,
@@ -99,6 +135,18 @@ classification evidence, not arithmetic. Coupling: a braced (non-sway) claim loa
 basement walls with the storey shear, so it cannot be accepted before the wall
 full-qualified design chain (S5) advances; sequence S3 memo → S5 wall qualification →
 classification switch with rule card and negative tests.
+
+**Method upgrade (from Drive `sway1.docx`, verified 2026-12-20):** the reference procedure
+classifies sway **per storey and direction numerically**: `Q = 1.5·(Δd/h)·(ΣNd/ΣVf)` with
+`Q ≤ 0.05 → SWAY_PREVENTED`, else `SWAY_PERMITTED`, using average relative drift, total
+design axial load and total design shear at the critical combination, plus ΣNk (sum of
+column buckling loads) and storey βs; then per-column G_bot/G_top → k → Ncr → β chain.
+This is already implemented as `ts500_column.sway_phi_reference` (`SWAY_PHI_LIMIT = 0.05`).
+S3 therefore becomes **computable offline from existing captured demands**: compute Q for
+the +0.00 storey in both directions from signed native rows (critical combination identified,
+not assumed), corroborate with the wall-enclosure topology, and document the per-column
+k/β chain. The example itself shows one storey-direction Q = 0.057 → Permitted: the
+classification is numerical, never blanket. Wall-qualification coupling (S5) still applies.
 
 ### S4 — P1-B SLS root cause (read-only; worker drafts comparison tables)
 297/657 beam deflection exceedances (ratios 2.2–2.7×; limit ≈ L/480 observed) + 21 slab
