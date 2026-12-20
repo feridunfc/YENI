@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .canonical import digest as _digest
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .etabs_geometry import _read_one
 from .etabs_modal import ModalCaptureError, _selected_cases, _set_cases
 
@@ -64,7 +65,9 @@ def _capture_table(db: Any, key: str) -> dict[str, Any]:
 
 
 def capture_analysis_sources(
-    sap: Any, *, modal_case: str, x_case: str = "RSX", y_case: str = "RSY"
+    sap: Any, *, modal_case: str,
+    x_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    y_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]
 ) -> dict[str, Any]:
     """Read three tables within the caller-owned COM session; never run analysis.
 

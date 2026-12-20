@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from .analysis_sources import _full_metadata
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .basis_probe import parse_available_tables
 from .etabs_geometry import _read_one
 from .etabs_modal import ModalCaptureError, _selected_cases, _set_cases
@@ -82,7 +83,10 @@ def _damping_source_context(sap, db, available):
 
 
 def capture_diaphragm_modal_probe(
-    sap: Any, *, spectrum_cases: tuple[str, str] = ("RSX", "RSY"), capture_spectrum_evidence: bool = False
+    sap: Any, *,
+    spectrum_cases: tuple[str, str] = (REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                                       REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]),
+    capture_spectrum_evidence: bool = False
 ) -> dict:
     if sap is None or sap.GetModelIsLocked() is not True:
         raise ModalCaptureError("VS04G_LOCKED_EXISTING_ANALYSIS_REQUIRED")

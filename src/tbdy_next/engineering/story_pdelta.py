@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from tbdy_next.column_engine.native_archive import digest
 
-from .case_roles import CaseRoleError, resolve_case_roles
+from ..case_roles import CaseRoleError, resolve_case_roles
 
 
 class StorySourceError(ValueError):

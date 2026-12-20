@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .etabs_geometry import _metadata, _read_one
 from .etabs_modal import ModalCaptureError, _selected_cases, _set_cases
 
@@ -28,7 +29,11 @@ def _safe_source_table(db: Any, name: str) -> dict:
                 "field_metadata": {"status": "METADATA_UNAVAILABLE"}}
 
 
-def capture_next_facts(sap: Any, *, x_case: str = "RSX", y_case: str = "RSY") -> dict:
+def capture_next_facts(
+    sap: Any, *,
+    x_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    y_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]
+) -> dict:
     if (not isinstance(x_case, str) or not isinstance(y_case, str)
             or not x_case.strip() or not y_case.strip() or x_case == y_case
             or x_case != x_case.strip() or y_case != y_case.strip()):

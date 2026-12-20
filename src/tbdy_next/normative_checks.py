@@ -14,6 +14,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Mapping
 
+from .case_roles import CaseRoleError, resolve_case_roles
 from .normative_basis import (
     eq_4_19_equivalent_base_shear_kn,
     eq_4_31_base_scale,
@@ -108,7 +109,14 @@ def _source_reference_mismatches(
 
 
 def _valid_case(direction: str, payload: Mapping[str, Any]) -> None:
-    required = "RSX" if direction == "X" else "RSY"
+    # S6-early slice 2 (AUD-04): the spectrum identity gate reads the resolved
+    # role mapping; an explicit case_roles declaration selects a differently
+    # named model, otherwise the reference-family template applies unchanged.
+    try:
+        roles = resolve_case_roles(payload.get("case_roles"))
+    except CaseRoleError as exc:
+        raise UnqualifiedEngineeringInput(str(exc)) from exc
+    required = roles["spectrum_case_x" if direction == "X" else "spectrum_case_y"]
     if payload.get("direction") != direction or payload.get("case") != required:
         raise UnqualifiedEngineeringInput("CASE_OR_DIRECTION_SOURCE_IDENTITY_MISMATCH")
 

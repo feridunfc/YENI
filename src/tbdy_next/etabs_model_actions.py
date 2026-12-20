@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from .etabs_source_gateway_windows import SourceError, capture, model_file, return_code
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .normative_basis import eq_4_31_base_scale
 
 BETA_SCALING_RECEIPT_SCHEMA = "tbdy.next.etabs-beta-scaling.v1"
@@ -82,8 +83,8 @@ def _parse_positive_finite(value: Any, case: str) -> float:
 def extract_base_shears(
     base_reaction_rows: Sequence[Mapping[str, Any]],
     *,
-    case_x: str = "RSX",
-    case_y: str = "RSY",
+    case_x: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    case_y: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
     static_x: str = "LC_EQX",
     static_y: str = "LC_EQY",
 ) -> dict[str, dict[str, Any]]:
@@ -112,7 +113,7 @@ def extract_base_shears(
 def extract_story_shears(
     story_force_rows: Sequence[Mapping[str, Any]],
     *,
-    cases: Sequence[str] = ("LC_EQX", "LC_EQY", "RSX", "RSY"),
+    cases: Sequence[str] = ("LC_EQX", "LC_EQY", REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"], REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]),
 ) -> list[dict[str, Any]]:
     case_set = set(cases)
     seen: set[tuple[str, str]] = set()
@@ -245,8 +246,8 @@ def compute_wall_overturning_alpha_s(
     *,
     wall_cut_name: str = "Etex-Perde",
     base_story: str = "+0.00",
-    case_x: str = "RSX",
-    case_y: str = "RSY",
+    case_x: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    case_y: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
 ) -> dict[str, Any]:
     directions: dict[str, dict[str, Any]] = {}
     captured_directions = 0
@@ -367,8 +368,8 @@ def compute_pier_overturning_alpha_s(
     *,
     story: str = "+4.50",
     allowed_piers: Sequence[str] | None = None,
-    case_x: str = "RSX",
-    case_y: str = "RSY",
+    case_x: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    case_y: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
 ) -> dict[str, Any]:
     """TBDY 2018 §4.3.4.5/4.3.4.6 individual-pier centroid overturning ratio alpha_S = sum(|M_pier|) / M_0.
 
@@ -548,7 +549,7 @@ def verify_section_cut_story_equilibrium(
     section_cut_rows: Sequence[Mapping[str, Any]],
     story_force_rows: Sequence[Mapping[str, Any]],
     *,
-    cases: Sequence[str] = ("RSX", "RSY"),
+    cases: Sequence[str] = (REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"], REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]),
     rel_tol: float = 0.01,
 ) -> dict[str, Any]:
     """Cross-check SC_STORY_<story> Section Cut shears/moments against ETABS Story Forces."""
@@ -679,8 +680,8 @@ def apply_beta_scaling(
     sap: Any,
     *,
     save_as: Path | None,
-    case_x: str = "RSX",
-    case_y: str = "RSY",
+    case_x: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    case_y: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
     static_x: str = "LC_EQX",
     static_y: str = "LC_EQY",
     beta_x: float | None = None,
@@ -879,8 +880,8 @@ def define_standard_section_cuts(
     superstructure_base_story: str | None = None,
     wall_cut_name: str = "Etex-Perde",
     foundation_wall_cut_name: str = "Etex-Perde-Temel",
-    case_x: str = "RSX",
-    case_y: str = "RSY",
+    case_x: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    case_y: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
     static_x: str = "LC_EQX",
     static_y: str = "LC_EQY",
     include_story_cuts: bool = True,

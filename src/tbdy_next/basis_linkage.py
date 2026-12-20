@@ -15,6 +15,7 @@ import re
 from typing import Any, Mapping
 
 from .basis_probe import review_basis_probe
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 
 STORY = "Story Definitions"
 BASE_STORY = "Tower and Base Story Definitions"
@@ -38,8 +39,8 @@ class LoadRoleBook:
 
     mass_source: str = "MsSrc1"
     modal_case: str = "Modal"
-    x_spectrum_case: str = "RSX"
-    y_spectrum_case: str = "RSY"
+    x_spectrum_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"]
+    y_spectrum_case: str = REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]
     wall_load_pattern: str = "LC_WDL"
     allow_nonnumeric_story_names: bool = True
 
@@ -51,8 +52,8 @@ class LoadRoleBook:
             return cls(
                 mass_source=str(value.get("mass_source", "MsSrc1")),
                 modal_case=str(value.get("modal_case", "Modal")),
-                x_spectrum_case=str(value.get("x_spectrum_case", "RSX")),
-                y_spectrum_case=str(value.get("y_spectrum_case", "RSY")),
+                x_spectrum_case=str(value.get("x_spectrum_case", REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"])),
+                y_spectrum_case=str(value.get("y_spectrum_case", REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])),
                 wall_load_pattern=str(value.get("wall_load_pattern", "LC_WDL")),
                 allow_nonnumeric_story_names=bool(value.get("allow_nonnumeric_story_names", True)),
             )

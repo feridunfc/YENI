@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 from .source import SourceError, artifact_sha256, parse_modal_capture, read_json, review_preflight
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .modal import evaluate_modal_mass
 from .receipts import ReceiptRun
 
@@ -138,8 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     beta_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
     beta_cmd.add_argument("--save-as", type=Path, help="New .EDB copy path (required unless --allow-in-place)")
     beta_cmd.add_argument("--allow-in-place", action="store_true", help="Modify active .EDB after creating .bak.EDB backup")
-    beta_cmd.add_argument("--case-x", default="RSX")
-    beta_cmd.add_argument("--case-y", default="RSY")
+    beta_cmd.add_argument("--case-x", default=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"])
+    beta_cmd.add_argument("--case-y", default=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
     beta_cmd.add_argument("--static-x", default="LC_EQX")
     beta_cmd.add_argument("--static-y", default="LC_EQY")
     beta_cmd.add_argument("--beta-x", type=float)
@@ -155,8 +156,8 @@ def main(argv: list[str] | None = None) -> int:
     scut_cmd.add_argument("--allow-in-place", action="store_true", help="Modify active .EDB after creating .bak.EDB backup")
     scut_cmd.add_argument("--base-story", default="+0.00")
     scut_cmd.add_argument("--wall-cut-name", default="Etex-Perde")
-    scut_cmd.add_argument("--case-x", default="RSX")
-    scut_cmd.add_argument("--case-y", default="RSY")
+    scut_cmd.add_argument("--case-x", default=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"])
+    scut_cmd.add_argument("--case-y", default=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
     scut_cmd.add_argument("--static-x", default="LC_EQX")
     scut_cmd.add_argument("--static-y", default="LC_EQY")
     scut_cmd.add_argument("--include-diaphragm-cuts", action="store_true")
