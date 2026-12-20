@@ -107,6 +107,14 @@ HTML projections for the same run; template formatting preserved. Dependency dec
 pending: `python-docx` is NOT in the venv — either stdlib OOXML template-fill (preserves the
 template exactly, no new dependency) or `python-docx` with explicit user approval.
 
+**Status (2026-12-20):** user approved `python-docx` (1.2.0; optional group `docx-report`).
+Slice v0 delivered at `ec36ccc` (`reporting_docx.py`, 4 tests, 2,059/2,059 offline PASS):
+identity tokens filled verbatim from the sealed summary; 49 unmapped tokens left visibly
+unfilled and counted; template never modified; first real projection produced privately
+(`.receipts/s8_projection_v0.docx`). Next slices: section→stage mapping for the 33
+"[Henüz Çözüm Yok]" markers, table population from sealed stage rows, then full-template
+coverage after S6a. Evidence: `EV-S8-DOCX-PROJECTION-V0-20261220`.
+
 ## 1. Execution model (minimum token, no quality loss)
 
 - **Supervisor (this session):** scope freezing, prompt preparation, targeted verification,

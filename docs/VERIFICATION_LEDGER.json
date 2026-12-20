@@ -22234,6 +22234,20 @@
       ],
       "log_path_private": ".receipts/s3_q_probe_20261220.json; .receipts/s3_q_results_20261220.json",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S8-DOCX-PROJECTION-V0-20261220",
+      "date": "2026-12-20",
+      "commit": "ec36ccc",
+      "branch": "baseline/local_import",
+      "kind": "WORD_PROJECTION_SLICE_V0",
+      "summary": "User approved python-docx (1.2.0 installed; optional dependency group docx-report added to pyproject). New reporting_docx.py is a PURE projection of the sealed engineer-summary payload: identity tokens ([PROJE ADI]/[BLOK ADI]) filled verbatim from the sealed model identity; all unmapped tokens stay visibly unfilled and are counted; template file never modified; no calculation anywhere in the module. First real projection against the Drive template Yapisal_Tasarim_Raporu_v2_Kapsamli.docx (12 chapters + EK-1/2, 48 tables, 14 unique/51 total bracket tokens) with RUN-8a7cb91b engineer_summary.json: 2 identity tokens filled, 49 left honestly unfilled (33 '[Henüz Çözüm Yok]' status markers, 6 '[Eklenecek]', PROJECT_INPUT identity/height tokens). Output private: .receipts/s8_projection_v0.docx + report JSON. Section-to-stage mapping and table population are later S8 slices; S6a single-report-owner repair remains the prerequisite for full coverage. 4 new tests (positive fill, honest unfilled, missing identity, template immutability); tests skip without the optional dependency so offline CI stays light.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_reporting_docx (4/4 PASS)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2059 tests in 477.555s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s8_offline_stderr.log; .receipts/s8_projection_v0_report.json; .receipts/s8_docx_outline.txt",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
