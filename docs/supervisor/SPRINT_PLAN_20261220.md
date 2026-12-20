@@ -23,6 +23,24 @@ Re-verify cheaply at the sprint gate that consumes them; never cite as evidence 
 AUD-02…AUD-08, AUD-10, AUD-11 findings are source-cited but only AUD-01/AUD-09 were
 independently reproduced this session; each owning sprint must reproduce before fixing.
 
+## 0a. Product goal — standing user decision, 2026-12-20
+
+**Not a B-BLOK-specific pipeline: a full, model-independent TBDY engine.** Required flow:
+
+1. **Model audit first:** read any ETABS model; qualify the model profile (storeys,
+   sections, materials, wall/frame roles), load patterns, load combinations (combo book),
+   stiffness modifiers (R03 / TBDY Table 4.2), diaphragm and restraint topology.
+2. **Gate:** only qualified inputs enter calculation; unqualified combos/profiles produce
+   explicit HOLDs, never silent defaults (fail-closed, per S1 policy).
+3. **Calculate** through the existing TBDY/TS500 owners; **report** sealed results only.
+
+B-BLOK is reference fixture #1; `kompakt_b` is the regression fixture. Model independence
+(S6) is the product spine, not a final stage: the `config/model_profiles/` +
+`config/combo_books/` skeleton and the audit-gate wiring start as **S6-early**, in parallel
+with S2/S3 as soon as S1-serial lands; a differently-named second fixture becomes a
+standing CI target. The sway classification (S3) must be a **generic, evidence-driven
+procedure** computed from model topology and stiffness — never a project constant.
+
 ## 1. Execution model (minimum token, no quality loss)
 
 - **Supervisor (this session):** scope freezing, prompt preparation, targeted verification,
@@ -71,6 +89,16 @@ Drive worked examples. Live ETABS (rediscovered PID) only read-only if captures 
 insufficient; restore and verify any temporary selection. **Deliverable:** engineering
 decision memo with clause citations and a proposed non-sway/effective-length basis.
 **No motor policy change without supervisor + engineer acceptance.** Rebar cannot close this.
+Deliverable extends to a **generic sway-classification procedure** for the engine: inputs
+(wall enclosure topology and continuity, diaphragm rigidity evidence, base horizontal
+restraints, wall-vs-frame lateral stiffness ratio or unit-load drift check), decision
+(SWAY_PREVENTED braced k per TS 500 7.14–15 vs SWAY_PERMITTED envelope), and fail-closed
+default (missing evidence → conservative envelope + HOLD). Both branches already exist in
+`column_engine/ts500_column.py` and `engineering/column_effective_length.py`; the gap is
+classification evidence, not arithmetic. Coupling: a braced (non-sway) claim loads the
+basement walls with the storey shear, so it cannot be accepted before the wall
+full-qualified design chain (S5) advances; sequence S3 memo → S5 wall qualification →
+classification switch with rule card and negative tests.
 
 ### S4 — P1-B SLS root cause (read-only; worker drafts comparison tables)
 297/657 beam deflection exceedances (ratios 2.2–2.7×; limit ≈ L/480 observed) + 21 slab
