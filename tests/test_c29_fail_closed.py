@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import unittest
+from copy import deepcopy
 
 from tbdy_next.engineering.c29_joint_detail import evaluate_c29_joint_detail
 from tbdy_next.engineering.support_disposition import HOLD, PASS, support_dispositions
@@ -154,13 +155,34 @@ class TestC29FailClosed(unittest.TestCase):
         }
         self.assertEqual(support_dispositions(inv, detailing, unproven, revs)["status"], HOLD)
 
+        proven = {"status": "NOT_APPLICABLE_OUTSIDE_C29_STACK", "applicability_proven": True}
+        self.assertEqual(support_dispositions(inv, detailing, proven, revs)["status"], PASS)
         for detail in (
             {},
-            {"status": "NOT_APPLICABLE_OUTSIDE_C29_STACK", "applicability_proven": True},
             {"status": "NOT_APPLICABLE_OUTSIDE_C29_STACK"},
         ):
             with self.subTest(detail=detail):
-                self.assertEqual(support_dispositions(inv, detailing, detail, revs)["status"], PASS)
+                self.assertEqual(support_dispositions(inv, detailing, detail, revs)["status"], HOLD)
+
+    def test_partial_detail_rows_hold_instead_of_keyerror(self):
+        inv, detailing, revs = _passing_support_inputs()
+        cases = (
+            {"status": "C29_GEOMETRY_OR_CAGE_UNBOUND", "joints": [{"joint_id": "x"}], "connected_beams": []},
+            {"status": "C29_GEOMETRY_OR_CAGE_UNBOUND", "joints": [], "connected_beams": [{"member_id": "b"}]},
+        )
+        for detail in cases:
+            with self.subTest(detail=detail):
+                original = deepcopy(detail)
+                self.assertEqual(support_dispositions(inv, detailing, detail, revs)["status"], HOLD)
+                self.assertEqual(detail, original)
+
+    def test_missing_corner_stress_holds(self):
+        inv, detailing, revs = _passing_support_inputs()
+        inv["rows"][0]["corner_ratio"] = None
+        detail = {"status": "NOT_APPLICABLE_OUTSIDE_C29_STACK", "applicability_proven": True}
+        out = support_dispositions(inv, detailing, detail, revs)
+        self.assertEqual(out["status"], HOLD)
+        self.assertIn("GRAVITY_PUNCHING_CORNER_STRESS_REQUIRED", out["supports"][0]["reasons"])
 
 
 if __name__ == "__main__":

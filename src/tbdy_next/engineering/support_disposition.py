@@ -100,7 +100,21 @@ def support_dispositions(inventory, detailing, detail, revisions):
             if key in confinement:
                 raise ValueError("Duplicate confinement interface")
             confinement[key] = (col, face)
-    joints, beam_ends = _joint_dependencies(detail, columns, revisions)
+    invalid_rows = False
+    valid_joints = []
+    for joint in detail.get("joints", ()):
+        if "joint_id" in joint and "column_id" in joint:
+            valid_joints.append(joint)
+        else:
+            invalid_rows = True
+    valid_beams = []
+    for beam in detail.get("connected_beams", ()):
+        if "member_id" in beam and "c29_end" in beam and "c29_joint_id" in beam:
+            valid_beams.append(beam)
+        else:
+            invalid_rows = True
+    filtered_detail = {**detail, "joints": valid_joints, "connected_beams": valid_beams}
+    joints, beam_ends = _joint_dependencies(filtered_detail, columns, revisions)
     by_member = defaultdict(list)
     for joint in joints.values():
         for uid in joint["columns"]:
@@ -129,7 +143,9 @@ def support_dispositions(inventory, detailing, detail, revisions):
             failures.append("GRAVITY_PUNCHING_FORCE_EXCEEDED")
         elif punch == HOLD:
             missing.append("GRAVITY_PUNCHING_FORCE_REQUIRED")
-        if corner is not None and corner > 1:
+        if corner is None:
+            missing.append("GRAVITY_PUNCHING_CORNER_STRESS_REQUIRED")
+        elif corner > 1:
             failures.append("GRAVITY_PUNCHING_CORNER_STRESS_EXCEEDED")
         available, required = face.get("available_mm"), face.get("required_mm")
         if face and (available is None or required is None or min(available, required) <= 0
@@ -172,16 +188,15 @@ def support_dispositions(inventory, detailing, detail, revisions):
     states = set(counts) | set(joint_counts) | set(end_counts)
     detail_status = detail.get("status") or ""
     unresolved_detail = bool(
-        detail_status
-        and (
-            (
-                not detail_status.startswith("NOT_APPLICABLE")
-                and (not joints or not beam_ends)
-            )
-            or (
-                detail_status.startswith("NOT_APPLICABLE")
-                and detail.get("applicability_proven") is False
-            )
+        invalid_rows
+        or not detail_status
+        or (
+            detail_status.startswith("NOT_APPLICABLE")
+            and detail.get("applicability_proven") is not True
+        )
+        or (
+            not detail_status.startswith("NOT_APPLICABLE")
+            and (not joints or not beam_ends)
         )
     )
     return {"schema": "tbdy.next.support-dispositions.v1", "input_sha256": input_sha,
