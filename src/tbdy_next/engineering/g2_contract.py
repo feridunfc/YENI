@@ -6,6 +6,7 @@ from math import hypot, isclose, isfinite
 
 from .design_scenario import _digest
 from .g1_contract import ACCEPTED_CONTRACT
+from .. import c29_calibration as _c29_cal
 from ..verification.golden_gate import build_golden_gate, golden_gate_summary
 
 
@@ -22,9 +23,9 @@ def _reference(name):
 
 def _c29(model_sha):
     data, digest = _reference("g2_c29_reference.json")
-    require(digest=="9ad3e6faa6cc6facb3aa5a6cc757e9e35b1b0704375ba2b806cb3e340a2c8bb1","C29_VERIFIED_REFERENCE_IDENTITY")
+    require(digest==_c29_cal.C29_REFERENCE_DIGEST,"C29_VERIFIED_REFERENCE_IDENTITY")
     require(data["model_sha256"]==model_sha and data["independent_receipt_sha256"]==
-            "3e5cd9361b889400502be143931eecb8fe56d1bef50e4c9be27aca8ad9280e3a","C29_ARCHIVE_IDENTITY")
+            _c29_cal.C29_INDEPENDENT_RECEIPT_SHA256,"C29_ARCHIVE_IDENTITY")
     cases = {"Grav_Ult","Grav_TempNeg","Grav_TempPos"}
     rows=data["faces"]
     keys=set()
@@ -40,8 +41,8 @@ def _c29(model_sha):
                 and row["n_kn"]>0 and isclose(hypot(*row["design_moments_knm"])/row["independent_capacity_knm"],
                                               row["independent_utilization"],abs_tol=1e-10),"C29_REFERENCE_RESIDUAL")
     groups={(a,b,c) for a,b,c,_,_ in keys}
-    require(len(keys)==24 and len(groups)==18 and {x[0] for x in groups}=={"142","225"}
-            and all(sum(k[:2]==(uid,name) for k in keys)==4 for uid in ("142","225") for name in cases),
+    require(len(keys)==24 and len(groups)==18 and {x[0] for x in groups}==set(_c29_cal.C29_CALIBRATION_MEMBERS)
+            and all(sum(k[:2]==(uid,name) for k in keys)==4 for uid in _c29_cal.C29_CALIBRATION_MEMBERS for name in cases),
             "C29_EXPECTED_PHYSICAL_FACES")
     return {"reference_sha256":digest,"independent_receipt_sha256":data["independent_receipt_sha256"],
             "faces":len(keys),"physical_combination_cuts":len(groups),"model_sha256":model_sha,
@@ -167,18 +168,17 @@ def verify_frame_evidence(doc):
 def _calibrated_c29(source, local):
     # The independently integrated eight-element example and the original
     # building have different meshes and EDB identities. Bind each to its own seal.
-    evidence=_c29("685f5f45e7448c8c471a2c041c65c681447cc02175846bbf82ae172139a8c283")
-    require(source["analysis_archive"]["observed_edb_sha256"]=="0ce0e970988def9776f9d4804b8897f6e08d6ac3e4937aa72ebec941314cfb15"
-            and _digest(source["gravity_order_pair"])=="c71ec940b1cb367a2aa799a556f5d1c9807de41e8474cf2f25044da2d3d5efeb",
+    evidence=_c29(_c29_cal.C29_INDEPENDENT_MODEL_SHA256)
+    require(source["analysis_archive"]["observed_edb_sha256"]==_c29_cal.C29_ORIGINAL_EDB_SHA256
+            and _digest(source["gravity_order_pair"])==_c29_cal.C29_GRAVITY_ORDER_PAIR_DIGEST,
             "ORIGINAL_C29_CALIBRATION_ARCHIVE")
-    keys=("stiffness_and_euler","magnified_selected_pmm","spectral_envelope_pmm_scenario","combination_scenarios")
-    expected={"142":"97c070f420c0c76ec23e4b3c844da89953a94acd3a1178201941b65fd0d7311f",
-              "225":"c0d01a5b8e0f6c2bf77ec1a3f90697e5fa0600365f8cc42d989b68af4782b7c3"}
+    keys=_c29_cal.C29_CALIBRATION_KEYS
+    expected=dict(_c29_cal.C29_CALIBRATION_EXPECTED)
     observed={uid:_digest({k:local["per_member"][uid][k] for k in keys}) for uid in expected}
     require(observed==expected,"ORIGINAL_C29_CALIBRATED_RESULTS_CHANGED")
     return {**evidence,"scope":"Independent eight-element C29 section study and separate original-building calibration",
             "original_edb_sha256":source["analysis_archive"]["observed_edb_sha256"],
-            "original_reference_results_sha256":"998c1098a8fdaab11a4789c30564dc8ab31dac949a59294377769b1d317d5565",
+            "original_reference_results_sha256":_c29_cal.C29_ORIGINAL_REFERENCE_RESULTS_SHA256,
             "original_calibration_sha256":observed}
 
 

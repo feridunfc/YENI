@@ -8,11 +8,13 @@ from typing import Any, Mapping
 from ..column_engine.section_capacity import Bar, Material, Section, _Curve, perimeter
 from .design_scenario import _digest
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
+from .. import c29_calibration as _cal
+# Re-exported for existing consumers; the single declaration site is c29_calibration.
+from ..c29_calibration import (
+    HOOP_Z_OFFSETS_MM, DETAILED_HOOP_Z_OFFSETS_MM, DETAILED_CROSSTIE_OFFSETS_MM,
+)
 
 SCHEMA = "tbdy.next.c29-3d-joint-detail.v1"
-HOOP_Z_OFFSETS_MM = (-322.0, -238.0, -152.0, -76.0, 0.0, 76.0, 152.0, 238.0, 322.0)
-DETAILED_HOOP_Z_OFFSETS_MM = (-320.0, -230.0, -140.0, -70.0, 0.0, 70.0, 140.0, 230.0, 320.0)
-DETAILED_CROSSTIE_OFFSETS_MM = (-11.0, 11.0)
 
 
 def segment_distance_3d(
@@ -581,7 +583,7 @@ def evaluate_c29_joint_detail(
     *, covered_beams: set[str] | None = None,
 ) -> dict[str, Any]:
     """Build and verify the 3-storey C29 column-joint-beam 3D takeoff (members 225, 142, 64; joints 934, 40, 6, 25)."""
-    C29_STACK_IDS = ("225", "142", "64")
+    C29_STACK_IDS = _cal.C29_STACK_IDS
     vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     pt_tbl = vs06_tables.get("Point Object Connectivity") or {}
     r10_cols = (stages.get("r10_live") or {}).get("per_member") or {}
@@ -609,7 +611,7 @@ def evaluate_c29_joint_detail(
     c29_present = (
         any(
             str(r.get("UniqueName", "")) in C29_STACK_IDS
-            or str(r.get("ColumnBay", "")).strip().upper() == "C29"
+            or str(r.get("ColumnBay", "")).strip().upper() == _cal.C29_COLUMN_BAY
             for r in col_rows
         )
         or any(cid in r10_cols for cid in C29_STACK_IDS)
@@ -634,8 +636,8 @@ def evaluate_c29_joint_detail(
     missing_conf = [cid for cid in C29_STACK_IDS if cid not in conf_cols]
     if missing_conf:
         return open_detail("C29_CONFINEMENT_COLUMNS_INCOMPLETE:" + ",".join(missing_conf))
-    if "foundation_continuation" not in conf_cols.get("225", {}):
-        return open_detail("C29_FOUNDATION_CONTINUATION_MISSING:225")
+    if "foundation_continuation" not in conf_cols.get(_cal.C29_FOUNDATION_MEMBER, {}):
+        return open_detail("C29_FOUNDATION_CONTINUATION_MISSING:" + _cal.C29_FOUNDATION_MEMBER)
     missing_schedule = [cid for cid in C29_STACK_IDS if "schedule" not in conf_cols[cid]]
     if missing_schedule:
         return open_detail("C29_CONFINEMENT_SCHEDULE_MISSING:" + ",".join(missing_schedule))
@@ -669,7 +671,7 @@ def evaluate_c29_joint_detail(
 
     # 1. Column stack & mat base 934 audit
     c29_members = []
-    for cid, story in (("225", "+0.00"), ("142", "+4.50"), ("64", "+9.00")):
+    for cid, story in _cal.C29_MEMBER_STORIES:
         sel = r10_cols[cid]["engineer_column_selection"]["selected"]
         tr = sel["selected_transverse"]
         conf = conf_cols[cid]
@@ -686,7 +688,7 @@ def evaluate_c29_joint_detail(
         restrained_spacing_mm = max(math.dist((face_bars[i].x2, face_bars[i].x3),
                                                (face_bars[j].x2, face_bars[j].x3))
                                      for i, j in zip(engaged_indices, engaged_indices[1:]))
-        expected_joints = {"225": ["934","40"], "142": ["40","6"], "64": ["6","25"]}
+        expected_joints = _cal.C29_EXPECTED_FACE_JOINTS
         if (r10_cols[cid]["engineer_column_selection"]["section_sides_mm"] != [800,800]
                 or (sel["diameter_mm"], sel["bar_count"], sel["num_bars_2_dir"], sel["num_bars_3_dir"]) != (16,32,9,9)
                 or (tr["tie_diameter_mm"], tr["legs_v2"], tr["legs_v3"]) != (10,5,5)
@@ -725,11 +727,11 @@ def evaluate_c29_joint_detail(
             "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
         })
 
-    mat_cont = conf_cols["225"]["foundation_continuation"]
+    mat_cont = conf_cols[_cal.C29_FOUNDATION_MEMBER]["foundation_continuation"]
     mat_vertical_core_mm = float(mat_cont["model_depth_mm"]) - 75.0 - 40.0
     mat_base_audit = {
-        "joint_id": "934",
-        "elevation_m": -5.15,
+        "joint_id": _cal.C29_MAT_BASE_JOINT_ID,
+        "elevation_m": _cal.C29_MAT_BASE_ELEVATION_M,
         "mat_thickness_mm": mat_cont["model_depth_mm"],
         "required_continuation_mm": mat_cont["required_mm"],
         "continuation_satisfied": bool(mat_cont["gross_depth_sufficient"]),
@@ -740,11 +742,7 @@ def evaluate_c29_joint_detail(
     }
 
     # 2. Three floor/roof joints (40, 6, 25) and all 12 connected beams (24 ends)
-    joint_specs = (
-        ("40", "+0.00", 0.0, "225", ("788", "J"), ("789", "I"), ("778", "J"), ("791", "I"), False),
-        ("6", "+4.50", 4.5, "142", ("541", "J"), ("542", "I"), ("533", "J"), ("545", "I"), False),
-        ("25", "+9.00", 9.0, "64", ("361", "J"), ("362", "I"), ("354", "J"), ("364", "I"), True),
-    )
+    joint_specs = _cal.C29_JOINT_SPECS
     required_beams = {bid for spec in joint_specs for bid, _ in spec[4:8]}
     missing = required_beams - (covered_beams if covered_beams is not None else rowsets.keys())
     if missing:
@@ -1038,7 +1036,7 @@ def evaluate_c29_joint_detail(
     )
     return {
         "schema": SCHEMA,
-        "column_bay": "C29",
+        "column_bay": _cal.C29_COLUMN_BAY,
         "column_clear_bar_spacing_mm": min(r10_cols[c]["engineer_column_selection"]["selected"]["minimum_clear_spacing_mm"]
                                            for c in column_bars),
         "selection_role": "ALGORITHM_SELECTED_CANDIDATE",
