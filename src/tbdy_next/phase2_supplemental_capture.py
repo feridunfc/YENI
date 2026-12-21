@@ -25,17 +25,21 @@ from .etabs_source_gateway_windows import (
     verify,
 )
 from .frame_force_capture import capture_frame_forces
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 
-EQUIVALENT_STATIC_CASES = ("LC_EQX", "LC_EQY", "RSX", "RSY")
+EQUIVALENT_STATIC_CASES = ("LC_EQX", "LC_EQY",
+                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
 EQUIVALENT_STATIC_TABLES = (
     "Base Reactions",
     "Story Forces",
     "Load Case Definitions - Response Spectrum",
     "Section Cut Forces - Analysis",
 )
-BEAM_SLS_COMBINATIONS = ("Grav_Service", "LC_DL", "LC_SDL", "LC_WDL", "LC_LL")
+BEAM_SLS_COMBINATIONS = ("Grav_Service", "LC_DL", "LC_SDL", "LC_WDL",
+                         REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"])
 SHELL_COMBINATIONS = ("Grav_Service", "Grav_Ult")
-SHELL_CASES = ("LC_DL", "LC_SDL", "LC_WDL", "LC_LL")
+SHELL_CASES = ("LC_DL", "LC_SDL", "LC_WDL", REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"])
 SHELL_DIAPHRAGM_RAFT_TABLES = (
     "Slab Property Definitions",
     "Floor Object Connectivity",
@@ -509,6 +513,7 @@ def _raft_hash_original_files(model_dir: Path, stem: str, exts: Sequence[str]) -
 
 
 def _raft_base_control(source_payload: Mapping[str, Any]) -> dict[str, Any]:
+    roles = resolve_case_roles(source_payload.get("case_roles"))
     roots = [
         ((source_payload.get("r08_second_order_source") or {}).get("weight_source") or {}),
         (source_payload.get("analysis_sources") or {}),
@@ -523,7 +528,7 @@ def _raft_base_control(source_payload: Mapping[str, Any]) -> dict[str, Any]:
                 rows.extend(tbl["rows"])
     if not rows:
         raise SourceError("RAFT_BASE_CONTROL_MISSING")
-    chosen = next((r for r in rows if r.get("OutputCase") == "RSX"), None)
+    chosen = next((r for r in rows if r.get("OutputCase") == roles["spectrum_case_x"]), None)
     if chosen is None:
         chosen = next((r for r in rows if r.get("OutputCase") and r.get("OutputCase") != "Modal"), None)
     if chosen is None:

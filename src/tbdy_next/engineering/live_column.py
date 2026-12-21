@@ -18,6 +18,7 @@ from tbdy_next.column_engine.section_capacity import Bar, Material, Section, sol
 from tbdy_next.column_engine.ts500_column import minimum_eccentricity_mm, rectangle_properties
 from tbdy_next.engineering.column_gates import evaluate_column_p0_gates, match_station_with_tolerance
 from tbdy_next.quick_checks import _rows as geometry_rows
+from tbdy_next.case_roles import REFERENCE_FAMILY_CASE_ROLES
 
 LIVE = "tbdy.next.r07-r09.live-readonly.v1"
 COMBO = "tbdy.next.r07.gravult-combo-live-capture.v1"
@@ -28,7 +29,7 @@ FORCES = ("P", "V2", "V3", "T", "M2", "M3")
 IDENTITY = ("Obj", "Elm", "ObjSta", "ElmSta", "LoadCase", "StepType", "StepNum")
 GRAV_ULT = (
     ("LC_DL", "1.4"), ("LC_SDL", "1.4"), ("LC_WDL", "1.4"),
-    ("LC_LL", "1.6"), ("LC_DDL", "1.6"), ("LC_S", "1.6"),
+    (REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"], "1.6"), ("LC_DDL", "1.6"), ("LC_S", "1.6"),
 )
 
 

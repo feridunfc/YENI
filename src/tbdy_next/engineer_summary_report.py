@@ -16,6 +16,8 @@ import html
 import math
 from typing import Any, Mapping, Sequence
 
+from .case_roles import resolve_case_roles
+
 from .engineer_summary_superstructure import (
     build_beam_engineering,
     build_column_engineering,
@@ -277,6 +279,7 @@ def _extract_beta_scaling(report: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Sequence[str]]) -> dict[str, Any]:
+    roles = resolve_case_roles(_m(report.get("source_snapshot")).get("case_roles"))
     eq = _m(report.get("equivalent_storey_forces"))
     by_story: dict[str, dict[str, Any]] = {}
 
@@ -321,9 +324,9 @@ def _extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Seque
             continue
         e = entry(story)
         label = _text(row[1])
-        if label.startswith("RSX"):
+        if label.startswith(roles["spectrum_case_x"]):
             e["v_modal_x_kn"] = _text(row[4])
-        elif label.startswith("RSY"):
+        elif label.startswith(roles["spectrum_case_y"]):
             e["v_modal_y_kn"] = _text(row[4])
 
     return {"weight_kn": _text(eq.get("weight_kn")), "rows": list(by_story.values())}

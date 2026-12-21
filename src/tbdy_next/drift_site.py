@@ -5,6 +5,7 @@ import re
 
 from .engineering.seismic_input_review import _site_factor
 from .spectrum_reconstruction import elastic_spectrum
+from .case_roles import resolve_case_roles
 
 SITE_FIELDS = frozenset(("dd3_ss", "dd3_s1", "latitude", "longitude"))
 PROJECT_INPUTS = SITE_FIELDS | {"material", "wall_type"}
@@ -89,8 +90,9 @@ def site_spectra(source, profile, inputs):
     definitions = (source.get("vs04_basis_probe") or {}).get("table_reads", {}).get(
         "Load Case Definitions - Response Spectrum", {}).get("rows", [])
     modes = (source.get("table") or {}).get("rows", [])
+    roles = resolve_case_roles(source.get("case_roles"))
     directions = {}
-    for direction, case in (("X", "RSX"), ("Y", "RSY")):
+    for direction, case in (("X", roles["spectrum_case_x"]), ("Y", roles["spectrum_case_y"])):
         assigned = [a for a in profile.get("assignments", []) if a.get("case") == case]
         if not assigned or any(a.get("axis") != direction or not a.get("horizontal_tsc") for a in assigned):
             raise ValueError(f"Missing assigned horizontal {direction} spectrum for {case}")

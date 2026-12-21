@@ -14,11 +14,12 @@ from ..etabs_source_gateway_windows import SourceError, seal, verify
 from .analysis_archive import _archive_bytes
 from .column_clear_length import _floor_at_joint, _group, _index, _records
 from .floor_openings import _declared_openings, _edges
+from ..case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 
 SCHEMA = "tbdy.next.phase2-sls-shell-inputs.v1"
 FLOOR_OPENING_PLAN_SCHEMA = "tbdy.next.floor-opening-plan.v1"
 DEAD_CASES = frozenset({"LC_DL", "LC_SDL", "LC_WDL"})
-LIVE_CASE = "LC_LL"
+LIVE_CASE = REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"]
 SLS_COMBO = "Grav_Service"
 ULS_COMBO = "Grav_Ult"
 DEFAULT_FCK_MPA = 35.0
@@ -102,12 +103,13 @@ def _build_diaphragm_transfer_inputs(
     if not sc_rows:
         return None
 
+    roles = resolve_case_roles(parent_payload.get("case_roles"))
     cut_force: dict[tuple[str, str], tuple[float, float]] = {}
     for row in sc_rows:
         if not isinstance(row, Mapping):
             continue
         case = str(row.get("OutputCase", "")).strip()
-        if case not in ("RSX", "RSY"):
+        if case not in (roles["spectrum_case_x"], roles["spectrum_case_y"]):
             continue
         name = row.get("SectionCut") or row.get("Name") or row.get("Cut")
         if not name:
@@ -196,7 +198,7 @@ def _build_diaphragm_transfer_inputs(
         upper_cut = f"SC_STORY_{upper_story}" if upper_story else None
 
         gov: tuple[str, str, float, float, float] | None = None
-        for axis, case, idx in (("X", "RSX", 0), ("Y", "RSY", 1)):
+        for axis, case, idx in (("X", roles["spectrum_case_x"], 0), ("Y", roles["spectrum_case_y"], 1)):
             entry = cut_force.get((lower_cut, case))
             if entry is None:
                 continue

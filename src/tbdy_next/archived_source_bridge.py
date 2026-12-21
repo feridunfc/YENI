@@ -15,6 +15,8 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Any, Mapping
 
+from .case_roles import resolve_case_roles
+
 from .candidate_model_contracts import (
     PROFILE_SCHEMA, COMBO_SCHEMA, BASE, UPPER,
     compile_limited_source_candidates,
@@ -224,6 +226,7 @@ def _build_profile(
 def _build_case_only_book(
     source: Mapping[str, Any], snapshot_hash: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    roles = resolve_case_roles(source.get("case_roles"))
     basis = source["vs04_basis_probe"]
     tables = basis["table_reads"]
     cases = _source_table(tables, CASE_KEY, ("Name", "Type", "GUID"))
@@ -240,10 +243,10 @@ def _build_case_only_book(
         if name in case_map:
             raise CompilationRejected("DUPLICATE_SOURCE_LOAD_CASE")
         case_map[name] = {"case_id": name, "source_case_guid": guid}
-    if {r["Name"] for r in selected} != {"RSX","RSY"}:
+    if {r["Name"] for r in selected} != {roles["spectrum_case_x"], roles["spectrum_case_y"]}:
         raise CompilationRejected("RESPONSE_SPECTRUM_CASE_NAMES_NOT_EXACT")
     if any(case_map.get(r["Name"]) is None
-           or r["LoadName"] != ("U1" if r["Name"] == "RSX" else "U2")
+           or r["LoadName"] != ("U1" if r["Name"] == roles["spectrum_case_x"] else "U2")
            or r["ModalCase"] != "Modal" for r in selected):
         raise CompilationRejected("RSXY_SOURCE_CASE_OR_DIRECTION_NOT_MATCHED")
     book = {
@@ -257,9 +260,9 @@ def _build_case_only_book(
         "combinations":[],
         "consumer_roles":[
             {"role_id":"SEISMIC_RESPONSE_X","source_ref_type":"CASE",
-             "source_ref_id":"RSX","requires_concurrent_vector":False},
+             "source_ref_id":roles["spectrum_case_x"],"requires_concurrent_vector":False},
             {"role_id":"SEISMIC_RESPONSE_Y","source_ref_type":"CASE",
-             "source_ref_id":"RSY","requires_concurrent_vector":False},
+             "source_ref_id":roles["spectrum_case_y"],"requires_concurrent_vector":False},
         ],
     }
     return book, {

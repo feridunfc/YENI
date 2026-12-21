@@ -14,6 +14,7 @@ from threading import Lock
 from typing import Callable
 
 from .etabs_modal import ModalCaptureError, _model_name, capture_modal
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 
 _CAPTURE_LOCK = Lock()
 _ETABS_OBJECT = "CSI.ETABS.API.ETABSObject"
@@ -222,7 +223,9 @@ def read_quick_suite_from_running_etabs(
     def capture(sap):
         payload = capture_modal(sap, case)
         payload["geometry_capture"] = capture_geometry(sap)
-        payload["next_capture"] = capture_next_facts(sap, x_case="RSX", y_case="RSY")
+        payload["next_capture"] = capture_next_facts(
+            sap, x_case=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+            y_case=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
         if with_vs04:
             from .analysis_sources import capture_analysis_sources
             payload["analysis_sources"] = capture_analysis_sources(sap, modal_case=case)
@@ -247,7 +250,8 @@ def read_quick_suite_from_running_etabs(
                 from .etabs_source_gateway_windows import capture as capture_tables
                 payload["vs05_delta_source"] = capture_tables(
                     sap, action="capture", preset="delta",
-                    cases=(case, "RSX", "RSY"))
+                    cases=(case, REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]))
             except Exception as exc:
                 # Do not lose accepted VS04 checks if an optional
                 # VS05 table is unavailable.  Persist a BLOCKED check.
