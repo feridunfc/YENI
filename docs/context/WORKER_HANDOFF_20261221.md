@@ -90,10 +90,14 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
    (user-confirmed + verified 2026-12-21) at `G:\Drive'ım\ETEX\00_ETABS_MODELLER\`:
    `A-BLOK_E226_R1.EDB` (4.36 MB), `B-BLOK_E226_R1.EDB` (2.88 MB), `A-B Ortak Temel
    Rapor_R226_R1.EDB` (1.5 MB). Recommend **A-BLOK_E226_R1** as the second
-   *unrelated* fixture (different building/naming → Mode B). Capture needs the
-   model opened + analyzed by the user in ETABS (read-only authority; rediscover
-   PID; no analysis run / mutation / save without explicit user action). CI
-   grep-gate widening. (`TBDY_ENGINE/proje_guncel_kod/` is source code, not a model.)
+   *unrelated* fixture (different building/naming → Mode B). **User staged local
+   copies 2026-12-21 in `c:\tmp\`** (SHA-256 verified identical to Drive):
+   `A-BLOK_E226_R1.EDB` = `39f363c4cfe81ffe012c9b045eaf9bcdd7f28cce23dc8cc75576826b000bfdef`,
+   `B-BLOK_E226_R1.EDB` = `616d007d76b830f464f0b8b8ba046735220fd9362f682eda53c3f5d1702ca9fc`;
+   the ortak-temel model was NOT staged. Capture needs the model opened +
+   analyzed by the user in ETABS (read-only authority; rediscover PID; no
+   analysis run / mutation / save without explicit user action). CI grep-gate
+   widening. (`TBDY_ENGINE/proje_guncel_kod/` is source code, not a model.)
    `config/model_profiles/` + `config/combo_books/` files land WITH their
    consumers (extend `candidate_model_contracts`/`analysis_setup`; no dead skeleton).
 2. **S2 rule cards** (parallel): k1 interpolation (AUD-06), TS 500 §11.2.2 one-way
