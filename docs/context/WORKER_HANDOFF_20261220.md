@@ -3,8 +3,8 @@
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`inspected_base = 1573ce4` (S6-early slice 3 content),
-`evidence_id = EV-S6E3-CAPTURE-ROLE-CHAIN-20261221`.
+`inspected_base = b22eff5` (S6-early slice 4 content),
+`evidence_id = EV-S6E4-C29-CALIBRATION-20261221`.
 Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md).
 Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_PLAN_20261220.md).
 
@@ -13,8 +13,9 @@ Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_P
 1. Read root `AGENTS.md`, then `docs/CURRENT_STATE.md`, then `WORKER_PLAN.json`.
 2. Verify ground truth: `git status --short --branch`, `git rev-parse HEAD`,
    `git --no-pager diff --stat`. HEAD alone does not identify a dirty tree.
-   Expected: `baseline/local_import` = `origin/baseline/local_import` = `4ed18f8`
-   (governance; slice-3 content `1573ce4`), tracked tree clean; untracked `.idea/`,
+   Expected: `baseline/local_import` = `origin/baseline/local_import` at the current
+   governance HEAD (slice-4 content `b22eff5`; verify against `WORKER_PLAN.json`
+   `inspected_base`, which is the authority), tracked tree clean; untracked `.idea/`,
    `.qoderignore`, root master-handoff recipe
    (archived copy under `docs/archive/`), one junk-named shell artifact — preserve all.
 3. Read only active GAP entries in `docs/ENGINEERING_GAPS.yaml` + their ledger IDs.
@@ -31,10 +32,11 @@ Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_P
 | S6-early slice 1 case-role resolver + story_pdelta wiring | `6ab0a9f` | EV-S6E-CASE-ROLE-RESOLUTION-20261220 |
 | S6-early slice 2 normative gate + centralized defaults | `c971383`+`8aebcb7` | EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220 |
 | S6-early slice 3 capture-side R08 + VS04/VS06 receipt-chain roles | `1573ce4` | EV-S6E3-CAPTURE-ROLE-CHAIN-20261221 |
+| S6-early slice 4 C29 reference identities + EDB seals centralized | `b22eff5` | EV-S6E4-C29-CALIBRATION-20261221 |
 | S3 live read-only Q probes (investigation only, NOT a classification) | `c96bebd`/`d40632c` | EV-S3-LIVE-READONLY-PROBE / EV-S3-Q-COMPUTED-LIVE-20261220 |
 | S8 Word projection v0 (python-docx approved, optional group) | `ec36ccc` | EV-S8-DOCX-PROJECTION-V0-20261220 |
 
-Offline suite at HEAD: **2,110/2,110 PASS** (skipped=1; G2 replay gate).
+Offline suite at HEAD: **2,114/2,114 PASS** (skipped=1; G2 replay gate).
 Also today: second external audit triaged (stale pre-repair base; EV-AUDIT2-TRIAGE-20261220).
 
 ## 3. New invariants (do not break)
@@ -65,10 +67,18 @@ Also today: second external audit triaged (stale pre-repair base; EV-AUDIT2-TRIA
    story_physical_source, soft_story_b2) wired through the resolver; Mode A byte-identical
    (10 frozen digests), Mode B identical arithmetic, fail-closed; drift gate covers 10 files.
    `basis_probe`/`story_second_order_capture` confirmed already role-independent.
-   **Next (S6 slice 4+)**: C29 identities, embedded EDB hash (`_calibrated_c29`), second real
-   EDB end-to-end, CI grep-gate widening. `config/model_profiles/` + `config/combo_books/`
-   files land WITH their consumers (extend existing `candidate_model_contracts`/`analysis_setup`
-   machinery; no dead skeleton).
+   **S6 slice 4 DELIVERED (`b22eff5`)**: C29 reference-fixture identities + `g2_contract`
+   embedded EDB/reference seals centralized in `tbdy_next/c29_calibration.py` (leaf declaration
+   site); `c29_joint_detail`/`g2_contract` read it; Mode A byte-identical (neither kernel
+   G2-fingerprinted); drift gate forbids bare C29/EDB literals. C29 is a frozen reference
+   fixture (like kompakt_b), not a generic profile.
+   **Next (S6 slice 5+)**: remaining capture/report-side RSX/RSY/LC_LL literals
+   (archived_source_bridge, drift_site, engineer_summary_report, live_etabs, live_source_pipeline,
+   phase2_supplemental_capture, r04_offline_evidence, vs05_d4_source_authority, vs06_drift_scenario,
+   engineering/column_mat_support, live_column, phase2_supplemental_binder, transition_design_trace,
+   wall_interface_transfer); second real EDB end-to-end; CI grep-gate widening.
+   `config/model_profiles/` + `config/combo_books/` files land WITH their consumers (extend existing
+   `candidate_model_contracts`/`analysis_setup` machinery; no dead skeleton).
 2. **S2 rule cards** (parallel): k1 interpolation (AUD-06), TS 500 §11.2.2 one-way
    thickness 1-vs-2 continuous supports (AUD-07), crack-width + SLS divisors (AUD-08).
    Sources: Drive `TS500.pdf` + `example_calcs/`; independent arithmetic must not import

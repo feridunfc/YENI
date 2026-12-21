@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E3_CAPTURE_ROLE_CHAIN_INTEGRATED",
+    "status": "S6E4_C29_CALIBRATION_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "1573ce4d224c6faa32a99e15b3551a6f170b8c39",
+    "inspected_base_commit": "b22eff5a65dbb18b200321dc9c687bb58e94a705",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6E3-CAPTURE-ROLE-CHAIN-20261221",
+    "evidence_id": "EV-S6E4-C29-CALIBRATION-20261221",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22432,6 +22432,44 @@
         "tools/test_offline.py (2,110/2,110 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s6_slice3_offline.log; .receipts/s6_slice3_offline.exit; .receipts/s6e3_tested_files_manifest.json; .receipts/s6e3_tracked_diff.patch; .receipts/s6_slice3_freeze.py; .receipts/s6_slice3_manifest.py",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E4-C29-CALIBRATION-20261221",
+      "date": "2026-12-21",
+      "commit": "b22eff5a65dbb18b200321dc9c687bb58e94a705",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": [
+        "b22eff5 (slice 4 content, work/s6e4-c29-calibration, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "66190a4eef728fc7f810d418cbe969ce538e110299ff1dff9f420194737eb6db",
+      "diff_sha256": "2a166e9067ffa72bd66372d6058262aefbc55bdbd83b10468cb81dd1b84c7340",
+      "tested_files": [
+        "src/tbdy_next/c29_calibration.py",
+        "src/tbdy_next/engineering/g2_contract.py",
+        "src/tbdy_next/engineering/c29_joint_detail.py",
+        "tests/test_c29_calibration.py"
+      ],
+      "summary": "S6-early slice 4 for AUD-04. Centralized the original-building C29 reference-fixture calibration into a single declaration site, tbdy_next/c29_calibration.py (leaf module, case_roles.py pattern). Declares the C29 stack identities (members 225/142/64, column bay C29, foundation member 225, member->story roster, expected face joints 934/40/6/25, mat base joint 934 at -5.15 m, the three joint specs with their connected-beam IDs 788/789/778/791, 541/542/533/545, 361/362/354/364), the constructible hoop/crosstie station offsets, and the g2_contract embedded archive seals (independent eight-element model SHA, original EDB SHA, C29 reference digest, independent receipt SHA, gravity-order-pair digest, original reference-results SHA, per-member calibration digests for 142/225). engineering/c29_joint_detail.py and engineering/g2_contract.py now read this declaration instead of compiling the literals inline; hoop constants are re-exported from c29_joint_detail for existing consumers (test_faz3_beams_coupling_g6). The C29 stack is a frozen REFERENCE FIXTURE (like kompakt_b), not a generic profile: a foreign model still yields NOT_APPLICABLE_OUTSIDE_C29_STACK (already covered by test_c29_fail_closed). Mode A byte-identical: neither kernel is in the G2 17-file fingerprint list, so frame_implementation_sha256 is unchanged and no G2 replay protocol is triggered; the sealed G2/C29/GAP-011/012 digests are preserved (test_bridge_g2, test_c29_fail_closed, test_faz3_beams_coupling_g6, test_coordinated_g3, test_g5_package all pass unchanged). New tests pin the declaration, prove the kernels consume the single site, and gate against re-introducing bare C29/EDB literals in both kernels. 4 new tests. Remaining AUD-04: remaining capture/report-side RSX/RSY/LC_LL literals (archived_source_bridge, drift_site, engineer_summary_report, live_etabs, live_source_pipeline, phase2_supplemental_capture, r04_offline_evidence, vs05_d4_source_authority, vs06_drift_scenario, engineering/column_mat_support, live_column, phase2_supplemental_binder, transition_design_trace, wall_interface_transfer), second real EDB end-to-end, CI grep-gate widening, config/model_profiles + config/combo_books with consumers.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_c29_calibration test_canonical_digest (Ran 13 tests OK)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_bridge_g2 test_c29_fail_closed test_faz3_beams_coupling_g6 test_coordinated_g3 test_g5_package (Ran 43 tests in 179.627s OK)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2114 tests in 761.388s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean before commit)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (offline only)"
+      },
+      "tests_passed": [
+        "tests/test_c29_calibration.py (4/4 PASS: declaration pinned, kernels consume single site, drift gate)",
+        "sealed G2/C29 consumer batch (43/43 PASS, byte-identity preserved)",
+        "tools/test_offline.py (2,114/2,114 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6_slice4_offline.log; .receipts/s6_slice4_offline.exit; .receipts/s6e4_tested_files_manifest.json; .receipts/s6e4_tracked_diff.patch; .receipts/s6_slice4_manifest.py",
       "engineering_release": "NOT_READY"
     }
   ],

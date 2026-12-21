@@ -264,8 +264,15 @@ plus the VS05/VS06 helpers they consume (`story_delta`, `story_slot_ledger`, `st
 second model identical arithmetic, fail-closed declarations; `story_slot_ledger` primary_direction
 now role-based; dead r05 `CASE_DIRECTION` removed; `basis_probe`/`story_second_order_capture`
 confirmed already role-independent; drift gate extended to all 10 wired files; 19 new tests,
-2,110/2,110 offline PASS. Remaining: C29 identities, embedded EDB hash (`_calibrated_c29`), second
-real EDB end-to-end, CI grep gate widening, `config/model_profiles` + `config/combo_books` with consumers.
+2,110/2,110 offline PASS. Slice 4 delivered at `b22eff5` (`EV-S6E4-C29-CALIBRATION-20261221`):
+the original-building C29 reference-fixture identities (stack 225/142/64, joints 934/40/6/25,
+connected-beam IDs, hoop offsets) and the `g2_contract` embedded EDB/reference seals centralized
+in the single declaration site `tbdy_next/c29_calibration.py`; `c29_joint_detail` and `g2_contract`
+read it (Mode A byte-identical, neither kernel G2-fingerprinted so sealed digests survive); drift
+gate forbids bare C29/EDB literals in both kernels; 4 new tests, 2,114/2,114 offline PASS. C29 is a
+frozen reference fixture (like kompakt_b), not a generic profile. Remaining: remaining
+capture/report-side RSX/RSY/LC_LL literals, second real EDB end-to-end, CI grep gate widening,
+`config/model_profiles` + `config/combo_books` with consumers.
 
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source
