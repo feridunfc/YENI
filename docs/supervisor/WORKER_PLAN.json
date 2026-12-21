@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-20",
-  "inspected_base": "8aebcb7f9fb5c9bef7c99478146b8d9d0990eabf",
+  "as_of": "2026-12-21",
+  "inspected_base": "1573ce4d224c6faa32a99e15b3551a6f170b8c39",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220",
+  "evidence_id": "EV-S6E3-CAPTURE-ROLE-CHAIN-20261221",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

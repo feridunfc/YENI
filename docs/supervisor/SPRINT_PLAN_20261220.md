@@ -255,9 +255,17 @@ their consumers in slices 2+ (no dead skeleton). Slice 2 delivered at `8aebcb7`
 (`EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220`): normative spectrum identity gate wired (Mode B
 second model identical arithmetic, fail-closed declarations), resolver moved to leaf
 `tbdy_next/case_roles.py`, CLI/acquisition defaults centralized on the template constant, drift gate
-forbids bare literals in all 8 wired files; 2,091/2,091 offline PASS. Remaining: deep VS04/VS06
-receipt-chain literals (basis_probe/spectrum_reconstruction/diaphragm_linkage/r05/story_second_order
-capture side), C29 identities, embedded EDB hash, second real EDB end-to-end, CI grep gate widening.
+forbids bare literals in all 8 wired files; 2,091/2,091 offline PASS. Slice 3 delivered at `1573ce4`
+(`EV-S6E3-CAPTURE-ROLE-CHAIN-20261221`): capture-side R08 (`story_second_order` capture-bundle +
+mass-source + scope) and the deep VS04/VS06 receipt chain (`spectrum_reconstruction`,
+`diaphragm_linkage`, `base_shear_screening`, `r05_story_irregularity`, `effective_drift_readiness`)
+plus the VS05/VS06 helpers they consume (`story_delta`, `story_slot_ledger`, `story_physical_source`,
+`soft_story_b2`) resolve through the resolver; Mode A byte-identical (10 frozen digests), Mode B
+second model identical arithmetic, fail-closed declarations; `story_slot_ledger` primary_direction
+now role-based; dead r05 `CASE_DIRECTION` removed; `basis_probe`/`story_second_order_capture`
+confirmed already role-independent; drift gate extended to all 10 wired files; 19 new tests,
+2,110/2,110 offline PASS. Remaining: C29 identities, embedded EDB hash (`_calibrated_c29`), second
+real EDB end-to-end, CI grep gate widening, `config/model_profiles` + `config/combo_books` with consumers.
 
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source

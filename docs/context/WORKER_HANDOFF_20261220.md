@@ -3,8 +3,8 @@
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`inspected_base = 8aebcb7` (governance HEAD `1dea304`),
-`evidence_id = EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220`.
+`inspected_base = 1573ce4` (S6-early slice 3 content),
+`evidence_id = EV-S6E3-CAPTURE-ROLE-CHAIN-20261221`.
 Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md).
 Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_PLAN_20261220.md).
 
@@ -29,10 +29,11 @@ Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_P
 | S1-serial AUD-02 G2 single replay digest (whitelist removed) | `6e54bcb` | EV-S1D-G2-SINGLE-DIGEST-20261220 |
 | S6-early slice 1 case-role resolver + story_pdelta wiring | `6ab0a9f` | EV-S6E-CASE-ROLE-RESOLUTION-20261220 |
 | S6-early slice 2 normative gate + centralized defaults | `c971383`+`8aebcb7` | EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220 |
+| S6-early slice 3 capture-side R08 + VS04/VS06 receipt-chain roles | `1573ce4` | EV-S6E3-CAPTURE-ROLE-CHAIN-20261221 |
 | S3 live read-only Q probes (investigation only, NOT a classification) | `c96bebd`/`d40632c` | EV-S3-LIVE-READONLY-PROBE / EV-S3-Q-COMPUTED-LIVE-20261220 |
 | S8 Word projection v0 (python-docx approved, optional group) | `ec36ccc` | EV-S8-DOCX-PROJECTION-V0-20261220 |
 
-Offline suite at HEAD: **2,091/2,091 PASS** (skipped=2: docx-optional + G2 replay gate).
+Offline suite at HEAD: **2,110/2,110 PASS** (skipped=1; G2 replay gate).
 Also today: second external audit triaged (stale pre-repair base; EV-AUDIT2-TRIAGE-20261220).
 
 ## 3. New invariants (do not break)
@@ -57,12 +58,16 @@ Also today: second external audit triaged (stale pre-repair base; EV-AUDIT2-TRIA
 
 ## 4. Next lanes (sprint plan order)
 
-1. **S6 slice 3**: capture-side `story_second_order.py` + deep VS04/VS06 receipt-chain
-   literals (basis_probe, spectrum_reconstruction, diaphragm_linkage, r05,
-   effective_drift_readiness, base_shear_screening); then C29 identities, embedded EDB
-   hash (`_calibrated_c29`), second real EDB end-to-end, CI grep-gate widening.
-   `config/model_profiles/` + `config/combo_books/` files land WITH their consumers
-   (extend existing `candidate_model_contracts`/`analysis_setup` machinery; no dead skeleton).
+1. **S6 slice 3 DELIVERED (`1573ce4`)**: capture-side `story_second_order` + deep VS04/VS06
+   receipt chain (spectrum_reconstruction, diaphragm_linkage, r05, effective_drift_readiness,
+   base_shear_screening) + VS05/VS06 helpers (story_delta, story_slot_ledger,
+   story_physical_source, soft_story_b2) wired through the resolver; Mode A byte-identical
+   (10 frozen digests), Mode B identical arithmetic, fail-closed; drift gate covers 10 files.
+   `basis_probe`/`story_second_order_capture` confirmed already role-independent.
+   **Next (S6 slice 4+)**: C29 identities, embedded EDB hash (`_calibrated_c29`), second real
+   EDB end-to-end, CI grep-gate widening. `config/model_profiles/` + `config/combo_books/`
+   files land WITH their consumers (extend existing `candidate_model_contracts`/`analysis_setup`
+   machinery; no dead skeleton).
 2. **S2 rule cards** (parallel): k1 interpolation (AUD-06), TS 500 §11.2.2 one-way
    thickness 1-vs-2 continuous supports (AUD-07), crack-width + SLS divisors (AUD-08).
    Sources: Drive `TS500.pdf` + `example_calcs/`; independent arithmetic must not import

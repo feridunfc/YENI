@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-20",
+  "updated_on": "2026-12-21",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E2_NORMATIVE_GATE_AND_DEFAULTS_INTEGRATED",
+    "status": "S6E3_CAPTURE_ROLE_CHAIN_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "8aebcb7f9fb5c9bef7c99478146b8d9d0990eabf",
+    "inspected_base_commit": "1573ce4d224c6faa32a99e15b3551a6f170b8c39",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6E2-NORMATIVE-GATE-AND-DEFAULTS-20261220",
+    "evidence_id": "EV-S6E3-CAPTURE-ROLE-CHAIN-20261221",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22387,6 +22387,51 @@
         "tools/test_offline.py (2,091/2,091 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s6e2_offline_stdout.log; .receipts/s6e2_offline_stderr.log; .receipts/s6e2_offline_exit.txt; .receipts/s6e2_tested_files_manifest.json; .receipts/s6e2_tracked_diff.patch",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E3-CAPTURE-ROLE-CHAIN-20261221",
+      "date": "2026-12-21",
+      "commit": "1573ce4d224c6faa32a99e15b3551a6f170b8c39",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": [
+        "1573ce4 (slice 3 content, work/s6e3-capture-role-chain, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "eef029c3f24f04b77e586532c99254a1037626ff5f05650b1ec0751d5c8c3cd5",
+      "diff_sha256": "acf3da50845fae7c77031585dc5fc481199e7f47e73b1b08df1d51fedc006b3b",
+      "tested_files": [
+        "src/tbdy_next/base_shear_screening.py",
+        "src/tbdy_next/diaphragm_linkage.py",
+        "src/tbdy_next/effective_drift_readiness.py",
+        "src/tbdy_next/r05_story_irregularity.py",
+        "src/tbdy_next/soft_story_b2.py",
+        "src/tbdy_next/spectrum_reconstruction.py",
+        "src/tbdy_next/story_delta.py",
+        "src/tbdy_next/story_physical_source.py",
+        "src/tbdy_next/story_second_order.py",
+        "src/tbdy_next/story_slot_ledger.py",
+        "tests/test_case_roles.py"
+      ],
+      "summary": "S6-early slice 3 for AUD-04. Wired the capture-side R08 owner (story_second_order: capture-bundle and mass-source paths, plus scope_story_second_order) and the deep VS04/VS06 receipt chain (spectrum_reconstruction, diaphragm_linkage, base_shear_screening, r05_story_irregularity, effective_drift_readiness) plus the VS05/VS06 helpers they consume (story_delta, story_slot_ledger, story_physical_source, soft_story_b2) through tbdy_next.case_roles.resolve_case_roles. Each owner reads project case/pattern names from a resolved role mapping (Mode A reference-family template constant, or a strict Mode B case_roles declaration on its own source/receipt); template-derived module constants (PRIMARY, CASES, PRIMARY_CASE, WEIGHT_TERMS) are kept for backward import but kernels resolve per-source. Mode A template path is byte-identical: 10 owner output digests frozen before wiring and pinned in tests. A differently-named second model (SPEC_X/SPEC_Y/LIVE_P + full declaration, resealed) reproduces identical theta_II, story-delta, slot-ledger counts, effective-drift FCR, B2 eta_ki, spectrum residuals, diaphragm modal links and Eq 4.19 minimum term; R08 propagates case_roles into the story_pdelta owner_input. Missing/invalid declarations HOLD before arithmetic (R08 BLOCKED, spectrum/base_shear NOT_PROVEN, diaphragm SOURCE_REJECTED, effective_drift/slot_ledger/story_delta raise, r05 BLOCKED_REPLAY before drift replay). story_slot_ledger primary_direction is now role-based instead of the case-name last character; dead r05 CASE_DIRECTION removed. basis_probe.py and story_second_order_capture.py carry no forbidden literals (config-driven), recorded as already role-independent. Drift gate extended to all 10 wired files. 19 new tests. Remaining AUD-04 surface for later slices: C29 identities, embedded EDB hash (_calibrated_c29), second real EDB end-to-end, CI grep-gate widening, config/model_profiles + config/combo_books files with their consumers.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_case_roles (Ran 39 tests OK)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_case_roles test_r08_story_second_order test_vs04i_spectrum test_vs04h_linkage test_vs04j_base_shear test_vs06_effective_drift_readiness test_vs05_story_delta test_vs06_story_slot_ledger test_vs06_story_physical_source test_vs07_soft_story_b2 test_vs05_story_drift_binding test_canonical_digest test_seismic_project_profile test_vs06_c2_drift_scenario (Ran 199 tests in 4.155s OK)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2110 tests in 823.809s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean before commit)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (no attachment this slice; offline only)"
+      },
+      "tests_passed": [
+        "tests/test_case_roles.py (39/39 PASS incl. 10 frozen Mode A digests, 6 Mode B second-model reproductions, 10 fail-closed negatives, 2 drift gates)",
+        "focused consumer batch (199/199 PASS)",
+        "tools/test_offline.py (2,110/2,110 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6_slice3_offline.log; .receipts/s6_slice3_offline.exit; .receipts/s6e3_tested_files_manifest.json; .receipts/s6e3_tracked_diff.patch; .receipts/s6_slice3_freeze.py; .receipts/s6_slice3_manifest.py",
       "engineering_release": "NOT_READY"
     }
   ],
