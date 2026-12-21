@@ -86,9 +86,14 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
    vs05_d4_source_authority, vs06_drift_scenario, engineering/column_mat_support,
    engineering/live_column, engineering/phase2_supplemental_binder,
    engineering/transition_design_trace, engineering/wall_interface_transfer);
-   then second real EDB end-to-end (Stage 3 gate). **No second ETABS model exists
-   in Drive** (`proje_guncel_kod/` is source code, not a model) — a user-provided
-   `.EDB` is required; report unavailable, never infer. CI grep-gate widening.
+   then second real EDB end-to-end (Stage 3 gate). **Second models NOW AVAILABLE**
+   (user-confirmed + verified 2026-12-21) at `G:\Drive'ım\ETEX\00_ETABS_MODELLER\`:
+   `A-BLOK_E226_R1.EDB` (4.36 MB), `B-BLOK_E226_R1.EDB` (2.88 MB), `A-B Ortak Temel
+   Rapor_R226_R1.EDB` (1.5 MB). Recommend **A-BLOK_E226_R1** as the second
+   *unrelated* fixture (different building/naming → Mode B). Capture needs the
+   model opened + analyzed by the user in ETABS (read-only authority; rediscover
+   PID; no analysis run / mutation / save without explicit user action). CI
+   grep-gate widening. (`TBDY_ENGINE/proje_guncel_kod/` is source code, not a model.)
    `config/model_profiles/` + `config/combo_books/` files land WITH their
    consumers (extend `candidate_model_contracts`/`analysis_setup`; no dead skeleton).
 2. **S2 rule cards** (parallel): k1 interpolation (AUD-06), TS 500 §11.2.2 one-way
@@ -155,6 +160,15 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
   **no `.edb/.e2k`**) — NOT a ready second ETABS model. Extract docx/xlsx via
   stdlib zipfile+XML; `python-docx` 1.2.0 installed (optional `docx-report`
   group); no other new dependency without explicit approval.
+- **ETEX (private, never commit contents)**: `G:\Drive'ım\ETEX` (sibling of
+  TBDY_ENGINE, verified 2026-12-21) — `00_ETABS_MODELLER/` (A-BLOK_E226_R1.EDB,
+  B-BLOK_E226_R1.EDB, A-B Ortak Temel Rapor_R226_R1.EDB; Stage-3 second-model
+  candidates), `01_RAPOR/A_BLOK/A_BLOK_HESAP_RAPORU.docx` (37 MB) +
+  `01_RAPOR/B_BLOK/B_BLOK_HESAP_RAPORU.docx` (36 MB) = ETEX-authored professional
+  calculation reports for those exact models → **Stage-4 independent oracle +
+  S8 report scope/format benchmark**. `02_DOKUMANLAR/` (MD3-SRF-001/002/003.EDB,
+  older). Extract docx via stdlib zipfile+XML (large files; probe read-only).
+  Other reference EDBs under `G:\Drive'ım\etabs\` (not qualified fixtures).
 - **GitHub**: `feridunfc/YENI`, integration branch `baseline/local_import`
   (= default / origin/HEAD). Normal push only; verify remote ref after push;
   report pending publication explicitly. No force-push/reset/clean/`git add .`;
