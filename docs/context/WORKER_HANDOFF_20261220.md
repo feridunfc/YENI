@@ -1,5 +1,9 @@
 # Worker handoff — 20 December 2026 (S1 complete + S6-early slices 1-2)
 
+> **Superseded for new-chat resume by [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md)**
+> (S6-early slices 3-4 delivered 2026-12-21). Kept as the historical checkpoint;
+> the current authority is always `WORKER_PLAN.json`.
+
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
