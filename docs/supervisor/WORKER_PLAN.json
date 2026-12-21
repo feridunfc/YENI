@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-21",
-  "inspected_base": "b22eff5a65dbb18b200321dc9c687bb58e94a705",
+  "inspected_base": "cedfd533608bef1daad1dacfa599bb858df7cb07",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S6E4-C29-CALIBRATION-20261221",
+  "evidence_id": "EV-S6E5A-CAPTURE-REPORT-ROLES-20261221",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

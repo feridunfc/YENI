@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E4_C29_CALIBRATION_INTEGRATED",
+    "status": "S6E5A_CAPTURE_REPORT_ROLES_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b22eff5a65dbb18b200321dc9c687bb58e94a705",
+    "inspected_base_commit": "cedfd533608bef1daad1dacfa599bb858df7cb07",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6E4-C29-CALIBRATION-20261221",
+    "evidence_id": "EV-S6E5A-CAPTURE-REPORT-ROLES-20261221",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22470,6 +22470,48 @@
         "tools/test_offline.py (2,114/2,114 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s6_slice4_offline.log; .receipts/s6_slice4_offline.exit; .receipts/s6e4_tested_files_manifest.json; .receipts/s6e4_tracked_diff.patch; .receipts/s6_slice4_manifest.py",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E5A-CAPTURE-REPORT-ROLES-20261221",
+      "date": "2026-12-21",
+      "commit": "cedfd533608bef1daad1dacfa599bb858df7cb07",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": [
+        "cedfd53 (slice 5a content, work/s6e5a-capture-report-roles, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": true,
+      "tested_file_manifest_sha256": "17655527b59aed35efc6dbcef16d24348e8346cc4b74f08f5b5949c99c46d32e",
+      "diff_sha256": "8ce450a046d298c948d9033e1013d195e202353f3848939a721c48dc165182bd",
+      "tested_files": [
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/engineering/live_column.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/drift_site.py",
+        "src/tbdy_next/archived_source_bridge.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "tests/test_case_roles_slice5.py"
+      ],
+      "summary": "S6-early slice 5a for AUD-04 (slice 5 split into 5a/5b for safe, verified increments). Wired 7 capture/report-side files with clean resolution points: live_etabs (acquisition defaults -> template constant), engineering/live_column (GRAV_ULT live pattern -> template), phase2_supplemental_capture (EQUIVALENT_STATIC_CASES/BEAM_SLS_COMBINATIONS/SHELL_CASES -> template; _raft_base_control resolves source_payload.case_roles), engineering/phase2_supplemental_binder (LIVE_CASE -> template; _build_diaphragm_transfer_inputs resolves parent_payload.case_roles for the section-cut filter and X/Y axis loop), drift_site (resolves source.case_roles for the directional spectrum loop), archived_source_bridge (_build_case_only_book resolves source.case_roles for the spectrum-case identity gate and SEISMIC_RESPONSE_X/Y consumer roles), engineer_summary_report (_extract_storey_shears resolves report.source_snapshot.case_roles for the modal-shear label projection — pure projection, no recalculation, no seal change). Mode A byte-identical (sealed owner tests + full gate); Mode B report projection reproduces modal shears with SPEC_X/SPEC_Y labels, missing declaration leaves cells empty (no silent wrong projection), invalid declaration raises before projection. Drift gate extended to the 7 files. 6 new tests. DEFERRED to slice 5b: deep historical/reference-bound validators (transition_design_trace, wall_interface_transfer, live_source_pipeline, r04_offline_evidence) and threaded kernels needing case_roles plumbed through call chains (column_mat_support, vs06_drift_scenario, vs05_d4_source_authority).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_case_roles_slice5 (Ran 6 tests OK)",
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest test_engineer_summary_report test_engine_r07_r08_chain test_phase2_supplemental_binder test_phase2_supplemental_capture test_vs05_archived_source_bridge (Ran 33 tests in 0.780s OK)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2120 tests in 832.753s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean before commit; only LF/CRLF warnings)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (offline only)"
+      },
+      "tests_passed": [
+        "tests/test_case_roles_slice5.py (6/6 PASS: drift gate, acquisition defaults, report projection Mode A/B/fail-closed)",
+        "focused owner batch (33/33 PASS, byte-identity preserved)",
+        "tools/test_offline.py (2,120/2,120 Python incl. CJS + Golden, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6_slice5a_offline.log; .receipts/s6_slice5a_offline.exit; .receipts/s6e5a_tested_files_manifest.json; .receipts/s6e5a_tracked_diff.patch; .receipts/s6_slice5a_manifest.py",
       "engineering_release": "NOT_READY"
     }
   ],

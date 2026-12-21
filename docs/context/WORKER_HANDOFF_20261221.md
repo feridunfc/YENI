@@ -1,10 +1,10 @@
-# Worker handoff — 21 December 2026 (S6-early slices 3-4 delivered)
+# Worker handoff — 21 December 2026 (S6-early slices 3-5a delivered)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`inspected_base = b22eff5` (slice-4 content; governance HEAD `a45db85`),
-`evidence_id = EV-S6E4-C29-CALIBRATION-20261221`.
+`inspected_base = cedfd53` (slice-5a content),
+`evidence_id = EV-S6E5A-CAPTURE-REPORT-ROLES-20261221`.
 Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md).
 Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_PLAN_20261220.md).
 Previous handoff (2026-12-20 method/resources detail):
@@ -28,6 +28,7 @@ Previous handoff (2026-12-20 method/resources detail):
 | --- | --- | --- |
 | S6-early slice 3: capture-side R08 + VS04/VS06 receipt-chain case roles (10 files) | `1573ce4` | EV-S6E3-CAPTURE-ROLE-CHAIN-20261221 |
 | S6-early slice 4: C29 reference identities + EDB seals → `c29_calibration.py` | `b22eff5` | EV-S6E4-C29-CALIBRATION-20261221 |
+| S6-early slice 5a: capture/report-side case roles (7 files) | `cedfd53` | EV-S6E5A-CAPTURE-REPORT-ROLES-20261221 |
 
 Slice 3 wired `story_second_order` (capture-bundle + mass-source + scope),
 `spectrum_reconstruction`, `diaphragm_linkage`, `base_shear_screening`,
@@ -47,7 +48,7 @@ Slice 4 centralized the original-building C29 reference-fixture calibration
 `test_faz3_beams_coupling_g6`). Neither kernel is G2-fingerprinted → no replay
 protocol triggered; sealed G2/C29/GAP-011/012 digests preserved.
 
-Offline suite at HEAD: **2,114/2,114 PASS** (skipped=1: G2 replay gate),
+Offline suite at HEAD: **2,120/2,120 PASS** (skipped=1: G2 replay gate),
 `OFFLINE_SOFTWARE_REGRESSIONS=PASS`. 2026-12-20 history (S0, S1 complete,
 S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
 
@@ -80,12 +81,16 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
 
 ## 4. Next lanes (sprint plan order)
 
-1. **S6 slice 5**: remaining capture/report-side RSX/RSY/LC_LL literals (14 files:
-   archived_source_bridge, drift_site, engineer_summary_report, live_etabs,
-   live_source_pipeline, phase2_supplemental_capture, r04_offline_evidence,
-   vs05_d4_source_authority, vs06_drift_scenario, engineering/column_mat_support,
-   engineering/live_column, engineering/phase2_supplemental_binder,
-   engineering/transition_design_trace, engineering/wall_interface_transfer);
+1. **S6 slice 5a DELIVERED (`cedfd53`)**: 7 capture/report-side files wired
+   (live_etabs, engineering/live_column, phase2_supplemental_capture,
+   engineering/phase2_supplemental_binder, drift_site, archived_source_bridge,
+   engineer_summary_report) via resolver/template; Mode A byte-identical, Mode B
+   report projection + fail-closed; drift gate extended.
+   **S6 slice 5b NEXT**: remaining 7 files — deep historical/reference-bound
+   validators (live_source_pipeline, r04_offline_evidence,
+   engineering/transition_design_trace, engineering/wall_interface_transfer) +
+   threaded kernels needing case_roles plumbed through call chains
+   (vs05_d4_source_authority, vs06_drift_scenario, engineering/column_mat_support);
    then second real EDB end-to-end (Stage 3 gate). **Second models NOW AVAILABLE**
    (user-confirmed + verified 2026-12-21) at `G:\Drive'ım\ETEX\00_ETABS_MODELLER\`:
    `A-BLOK_E226_R1.EDB` (4.36 MB), `B-BLOK_E226_R1.EDB` (2.88 MB), `A-B Ortak Temel

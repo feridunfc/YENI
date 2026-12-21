@@ -270,9 +270,16 @@ connected-beam IDs, hoop offsets) and the `g2_contract` embedded EDB/reference s
 in the single declaration site `tbdy_next/c29_calibration.py`; `c29_joint_detail` and `g2_contract`
 read it (Mode A byte-identical, neither kernel G2-fingerprinted so sealed digests survive); drift
 gate forbids bare C29/EDB literals in both kernels; 4 new tests, 2,114/2,114 offline PASS. C29 is a
-frozen reference fixture (like kompakt_b), not a generic profile. Remaining: remaining
-capture/report-side RSX/RSY/LC_LL literals, second real EDB end-to-end, CI grep gate widening,
-`config/model_profiles` + `config/combo_books` with consumers.
+frozen reference fixture (like kompakt_b), not a generic profile. Slice 5a delivered at `cedfd53`
+(`EV-S6E5A-CAPTURE-REPORT-ROLES-20261221`): 7 capture/report-side files wired (live_etabs,
+engineering/live_column, phase2_supplemental_capture, engineering/phase2_supplemental_binder,
+drift_site, archived_source_bridge, engineer_summary_report) via resolver/template; Mode A
+byte-identical, Mode B report projection + fail-closed; drift gate extended; 6 new tests,
+2,120/2,120 offline PASS. **Slice 5b pending**: deep historical/reference-bound validators
+(transition_design_trace, wall_interface_transfer, live_source_pipeline, r04_offline_evidence) +
+threaded kernels (column_mat_support, vs06_drift_scenario, vs05_d4_source_authority); then second
+real EDB (A-BLOK_E226_R1) end-to-end, CI grep gate widening, `config/model_profiles` +
+`config/combo_books` with consumers.
 
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source
