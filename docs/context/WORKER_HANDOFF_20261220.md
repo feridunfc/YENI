@@ -13,8 +13,9 @@ Sprint order: [`docs/supervisor/SPRINT_PLAN_20261220.md`](../supervisor/SPRINT_P
 1. Read root `AGENTS.md`, then `docs/CURRENT_STATE.md`, then `WORKER_PLAN.json`.
 2. Verify ground truth: `git status --short --branch`, `git rev-parse HEAD`,
    `git --no-pager diff --stat`. HEAD alone does not identify a dirty tree.
-   Expected: `baseline/local_import` = `origin/baseline/local_import` = `1dea304`,
-   tracked tree clean; untracked `.idea/`, `.qoderignore`, root master-handoff recipe
+   Expected: `baseline/local_import` = `origin/baseline/local_import` = `4ed18f8`
+   (governance; slice-3 content `1573ce4`), tracked tree clean; untracked `.idea/`,
+   `.qoderignore`, root master-handoff recipe
    (archived copy under `docs/archive/`), one junk-named shell artifact — preserve all.
 3. Read only active GAP entries in `docs/ENGINEERING_GAPS.yaml` + their ledger IDs.
 4. Continue within existing authorization; do not re-ask for granted authority.
