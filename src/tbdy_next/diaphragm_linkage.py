@@ -10,6 +10,7 @@ from collections import Counter
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
+from .case_roles import CaseRoleError, resolve_case_roles
 from .diaphragm_probe import (
     SCHEMA, DIAPHRAGM_TABLES, SPECTRUM_MODAL_TABLE,
     review_diaphragm_modal_probe,
@@ -132,13 +133,15 @@ def _assignment(probe: Mapping[str, Any], defined: set[str], *,
     return facts, cautions
 
 
-def _modal(probe: Mapping[str, Any], prior: Mapping[str, Any] | None):
+def _modal(probe: Mapping[str, Any], prior: Mapping[str, Any] | None,
+           roles: Mapping[str, str]):
+    case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
     table = probe["spectrum_modal_selected_cases"]
     rows = _read_table(table, SPECTRUM_MODAL_TABLE, set(MODAL_FIELDS), MODAL_UNITS)
     groups = {}
     for row in rows:
         case, mode_raw = row["SpecCase"], row["Mode"]
-        if case not in ("RSX", "RSY") or row["ModalCase"] != "Modal":
+        if case not in (case_x, case_y) or row["ModalCase"] != "Modal":
             raise ValueError("SELECTED_SPECTRUM_OR_MODAL_CASE_IDENTITY_UNKNOWN")
         mode = _decimal(mode_raw, positive=True)
         if mode != mode.to_integral_value() or str(int(mode)) != mode_raw:
@@ -150,27 +153,27 @@ def _modal(probe: Mapping[str, Any], prior: Mapping[str, Any] | None):
             raise ValueError("SPECTRUM_MODAL_DAMPING_NOT_0_05")
         nums = {k: _decimal(row[k]) for k in
                 ("U1Acc", "U2Acc", "U3Acc", "U1Amp", "U2Amp", "U3Amp")}
-        active = "U1" if case == "RSX" else "U2"
+        active = "U1" if case == case_x else "U2"
         if nums[active + "Acc"] <= 0:
             raise ValueError("ACTIVE_DIRECTION_SPECTRAL_ACCELERATION_NOT_POSITIVE")
         for axis in {"U1", "U2", "U3"} - {active}:
             if nums[axis + "Acc"] != 0 or nums[axis + "Amp"] != 0:
                 raise ValueError("UNEXPECTED_CROSS_DIRECTION_EXCITATION")
         groups[case][mode_raw] = row
-    if set(groups) != {"RSX", "RSY"}:
+    if set(groups) != {case_x, case_y}:
         raise ValueError("NOT_BOTH_RESPONSE_SPECTRUM_CASES")
     mode_counts = {}
-    for case in ("RSX", "RSY"):
+    for case in (case_x, case_y):
         modes = sorted(int(s) for s in groups[case])
         if modes != list(range(1, 101)):
             raise ValueError("SPECTRUM_MODAL_100_MODE_POPULATION_NOT_EXACT")
         mode_counts[case] = len(modes)
     for mode in range(1, 101):
-        x, y = groups["RSX"][str(mode)], groups["RSY"][str(mode)]
+        x, y = groups[case_x][str(mode)], groups[case_y][str(mode)]
         if x["Period"] != y["Period"] or x["U1Acc"] != y["U2Acc"]:
             raise ValueError("RSX_RSY_EQUAL_FUNCTION_MODAL_SOURCE_MISMATCH")
     facts = {
-        "output_rows": len(rows), "cases": ["RSX", "RSY"],
+        "output_rows": len(rows), "cases": [case_x, case_y],
         "modes_by_case": mode_counts, "comparison_rows": 100,
         "modal_case": "Modal", "damping_ratio": "0.05",
         "equal_period_by_mode_count": 100,
@@ -192,7 +195,7 @@ def _modal(probe: Mapping[str, Any], prior: Mapping[str, Any] | None):
             raise ValueError("PRIOR_MODAL_REPLAY_NOT_100_PROVEN_SOURCE_ROWS")
         prior_period = {r["mode"]: r["period_sec"] for r in items}
         for mode in range(1, 101):
-            if groups["RSX"][str(mode)]["Period"] != prior_period.get(str(mode)):
+            if groups[case_x][str(mode)]["Period"] != prior_period.get(str(mode)):
                 raise ValueError("VS04D_VS04G_DISPLAYED_MODAL_PERIOD_MISMATCH")
         facts["compared_to_vs04d_modal_modes"] = 100
         facts["prior_source_input_sha256"] = prior.get("input_sha256")
@@ -223,6 +226,12 @@ def review_vs04h_source(
     if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
         return {**base, "status": "SOURCE_REJECTED", "components": [],
                 "reason_codes": ["CAPTURE_SOURCE_SCHEMA_INVALID"]}
+    try:
+        roles = resolve_case_roles(raw.get("case_roles"))
+    except CaseRoleError as exc:
+        return {**base, "status": "SOURCE_REJECTED", "components": [],
+                "reason_codes": [str(exc)]}
+    case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
     reviewed = review_diaphragm_modal_probe(raw)
     if (reviewed.get("status") == "SOURCE_REJECTED" or
             raw.get("source_mode") != "LIVE_ETABS" or
@@ -232,7 +241,7 @@ def review_vs04h_source(
             raw.get("analysis_generation_proven") is not False or
             raw.get("eccentricity_applied_proven") is not False or
             raw.get("diaphragm_constraints_applied_proven") is not False or
-            raw.get("temporary_display_cases") != ["RSX", "RSY"]):
+            raw.get("temporary_display_cases") != [case_x, case_y]):
         return {**base, "status": "SOURCE_REJECTED", "components": [],
                 "reason_codes": ["SOURCE_SELECTION_UNITS_OR_AUTHORITY_INVALID"]}
     definitions = _check("DIAPHRAGM_DEFINITIONS",
@@ -243,7 +252,7 @@ def review_vs04h_source(
     joint = _check("JOINT_DIAPHRAGM_ASSIGNMENTS",
                    lambda: _assignment(raw, defined, joint=True))
     modal = _check("SPECTRUM_MODAL_RSXY_SOURCE",
-                   lambda: _modal(raw, prior_modal_replay))
+                   lambda: _modal(raw, prior_modal_replay, roles))
     parts = [definitions, area, joint, modal]
     successful = sum(x["status"] == "SOURCE_CONTRACT_OBSERVED_UNAPPROVED" for x in parts)
     assigned = set(area["source_facts"].get("assigned_diaphragms", {})) | set(

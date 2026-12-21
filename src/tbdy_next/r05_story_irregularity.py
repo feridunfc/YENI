@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
 from .canonical import digest as _digest
+from .case_roles import resolve_case_roles
 from .story_drift_binding import bind_story_drift
 from .story_slot_ledger import build_story_slot_ledger
 from .story_physical_source import review_story_physical_source
@@ -22,8 +23,11 @@ from .story_delta import story_heights
 
 SCHEMA = "tbdy.next.r05-offline-story-irregularity-ledger.v1"
 REPORT_SCHEMA = "tbdy.next.complete.engineering.report.v1"
-CASE_DIRECTION = {"RSX": "X", "RSY": "Y"}
 RULES = {"STORY_DRIFT", "A1_X", "A1_Y", "WEAK_STORY_B1", "SOFT_STORY_B2"}
+
+
+def _case_for(roles: Mapping[str, str], direction: str) -> str:
+    return roles["spectrum_case_x"] if direction == "X" else roles["spectrum_case_y"]
 
 
 class R05EvidenceError(ValueError):
@@ -59,7 +63,7 @@ def _blocked(reason: str, source_sha: str, run_id: str | None) -> dict[str, Any]
 
 
 def _reconcile_a1(recomputed: Mapping[str, Any], stored: Mapping[str, Any],
-                  declared: set[str]) -> dict[str, Any]:
+                  declared: set[str], roles: Mapping[str, str]) -> dict[str, Any]:
     _require(recomputed.get("status") == "NUMERICAL_CLASSIFIED"
              and recomputed.get("formal_compliance") == "NOT_PROVEN",
              "A1_CORE_SOURCE_NOT_CLASSIFIED")
@@ -102,7 +106,7 @@ def _reconcile_a1(recomputed: Mapping[str, Any], stored: Mapping[str, Any],
                            "A1_NUMERICAL_REPLAY_CONFLICT")
             observed.add((story, direction))
             entries.append({
-                "story": story, "direction": direction, "case": "RSX" if direction == "X" else "RSY",
+                "story": story, "direction": direction, "case": _case_for(roles, direction),
                 "source_status": row["status"], "eta_bi": row["eta_bi"],
                 "interpretation": "SOURCE_NUMERICAL_A1_ONLY",
                 "normative_status": "NOT_PROVEN",
@@ -113,7 +117,7 @@ def _reconcile_a1(recomputed: Mapping[str, Any], stored: Mapping[str, Any],
     for story, direction in sorted(expected - observed):
         entries.append({
             "story": story, "direction": direction,
-            "case": "RSX" if direction == "X" else "RSY",
+            "case": _case_for(roles, direction),
             "source_status": "SOURCE_MISSING",
             "eta_bi": None, "interpretation": "NO_A1_SOURCE_ROW_FOR_DECLARED_STORY",
             "normative_status": "NOT_PROVEN",
@@ -129,7 +133,8 @@ def _reconcile_a1(recomputed: Mapping[str, Any], stored: Mapping[str, Any],
 
 
 def _reconcile_b2(new: Mapping[str, Any], old: Mapping[str, Any],
-                  source_sha: str, declared: set[str]) -> dict[str, Any]:
+                  source_sha: str, declared: set[str],
+                  roles: Mapping[str, str]) -> dict[str, Any]:
     _require(new.get("source_payload_sha256") == old.get("source_payload_sha256")
              == source_sha, "B2_SOURCE_PAYLOAD_CONFLICT")
     _require(new.get("formal_compliance") == old.get("formal_compliance") == "NOT_PROVEN"
@@ -157,7 +162,7 @@ def _reconcile_b2(new: Mapping[str, Any], old: Mapping[str, Any],
                  "B2_DUPLICATE_OR_FOREIGN_STORY_DIRECTION")
         seen.add((story, direction))
         rows.append({"story": story, "direction": direction,
-                     "case": "RSX" if direction == "X" else "RSY",
+                     "case": _case_for(roles, direction),
                      "source_status": row.get("status"),
                      "average_drift_m": row.get("average_drift_m"),
                      "normative_status": "NOT_PROVEN"})
@@ -227,6 +232,7 @@ def review_r05_story_irregularities(
                  source.get("source_mode") == "LIVE_ETABS" and
                  generic.get("analysis_generation_proven") is False,
                  "GENERIC_SOURCE_MODE_OR_GENERATION_INVALID")
+        roles = resolve_case_roles(generic.get("case_roles"))
         # Only one exact sealed snapshot is used for drift / B2 / physical
         # source review. Other captured tables must be from this full report,
         # but same model path is NOT proof of one analysis generation.
@@ -267,10 +273,10 @@ def review_r05_story_irregularities(
         a1 = _reconcile_a1(
             evaluate_next_capture(source.get("next_capture"),
                                   source.get("geometry_capture")),
-            report.get("vs03", {}), defined)
+            report.get("vs03", {}), defined, roles)
         b2_new = bind_soft_story_b2(generic, physical_scope=scope)
         b2 = _reconcile_b2(b2_new, report.get("soft_story_b2", {}),
-                           generic["payload_sha256"], defined)
+                           generic["payload_sha256"], defined, roles)
         geo, load = (source.get("vs06_b1_geometry_source"),
                      source.get("vs06_wall_load_source"))
         _require(isinstance(geo, Mapping) and isinstance(load, Mapping),

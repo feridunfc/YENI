@@ -13,6 +13,7 @@ import math
 from typing import Any, Mapping
 
 from .basis_linkage import _rounding_bound
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 from .physical_story_scope import verified_excluded_stories
 from .story_delta import dec, tbl, DeltaSourceError
 from .story_geometry import STORIES, read_source_table, read_story_levels
@@ -22,11 +23,19 @@ from .engineering.story_pdelta import StorySourceError, review_story_pdelta
 CHECK_ID = "GLOBAL_SECOND_ORDER"
 SCHEMA = "tbdy.next.r08.story-pdelta-source-numerical.v2"
 CAPTURE_SCHEMA = "tbdy.next.r08.story-pdelta-capture.v1"
-WEIGHT_TERMS = {
-    "LC_DL": Decimal("1"), "LC_SDL": Decimal("1"),
-    "LC_WDL": Decimal("1"), "LC_DDL": Decimal("1"),
-    "LC_LL": Decimal("0.3"),
-}
+
+
+def _weight_terms(roles: Mapping[str, str]) -> dict[str, Decimal]:
+    """G+nQ seismic-weight component factors keyed by the resolved live pattern."""
+    return {
+        "LC_DL": Decimal("1"), "LC_SDL": Decimal("1"),
+        "LC_WDL": Decimal("1"), "LC_DDL": Decimal("1"),
+        roles["live_load_pattern"]: Decimal("0.3"),
+    }
+
+
+# Template default kept for backward import; bindings resolve per-source below.
+WEIGHT_TERMS = _weight_terms(REFERENCE_FAMILY_CASE_ROLES)
 MISSING_GATES = [
     "FULL_PHYSICAL_STORY_SCOPE",
     "COLUMN_AND_WALL_AVERAGE_DRIFT",
@@ -127,7 +136,7 @@ def _index_drift(rows: list[dict], case: str, axis: str) -> dict[str, Decimal]:
     return result
 
 
-def _combo_terms(source: Mapping) -> dict[str, Decimal]:
+def _combo_terms(source: Mapping, roles: Mapping[str, str]) -> dict[str, Decimal]:
     rows = tbl(source, "Load Combination Definitions",
                {"Name", "Type", "LoadName", "SF"})
     items = [r for r in rows if r["Name"] == "WGHT"]
@@ -138,7 +147,7 @@ def _combo_terms(source: Mapping) -> dict[str, Decimal]:
         if r["LoadName"] in terms or not r["LoadName"]:
             raise DeltaSourceError("R08_WGHT_DUPLICATE_TERM")
         terms[r["LoadName"]] = dec(r["SF"], "WGHT_FACTOR")
-    expected = dict(WEIGHT_TERMS)
+    expected = _weight_terms(roles)
     if "LC_S" in terms:
         expected["LC_S"] = Decimal("0.3")
     if terms != expected:
@@ -213,6 +222,9 @@ def _bind_story_second_order_from_mass_source(
         wall_modes = ((snapshot.get("pier_section_forces") or {}).get("read") or {}).get("wall_modes")
         if not all(isinstance(x, Mapping) for x in (basis, delta, wall_modes, project_profile)):
             return None
+        roles = resolve_case_roles(snapshot.get("case_roles"))
+        case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
+        live = roles["live_load_pattern"]
 
         levels, story_evidence = read_story_levels(basis)
         ordered = list(reversed(levels))
@@ -258,7 +270,7 @@ def _bind_story_second_order_from_mass_source(
                     if value <= 0:
                         raise StorySourceError("R08_MASS_MULTIPLIER_NONPOSITIVE")
                     terms[lp] = value
-        if "LC_LL" in terms and terms["LC_LL"] != Decimal("0.3"):
+        if live in terms and terms[live] != Decimal("0.3"):
             raise StorySourceError("R08_MASS_SOURCE_LIVE_FACTOR_UNSUPPORTED")
 
         raw_rs = _result_rows(
@@ -267,14 +279,14 @@ def _bind_story_second_order_from_mass_source(
             {"Story", "OutputCase", "CaseType", "Location", "VX", "VY"},
             {"VX": "kN", "VY": "kN"},
         )
-        forces = {axis: _index_story(raw_rs, name, "LinRespSpec") for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+        forces = {axis: _index_story(raw_rs, name, "LinRespSpec") for axis, name in (("X", case_x), ("Y", case_y))}
         raw_drift = _result_rows(
             delta,
             "Story Max Over Avg Drifts",
             {"Story", "OutputCase", "CaseType", "Direction", "Avg Drift"},
             {"Avg Drift": "m"},
         )
-        drifts = {axis: _index_drift(raw_drift, name, axis) for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+        drifts = {axis: _index_drift(raw_drift, name, axis) for axis, name in (("X", case_x), ("Y", case_y))}
 
         fields = project_profile.get("fields") or {}
         parameters = {}
@@ -316,14 +328,16 @@ def _bind_story_second_order_from_mass_source(
             "drift_units": "m", "height_units": "m",
             "combination_name": combo_tag, "weight_operator": "Mass Source",
             "weight_terms": {k: float(v) for k, v in terms.items()},
-            "n_live": float(terms.get("LC_LL", Decimal("0.3"))),
+            "n_live": float(terms.get(live, Decimal("0.3"))),
             "directions": {
                 axis: {"shear_case": case, "drift_case": case, "case_type": "LinRespSpec", "step_type": "Max"}
-                for axis, case in (("X", "RSX"), ("Y", "RSY"))
+                for axis, case in (("X", case_x), ("Y", case_y))
             },
             "design_parameters": {**parameters, "Ch": float(ch)},
             "stories": rows,
         }
+        if snapshot.get("case_roles") is not None:
+            owner_input["case_roles"] = dict(roles)
         owner = review_story_pdelta(owner_input)
         mapped = []
         for original, evaluated in zip(rows, owner["rows"]):
@@ -337,7 +351,7 @@ def _bind_story_second_order_from_mass_source(
                 mapped.append({
                     "check_instance_id": "GLOBAL_SECOND_ORDER:" + original["story"] + ":" + axis,
                     "story": original["story"], "direction": axis,
-                    "case": "RSX" if axis == "X" else "RSY",
+                    "case": case_x if axis == "X" else case_y,
                     "weight_combo": combo_tag,
                     "story_height_m": str(original["height_m"]),
                     "individual_seismic_weight_kn_candidate": str(original["individual_w_kN"]),
@@ -370,8 +384,8 @@ def _bind_story_second_order_from_mass_source(
             "source_sha256": input_sha,
             "model": model_name,
             "configuration": {
-                "x_case": "RSX",
-                "y_case": "RSY",
+                "x_case": case_x,
+                "y_case": case_y,
                 "weight_combo": combo_tag,
                 "R": str(parameters["R_X"]),
                 "D": str(parameters["D_X"]),
@@ -387,6 +401,9 @@ def _bind_story_second_order_from_mass_source(
             "owner_result_sha256": owner["result_sha256"],
             "reason_codes": ["R08_NORMATIVE_PDELTA_AND_COLUMN_WALL_AVG_NOT_APPROVED"],
         })
+        if snapshot.get("case_roles") is not None:
+            out["case_roles"] = dict(roles)
+            out["case_roles_provenance"] = "EXPLICIT_SOURCE_DECLARATION"
         return out
     except (StorySourceError, DeltaSourceError, KeyError, ValueError, TypeError, ArithmeticError):
         return None
@@ -407,6 +424,8 @@ def bind_story_second_order(capture: Mapping | None, *,
         return out | {"reason_codes": ["R08_CAPTURE_ABSENT"]}
     story_names = []
     try:
+        roles = resolve_case_roles(capture.get("case_roles"))
+        case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
         if (capture.get("schema") != CAPTURE_SCHEMA
                 or capture.get("status") != "CAPTURED"
                 or capture.get("same_sapmodel_session") is not True
@@ -424,7 +443,7 @@ def bind_story_second_order(capture: Mapping | None, *,
         cfg = capture["configuration"]
         if (not isinstance(cfg, Mapping) or set(cfg) !=
                 {"x_case", "y_case", "weight_combo", "R", "D", "Ch", "live_model_basename"}
-                or cfg["x_case"] != "RSX" or cfg["y_case"] != "RSY"
+                or cfg["x_case"] != case_x or cfg["y_case"] != case_y
                 or cfg["weight_combo"] != "WGHT"
                 or cfg["live_model_basename"].casefold() !=
                    model.replace("\\", "/").split("/")[-1].casefold()):
@@ -446,7 +465,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                 parameters[factor + "_" + axis] = float(dec(str(value), key))
         if ch <= 0 or any(value <= 0 for value in parameters.values()):
             raise DeltaSourceError("R08_R_D_CH_NONPOSITIVE")
-        terms = _combo_terms(rs)
+        terms = _combo_terms(rs, roles)
         levels, story_evidence = read_story_levels(rs)
         ordered = list(reversed(levels))  # highest to lowest, as code Eq 4.35 requires
         if not ordered:
@@ -461,10 +480,10 @@ def bind_story_second_order(capture: Mapping | None, *,
                         {"Story", "OutputCase", "CaseType", "Direction", "Avg Drift"},
                         {"Avg Drift": "m"})
         forces = {axis: _index_story(raw_rs, name, "LinRespSpec")
-                  for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+                  for axis, name in (("X", case_x), ("Y", case_y))}
         weights = _index_story(raw_w, "WGHT", "Combination")
         drifts = {axis: _index_drift(raw_drift, name, axis)
-                  for axis, name in (("X", "RSX"), ("Y", "RSY"))}
+                  for axis, name in (("X", case_x), ("Y", case_y))}
         if not weights or any(not x for x in (*forces.values(), *drifts.values())):
             raise DeltaSourceError("R08_SOURCE_ROWS_MISSING")
         declared = {s.story for s in ordered}
@@ -475,7 +494,7 @@ def bind_story_second_order(capture: Mapping | None, *,
         base_rs = tbl(rs, "Base Reactions",
                       {"OutputCase", "CaseType", "StepType"})
         for axis in ("X", "Y"):
-            found = [a for a in base_rs if a["OutputCase"] == ("RSX" if axis == "X" else "RSY")]
+            found = [a for a in base_rs if a["OutputCase"] == (case_x if axis == "X" else case_y)]
             if (len(found) != 1 or found[0]["CaseType"] != "LinRespSpec"
                     or found[0]["StepType"] != "Max"):
                 raise DeltaSourceError("R08_SPECTRAL_BASE_MAX_STEP_UNPROVEN:" + axis)
@@ -539,11 +558,13 @@ def bind_story_second_order(capture: Mapping | None, *,
             "directions": {
                 axis: {"shear_case": case, "drift_case": case,
                        "case_type": "LinRespSpec", "step_type": "Max"}
-                for axis, case in (("X", "RSX"), ("Y", "RSY"))
+                for axis, case in (("X", case_x), ("Y", case_y))
             },
             "design_parameters": {**parameters, "Ch": float(ch)},
             "stories": rows,
         }
+        if capture.get("case_roles") is not None:
+            owner_input["case_roles"] = dict(roles)
         owner = review_story_pdelta(owner_input)
         # Project source rows into the existing product CheckResult convention.
         mapped = []
@@ -559,7 +580,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                 mapped.append({
                     "check_instance_id": "GLOBAL_SECOND_ORDER:" + original["story"] + ":" + axis,
                     "story": original["story"], "direction": axis,
-                    "case": "RSX" if axis == "X" else "RSY",
+                    "case": case_x if axis == "X" else case_y,
                     "weight_combo": "WGHT",
                     "story_height_m": str(original["height_m"]),
                     "individual_seismic_weight_kn_candidate": str(original["individual_w_kN"]),
@@ -609,6 +630,9 @@ def bind_story_second_order(capture: Mapping | None, *,
                              if missing else []) +
                             ["R08_NORMATIVE_PDELTA_AND_COLUMN_WALL_AVG_NOT_APPROVED"],
         })
+        if capture.get("case_roles") is not None:
+            out["case_roles"] = dict(roles)
+            out["case_roles_provenance"] = "EXPLICIT_SOURCE_DECLARATION"
     except (StorySourceError, DeltaSourceError, KeyError,
             ValueError, TypeError, ArithmeticError) as exc:
         reason = str(exc)
@@ -626,6 +650,8 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
             or not isinstance(capture, Mapping) or not isinstance(inventory, Mapping)):
         return record
     try:
+        roles = resolve_case_roles(record.get("case_roles"))
+        case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
         excluded = verified_excluded_stories(scope, inventory)
         spectrum, weight = capture["spectrum_source"], capture["weight_source"]
         if (capture.get("same_sapmodel_session") is not True
@@ -640,7 +666,8 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
         captures = [_result_rows(s, "Story Max Over Avg Drifts", keys, {"Avg Drift": "m"})
                     for s in (inventory, spectrum)]
         rows = [
-            {axis: _index_drift(source, "RS" + axis, axis) for axis in ("X", "Y")}
+            {axis: _index_drift(source, case_x if axis == "X" else case_y, axis)
+             for axis in ("X", "Y")}
             for source in captures
         ]
         if rows[0] != rows[1] or any(excluded.intersection(x) for x in rows[1].values()):
@@ -650,7 +677,7 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
             for source in (spectrum, weight)
         ]
         if any(row["Story"] in excluded
-               and row["OutputCase"] in ("RSX", "RSY", "WGHT") for readings in forces for row in readings):
+               and row["OutputCase"] in (case_x, case_y, "WGHT") for readings in forces for row in readings):
             return record
         missing = record["missing_story_direction"]
         removed = [row for row in missing if row["story"] in excluded]

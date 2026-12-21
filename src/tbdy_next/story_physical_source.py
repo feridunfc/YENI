@@ -12,6 +12,7 @@ from hashlib import sha256
 from typing import Any, Mapping
 
 from .canonical import legacy_newline_bytes as _canonical
+from .case_roles import resolve_case_roles
 from .story_delta import dec, story_heights, tbl
 from .story_slot_ledger import build_story_slot_ledger
 
@@ -39,6 +40,8 @@ def review_story_physical_source(
     if dict(slot_ledger) != expected_ledger:
         raise PhysicalSourceError("STORY_SLOT_LEDGER_REPLAY_MISMATCH")
 
+    roles = resolve_case_roles(source.get("case_roles"))
+    spectrum_cases = (roles["spectrum_case_x"], roles["spectrum_case_y"])
     heights = story_heights(source)
     points = tbl(source, "Point Object Connectivity",
                  {"UniqueName", "Story", "X", "Y", "Z"},
@@ -114,7 +117,7 @@ def review_story_physical_source(
             other_rows += 1
         case = row["OutputCase"]
         kind, step = row["CaseType"], row["StepType"]
-        if case in ("RSX", "RSY"):
+        if case in spectrum_cases:
             if (kind, step) != ("LinRespSpec", "Max"):
                 raise PhysicalSourceError("SPECTRUM_DISPLACEMENT_PROJECTION_UNEXPECTED")
             max_rows += 1

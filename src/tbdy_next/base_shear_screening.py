@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Mapping
 
 from .basis_linkage import review_basis_linkage
+from .case_roles import resolve_case_roles
 from .spectrum_reconstruction import (
     review_spectrum_reconstruction, SOURCE_ONLY
 )
@@ -38,7 +39,8 @@ def _d(value: Any, label: str, *, positive: bool = True) -> Decimal:
     return x
 
 
-def _observed_reaction(prior: Mapping[str, Any], direction: str) -> str:
+def _observed_reaction(prior: Mapping[str, Any], direction: str,
+                       roles: Mapping[str, str]) -> str:
     review = prior.get("numeric_source_review")
     if not isinstance(review, Mapping) or review.get(
             "numeric_regulatory_checks_executed") != 0:
@@ -54,7 +56,8 @@ def _observed_reaction(prior: Mapping[str, Any], direction: str) -> str:
     if not isinstance(items, list) or len(items) != 1:
         raise ValueError("PRIOR_BASE_REACTION_ROW_AMBIGUOUS")
     item = items[0]
-    case, field = ("RSX", "FX") if direction == "X" else ("RSY", "FY")
+    case = roles["spectrum_case_x"] if direction == "X" else roles["spectrum_case_y"]
+    field = "FX" if direction == "X" else "FY"
     if (item.get("output_case") != case or item.get("component") != field
             or item.get("source_semantics") != "COMPONENT_EXTREME_ONLY"
             or item.get("simultaneous_force_vector_proven") is not False
@@ -97,6 +100,7 @@ def review_base_shear_screening(
                 or not isinstance(prior_modal, Mapping)
                 or prior_modal.get("schema") != "tbdy.next.vs04.offline-source-replay.v1"):
             raise ValueError("EXACT_THREE_SOURCE_RECEIPTS_REQUIRED")
+        roles = resolve_case_roles(basis.get("case_roles"))
         link = review_basis_linkage(basis)
         if link.get("status") != "BASIS_SOURCE_PARTIAL_PENDING_ENGINEERING_REVIEW":
             raise ValueError("VS04F_SOURCE_LINKAGE_NOT_AVAILABLE")
@@ -132,8 +136,8 @@ def review_base_shear_screening(
         params = function["function_parameters"]
         i_factor = _d(params["I"], "importance_I")
         sds = _d(params["SDS"], "source_SDS")
-        x_reaction = _observed_reaction(prior_modal, "X")
-        y_reaction = _observed_reaction(prior_modal, "Y")
+        x_reaction = _observed_reaction(prior_modal, "X", roles)
+        y_reaction = _observed_reaction(prior_modal, "Y", roles)
         with localcontext() as ctx:
             ctx.prec = 35
             tentative_kg = ux * Decimal(1000)
@@ -150,7 +154,8 @@ def review_base_shear_screening(
             "gravity_m_s2": str(G_STANDARD),
             "conditional_eq_4_19_minimum_term_kn": str(minimum),
             "source_case_base_reaction_components_kn": {
-                "RSX_FX": x_reaction, "RSY_FY": y_reaction
+                roles["spectrum_case_x"] + "_FX": x_reaction,
+                roles["spectrum_case_y"] + "_FY": y_reaction,
             },
             "spectrum_function_samples_verified": 26,
             "spectrum_modal_rows_verified": 200,

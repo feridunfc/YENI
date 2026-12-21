@@ -17,6 +17,8 @@ from bisect import bisect_left
 from itertools import product
 from typing import Any, Mapping
 
+from .case_roles import resolve_case_roles
+
 PI = Decimal("3.14159265358979323846264338327950288419716939937510")
 FUNCTION = "Functions - Response Spectrum - TSC-2018"
 CASES = "Load Case Definitions - Response Spectrum"
@@ -196,6 +198,8 @@ def review_spectrum_reconstruction(
                 not isinstance(prior_modal, Mapping) or
                 prior_modal.get("schema") != "tbdy.next.vs04.offline-source-replay.v1"):
             raise ValueError("THREE_EXACT_SOURCE_RECEIPTS_REQUIRED")
+        roles = resolve_case_roles(basis.get("case_roles"))
+        case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
         e = basis["source"]
         g = modal_info["source"]
         if (e.get("schema") != "tbdy.next.vs04e.basis-source-probe.v1"
@@ -208,7 +212,7 @@ def review_spectrum_reconstruction(
                 g.get("units_before") != 6 or
                 e.get("read_only_invariant_proven") is not True or
                 g.get("display_selection_restored") is not True or
-                g.get("temporary_display_cases") != ["RSX", "RSY"] or
+                g.get("temporary_display_cases") != [case_x, case_y] or
                 e.get("analysis_generation_proven") is not False or
                 g.get("analysis_generation_proven") is not False):
             raise ValueError("CAPTURE_INVARIANT_INVALID")
@@ -236,15 +240,15 @@ def review_spectrum_reconstruction(
         modes = {r["mode"]: r for r in source_modes}
         if set(modes) != set(str(i) for i in range(1, 101)):
             raise ValueError("MODAL_MODE_ID_POPULATION_INVALID")
-        if (len(cs) != 2 or {r["Name"] for r in cs} != {"RSX", "RSY"} or
+        if (len(cs) != 2 or {r["Name"] for r in cs} != {case_x, case_y} or
                 any(r["ModalCase"] != "Modal" or r["Function"] != "RESP_YATAY"
-                    or r["LoadName"] != ("U1" if r["Name"] == "RSX" else "U2")
+                    or r["LoadName"] != ("U1" if r["Name"] == case_x else "U2")
                     for r in cs)):
             raise ValueError("SPECTRUM_CASE_BINDINGS_NOT_EXACT")
         scale = {}
         for r in cs:
             scale[r["Name"]] = _d(r["TransAccSF"], "TransAccSF", positive=True)
-        if scale["RSX"] != scale["RSY"] or len(spectrum) != 26 or any(
+        if scale[case_x] != scale[case_y] or len(spectrum) != 26 or any(
                 r["Name"] != "RESP_YATAY" for r in spectrum):
             raise ValueError("FUNCTION_CASE_SCALE_OR_POINT_POPULATION_NOT_EXACT")
         h = spectrum[0]
@@ -289,7 +293,7 @@ def review_spectrum_reconstruction(
         invalid = []
         largest = Decimal(0)
         sum_abs = Decimal(0)
-        per_case = {"RSX": 0, "RSY": 0}
+        per_case = {case_x: 0, case_y: 0}
         for row in selected:
             key = (row["SpecCase"], row["Mode"])
             if (key in seen or key[0] not in per_case or
@@ -310,10 +314,10 @@ def review_spectrum_reconstruction(
                             2 * PI / (omega - delta))
                 low, high, predicted = _predict_interval(
                     Tlo, Thi, ta_range, tb_range, points, scale[key[0]])
-            axis = "U1Acc" if key[0] == "RSX" else "U2Acc"
+            axis = "U1Acc" if key[0] == case_x else "U2Acc"
             val = _d(row[axis], axis, positive=True)
             err = _half(row[axis], axis)
-            other_cols = ("U2Acc", "U3Acc") if key[0] == "RSX" else ("U1Acc", "U3Acc")
+            other_cols = ("U2Acc", "U3Acc") if key[0] == case_x else ("U1Acc", "U3Acc")
             if any(_d(row[k], k) != 0 for k in other_cols):
                 raise ValueError("CROSS_DIRECTION_SPECTRUM_ACCELERATION_NOT_ZERO")
             diff = abs(predicted - val)
@@ -328,7 +332,7 @@ def review_spectrum_reconstruction(
                     "predicted_interval": [str(low), str(high)],
                     "display_half_quantum": str(err),
                 })
-        if per_case != {"RSX": 100, "RSY": 100}:
+        if per_case != {case_x: 100, case_y: 100}:
             raise ValueError("MODE_CASE_COUNTS_NOT_100_EACH")
         return {**base,
                 "status": SOURCE_ONLY if not invalid else "SOURCE_RECONSTRUCTION_PARTIAL",

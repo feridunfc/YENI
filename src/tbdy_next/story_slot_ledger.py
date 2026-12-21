@@ -10,11 +10,14 @@ from hashlib import sha256
 import json
 from typing import Any, Mapping
 
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 from .story_delta import story_heights
 from .story_drift_binding import _verify_generic_capture
 
 SCHEMA = "tbdy.next.vs06.story-slot-ledger.v1"
-CASES = ("RSX", "RSY")
+# Template default kept for backward import; the ledger resolves per-source below.
+CASES = (REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+         REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
 DIRECTIONS = ("X", "Y")
 
 
@@ -22,11 +25,11 @@ class StorySlotLedgerError(ValueError):
     """Contradictory or untrusted source/coverage evidence."""
 
 
-def _slot(row: Mapping[str, Any]) -> tuple[str, str, str]:
+def _slot(row: Mapping[str, Any], cases: tuple[str, str]) -> tuple[str, str, str]:
     if not isinstance(row, Mapping):
         raise StorySlotLedgerError("SLOT_ROW_NOT_OBJECT")
     story, case, direction = row.get("story"), row.get("case"), row.get("direction")
-    if not isinstance(story, str) or not story or case not in CASES or direction not in DIRECTIONS:
+    if not isinstance(story, str) or not story or case not in cases or direction not in DIRECTIONS:
         raise StorySlotLedgerError("INVALID_STORY_CASE_DIRECTION")
     return story, case, direction
 
@@ -50,9 +53,11 @@ def build_story_slot_ledger(source: Mapping[str, Any], record: Mapping[str, Any]
     if record.get("source_payload_sha256") != source.get("payload_sha256"):
         raise StorySlotLedgerError("SOURCE_RECORD_HASH_MISMATCH")
 
+    roles = resolve_case_roles(source.get("case_roles"))
+    cases = (roles["spectrum_case_x"], roles["spectrum_case_y"])
     heights = story_heights(source)
     expected = {(story, case, direction)
-                for story in heights for case in CASES for direction in DIRECTIONS}
+                for story in heights for case in cases for direction in DIRECTIONS}
     rows = record.get("items")
     missing_rows = record.get("missing_story_case_direction")
     if not isinstance(rows, list) or not isinstance(missing_rows, list):
@@ -60,14 +65,16 @@ def build_story_slot_ledger(source: Mapping[str, Any], record: Mapping[str, Any]
     observed: set[tuple[str, str, str]] = set()
     observed_values: dict[tuple[str, str, str], str] = {}
     for row in rows:
-        key = _slot(row)
+        key = _slot(row, cases)
         if key not in expected:
             raise StorySlotLedgerError("OBSERVED_OUTSIDE_EXPECTED_DENOMINATOR")
         if key in observed:
             raise StorySlotLedgerError("DUPLICATE_OBSERVED_SLOT")
+        primary = ((key[1] == cases[0] and key[2] == "X")
+                   or (key[1] == cases[1] and key[2] == "Y"))
         if (row.get("regulatory_status") != "NOT_PROVEN" or
                 row.get("calculation_type") != "ETABS_STORY_DRIFT_RATIO_TIMES_STORY_HEIGHT" or
-                row.get("primary_direction") is not (key[1][-1] == key[2])):
+                row.get("primary_direction") is not primary):
             raise StorySlotLedgerError("OBSERVED_ROW_CONTRACT_INVALID")
         value = row.get("etabs_derived_delta_mm")
         if not isinstance(value, str) or not value:
@@ -77,7 +84,7 @@ def build_story_slot_ledger(source: Mapping[str, Any], record: Mapping[str, Any]
 
     missing: set[tuple[str, str, str]] = set()
     for row in missing_rows:
-        key = _slot(row)
+        key = _slot(row, cases)
         if key not in expected or key in observed:
             raise StorySlotLedgerError("INVALID_MISSING_SLOT")
         if key in missing:

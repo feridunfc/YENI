@@ -12,6 +12,7 @@ from hashlib import sha256
 import json
 from typing import Any, Mapping
 
+from .case_roles import CaseRoleError, REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 from .compiled_dag import RegulatoryCompiler, assess_candidate_plan, canonical_json
 from .normative_checks import directional_effective_drift_check
 from .story_slot_ledger import build_story_slot_ledger
@@ -19,7 +20,9 @@ from .story_physical_source import review_story_physical_source
 from .story_delta import dec, modal_column_shape_differences, story_heights, tbl
 
 SCHEMA = "tbdy.next.vs06.effective-drift-readiness.v1"
-PRIMARY_CASE = {"X": "RSX", "Y": "RSY"}
+# Template default kept for backward import; reviewers resolve per-source below.
+PRIMARY_CASE = {"X": REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                "Y": REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]}
 DAG_PARENTS = frozenset(("ANALYSIS_BASIS_GATE", "SEISMIC_DESIGN_BASIS"))
 
 
@@ -27,12 +30,21 @@ class EffectiveDriftReadinessError(ValueError):
     """Invalid or contradictory source/DAG/readiness evidence."""
 
 
+def _primary_case(source) -> dict[str, str]:
+    try:
+        roles = resolve_case_roles(source.get("case_roles"))
+    except CaseRoleError as exc:
+        raise EffectiveDriftReadinessError(str(exc)) from exc
+    return {"X": roles["spectrum_case_x"], "Y": roles["spectrum_case_y"]}
+
+
 def inspect_member_drift(source, request, physical_review, profile, input_sha):
     """Record which data the archived joint outputs supply for one requested physical row."""
+    primary_case = _primary_case(source)
     keys = {"capture_sha256", "column", "story", "lower_point", "upper_point", "case", "direction", "eccentricity"}
     if (not isinstance(request, dict) or set(request) != keys
             or not all(isinstance(v, str) and v for v in request.values())
-            or PRIMARY_CASE.get(request["direction"]) != request["case"]
+            or primary_case.get(request["direction"]) != request["case"]
             or request["eccentricity"] not in ("+5%", "-5%")):
         raise EffectiveDriftReadinessError("Invalid drift member or eccentricity request")
     capture = source.get("vs05_delta_source") or {}
@@ -112,6 +124,7 @@ def review_effective_drift_readiness(
     catalog: Mapping[str, Any],
 ) -> dict[str, Any]:
     """Compile *candidate* STORY_DIRECTION instances; execute zero formal checks."""
+    primary_case = _primary_case(source)
     verified_ledger = build_story_slot_ledger(source, drift_record)
     if not isinstance(slot_ledger, Mapping) or dict(slot_ledger) != verified_ledger:
         raise EffectiveDriftReadinessError("SOURCE_SLOT_LEDGER_NOT_VERIFIED")
@@ -138,11 +151,11 @@ def review_effective_drift_readiness(
     if len(source_by_key) != len(slots) or set(source_by_key) != set(physical_by_key):
         raise EffectiveDriftReadinessError("STORY_SOURCE_SLOT_IDENTITY_CONFLICT")
 
-    # Only primary RSX-X and RSY-Y define directional candidate grain.
-    # Cross-direction RSX-Y and RSY-X remain visible source observations,
-    # not extra instances or automatically combined design earthquake cases.
+    # Only the resolved primary X/Y spectrum cases define directional candidate
+    # grain. Cross-direction rows remain visible source observations, not extra
+    # instances or automatically combined design earthquake cases.
     chosen = sorted((slot for slot in slots
-                     if slot["case"] == PRIMARY_CASE[slot["direction"]]),
+                     if slot["case"] == primary_case[slot["direction"]]),
                     key=lambda r: (r["story"], r["direction"]))
     stories = {r["story"] for r in verified_physical["observed_stories"]}
     if len(chosen) != 2 * len(stories):

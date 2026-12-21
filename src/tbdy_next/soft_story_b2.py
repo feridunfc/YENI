@@ -16,6 +16,7 @@ import json
 from typing import Any, Mapping, Sequence
 
 from .quick_checks import CheckDefinition
+from .case_roles import resolve_case_roles
 from .story_delta import PRIMARY, SOURCE_SCHEMA, dec
 from .story_drift_binding import _verify_generic_capture
 from .story_geometry import StoryLevel, read_source_table as _read, read_story_levels as _levels
@@ -210,6 +211,9 @@ def bind_soft_story_b2(source: Mapping[str, Any] | None, *,
                 or not isinstance(source.get("table_reads"), Mapping)):
             raise ValueError("B2_CAPTURE_CONTEXT_INVALID")
         record["source_payload_sha256"] = source["payload_sha256"]
+        roles = resolve_case_roles(source.get("case_roles"))
+        primary = {roles["spectrum_case_x"]: "X", roles["spectrum_case_y"]: "Y"}
+        record["case_roles"] = dict(primary)
         levels, ordering = _levels(source)
         from .physical_story_scope import review_physical_story_scope, verified_excluded_stories
         scope = review_physical_story_scope(source) if physical_scope is None else physical_scope
@@ -245,11 +249,11 @@ def bind_soft_story_b2(source: Mapping[str, Any] | None, *,
                 rows = _read(source, name,
                              ("Story", "OutputCase", "CaseType", "StepType", "Direction", *values), units)
                 for index, row in enumerate(rows):
-                    if row["OutputCase"] not in PRIMARY:
+                    if row["OutputCase"] not in primary:
                         continue
                     if row["Story"] not in names or row["Direction"] not in ("X", "Y"):
                         raise ValueError("B2_UNEXPECTED_STORY_OR_DIRECTION:" + name)
-                    if PRIMARY[row["OutputCase"]] == row["Direction"]:
+                    if primary[row["OutputCase"]] == row["Direction"]:
                         groups[name][row["Story"], row["Direction"]].append((index, row))
                 raw = source["table_reads"][name]
                 descriptor = {k: raw.get(k) for k in ("table_key", "fields", "row_count", "field_metadata")}
@@ -261,7 +265,7 @@ def bind_soft_story_b2(source: Mapping[str, Any] | None, *,
                 table_errors[name] = str(exc)
         means = []
         for level in levels:
-            for case, direction in PRIMARY.items():
+            for case, direction in primary.items():
                 entry = {
                     "story": level.story, "direction": direction, "case": case,
                     "height_m": str(level.height_m), "average_drift_m": None,

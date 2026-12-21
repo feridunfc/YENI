@@ -22,9 +22,19 @@ from pathlib import Path
 from typing import Any, Mapping
 import json
 
+from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
+
 SOURCE_SCHEMA = "tbdy.next.etabs.generic-source-capture.v1"
 RESULT_SCHEMA = "tbdy.next.vs05.story-delta-candidate.v1"
-PRIMARY = {"RSX": "X", "RSY": "Y"}
+# Template default kept for backward import; kernels resolve per-source below.
+PRIMARY = {REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"]: "X",
+           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]: "Y"}
+
+
+def _primary(source: Mapping[str, Any]) -> dict[str, str]:
+    """Resolved case->direction mapping, fail-closed on any declaration defect."""
+    roles = resolve_case_roles(source.get("case_roles"))
+    return {roles["spectrum_case_x"]: "X", roles["spectrum_case_y"]: "Y"}
 
 
 class DeltaSourceError(ValueError):
@@ -85,10 +95,11 @@ def story_heights(source: Mapping[str, Any]) -> dict[str, Decimal]:
 
 
 def _index_max_drift(source: Mapping[str, Any]) -> dict[tuple[str, str, str], dict[str, Any]]:
+    primary = _primary(source)
     rows = tbl(source, "Story Max Over Avg Drifts", {"Story", "OutputCase", "CaseType", "StepType", "Direction", "Max Drift", "Avg Drift", "Ratio"}, {"Max Drift": "m", "Avg Drift": "m"})
     indexed = {}
     for row in rows:
-        if row["OutputCase"] not in PRIMARY:
+        if row["OutputCase"] not in primary:
             continue
         key = (row["Story"], row["OutputCase"], row["Direction"])
         if key in indexed:
@@ -102,12 +113,13 @@ def _index_max_drift(source: Mapping[str, Any]) -> dict[tuple[str, str, str], di
 
 
 def response_spectrum_story_deltas(source: Mapping[str, Any], heights: dict[str, Decimal]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    primary = _primary(source)
     rows = tbl(source, "Story Drifts", {"Story", "OutputCase", "CaseType", "StepType", "Direction", "Drift", "Label"}, {"Drift": ""})
     max_index = _index_max_drift(source)
     observed = set()
     results = []
     for row in rows:
-        if row["OutputCase"] not in PRIMARY:
+        if row["OutputCase"] not in primary:
             continue
         key = (row["Story"], row["OutputCase"], row["Direction"])
         if key in observed:
@@ -136,7 +148,7 @@ def response_spectrum_story_deltas(source: Mapping[str, Any], heights: dict[str,
             raise DeltaSourceError(f"STORY_DRIFT_TABLE_RECONCILIATION_FAILED:{key}:{residual}")
         results.append({
             "story": story, "case": case, "direction": axis,
-            "primary_direction": axis == PRIMARY[case],
+            "primary_direction": axis == primary[case],
             "governing_joint_label_etabs": row["Label"],
             "height_m": str(height), "etabs_story_drift_ratio": str(dr),
             "etabs_derived_delta_m": str(delta),
@@ -152,7 +164,7 @@ def response_spectrum_story_deltas(source: Mapping[str, Any], heights: dict[str,
     missing = [
         {"story": story, "case": case, "direction": direction}
         for story in heights
-        for case in sorted(PRIMARY)
+        for case in sorted(primary)
         for direction in ("X", "Y")
         if (story, case, direction) not in observed
     ]
@@ -170,6 +182,7 @@ def response_spectrum_story_deltas(source: Mapping[str, Any], heights: dict[str,
 
 
 def modal_column_shape_differences(source: Mapping[str, Any], *, modal_case: str = "Modal") -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    primary = _primary(source)
     points = tbl(source, "Point Object Connectivity", {"UniqueName", "X", "Y", "Z", "Story"}, {"X": "m", "Y": "m", "Z": "m"})
     columns = tbl(source, "Column Object Connectivity", {"UniqueName", "UniquePtI", "UniquePtJ", "Story", "Length"}, {"Length": "m"})
     displacements = tbl(source, "Joint Displacements", {"UniqueName", "Story", "OutputCase", "CaseType", "StepType", "StepNumber", "Ux", "Uy"}, {"Ux": "m", "Uy": "m"})
@@ -182,9 +195,9 @@ def modal_column_shape_differences(source: Mapping[str, Any], *, modal_case: str
     available_modes = set()
     spectrum_points_ignored = 0
     for r in displacements:
-        if r["OutputCase"] in PRIMARY:
+        if r["OutputCase"] in primary:
             spectrum_points_ignored += 1
-            continue  # Never subtract independent RSX/RSY max values.
+            continue  # Never subtract independent spectrum-case max values.
         if r["OutputCase"] != modal_case:
             continue
         if r["CaseType"] != "LinModRitz" or r["StepType"] != "Mode":
