@@ -86,8 +86,9 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
    vs05_d4_source_authority, vs06_drift_scenario, engineering/column_mat_support,
    engineering/live_column, engineering/phase2_supplemental_binder,
    engineering/transition_design_trace, engineering/wall_interface_transfer);
-   then second real EDB end-to-end (Stage 3 gate; candidate: Drive
-   `proje_guncel_kod/` or user-provided), CI grep-gate widening.
+   then second real EDB end-to-end (Stage 3 gate). **No second ETABS model exists
+   in Drive** (`proje_guncel_kod/` is source code, not a model) — a user-provided
+   `.EDB` is required; report unavailable, never infer. CI grep-gate widening.
    `config/model_profiles/` + `config/combo_books/` files land WITH their
    consumers (extend `candidate_model_contracts`/`analysis_setup`; no dead skeleton).
 2. **S2 rule cards** (parallel): k1 interpolation (AUD-06), TS 500 §11.2.2 one-way
@@ -133,8 +134,9 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
 ## 6. Resources
 
 - **Interpreter**: `.\.venv\Scripts\python.exe` (Python 3.12.10, editable
-  checkout). Bare `python` may be a Store stub. Focused tests need
-  `$env:PYTHONPATH='tests'`.
+  checkout, verified 2026-12-21). Bare `python` may be a Store stub. Focused
+  tests need `$env:PYTHONPATH='tests'`. Worker MCP `alibaba-qwen-worker`
+  operational (verified 2026-12-21; default resolves to qwen4-max).
 - **Commands**: full gate `python -B tools/test_offline.py` (~13 min; includes
   `git diff --check HEAD` whitespace gate); wheel gate
   `python -B tools/test_installed_wheel.py <wheel-dir>`; G2 replay
@@ -142,17 +144,24 @@ S6 slices 1-2, S3 Q probes, S8 docx v0, audit triages): see CURRENT_STATE §5.
   Long runs: redirect to `.receipts\*.log` + exit file; poll the exit file,
   beware stale exit files from prior attempts.
 - **Drive (private, never commit contents)**: `G:\Drive'ım\TBDY_ENGINE` —
-  `example_reports/` (26), `example_calcs/` (18 Excel oracles), `TS500.pdf`,
-  `sway1.docx` (S3 method reference), `Yapisal_Tasarim_Raporu_v2_Kapsamli.docx`
-  (S8 template), `proje_guncel_kod/` (second-model candidate). Extract docx/xlsx
-  via stdlib zipfile+XML; `python-docx` 1.2.0 installed (optional `docx-report`
+  verified present 2026-12-21: `example_reports/` (26 files, incl.
+  `sway1.docx` = S3 method reference), `example_calcs/` (**17** Excel oracles:
+  12 numbered + Egilme_Kesme, Düzensizlik Kontrolleri, Pier Egilme, Eşdeğer Deprem
+  Yükü v6.xlsm, KUSATILMISLIK_HESABI_B_BLOK.xlsm), `TS500.pdf`, `TSE 498 Kasım
+  1997.pdf`, `Yapisal_Tasarim_Raporu_v2_Kapsamli.docx` (S8 template), `Bina
+  Hesap.xlsx`, `combos.xlsx`, `CSI API ETABS v1.pdf/.chm`, `ETEX_ORNEK_RAPOR.pdf`,
+  `tbdy_outline.txt`, `RECIPES/`. **`proje_guncel_kod/` is a reference SOURCE-CODE
+  bundle** (`TBDY_COLUMN_R1_A40_c179d400.bundle` + `_SOURCE_.zip`, 1505 entries,
+  **no `.edb/.e2k`**) — NOT a ready second ETABS model. Extract docx/xlsx via
+  stdlib zipfile+XML; `python-docx` 1.2.0 installed (optional `docx-report`
   group); no other new dependency without explicit approval.
 - **GitHub**: `feridunfc/YENI`, integration branch `baseline/local_import`
   (= default / origin/HEAD). Normal push only; verify remote ref after push;
   report pending publication explicitly. No force-push/reset/clean/`git add .`;
   select files explicitly.
-- **Live ETABS**: rediscover PID each session (`Get-Process ETABS`); last observed
-  PID 29364 (2026-12-20), `B-BLOK_Revised_Rev1`, v23.2.0, **read-only authority**.
+- **Live ETABS**: rediscover PID each session (`Get-Process ETABS`); PID 29364
+  re-confirmed 2026-12-21, title `B-BLOK_Revised`, UltimateC v23.2.0, **read-only
+  authority**.
   Units kN/m/C (code 6) authorized on connection; restore + verify any temporary
   selection; restoration failure blocks capture. No analysis run / model mutation
   / save without explicit user action or authority. If the terminal cannot see
