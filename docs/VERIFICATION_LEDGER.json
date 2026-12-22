@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "3775279b7fb1dbd1ea61ab0911c125e308ba9ef5",
+    "inspected_base_commit": "f345d31b9b09cedf6836c786e7a09331a789b1c1",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-PREFLIGHT-PIPELINE-REPORT-20261222",
+    "evidence_id": "EV-S6-MODE-B-E2E-LIVE-PIPELINE-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23014,6 +23014,49 @@
         "tools/test_offline.py (2,202/2,202 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/bblok_preflight_cli_20261222.json; .receipts/bblok_preflight_cli_20261222.html; .receipts/s6_preflight_pipeline_report_offline_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-MODE-B-E2E-LIVE-PIPELINE-20261222",
+      "date": "2026-12-22",
+      "commit": "f345d31b9b09cedf6836c786e7a09331a789b1c1",
+      "branch": "baseline/local_import",
+      "kind": "MODE_B_LIVE_E2E_PIPELINE_INTEGRATION",
+      "work_commits": [
+        "f345d31 (S6 Mode B live suite capture, empty auto-combo stub handling, R08 Mode B TBDY 4.3/R-D fallback & run-live-suite CLI, work/s6-mode-b-e2e-pipeline)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "bcb74afbbfc1df97d792b8ebc03bb185d00c1c6190f4baab387e60fe30f90450",
+      "diff_sha256": "fa46bbe7f4554b1424d8374af7aa51c22b2d13468f40cd43351b1af17bafef85",
+      "tested_files": [
+        "src/tbdy_next/analysis_sources.py",
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/diaphragm_probe.py",
+        "src/tbdy_next/etabs_source_gateway_windows.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/next_capture.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/story_second_order.py",
+        "src/tbdy_next/story_second_order_capture.py",
+        "src/tbdy_next/vs05_d4_source_authority.py",
+        "tests/test_s6_mode_b_e2e_pipeline.py"
+      ],
+      "summary": "Milestone A (S6 Mode B E2E): extracted capture_preflight_on_sap for single-session pre-flight capture, switched next_capture/analysis_sources/diaphragm_probe/story_second_order_capture to set+length display-selection checks, added sealed optional case_roles to etabs_source_gateway_windows.capture, added Mode B TBDY Table 4.3 G+nQ validation and R/D fallback in story_second_order.py, handled empty ETABS auto-generated combination stubs (IsAuto=Yes, LoadName=None, SF=None) in vs05_d4_source_authority._combo_source, wired Mode B + pre-flight into live_etabs.read_quick_suite_from_running_etabs, and added tbdy_next.cli run-live-suite (zero edits to G2 17 fingerprinted files). Live read-only B-BLOK_E226_R1.EDB (RUN-cee7da531ebe45b69ba121f4c5bf5115, .EDB SHA-256 unchanged 61F2D6F4...137FB): 7/7 QUALIFIED_FOR_CALCULATION, modal MEETS_NUMERICAL_CRITERION, story_drift NUMERIC_SOURCE_OBSERVED (16/16), R08 NUMERIC_PRECHECK_UNAPPROVED (theta_max X=0.008068, Y=0.008283, limit 0.085714, beta_II=1.0), report.html + engineer_summary.html/.json + .docx (table0 identity tokens) verified.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s6_mode_b_e2e_pipeline.py -v (10/10 PASS in 0.730s)",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-live-suite --etabs-pid <PID> --case Modal --profile ETEX_TBDY2018_SINGLE_STAGE_V1 --out .receipts/bblok_e2e_mode_b_20261222 ... (EXIT=0, 7/7 QUALIFIED_FOR_CALCULATION, R08 NUMERIC_PRECHECK_UNAPPROVED)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2212 tests in 636.093s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "v23.2.0 read-only (C:\\tmp\\B-BLOK_E226_R1.EDB)"
+      },
+      "tests_passed": [
+        "tests/test_s6_mode_b_e2e_pipeline.py (10/10 PASS)",
+        "tools/test_offline.py (2,212/2,212 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/bblok_e2e_mode_b_20261222/RUN-cee7da531ebe45b69ba121f4c5bf5115/; .receipts/offline_milestone_a_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
