@@ -223,6 +223,8 @@ evidence only, see `S3_SWAY_DATA_MAP_20261220.md`):**
 4. Acceptance: rule card + negative tests + new evidence ID + supervisor review; only then
    is the classification a reportable engineering result. `formal_release` stays NOT_READY.
 
+**Status (2026-12-22):** Steps 1–2 landed at `3598a10` (`EV-S3-SWAY-CAPTURE-AND-Q-OWNER-20261222`): `.EDB` ↔ `.$et` safe-copy stem matching (`story_second_order.py`, `story_second_order_capture.py`), optional `r08_configuration` (`live_etabs.py`), and non-G2 `engineering/story_sway_index.py` calling `ts500_column.sway_phi_reference` read-only (always HOLD, near-limit flag, `MAX_ONLY` rejected); `2,170/2,170` offline Python + 12/12 CJS + Golden PASS. Steps 3–4 gated on S2 sway rule card + S5 wall qualification + fresh full capture.
+
 ### S4 — P1-B SLS root cause (read-only; worker drafts comparison tables)
 297/657 beam deflection exceedances (ratios 2.2–2.7×; limit ≈ L/480 observed) + 21 slab
 deflection / 4 crack. Determine: adopted limit basis vs TS 500 Table 13 (L/240 etc.),
@@ -230,6 +232,8 @@ I_eff / cracked-section / continuity assumptions, SLS combination and long-term 
 Cross-check against Drive `example_reports/` and `Bina Hesap.xlsx`. Depends on S2 rule cards
 for any limit change. **Deliverable:** root-cause memo + scoped correction proposal
 (source-side vs acceptance-side), preserving all 297+21+4 in the denominator until closed.
+
+**Status (2026-12-22):** Root-cause memo delivered at `2e45875` (`EV-S4-SLS-ROOT-CAUSE-MEMO-20261222`, [`S4_SLS_ROOT_CAUSE_20261222.md`](S4_SLS_ROOT_CAUSE_20261222.md)). Zero production arithmetic changed; `297+21+4` preserved. Next: S4-A (acceptance applicability / `480→240` with `GE-CHK-138` reconciliation) and S4-B (continuous-span / actual-rebar / real-displacement SLS inputs).
 
 ### S5 — P1-C closure inputs (mixed; acquisition only with explicit authority)
 Verified H_N as PROJECT_INPUT (1.4 TpA), R03 modifier basis (24/35 100/30 combos),

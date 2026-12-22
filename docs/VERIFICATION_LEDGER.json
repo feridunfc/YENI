@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6_COMBO_BOOK_PROFILES_INTEGRATED",
+    "status": "S4_MEMO_AND_S3_SWAY_Q_OWNER_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "1713ea75eb514d6af3f46af2eacc9a8d019c99fb",
+    "inspected_base_commit": "3598a10ac6ee75794198659945b93aabd6f8f4a4",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-COMBO-BOOK-PROFILES-20261222",
+    "evidence_id": "EV-S3-SWAY-CAPTURE-AND-Q-OWNER-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22715,6 +22715,74 @@
       ],
       "log_path_private": ".receipts/s6_combo_books_manifest_20261222.json; .receipts/s6_combo_books_diff_20261222.patch; .receipts/etex_oracle_matrix_20261222.json; .receipts/s6_combo_books_offline_20261222.log; .receipts/s6_combo_books_offline_20261222.exit",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S4-SLS-ROOT-CAUSE-MEMO-20261222",
+      "date": "2026-12-22",
+      "commit": "2e45875f00f2f44f76f9179c6eeb5e00044b9191",
+      "branch": "baseline/local_import",
+      "kind": "ENGINEERING_DIAGNOSIS_MEMO",
+      "work_commits": [
+        "2e45875 (S4 SLS root-cause memo, work/s4-sls-root-cause-memo, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_files": [
+        "docs/supervisor/S4_SLS_ROOT_CAUSE_20261222.md"
+      ],
+      "summary": "S4 (P1-B) read-only SLS root-cause diagnosis on B-BLOK_Revised_Rev1 RUN-8a7cb91b. Documented acceptance-side beam total_span_divisor=480 vs TS 500 Table 13.3 240 (clearing 238/297 beam exceedances; GE-CHK-138 pins 480) and source/binder-side simply-supported peak-hogging/shell-joint artifacts (rho'=0, lambda=2.0, fixed phi10/150 mesh). Zero production arithmetic changed; all 297+21+4 exceedances remain in denominator pending S4-A/B.",
+      "commands": [
+        "Read-only receipt inspection of RUN-8a7cb91b + Bina Hesap.xlsx sheet probe (seismic/period only)",
+        "Engineering tests: NOT_RUN (memo-only commit; combined code gate verified at 3598a10)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10",
+        "os": "Windows",
+        "live_etabs": "none"
+      },
+      "tests_passed": [
+        "context-only memo (verified by governance drift gate)"
+      ],
+      "log_path_private": "docs/supervisor/S4_SLS_ROOT_CAUSE_20261222.md",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S3-SWAY-CAPTURE-AND-Q-OWNER-20261222",
+      "date": "2026-12-22",
+      "commit": "3598a10ac6ee75794198659945b93aabd6f8f4a4",
+      "branch": "baseline/local_import",
+      "kind": "ENGINEERING_OWNER_SLICE",
+      "work_commits": [
+        "3598a10 (R08 safe-copy basename match, optional r08_configuration, non-G2 story_sway_index.py Q owner, work/s3-sway-capture-and-q-owner, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "56a2bc62280b84374609cbf5e0b9262f42c16ae5401e31d884f1c8c3132aeb87",
+      "diff_sha256": "a3704c2d396f10cdbb55203d64dd52ced515a0411503f9e7df584de0dc8a21c4",
+      "tested_files": [
+        "src/tbdy_next/story_second_order.py",
+        "src/tbdy_next/story_second_order_capture.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "tests/test_s3_sway_capture_and_q_owner.py"
+      ],
+      "summary": "S3 (P1-A) Steps 1-2. Added model_basename_matches (.EDB <-> .$et same-stem safe-copy matching) in story_second_order.py and story_second_order_capture.py, optional r08_configuration parameter in live_etabs.py, and non-G2 per-storey TS 500 Eq. 7.13 numerical Q owner engineering/story_sway_index.py calling ts500_column.sway_phi_reference read-only. Holds MAX_ONLY drift populations and invalid operands, flags near-limit (>=90%) prevented cases, and ALWAYS emits HOLD_PENDING_S2_SWAY_RULE_CARD_AND_S5_WALL_QUALIFICATION with motor_sway_policy_changed=False. None of G2's 17 fingerprinted files were touched.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s3_sway_capture_and_q_owner.py ... (88/88 focused PASS incl. R08 & test_bridge_g2, skipped=1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2170 tests in 572.608s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "node": "v26.13.1",
+        "live_etabs": "process check only (PID 29364 B-BLOK_Revised); tests offline"
+      },
+      "tests_passed": [
+        "tests/test_s3_sway_capture_and_q_owner.py (5/5 PASS: basename pairs, fake-SAP gate, mixed-storey Q, exact 0.05 boundary, fail-closed holds, G2 list guard)",
+        "focused R08/second-order/G2/canonical batch (88/88 PASS, skipped=1)",
+        "tools/test_offline.py (2,170/2,170 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s3_sway_manifest_20261222.json; .receipts/s3_sway_diff_20261222.patch; .receipts/s3_s4_offline_20261222.log; .receipts/s3_s4_offline_20261222.exit",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -22739,7 +22807,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-22T16:24:00+00:00",
+  "updated_at_utc": "2026-12-22T16:41:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
