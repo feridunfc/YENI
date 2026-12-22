@@ -643,7 +643,8 @@ def capture(sap: Any, *, action: str, cases: tuple[str, ...] = (),
         try:
             if changed:
                 set_cases(db, cases)
-                if selected_cases(db) != cases:
+                got_cases = selected_cases(db)
+                if len(got_cases) != len(cases) or set(got_cases) != set(cases):
                     raise SourceError("TEMPORARY_CASE_SELECTION_NOT_CONFIRMED")
             for key in keys:
                 val = read_table(db, key, max_rows=max_rows)
@@ -656,7 +657,8 @@ def capture(sap: Any, *, action: str, cases: tuple[str, ...] = (),
                 # Restore even when setter or a table read fails.
                 try:
                     set_cases(db, original)
-                    if selected_cases(db) != original:
+                    restored_check = selected_cases(db)
+                    if len(restored_check) != len(original) or set(restored_check) != set(original):
                         raise SourceError("SELECTION_NOT_RESTORED")
                 except Exception as exc:
                     raise SourceError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED: " + str(exc)) from exc
@@ -675,7 +677,7 @@ def capture(sap: Any, *, action: str, cases: tuple[str, ...] = (),
                           if action == "capture" and preset == "delta" else None)
     after_units = sap.GetPresentUnits()
     restored = selected_cases(db)
-    if before_units != after_units or restored != original:
+    if before_units != after_units or len(restored) != len(original) or set(restored) != set(original):
         raise SourceError("CRITICAL_ETABS_UNITS_OR_DISPLAY_SELECTION_CHANGED")
     summary = "SCHEMA_DISCOVERED" if action == "discover" else (
         "CAPTURED" if keys and not missed and all(v["status"] == "CAPTURED" and

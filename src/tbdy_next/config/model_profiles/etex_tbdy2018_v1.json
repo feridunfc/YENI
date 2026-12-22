@@ -41,5 +41,9 @@
     "wall_in_plane": 0.5,
     "wall_out_of_plane": 0.25,
     "slab": 0.25
+  },
+  "basement_wall_modifiers": {
+    "in_plane": 0.8,
+    "out_of_plane": 0.5
   }
 }

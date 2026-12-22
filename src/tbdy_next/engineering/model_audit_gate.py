@@ -96,9 +96,13 @@ def _check_load_patterns_and_cases(snapshot: Mapping[str, Any], prof: Mapping[st
     req_cases = [
         roles["spectrum_case_x"],
         roles["spectrum_case_y"],
-        prof["equivalent_static_cases"]["X"],
-        prof["equivalent_static_cases"]["Y"],
     ]
+    eq_cases = prof.get("equivalent_static_cases")
+    if isinstance(eq_cases, Mapping):
+        req_cases.extend((eq_cases["X"], eq_cases["Y"]))
+    vert = prof.get("vertical_seismic_case")
+    if isinstance(vert, Mapping):
+        req_cases.append(vert["name"])
     two_stage = prof.get("two_stage_basement_spectrum")
     if isinstance(two_stage, Mapping):
         for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
@@ -160,37 +164,127 @@ def _check_combination_book(snapshot: Mapping[str, Any], prof: Mapping[str, Any]
     return _check("combination_book", "PASS", [], details)
 
 
-def _check_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, Any]:
+_AREA_MOD_KEYS = ("f11", "f22", "f12", "m11", "m22", "m12")
+_VALID_AREA_ROLES = frozenset(("wall", "basement_wall", "slab"))
+
+
+def _audit_area_modifiers(area_mods: Any, prof: Mapping[str, Any]) -> tuple[str, list[str], dict[str, Any]]:
+    if not isinstance(area_mods, Sequence) or isinstance(area_mods, (str, bytes)) or not area_mods:
+        return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {
+            "wall_slab_modifiers_audited": False,
+        }
+    t42 = prof["table_4_2_modifiers"]
+    bsmnt = prof.get("basement_wall_modifiers") or {"in_plane": 0.8, "out_of_plane": 0.5}
+    targets_by_role: dict[str, dict[str, float]] = {
+        "wall": {
+            "f11": float(t42["wall_in_plane"]),
+            "f22": float(t42["wall_in_plane"]),
+            "f12": float(t42["wall_in_plane"]),
+            "m11": float(t42["wall_out_of_plane"]),
+            "m22": float(t42["wall_out_of_plane"]),
+            "m12": float(t42["wall_out_of_plane"]),
+        },
+        "basement_wall": {
+            "f11": float(bsmnt["in_plane"]),
+            "f22": float(bsmnt["in_plane"]),
+            "f12": float(t42["wall_in_plane"]),
+            "m11": float(bsmnt["out_of_plane"]),
+            "m22": float(bsmnt["out_of_plane"]),
+            "m12": float(bsmnt["out_of_plane"]),
+        },
+        "slab": {
+            "f11": float(t42["slab"]),
+            "f22": float(t42["slab"]),
+            "f12": float(t42["slab"]),
+            "m11": float(t42["slab"]),
+            "m22": float(t42["slab"]),
+            "m12": float(t42["slab"]),
+        },
+    }
+    mismatched: list[dict[str, Any]] = []
+    for entry in area_mods:
+        if not isinstance(entry, Mapping):
+            return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {"wall_slab_modifiers_audited": False}
+        name = entry.get("name")
+        role = entry.get("role")
+        if not isinstance(name, str) or not name.strip() or role not in _VALID_AREA_ROLES:
+            return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {"wall_slab_modifiers_audited": False}
+        vals: dict[str, float] = {}
+        for k in _AREA_MOD_KEYS:
+            fv = _finite(entry.get(k))
+            if fv is None:
+                return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {"wall_slab_modifiers_audited": False}
+            vals[k] = fv
+        tgt = targets_by_role[role]
+        bad_keys = [k for k in _AREA_MOD_KEYS if abs(vals[k] - tgt[k]) > 1e-4]
+        if bad_keys:
+            mismatched.append({
+                "name": name,
+                "role": role,
+                "mismatched_keys": bad_keys,
+                "observed": vals,
+                "expected": tgt,
+            })
+    if mismatched:
+        return "FAIL", ["AREA_TABLE_4_2_MODIFIERS_MISMATCHED"], {
+            "wall_slab_modifiers_audited": True,
+            "area_properties_checked": len(area_mods),
+            "all_area_properties_match_table_4_2": False,
+            "mismatched_area_properties": mismatched,
+        }
+    return "PASS", [], {
+        "wall_slab_modifiers_audited": True,
+        "area_properties_checked": len(area_mods),
+        "all_area_properties_match_table_4_2": True,
+    }
+
+
+def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[str, Any]) -> dict[str, Any]:
     try:
         audit = _audit_cracked_section_modifiers(snapshot)
     except (KeyError, TypeError, AttributeError):
         return _check("cracked_section_modifiers", "HOLD", ["GEOMETRY_CAPTURE_MALFORMED"])
     st = audit.get("status")
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    area_mods = pre.get("area_property_modifiers")
+
     if st == "NO_GEOMETRY_CAPTURE_TABLES":
-        return _check("cracked_section_modifiers", "HOLD", [st], {"status": st})
+        details: dict[str, Any] = {"status": st}
+        reasons = [st]
+        status = "HOLD"
+        if area_mods is not None:
+            a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+            details.update(a_details)
+            reasons.extend(a_reasons)
+            if a_st == "FAIL":
+                status = "FAIL"
+        return _check("cracked_section_modifiers", status, reasons, details)
+
     if st == "ETABS_TABLE_4_2_MODIFIERS_VERIFIED":
-        return _check(
-            "cracked_section_modifiers",
-            "PASS",
-            [],
-            {
-                "status": st,
-                "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
-                "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
-                "wall_slab_modifiers_audited": False,
-            },
-        )
-    return _check(
-        "cracked_section_modifiers",
-        "FAIL",
-        [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")],
-        {
+        details = {
             "status": st,
             "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
             "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
-            "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
-        },
-    )
+            "wall_slab_modifiers_audited": False,
+        }
+        if area_mods is None:
+            return _check("cracked_section_modifiers", "PASS", [], details)
+        a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+        details.update(a_details)
+        return _check("cracked_section_modifiers", a_st, a_reasons, details)
+
+    details = {
+        "status": st,
+        "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
+        "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+        "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
+    }
+    reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")]
+    if area_mods is not None:
+        _, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+        details.update(a_details)
+        reasons.extend(a_reasons)
+    return _check("cracked_section_modifiers", "FAIL", reasons, details)
 
 
 def _check_modal_mass_participation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
@@ -224,6 +318,9 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         roles["spectrum_case_x"]: "U1",
         roles["spectrum_case_y"]: "U2",
     }
+    vert = prof.get("vertical_seismic_case")
+    if isinstance(vert, Mapping) and vert.get("kind") == "spectrum":
+        expected_axes[vert["name"]] = "U3"
     two_stage = prof.get("two_stage_basement_spectrum")
     if isinstance(two_stage, Mapping):
         expected_axes[two_stage["lower_x"]] = "U1"
@@ -307,7 +404,7 @@ def audit_tbdy_model_preflight(
         _check_lock_units_generation(snapshot),
         _check_load_patterns_and_cases(snapshot, prof),
         _check_combination_book(snapshot, prof, scope),
-        _check_cracked_section_modifiers(snapshot),
+        _check_cracked_section_modifiers(snapshot, prof),
         _check_modal_mass_participation(snapshot),
         _check_spectrum_axis_and_scaling(snapshot, prof),
         _check_story_and_basement_topology(snapshot),

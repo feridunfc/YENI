@@ -15,7 +15,9 @@ MODIFIER_KEYS = ("column", "beam", "wall_in_plane", "wall_out_of_plane", "slab")
 NAMED_MODEL_PROFILES = {
     "YENI_TEMPLATE_V1": "model_profiles/yeni_template_v1.json",
     "ETEX_TBDY2018_V1": "model_profiles/etex_tbdy2018_v1.json",
+    "ETEX_TBDY2018_SINGLE_STAGE_V1": "model_profiles/etex_tbdy2018_single_stage_v1.json",
 }
+VALID_VERTICAL_KINDS = frozenset(("static", "spectrum"))
 _CACHE: dict[str, dict[str, Any]] = {}
 
 
@@ -60,7 +62,9 @@ def validate_model_profile(raw: Any) -> dict[str, Any]:
         raise ModelProfileError("MODEL_PROFILE_WEIGHT_COMBO_INVALID")
 
     eq_cases = raw.get("equivalent_static_cases")
-    if (
+    if eq_cases is None:
+        norm_eq_cases: dict[str, str] | None = None
+    elif (
         not isinstance(eq_cases, Mapping)
         or set(eq_cases) != {"X", "Y"}
         or not _non_empty_str(eq_cases.get("X"))
@@ -68,6 +72,21 @@ def validate_model_profile(raw: Any) -> dict[str, Any]:
         or eq_cases["X"] == eq_cases["Y"]
     ):
         raise ModelProfileError("MODEL_PROFILE_EQ_STATIC_CASES_INVALID")
+    else:
+        norm_eq_cases = {"X": eq_cases["X"], "Y": eq_cases["Y"]}
+
+    vert = raw.get("vertical_seismic_case")
+    if vert is None:
+        norm_vert: dict[str, str] | None = None
+    elif (
+        not isinstance(vert, Mapping)
+        or set(vert) != {"name", "kind"}
+        or not _non_empty_str(vert.get("name"))
+        or vert.get("kind") not in VALID_VERTICAL_KINDS
+    ):
+        raise ModelProfileError("MODEL_PROFILE_VERTICAL_SEISMIC_INVALID")
+    else:
+        norm_vert = {"name": vert["name"], "kind": vert["kind"]}
 
     combo_book = raw.get("combo_book_profile")
     if not (_non_empty_str(combo_book) or isinstance(combo_book, Mapping)):
@@ -105,6 +124,22 @@ def validate_model_profile(raw: Any) -> dict[str, Any]:
             raise ModelProfileError(f"MODEL_PROFILE_MODIFIER_RANGE_INVALID:{k}")
         norm_mods[k] = fval
 
+    bsmnt_mods = raw.get("basement_wall_modifiers")
+    if bsmnt_mods is None:
+        norm_bsmnt_mods: dict[str, float] | None = None
+    else:
+        if not isinstance(bsmnt_mods, Mapping) or set(bsmnt_mods) != {"in_plane", "out_of_plane"}:
+            raise ModelProfileError("MODEL_PROFILE_BASEMENT_WALL_MODIFIERS_INVALID")
+        norm_bsmnt_mods = {}
+        for k in ("in_plane", "out_of_plane"):
+            val = bsmnt_mods[k]
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise ModelProfileError(f"MODEL_PROFILE_BASEMENT_WALL_MODIFIERS_INVALID:{k}")
+            fval = float(val)
+            if not math.isfinite(fval) or not (0.0 < fval <= 1.0):
+                raise ModelProfileError(f"MODEL_PROFILE_BASEMENT_WALL_MODIFIERS_INVALID:{k}")
+            norm_bsmnt_mods[k] = fval
+
     return {
         "schema": SCHEMA,
         "id": profile_id,
@@ -113,10 +148,12 @@ def validate_model_profile(raw: Any) -> dict[str, Any]:
         "dead_load_patterns": dead_patterns,
         "weight_dead_patterns": weight_dead,
         "weight_combination": weight_combo,
-        "equivalent_static_cases": {"X": eq_cases["X"], "Y": eq_cases["Y"]},
+        "equivalent_static_cases": norm_eq_cases,
+        "vertical_seismic_case": norm_vert,
         "combo_book_profile": combo_book if isinstance(combo_book, str) else dict(combo_book),
         "two_stage_basement_spectrum": norm_two_stage,
         "table_4_2_modifiers": norm_mods,
+        "basement_wall_modifiers": norm_bsmnt_mods,
     }
 
 

@@ -15,6 +15,11 @@ from tbdy_next.model_profile import (
     resolve_model_profile,
     validate_model_profile,
 )
+from tbdy_next.preflight_capture import (
+    build_preflight_snapshot_from_tables,
+    classify_area_property_role,
+)
+from tbdy_next.etabs_source_gateway_windows import capture as gateway_capture
 from tbdy_next.story_second_order import _weight_terms
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,13 +66,19 @@ def _valid_snapshot(profile_id: str, *, col_imod: float = 0.70, beam_imod: float
     req_cases = [
         roles["spectrum_case_x"],
         roles["spectrum_case_y"],
-        prof["equivalent_static_cases"]["X"],
-        prof["equivalent_static_cases"]["Y"],
     ]
+    eq_cases = prof.get("equivalent_static_cases")
+    if isinstance(eq_cases, dict):
+        req_cases.extend((eq_cases["X"], eq_cases["Y"]))
+    vert = prof.get("vertical_seismic_case")
+    if isinstance(vert, dict):
+        req_cases.append(vert["name"])
     spec_defs = {
         roles["spectrum_case_x"]: {"axis": "U1"},
         roles["spectrum_case_y"]: {"axis": "U2"},
     }
+    if isinstance(vert, dict) and vert.get("kind") == "spectrum":
+        spec_defs[vert["name"]] = {"axis": "U3"}
     ts = prof.get("two_stage_basement_spectrum")
     if ts:
         for k, ax in (("lower_x", "U1"), ("lower_y", "U2"), ("upper_x", "U1"), ("upper_y", "U2")):
@@ -145,11 +156,26 @@ class ModelProfileTests(unittest.TestCase):
             validate_model_profile({**base, "dead_load_patterns": ["DL", "DL"]})
         with self.assertRaisesRegex(ModelProfileError, "EQ_STATIC_CASES_INVALID"):
             validate_model_profile({**base, "equivalent_static_cases": {"X": "EX", "Y": "EX"}})
+        with self.assertRaisesRegex(ModelProfileError, "VERTICAL_SEISMIC_INVALID"):
+            validate_model_profile({**base, "vertical_seismic_case": {"name": "EDZ", "kind": "modal"}})
+        with self.assertRaisesRegex(ModelProfileError, "BASEMENT_WALL_MODIFIERS_INVALID"):
+            validate_model_profile({**base, "basement_wall_modifiers": {"in_plane": 1.2, "out_of_plane": 0.5}})
+        with self.assertRaisesRegex(ModelProfileError, "BASEMENT_WALL_MODIFIERS_INVALID"):
+            validate_model_profile({**base, "basement_wall_modifiers": {"in_plane": True, "out_of_plane": 0.5}})
+
+    def test_single_stage_etex_profile_loads(self):
+        single = load_model_profile("ETEX_TBDY2018_SINGLE_STAGE_V1")
+        self.assertEqual(single["mode"], "MODE_B_GENERAL")
+        self.assertIsNone(single["equivalent_static_cases"])
+        self.assertIsNone(single["two_stage_basement_spectrum"])
+        self.assertEqual(single["vertical_seismic_case"], {"name": "EDZ", "kind": "static"})
+        self.assertEqual(single["basement_wall_modifiers"], {"in_plane": 0.8, "out_of_plane": 0.5})
+        self.assertEqual(single["weight_combination"], "G+nQ")
 
 
 class PreflightAuditGateTests(unittest.TestCase):
     def test_mode_a_and_mode_b_qualify_when_complete(self):
-        for pid in ("YENI_TEMPLATE_V1", "ETEX_TBDY2018_V1"):
+        for pid in ("YENI_TEMPLATE_V1", "ETEX_TBDY2018_V1", "ETEX_TBDY2018_SINGLE_STAGE_V1"):
             out = audit_tbdy_model_preflight(_valid_snapshot(pid))
             self.assertEqual(out["check_count"], 7)
             self.assertEqual(out["status_counts"], {"PASS": 7}, msg=str(out["checks"]))
@@ -157,6 +183,46 @@ class PreflightAuditGateTests(unittest.TestCase):
             self.assertTrue(out["eligible_for_calculation"])
             self.assertEqual(out["formal_compliance"], "NOT_PROVEN")
             self.assertEqual(out["engineering_release"], "NOT_READY")
+
+    def test_single_stage_missing_static_vertical_case_rejected(self):
+        snap = _valid_snapshot("ETEX_TBDY2018_SINGLE_STAGE_V1")
+        snap["preflight_inputs"]["defined_case_names"].remove("EDZ")
+        out = audit_tbdy_model_preflight(snap)
+        self.assertEqual(out["gate_decision"], "REJECTED_MODEL_DEFECT")
+        lc_check = next(c for c in out["checks"] if c["id"] == "load_patterns_and_cases")
+        self.assertIn("MISSING_LOAD_CASES:EDZ", lc_check["reasons"])
+
+    def test_area_property_modifiers_pass_fail_and_malformed(self):
+        valid_area = [
+            {"name": "Wall_30cm", "role": "wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
+            {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.5, "m11": 0.5, "m22": 0.5, "m12": 0.5},
+            {"name": "Slab_d=20", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
+        ]
+        snap = _valid_snapshot("ETEX_TBDY2018_SINGLE_STAGE_V1")
+        snap["preflight_inputs"]["area_property_modifiers"] = valid_area
+        out = audit_tbdy_model_preflight(snap)
+        self.assertEqual(out["gate_decision"], "QUALIFIED_FOR_CALCULATION")
+        mod_check = next(c for c in out["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertTrue(mod_check["details"]["wall_slab_modifiers_audited"])
+        self.assertTrue(mod_check["details"]["all_area_properties_match_table_4_2"])
+        self.assertEqual(mod_check["details"]["area_properties_checked"], 3)
+
+        for bad_idx, bad_field, bad_val in ((0, "f11", 1.0), (1, "f12", 0.8), (2, "m11", 1.0)):
+            s_bad = deepcopy(snap)
+            s_bad["preflight_inputs"]["area_property_modifiers"][bad_idx][bad_field] = bad_val
+            res = audit_tbdy_model_preflight(s_bad)
+            self.assertEqual(res["gate_decision"], "REJECTED_MODEL_DEFECT")
+            mc = next(c for c in res["checks"] if c["id"] == "cracked_section_modifiers")
+            self.assertIn("AREA_TABLE_4_2_MODIFIERS_MISMATCHED", mc["reasons"])
+
+        for malformed in ([], [{"name": "W", "role": "roof", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25}],
+                          [{**valid_area[0], "f11": float("nan")}], [{**valid_area[0], "m12": True}]):
+            s_mal = deepcopy(snap)
+            s_mal["preflight_inputs"]["area_property_modifiers"] = malformed
+            res = audit_tbdy_model_preflight(s_mal)
+            self.assertEqual(res["gate_decision"], "HOLD_MISSING_INPUT")
+            mc = next(c for c in res["checks"] if c["id"] == "cracked_section_modifiers")
+            self.assertIn("AREA_MODIFIERS_MALFORMED", mc["reasons"])
 
     def test_missing_generation_or_tables_hold(self):
         snap = _valid_snapshot("ETEX_TBDY2018_V1")
@@ -242,12 +308,116 @@ class ModeBHardcodeRemovalTests(unittest.TestCase):
         self.assertEqual(rx_story.findall(txt_rep), [], "Bare +0.00/+4.50 left in engineer_summary_superstructure.py")
 
 
+class PreflightCaptureAndGatewayTests(unittest.TestCase):
+    def test_classify_area_property_role(self):
+        self.assertEqual(classify_area_property_role("Wall_30cm", "wall"), "wall")
+        self.assertEqual(classify_area_property_role("BsmntWall_40cm", "wall"), "basement_wall")
+        self.assertEqual(classify_area_property_role("Bodrum_Perde", "wall"), "basement_wall")
+        self.assertEqual(classify_area_property_role("MAT90", "slab"), "slab")
+
+    def test_build_preflight_snapshot_offline_nested_combos_and_area_mods(self):
+        combo_prof = load_combo_book_profile("ETEX_TBDY2018_V1")
+        combo_rows = [
+            {"Name": "G", "Type": "Linear Add", "LoadName": "DL", "SF": "1"},
+            {"Name": "G", "Type": "None", "LoadName": "SDL", "SF": "1"},
+            {"Name": "Q", "Type": "Linear Add", "LoadName": "LL", "SF": "1"},
+            {"Name": "EQZ (2/3SdsG)", "Type": "Linear Add", "LoadName": "EDZ", "SF": "1"},
+        ]
+        for fam_name, fam in combo_prof["families"].items():
+            if fam.get("zone") == "lower":
+                continue
+            for nm in fam["names"]:
+                combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": "G", "SF": "1"})
+                if fam["spectrum"]:
+                    combo_rows.append({"Name": nm, "Type": "None", "LoadName": "SPECX_UST", "SF": "1"})
+        for role in combo_prof["envelope_roles"].values():
+            if role["scope"] == "upper":
+                combo_rows.append({"Name": role["name"], "Type": "Envelope", "LoadName": "G", "SF": "1"})
+
+        snap = build_preflight_snapshot_from_tables(
+            load_patterns=["DL", "SDL", "WDL", "LL"],
+            load_cases=["DL", "SDL", "WDL", "LL", "SPECX_UST", "SPECY_UST", "EDZ", "Modal"],
+            stories_rows=[{"Story": "+4.5", "Height": "4.5"}, {"Story": "0", "Height": "5.0"}],
+            tower_rows=[{"BSName": "Base"}],
+            spectrum_def_rows=[
+                {"Name": "SPECX_UST", "LoadName": "U1", "Function": "SPECT_UST_X", "TransAccSF": "9.81"},
+                {"Name": "SPECY_UST", "LoadName": "U2", "Function": "SPECT_UST_Y", "TransAccSF": "9.81"},
+            ],
+            combo_rows=combo_rows,
+            section_summary_rows=[
+                {"Name": "Column_80x80", "DesignType": "Column", "I2Mod": "0.7", "I3Mod": "0.7", "AMod": "1", "JMod": "1"},
+                {"Name": "B40x70", "DesignType": "Beam", "I2Mod": "0.35", "I3Mod": "0.35", "AMod": "1", "JMod": "1"},
+            ],
+            rect_section_rows=[],
+            section_assignment_rows=[
+                {"UniqueName": "C1", "SectProp": "Column_80x80"},
+                {"UniqueName": "B1", "SectProp": "B40x70"},
+            ],
+            column_connectivity_rows=[{"UniqueName": "C1"}],
+            beam_connectivity_rows=[{"UniqueName": "B1"}],
+            wall_property_rows=[{"Name": "Wall_30cm"}, {"Name": "BsmntWall_40cm"}],
+            slab_property_rows=[{"Name": "Slab_d=20"}],
+            area_modifiers_by_name={
+                "Wall_30cm": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0],
+                "BsmntWall_40cm": [0.8, 0.8, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0],
+                "Slab_d=20": [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0],
+            },
+            modal_mass_rows=[{"SumUX": "0.99", "SumUY": "0.98"}],
+            model_locked=True,
+            units=6,
+            analysis_generation_proven=False,
+            model_profile="ETEX_TBDY2018_SINGLE_STAGE_V1",
+        )
+        out_hold = audit_tbdy_model_preflight(snap, profile="ETEX_TBDY2018_SINGLE_STAGE_V1", scope="upper")
+        self.assertEqual(out_hold["status_counts"], {"HOLD": 1, "PASS": 6}, msg=str(out_hold["checks"]))
+        self.assertEqual(out_hold["gate_decision"], "HOLD_MISSING_INPUT")
+        mc = next(c for c in out_hold["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertTrue(mc["details"]["wall_slab_modifiers_audited"])
+
+        snap["capture_metadata"]["analysis_generation_proven"] = True
+        out_pass = audit_tbdy_model_preflight(snap, profile="ETEX_TBDY2018_SINGLE_STAGE_V1", scope="upper")
+        self.assertEqual(out_pass["status_counts"], {"PASS": 7}, msg=str(out_pass["checks"]))
+        self.assertEqual(out_pass["gate_decision"], "QUALIFIED_FOR_CALCULATION")
+
+    def test_gateway_accepts_reordered_case_selection_and_restores(self):
+        class ReorderingDb:
+            def __init__(self):
+                self.selected = ("Z_ORIG", "A_ORIG")
+                self.keys = ("Story Definitions",)
+            def GetAvailableTables(self):
+                return (1, self.keys, self.keys, [0], [1], 0)
+            def GetAllFieldsInTable(self, key):
+                return (1, 1, ("Story",), ("Story",), ("Story",), ("",), [False], 0)
+            def GetTableForDisplayArray(self, *args):
+                return (1, 0, ("Story",), 1, ["0"], 0, 0)
+            def GetLoadCasesSelectedForDisplay(self, *args):
+                return (len(self.selected), list(self.selected), 0)
+            def SetLoadCasesSelectedForDisplay(self, cases):
+                self.selected = tuple(sorted(cases)) if cases != [""] else ()
+                return 0
+
+        class FakeSap:
+            def __init__(self):
+                self.DatabaseTables = ReorderingDb()
+            def GetPresentUnits(self): return 6
+            def GetModelIsLocked(self): return True
+            def GetModelFilename(self, with_path): return "C:/models/test.EDB"
+
+        sap = FakeSap()
+        res = gateway_capture(sap, action="capture", exact=("Story Definitions",), cases=("Y_CASE", "X_CASE"))
+        self.assertEqual(res["status"], "CAPTURED")
+        self.assertTrue(res["selection_restored"])
+        self.assertEqual(set(sap.DatabaseTables.selected), {"Z_ORIG", "A_ORIG"})
+
+
 class G2FingerprintUnaffectedTests(unittest.TestCase):
     def test_durak1_files_outside_g2_fingerprint_list(self):
         src = inspect.getsource(g2_contract.frame_implementation_sha256)
         for rel in (
             "model_profile.py",
             "engineering/model_audit_gate.py",
+            "preflight_capture.py",
+            "etabs_source_gateway_windows.py",
             "story_second_order.py",
             "engineering/phase2_supplemental_binder.py",
             "phase2_supplemental_capture.py",
