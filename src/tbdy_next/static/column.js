@@ -568,7 +568,7 @@
     const conditional=x=>x && x.final_design_eligible===false && x.normative_qualification==='NOT_PROVEN';
     if(!s || !p || !replay || !page || s.schema!=='tbdy.next.spectral-design-population.v1' ||
        !golden || golden.schema!=='tbdy.next.golden-regression-gate.v1' || !hash(golden.result_sha256) ||
-       golden.source_manifest_sha256!=='59dedec19a7e6c3d5f496e8d616b8c708af3c99701e271bd872644e39361bec7' ||
+       golden.source_manifest_sha256!=='34e068e485ed210d03d192393a152e4b8b32b17ce1aa21fb4bab9fdaa9cf321b' ||
        golden.normative_qualification!=='NOT_PROVEN' || golden.acceptance_eligible!==false ||
        golden.gate_status!=='REQUIRED_REPORT_GOLDEN_COVERAGE_INCOMPLETE' || golden.engineering_release!=='NOT_READY' ||
        p.schema!=='tbdy.next.spectral-pmm-scenarios.v1' || replay.schema!=='tbdy.next.column-spectral-envelopes.v1' ||
