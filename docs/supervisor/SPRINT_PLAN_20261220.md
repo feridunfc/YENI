@@ -175,6 +175,8 @@ crack-width expression and SLS divisor defaults (AUD-08). Sources: `TS500.pdf`,
 **Gate:** no delivered "OK" row in these families without a rule card; missing normative
 basis stays an explicit hold, not an invented clause.
 
+**Status (2026-12-22):** Normative sources delivered at `8058ce0` + `4b6c963` (`EV-S2-NORMATIVE-SOURCES-20261222`): rule cards `TS500_7_1_K1`, `TS500_11_2_2_ONE_WAY_THICKNESS`, `TS500_13_3_CRACK_AND_SLS`, clause excerpts in `S2_NORMATIVE_SOURCES_20261221.md`, independent reference tests (`tests/test_s2_normative_references.py`), and synced golden manifest SHA-256 (`34e068e4…`) incl. `static/column.js:571`. Next: S2 consumer binding (additive metadata; keep exact status strings and avoid G2's 17-file fingerprint unless replaying).
+
 ### S3 — P1-A basement effective length / sway (read-only root cause, supervisor-led)
 Five +0.00 columns (271/272/274/280/281, Column_80x80, k≈4.05, lk≈18 m, ~70× magnification).
 Read-only study: restraint topology from existing captures (46 BsmntWall_40cm enclosure,
@@ -275,11 +277,7 @@ frozen reference fixture (like kompakt_b), not a generic profile. Slice 5a deliv
 engineering/live_column, phase2_supplemental_capture, engineering/phase2_supplemental_binder,
 drift_site, archived_source_bridge, engineer_summary_report) via resolver/template; Mode A
 byte-identical, Mode B report projection + fail-closed; drift gate extended; 6 new tests,
-2,120/2,120 offline PASS. **Slice 5b pending**: deep historical/reference-bound validators
-(transition_design_trace, wall_interface_transfer, live_source_pipeline, r04_offline_evidence) +
-threaded kernels (column_mat_support, vs06_drift_scenario, vs05_d4_source_authority); then second
-real EDB (A-BLOK_E226_R1) end-to-end, CI grep gate widening, `config/model_profiles` +
-`config/combo_books` with consumers.
+2,120/2,120 offline PASS. **Slice 5b delivered (`d8c3a49`, `EV-S6E5B-VALIDATORS-AND-THREADED-ROLES-20261222`):** 8 deep validators and threaded kernels wired (`earthquake_combinations`, `engineering/column_mat_support`, `engineering/transition_design_trace`, `engineering/wall_interface_transfer`, `live_source_pipeline`, `r04_offline_evidence`, `vs05_d4_source_authority`, `vs06_drift_scenario`) with drift gate + behavioral tests. Combined full offline gate at `4b6c963`: `2,150/2,150` Python (skipped=2) + 12/12 CJS + Golden (44 records) PASS. **ETEX Stage-3/4 oracle inventory (2026-12-22):** `A_BLOK` (13) and `B_BLOK` (13) per-check Excel workbooks + shared `01_ZIMBALAMA_HESABI2.xlsx`; `combos.xlsx` == `GUI-SRF-002.xlsx` (`c1c4c663…`, 9 sheets, 540-row combo-role map with Üst/Alt Bölüm + E/A/U/H/D flags); `.etex` files are Python pickles (not loaded). **Next:** second real EDB (`A-BLOK_E226_R1`) end-to-end, CI grep gate widening, `config/model_profiles` + `config/combo_books` with consumers.
 
 ### S7 — Stage 4 independent verification + foundations + release decision
 Hand/independent cross-checks of critical outputs incl. edge cases and invalid-source

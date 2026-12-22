@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-21",
+  "updated_on": "2026-12-22",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E5A_CAPTURE_REPORT_ROLES_INTEGRATED",
+    "status": "S6E5B_AND_S2_NORMATIVE_SOURCES_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "cedfd533608bef1daad1dacfa599bb858df7cb07",
+    "inspected_base_commit": "4b6c96392e0562817dd6495571b6efd1ad40c01b",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6E5A-CAPTURE-REPORT-ROLES-20261221",
+    "evidence_id": "EV-S2-NORMATIVE-SOURCES-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22165,7 +22165,10 @@
       "commit": "5f96e1218fe8d95fc274d76d3a3291efb5fff5ad",
       "branch": "baseline/local_import",
       "kind": "CODE_INTEGRITY_REPAIR",
-      "work_commits": ["c16f09d (S1-A, work/aud01-fail-closed)", "5f96e12 (S1-B, work/aud01-fail-closed, ff-integrated)"],
+      "work_commits": [
+        "c16f09d (S1-A, work/aud01-fail-closed)",
+        "5f96e12 (S1-B, work/aud01-fail-closed, ff-integrated)"
+      ],
       "dirty_worktree": true,
       "tested_files": [
         "src/tbdy_next/engineering/support_disposition.py",
@@ -22179,7 +22182,11 @@
         ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_c29_fail_closed tests.test_support_disposition tests.test_receipt_atomic_write",
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (after S1-A: Ran 2052 tests in 494.070s OK skipped=1; after S1-B: Ran 2055 tests in 569.587s OK skipped=1; OFFLINE_SOFTWARE_REGRESSIONS=PASS both)"
       ],
-      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (PID 29364 observed, not attached)"
+      },
       "tests_passed": [
         "tests/test_c29_fail_closed.py (7/7 PASS)",
         "tests/test_support_disposition.py (6/6 PASS)",
@@ -22202,7 +22209,9 @@
         "Test-Path tests/test_receipt_atomic_write.py (True)",
         "Select-String cli.py (run_analysis=not args.no_run_analysis at 184; --allow-in-place at 140/155)"
       ],
-      "tests_passed": ["tests/test_governance_reconciliation.py (5/5 PASS after triage sync)"],
+      "tests_passed": [
+        "tests/test_governance_reconciliation.py (5/5 PASS after triage sync)"
+      ],
       "engineering_release": "NOT_READY"
     },
     {
@@ -22255,7 +22264,9 @@
       "commit": "33490623ec37e940632d740c80695ed07071fcdf",
       "branch": "baseline/local_import",
       "kind": "CODE_INTEGRITY_REPAIR",
-      "work_commits": ["3349062 (S1-serial AUD-03, work/aud03-canonical-digest, ff-integrated)"],
+      "work_commits": [
+        "3349062 (S1-serial AUD-03, work/aud03-canonical-digest, ff-integrated)"
+      ],
       "dirty_worktree": true,
       "tested_file_manifest_sha256": "5ebf28ec432b1c2df4ae35014e7f6932f5420a3ebb6036d3e4f8b5e5faa0157f",
       "diff_sha256": "024bebbd2423922d931eca2670fe0bd740a53e8d1b0fd564dddf6db8ff961b9d",
@@ -22282,7 +22293,11 @@
         "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_canonical_digest tests.test_receipt_atomic_write tests.test_verified_history_catalog tests.test_offline_design_scenario tests.test_vs05_compiled_dag tests.test_vs07_physical_story_scope tests.test_vs08_wall_geometry tests.test_vs09_source_controls tests.test_vs10_earthquake_combinations tests.test_bridge_g2 tests.test_audit_hardening (Ran 188 tests OK)",
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2068 tests in 573.756s, OK skipped=1, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
       ],
-      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (PID 29364 observed, not attached)"
+      },
       "tests_passed": [
         "tests/test_canonical_digest.py (9/9 PASS)",
         "focused consumer batch (188/188 PASS incl. test_bridge_g2, test_audit_hardening, test_receipt_atomic_write)",
@@ -22297,7 +22312,9 @@
       "commit": "6e54bcb2b0e7efeb525ea4a42140bddd6064bdda",
       "branch": "baseline/local_import",
       "kind": "CODE_INTEGRITY_REPAIR",
-      "work_commits": ["6e54bcb (S1-serial AUD-02, work/aud02-g2-single-digest, ff-integrated)"],
+      "work_commits": [
+        "6e54bcb (S1-serial AUD-02, work/aud02-g2-single-digest, ff-integrated)"
+      ],
       "dirty_worktree": true,
       "tested_file_manifest_sha256": "1f602832ea521c044898153525fd5f93c90f147bcc54237145ab7656df5d50f2",
       "diff_sha256": "276a3410b3dbda23018523ee14f876ee1187a3a8ea4dd92367addf53b035caa7",
@@ -22313,7 +22330,11 @@
         "$env:YENI_G2_REPLAY='1'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_bridge_g2.ClosureEvidence.test_independent_replay_reproduces_contract_digest (Ran 1 test in 310.084s OK, EXIT=0)",
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2071 tests in 418.913s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
       ],
-      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (PID 29364 observed, not attached)"
+      },
       "tests_passed": [
         "tests/test_bridge_g2.py (7/7 default PASS + 1 gated replay PASS at YENI_G2_REPLAY=1)",
         "tests/test_coordinated_g3.py + tests/test_g5_package.py (15/15 PASS)",
@@ -22328,7 +22349,9 @@
       "commit": "6ab0a9fc714cbbe6c4978bf6c2dafc966d5b59c8",
       "branch": "baseline/local_import",
       "kind": "MODEL_INDEPENDENCE_SLICE",
-      "work_commits": ["6ab0a9f (S6-early slice 1, work/s6e-case-role-resolution, ff-integrated)"],
+      "work_commits": [
+        "6ab0a9f (S6-early slice 1, work/s6e-case-role-resolution, ff-integrated)"
+      ],
       "dirty_worktree": true,
       "tested_file_manifest_sha256": "3d70d2908d56079d6fc918fabe16687a049a39587a027264625ae133a2380171",
       "diff_sha256": "030f48110aad8b32f033e5a46ed4d869b015dbf9eb868264befe6187ee682c8f",
@@ -22343,7 +22366,11 @@
         "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests.test_case_roles tests.test_engine_r08_story tests.test_r08_story_second_order tests.test_adopted_second_order_basis tests.test_whole_building_packet_replay tests.test_bridge_g2 (Ran 79 tests in 29.490s OK, skipped=1)",
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2084 tests in 423.714s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
       ],
-      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (PID 29364 observed, not attached)"
+      },
       "tests_passed": [
         "tests/test_case_roles.py (13/13 PASS)",
         "focused consumer batch (79/79 PASS incl. sealed whole-building replay byte parity and G2)",
@@ -22358,7 +22385,10 @@
       "commit": "8aebcb7f9fb5c9bef7c99478146b8d9d0990eabf",
       "branch": "baseline/local_import",
       "kind": "MODEL_INDEPENDENCE_SLICE",
-      "work_commits": ["c971383 (case_roles leaf move, work/s6e2-normative-gate-and-defaults)", "8aebcb7 (slice 2 content, same branch, ff-integrated)"],
+      "work_commits": [
+        "c971383 (case_roles leaf move, work/s6e2-normative-gate-and-defaults)",
+        "8aebcb7 (slice 2 content, same branch, ff-integrated)"
+      ],
       "dirty_worktree": true,
       "tested_file_manifest_sha256": "12afaddcc4889ecda607b6f9fe32b853db8c14b28b250ead1470fe68dbfc2e50",
       "diff_sha256": "6b8cd3fcc2458a541ef139aa5b5a786241faaf56888e18cd53feae873c48dfd5",
@@ -22380,7 +22410,11 @@
         ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (first attempt failed at git diff --check whitespace gate after the repair; cleaned; final: Ran 2091 tests in 546.501s, OK skipped=2, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
         "git --no-pager diff --check HEAD (clean before commit)"
       ],
-      "environment": {"interpreter": ".venv Python 3.12.10 editable checkout", "os": "Windows", "live_etabs": "none (PID 29364 observed, not attached)"},
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (PID 29364 observed, not attached)"
+      },
       "tests_passed": [
         "tests/test_case_roles.py (20/20 PASS)",
         "focused consumer batch (78/78 PASS incl. sealed whole-building replay byte parity and G2)",
@@ -22513,6 +22547,92 @@
       ],
       "log_path_private": ".receipts/s6_slice5a_offline.log; .receipts/s6_slice5a_offline.exit; .receipts/s6e5a_tested_files_manifest.json; .receipts/s6e5a_tracked_diff.patch; .receipts/s6_slice5a_manifest.py",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6E5B-VALIDATORS-AND-THREADED-ROLES-20261222",
+      "date": "2026-12-22",
+      "commit": "d8c3a49068bff90afa521c0f04a78ed22c3972db",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": [
+        "d8c3a49 (slice 5b content, work/s6e5b-validators-and-threaded-roles, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "02e9eb2c314a8b80ee349560c9de796f8b34239e9367deb974db97ee90f4d4ad",
+      "diff_sha256": "440aecd65bfe544bb206b8a68cb083e19feb3490f3ad8f5e7d1291531533e537",
+      "tested_files": [
+        "src/tbdy_next/earthquake_combinations.py",
+        "src/tbdy_next/engineering/column_mat_support.py",
+        "src/tbdy_next/engineering/transition_design_trace.py",
+        "src/tbdy_next/engineering/wall_interface_transfer.py",
+        "src/tbdy_next/live_source_pipeline.py",
+        "src/tbdy_next/r04_offline_evidence.py",
+        "src/tbdy_next/vs05_d4_source_authority.py",
+        "src/tbdy_next/vs06_drift_scenario.py",
+        "tests/test_case_roles_slice5b.py"
+      ],
+      "summary": "S6-early slice 5b for AUD-04. Wired 8 deep validators and threaded kernels (earthquake_combinations, engineering/column_mat_support, engineering/transition_design_trace, engineering/wall_interface_transfer, live_source_pipeline, r04_offline_evidence, vs05_d4_source_authority, vs06_drift_scenario) through tbdy_next/case_roles.py. Added behavioral coverage in tests/test_case_roles_slice5b.py (incl. Slice5bWallInterfaceTransfer) and drift gate forbidding bare RSX/RSY/LC_LL literals in all 7 slice-5b files. None of the 17 G2-fingerprinted files were touched. Combined full offline gate at 4b6c963 passed (2,150/2,150 Python, 12/12 CJS, Golden 44 records).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_case_roles_slice5b.py tests/test_case_roles.py tests/test_canonical_digest.py tests/test_s2_normative_references.py tests/test_golden_scalar_adapters.py (Ran 94 tests in 0.388s OK)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (at combined baseline 4b6c963: Ran 2150 tests in 389.048s, OK skipped=2, 12/12 CJS PASS, Golden PASS, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (offline only)"
+      },
+      "tests_passed": [
+        "focused slice-5b/case-roles/canonical/S2/golden batch (94/94 PASS)",
+        "tools/test_offline.py at integrated 4b6c963 (2,150/2,150 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6e5b_manifest_20261222.json; .receipts/s6e5b_diff_20261222.patch; .receipts/s6e5b_s2_offline_20261222_r2.log; .receipts/s6e5b_s2_offline_20261222_r2.exit",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S2-NORMATIVE-SOURCES-20261222",
+      "date": "2026-12-22",
+      "commit": "4b6c96392e0562817dd6495571b6efd1ad40c01b",
+      "branch": "baseline/local_import",
+      "kind": "NORMATIVE_PROVENANCE_SLICE",
+      "work_commits": [
+        "8058ce0 (S2 rule cards, clause excerpts, independent reference tests, work/s2-normative-sources)",
+        "4b6c963 (sync static/column.js:571 golden source_manifest_sha256 pin to 34e068e4, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "f6584bcaeb55e64544b1a43ea63e9a137cdaa6c5293c6bd0b44fa6faa12ace55",
+      "diff_sha256": "9cc325faae8a481311fe15610a076f7c1fd520bf04cbb5a25cf3d560decb426a",
+      "source_manifest_sha256": "34e068e485ed210d03d192393a152e4b8b32b17ce1aa21fb4bab9fdaa9cf321b",
+      "ts500_pdf_sha256_private": "D925114D01A1DE2BAEE63738BC0DA0112B547B58526C3394843C36EE66722D44",
+      "tested_files": [
+        "src/tbdy_next/verification/data/RULE_CARDS.json",
+        "src/tbdy_next/verification/data/SOURCE_MANIFEST.json",
+        "src/tbdy_next/verification/golden_gate.py",
+        "src/tbdy_next/static/column.js",
+        "docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md",
+        "tests/test_s2_normative_references.py",
+        "tests/test_golden_scalar_adapters.py"
+      ],
+      "summary": "S2 normative sources slice (AUD-06/07/08). Added rule cards TS500_7_1_K1, TS500_11_2_2_ONE_WAY_THICKNESS, and TS500_13_3_CRACK_AND_SLS to RULE_CARDS.json with clause excerpts in docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md (extracted from Drive TS500.pdf, SHA-256 D925114D...22D44). Added independent reference tests in tests/test_s2_normative_references.py (IndependentReference free of tbdy_next imports; ProductionCrossCheck adds k1 bounds 15/25/50/55). Synced golden SOURCE_MANIFEST.json SHA-256 (34e068e4...) across golden_gate.py, test_golden_scalar_adapters.py, and static/column.js:571 (caught by first offline run test_vs26_design_ui.cjs). None of the 17 G2-fingerprinted files were touched. Consumer binding remains next step; engineering release NOT_READY.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s2_normative_references.py tests/test_golden_scalar_adapters.py (PASS inside 94/94 batch)",
+        "All 12 tests/test_*.cjs UI tests via node (12/12 PASS, 14s)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2150 tests in 389.048s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "node": "v26.13.1",
+        "live_etabs": "none (offline only)"
+      },
+      "tests_passed": [
+        "tests/test_s2_normative_references.py + tests/test_golden_scalar_adapters.py (PASS)",
+        "tests/test_*.cjs (12/12 PASS incl. test_vs26_design_ui.cjs)",
+        "tools/test_offline.py (2,150/2,150 Python skipped=2 + 12/12 CJS + Golden 44 records [36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE], OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s2_sources_manifest_20261222.json; .receipts/s2_sources_diff_20261222.patch; .receipts/s6e5b_s2_offline_20261222_r2.log; .receipts/s6e5b_s2_offline_20261222_r2.exit",
+      "note_prior_attempt": "First offline run (.receipts/s6e5b_s2_offline_20261222.log, exit=1) passed 2,150/2,150 Python tests but caught stale golden source_manifest_sha256 pin in src/tbdy_next/static/column.js:571; fixed in 4b6c963 and re-verified green in r2.",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -22537,7 +22657,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-17T13:45:00+00:00",
+  "updated_at_utc": "2026-12-22T05:02:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
