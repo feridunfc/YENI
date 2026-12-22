@@ -670,6 +670,45 @@
         "decision_trace"
       ],
       "owner": "ColumnEvaluator"
+    },
+    {
+      "rule_id": "TS500_7_1_K1",
+      "standard_ref": "TS500 §7.1 + Çizelge 7.1 (p.22)",
+      "scope": "SECTION",
+      "required_inputs": ["fck_mpa", "concrete_class"],
+      "decision": "a=k1*c, block stress 0.85*fcd. k1 is TABLE_NORMATIVE for C16/C18/C20/C25=0.85, C30=0.82, C35=0.79, C40=0.76, C45=0.73, C50=0.70 (Çizelge 7.1). For non-tabulated classes within 16..50 MPa the kernel applies max(0.70, 0.85-0.006*(fck-25)) (e.g. C28=0.832); this continuity is an ADOPTED_ASSUMPTION (F10), not a standard clause. Outside 16..50 MPa: explicit HOLD, no invented value.",
+      "missing_evidence": "NO_DATA_BLOCKS_PRODUCT_READY",
+      "hard_failure": "PMM_MATERIAL_OUTSIDE_KERNEL_SCOPE",
+      "result_shape": ["applicability", "execution", "compliance", "coverage", "ratio_or_boolean", "source_refs", "decision_trace"],
+      "owner": "SectionCapacityKernel",
+      "normative_status": "MIXED",
+      "clause_excerpt_ref": "docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md"
+    },
+    {
+      "rule_id": "TS500_11_2_2_ONE_WAY_THICKNESS",
+      "standard_ref": "TS500 §11.2.2 (p.~57)",
+      "scope": "SLAB",
+      "required_inputs": ["clear_span_mm", "continuous_supports", "slab_use"],
+      "decision": "One-way slab minimum thickness 80 mm (60 mm roof/repair-only, 120 mm vehicle traffic). Span/thickness ratio TABLE_NORMATIVE: simply-supported single span 1/25, continuous 1/30, cantilever 1/12. The owner returns max(80, clear/30 if continuous_supports else clear/25) for supports in {0,1,2}; treating supports=1 identically to supports=2 (both 1/30) is an ADOPTED interpretation of 'sürekli' (the standard gives no 1-vs-2 branch). Cantilever 1/12 and the 60/120 mm special cases are not implemented in this owner. Ambiguous/missing basis stays an explicit HOLD.",
+      "missing_evidence": "NO_DATA_BLOCKS_PRODUCT_READY",
+      "hard_failure": "SLAB_THICKNESS_BASIS_UNRESOLVED",
+      "result_shape": ["applicability", "execution", "compliance", "coverage", "ratio_or_boolean", "source_refs", "decision_trace"],
+      "owner": "SlabThicknessOwner",
+      "normative_status": "MIXED",
+      "clause_excerpt_ref": "docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md"
+    },
+    {
+      "rule_id": "TS500_13_3_CRACK_AND_SLS",
+      "standard_ref": "TS500 §13.3.2 Eq.(13.5) + Çizelge 13.4 (p.63); Çizelge 13.3 (p.62)",
+      "scope": "SLAB_SERVICEABILITY",
+      "required_inputs": ["At_mm2", "cover_c_mm", "sigma_s_mpa", "environment_class", "partition_condition", "span_mm"],
+      "decision": "Crack width Eq.(13.5) ribbed bars w=1.3*(At*c)^(1/3)*sigma_s*1e-5 mm (plain bars x1.7; sigma_s unfactored, may approximate 0.7*fyd; At effective concrete area per bar, Şekil 13.1; provided>1.2x required may reduce w proportionally). Çizelge 13.4 limits TABLE_NORMATIVE: indoor normal 0.4, indoor humid/outdoor normal 0.3, outdoor humid 0.2, aggressive 0.1 mm. Deflection Çizelge 13.3: roof no-partition ln/180, normal-floor no-partition ln/360 (live instant), with-partition ln/480 instant / ln/240 total. Owner defaults crack_limit 0.30 and divisors 360/240 are ADOPTED applicability assumptions (indoor-humid/outdoor-normal environment; normal-floor partition rows); environment/partition class is a project input. Missing basis stays an explicit HOLD.",
+      "missing_evidence": "NO_DATA_BLOCKS_PRODUCT_READY",
+      "hard_failure": "CRACK_OR_DEFLECTION_BASIS_UNRESOLVED",
+      "result_shape": ["applicability", "execution", "compliance", "coverage", "ratio_or_boolean", "source_refs", "decision_trace"],
+      "owner": "ServiceabilityOwner",
+      "normative_status": "MIXED",
+      "clause_excerpt_ref": "docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md"
     }
   ]
 }
