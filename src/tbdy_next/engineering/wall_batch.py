@@ -277,11 +277,17 @@ def wall_batch(source, stages, boundaries, sections, bound, scope):
             "source_model_sha256": bound.get("model_sha256"), "solution_reference": bound.get("solution_reference")}
 
 
-def summarize_wall_qualification_gaps(batch):
+def summarize_wall_qualification_gaps(batch, *, wall_sections=None):
     """Preserve exact wall denominator and group non-full-qualified blockers."""
     from collections import Counter
 
-    rows = list((batch or {}).get("rows") or ())
+    ws_obj = wall_sections
+    batch_obj = batch
+    if ws_obj is None and isinstance(batch, dict) and "piers" in batch and "batch" in batch:
+        ws_obj = batch
+        batch_obj = batch.get("batch") or {}
+
+    rows = list((batch_obj or {}).get("rows") or ())
     component_ok = 0
     conditional_design = 0
     full_qualified = 0
@@ -300,7 +306,7 @@ def summarize_wall_qualification_gaps(batch):
         else:
             reason = design.get("reason") or row.get("reason") or "QUALIFICATION_INCOMPLETE"
             blockers[str(reason)] += 1
-    return {
+    out = {
         "schema": "tbdy.next.wall-qualification-gap-summary.v1",
         "total_rows": len(rows),
         "component_ok_count": component_ok,
@@ -310,3 +316,17 @@ def summarize_wall_qualification_gaps(batch):
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }
+    if isinstance(ws_obj, dict):
+        piers = ws_obj.get("piers") or ()
+        out["section_metrics"] = {
+            "expected_seismic": int(ws_obj.get("expected_seismic") or 0),
+            "conditional_seismic_sections": int(ws_obj.get("conditional_seismic_sections") or 0),
+            "conditional_piers": int(ws_obj.get("conditional_piers") or 0),
+            "expected_piers": len(piers),
+            "expected_strong_wall": int(ws_obj.get("expected_strong_wall") or 0),
+            "evaluated_strong_wall": int(ws_obj.get("evaluated_strong_wall") or 0),
+            "satisfied_strong_wall": int(ws_obj.get("satisfied_strong_wall") or 0),
+            "axial_limit_exceedances": int(ws_obj.get("axial_limit_exceedances") or 0),
+            "satisfied_sections": int(ws_obj.get("satisfied_sections") or 0),
+        }
+    return out

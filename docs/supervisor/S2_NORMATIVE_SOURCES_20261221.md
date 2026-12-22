@@ -101,3 +101,25 @@ Source study complete; rule cards + independent reference tests added. Consumer 
 (making delivered "OK" rows in these families conditional on a rule card, per the S2 gate)
 is a separate follow-up step and is NOT claimed here. No production arithmetic was changed
 by this source study; sealed results are untouched.
+
+## S3 — Per-storey sway index (TS500 §7.6.2.1 Eq.(7.13), p.24–25)
+
+Extracted from Drive `TS500.pdf` (SHA-256 `D925114D01A1DE2BAEE63738BC0DA0112B547B58526C3394843C36EE66722D44`,
+p.24–25, `.receipts/s2_ts500_text.txt`):
+
+- **Per-storey scope:** "İkinci mertebe çözümlemesi yapılmıyorsa, yapının herhangi bir katı
+  için taşıyıcı sistemin bütünü gözönünde tutularak hesaplanan duraylılık (stabilite) göstergesi
+  aşağıda belirtilen sınırı aşmadığı durumlarda da, o katta yeterli rijitlik bulunduğu ve yanal
+  ötelenmenin önlenmiş olduğu varsayılabilir."
+- **Equation (7.13):** `φ = 1.5 · (Δi / Vfi) · Σ(Ndi / Li) ≤ 0.05` (non-sway if `≤ 0.05`,
+  otherwise sway-permitted).
+- **Stiffness and governing load combinations:** "Bu hesaplarda, çatlamamış kesit varsayımı ve
+  `Fd = 1.0G + 1.0Q + 1.0E` ve `Fd = 1.0G + 1.3Q + 1.3W` yük birleşimlerinden bulunan değerlerden
+  elverişsiz olanı temel alınmalıdır."
+- **Independent mixed-storey reference (`G:\Drive'ım\TBDY_ENGINE\example_reports\sway1.docx`):**
+  Dir 2 Table 2 reports per-storey classification on a 4-storey building — Storeys 1, 3, and 4
+  **Prevented** (`Q = 0.044319, 0.043497, 0.025053 ≤ 0.05`) while Storey 2 is **Permitted**
+  (`Q = 0.057094 > 0.05`). Dir 1 Table 1 reports all 4 storeys **Prevented**
+  (`Q = 0.010690..0.020036 ≤ 0.05`). This confirms TS500 §7.6.2.1 permits mixed per-storey
+  sway classifications; near-limit storeys (`Q ≥ 0.90 × 0.05`) remain explicitly held pending
+  engineering review.
