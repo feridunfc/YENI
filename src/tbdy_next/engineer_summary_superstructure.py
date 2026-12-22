@@ -881,17 +881,25 @@ def build_wall_overturning_alpha_s(report: Mapping[str, Any]) -> dict[str, Any]:
                 return _num(b.get("native_moment_knm"))
         return None
 
-    z_cut: float | None = None
+    # Discover elevation-ordered stories dynamically (no hardcoded model story names).
+    story_elev: dict[str, float] = {}
     for d in eq_dirs:
         for row in _seq(_m(d).get("rows")):
             rr = _m(row)
-            if _text(rr.get("story")) == "+0.00":
-                h = _num(rr.get("height_above_base_m"))
-                if h is not None:
-                    z_cut = h
-                    break
-        if z_cut is not None:
-            break
+            sname = _text(rr.get("story"))
+            h = _num(rr.get("height_above_base_m"))
+            if sname and h is not None and sname not in story_elev:
+                story_elev[sname] = h
+    ordered_levels = [name for name, _ in sorted(story_elev.items(), key=lambda kv: kv[1])]
+    if ordered_levels:
+        base_level = ordered_levels[0]
+        upper_level = ordered_levels[1] if len(ordered_levels) > 1 else None
+    else:
+        seen_levels = sorted({_text(r.get("story")) for r in super_rows if _text(r.get("story"))})
+        base_level = seen_levels[0] if seen_levels else ""
+        upper_level = seen_levels[1] if len(seen_levels) > 1 else None
+
+    z_cut: float | None = story_elev.get(base_level)
     if z_cut is None:
         z_cut = 5.15
 
@@ -923,7 +931,8 @@ def build_wall_overturning_alpha_s(report: Mapping[str, Any]) -> dict[str, Any]:
 
     table_rows: list[list[Any]] = []
     bases: list[str] = []
-    for level in ("+4.50", "+0.00"):
+    target_levels = [lvl for lvl in (upper_level, base_level) if lvl]
+    for level in target_levels:
         lr = [r for r in super_rows if _text(r.get("story")) == level]
         if not lr:
             continue
@@ -931,14 +940,14 @@ def build_wall_overturning_alpha_s(report: Mapping[str, Any]) -> dict[str, Any]:
         m_dev_y = sum(_num(_get(r, "overturning", "Y", "magnitude_knm")) or 0.0 for r in lr)
         pier_names = sorted({str(r.get("pier")) for r in lr})
 
-        if level == "+0.00":
+        if level == base_level:
             m0_x = _base_moment("X")
             m0_y = _base_moment("Y")
-            basis = "+0.00: Modal Taban Reaksiyonu (M_0)"
+            basis = f"{level}: Modal Taban Reaksiyonu (M_0)"
         else:
             m0_x = _upper_m0("X")
             m0_y = _upper_m0("Y")
-            basis = "+4.50: Üstyapı Tabanı Modal Ölçekli M_0"
+            basis = f"{level}: Üstyapı Tabanı Modal Ölçekli M_0"
         if basis not in bases:
             bases.append(basis)
 

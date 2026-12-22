@@ -26,20 +26,35 @@ from .etabs_source_gateway_windows import (
 )
 from .frame_force_capture import capture_frame_forces
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
+from .model_profile import load_model_profile, resolve_model_profile
 
-EQUIVALENT_STATIC_CASES = ("LC_EQX", "LC_EQY",
-                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
-                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
+_TEMPLATE_PROFILE = load_model_profile("YENI_TEMPLATE_V1")
+_TEMPLATE_ROLES = _TEMPLATE_PROFILE["case_roles"]
+EQUIVALENT_STATIC_CASES = (
+    _TEMPLATE_PROFILE["equivalent_static_cases"]["X"],
+    _TEMPLATE_PROFILE["equivalent_static_cases"]["Y"],
+    REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+    REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"],
+)
 EQUIVALENT_STATIC_TABLES = (
     "Base Reactions",
     "Story Forces",
     "Load Case Definitions - Response Spectrum",
     "Section Cut Forces - Analysis",
 )
-BEAM_SLS_COMBINATIONS = ("Grav_Service", "LC_DL", "LC_SDL", "LC_WDL",
-                         REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"])
-SHELL_COMBINATIONS = ("Grav_Service", "Grav_Ult")
-SHELL_CASES = ("LC_DL", "LC_SDL", "LC_WDL", REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"])
+BEAM_SLS_COMBINATIONS = (
+    _TEMPLATE_ROLES["gravity_service_combination"],
+    *_TEMPLATE_PROFILE["dead_load_patterns"],
+    REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"],
+)
+SHELL_COMBINATIONS = (
+    _TEMPLATE_ROLES["gravity_service_combination"],
+    _TEMPLATE_ROLES["gravity_ultimate_combination"],
+)
+SHELL_CASES = (
+    *_TEMPLATE_PROFILE["dead_load_patterns"],
+    REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"],
+)
 SHELL_DIAPHRAGM_RAFT_TABLES = (
     "Slab Property Definitions",
     "Floor Object Connectivity",
@@ -268,20 +283,35 @@ def capture_phase2_supplemental_bundle(
     defined_cases = _catalog_names(sap.LoadCases.GetNameList(0, []))
     defined_combos = _catalog_names(sap.RespCombo.GetNameList(0, []))
 
-    eq_cases = tuple(c for c in defined_cases if c in EQUIVALENT_STATIC_CASES)
-    if "LC_EQX" not in eq_cases or "LC_EQY" not in eq_cases:
+    prof = resolve_model_profile(parent_payload.get("model_profile"))
+    roles = (
+        resolve_case_roles(parent_payload.get("case_roles"))
+        if parent_payload.get("case_roles") is not None
+        else prof["case_roles"]
+    )
+    eq_x = prof["equivalent_static_cases"]["X"]
+    eq_y = prof["equivalent_static_cases"]["Y"]
+    sls_name = roles["gravity_service_combination"]
+    uls_name = roles["gravity_ultimate_combination"]
+    eq_allowed = (eq_x, eq_y, roles["spectrum_case_x"], roles["spectrum_case_y"])
+    sls_allowed = (sls_name, *prof["dead_load_patterns"], roles["live_load_pattern"])
+    shell_allowed = (sls_name, uls_name)
+    shell_case_allowed = (*prof["dead_load_patterns"], roles["live_load_pattern"])
+
+    eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
+    if eq_x not in eq_cases or eq_y not in eq_cases:
         raise SourceError("EQUIVALENT_STATIC_CASES_MISSING")
 
-    sls_combos = tuple(c for c in defined_combos if c in BEAM_SLS_COMBINATIONS)
-    sls_cases = tuple(c for c in defined_cases if c in BEAM_SLS_COMBINATIONS)
-    if "Grav_Service" not in sls_combos:
+    sls_combos = tuple(c for c in defined_combos if c in sls_allowed)
+    sls_cases = tuple(c for c in defined_cases if c in sls_allowed)
+    if sls_name not in sls_combos:
         raise SourceError("GRAV_SERVICE_COMBINATION_MISSING")
 
-    shell_combos = tuple(c for c in defined_combos if c in SHELL_COMBINATIONS)
-    if "Grav_Service" not in shell_combos or "Grav_Ult" not in shell_combos:
+    shell_combos = tuple(c for c in defined_combos if c in shell_allowed)
+    if sls_name not in shell_combos or uls_name not in shell_combos:
         raise SourceError("SHELL_COMBINATIONS_MISSING")
 
-    shell_cases = tuple(c for c in defined_cases if c in SHELL_CASES)
+    shell_cases = tuple(c for c in defined_cases if c in shell_case_allowed)
 
     eq_capture = _with_combinations(
         sap.DatabaseTables,
@@ -551,8 +581,8 @@ def build_phase2_raft_packets(
     punching_area_id: str = "9A",
     punching_column_id: str = "220",
     punching_node: str = "929",
-    contact_case: str = "Grav_Service",
-    punching_case: str = "Grav_Ult",
+    contact_case: str = _TEMPLATE_ROLES["gravity_service_combination"],
+    punching_case: str = _TEMPLATE_ROLES["gravity_ultimate_combination"],
     steel_material: str = "DefaultRebar_500",
     clear_cover_mm: float = 50.0,
     diameter_mm: float = 20.0,
@@ -715,8 +745,8 @@ def capture_phase2_raft_bundle(
     input_sha256: str,
     model_dir: Path,
     out_dir: Path,
-    contact_case: str = "Grav_Service",
-    punching_case: str = "Grav_Ult",
+    contact_case: str = _TEMPLATE_ROLES["gravity_service_combination"],
+    punching_case: str = _TEMPLATE_ROLES["gravity_ultimate_combination"],
     **kwargs: Any,
 ) -> dict[str, Any]:
     from .engineering.mixed_demands import linear_coefficients, native_graph

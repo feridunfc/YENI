@@ -15,13 +15,15 @@ from .analysis_archive import _archive_bytes
 from .column_clear_length import _floor_at_joint, _group, _index, _records
 from .floor_openings import _declared_openings, _edges
 from ..case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
+from ..model_profile import load_model_profile, resolve_model_profile
 
+_TEMPLATE_PROFILE = load_model_profile("YENI_TEMPLATE_V1")
 SCHEMA = "tbdy.next.phase2-sls-shell-inputs.v1"
 FLOOR_OPENING_PLAN_SCHEMA = "tbdy.next.floor-opening-plan.v1"
-DEAD_CASES = frozenset({"LC_DL", "LC_SDL", "LC_WDL"})
+DEAD_CASES = frozenset(_TEMPLATE_PROFILE["dead_load_patterns"])
 LIVE_CASE = REFERENCE_FAMILY_CASE_ROLES["live_load_pattern"]
-SLS_COMBO = "Grav_Service"
-ULS_COMBO = "Grav_Ult"
+SLS_COMBO = _TEMPLATE_PROFILE["case_roles"]["gravity_service_combination"]
+ULS_COMBO = _TEMPLATE_PROFILE["case_roles"]["gravity_ultimate_combination"]
 DEFAULT_FCK_MPA = 35.0
 DEFAULT_FYK_MPA = 420.0
 DEFAULT_ES_MPA = 200000.0
@@ -297,7 +299,18 @@ def bind_phase2_sls_shell_inputs(
     max_m_q: dict[str, float] = {}
     dead_sum: dict[tuple[str, str, str], list[float]] = defaultdict(lambda: [0.0, 0.0])
 
-    wanted_cases = {ULS_COMBO, SLS_COMBO, LIVE_CASE} | DEAD_CASES
+    prof = resolve_model_profile(parent_payload.get("model_profile"))
+    explicit_roles = (
+        resolve_case_roles(parent_payload.get("case_roles"))
+        if parent_payload.get("case_roles") is not None
+        else prof["case_roles"]
+    )
+    dead_cases = frozenset(prof["dead_load_patterns"])
+    live_case = explicit_roles["live_load_pattern"]
+    sls_combo = explicit_roles["gravity_service_combination"]
+    uls_combo = explicit_roles["gravity_ultimate_combination"]
+
+    wanted_cases = {uls_combo, sls_combo, live_case} | dead_cases
     for row in _rows(shell_tables, "Element Forces - Area Shells"):
         uid_raw = _field(row, ("UniqueName", "Unique Name"))
         if uid_raw is None:
@@ -313,14 +326,14 @@ def bind_phase2_sls_shell_inputs(
         m12 = _float(row, ("M12",), None)
         if m11 is None or m22 is None or m12 is None:
             continue
-        if output_case == ULS_COMBO:
+        if output_case == uls_combo:
             score = max(abs(m11), abs(m22), abs(m12))
             previous = uls_governing.get(uid)
             if previous is None or score > previous[0]:
                 uls_governing[uid] = (score, row)
-        elif output_case == SLS_COMBO:
+        elif output_case == sls_combo:
             max_m_ser[uid] = max(max_m_ser.get(uid, 0.0), abs(m11), abs(m22))
-        elif output_case == LIVE_CASE:
+        elif output_case == live_case:
             max_m_q[uid] = max(max_m_q.get(uid, 0.0), abs(m11), abs(m22))
         else:
             shell_elm = str(_field(row, ("ShellElm", "ShellElmName", "Element"), ""))
@@ -361,7 +374,7 @@ def bind_phase2_sls_shell_inputs(
             shell_elm = str(_field(row, ("ShellElm", "ShellElmName", "Element"), ""))
             joint = str(_field(row, ("Joint", "JointName"), ""))
             slab_flexure_panels[uid] = {
-                "combination_id": ULS_COMBO,
+                "combination_id": uls_combo,
                 "strip_or_cut": f"{shell_elm}/J{joint}",
                 "face": "Top" if min(m11, m22) < 0.0 else "Bottom",
                 "m11_knm_m": m11,
@@ -410,7 +423,7 @@ def bind_phase2_sls_shell_inputs(
                     crack_at_mm2 = 2.0 * 25.0 * s
                     crack_sigma_s_mpa = m_ser_nmm / (0.87 * d * as_area)
                     slab_serviceability_panels[uid] = {
-                        "combination_id": SLS_COMBO,
+                        "combination_id": sls_combo,
                         "combination_role": "SLS",
                         "ln_mm": ln_mm,
                         "m_g_knm_m": m_g,
@@ -504,11 +517,11 @@ def bind_phase2_sls_shell_inputs(
             if sta_value is None or m3_value is None:
                 continue
             sta = round(sta_value, 4)
-            if lc in DEAD_CASES:
+            if lc in dead_cases:
                 dead_m3[sta] += m3_value
-            elif lc == LIVE_CASE:
+            elif lc == live_case:
                 max_beam_m_q = max(max_beam_m_q, abs(m3_value))
-            elif lc == SLS_COMBO:
+            elif lc == sls_combo:
                 max_beam_m_ser = max(max_beam_m_ser, abs(m3_value))
 
         m_g = max((abs(value) for value in dead_m3.values()), default=0.0)
@@ -527,7 +540,7 @@ def bind_phase2_sls_shell_inputs(
         crack_sigma_s_mpa = (m_ser * 1e6) / (0.87 * d_mm * as_mm2)
 
         beam_serviceability_beams[uid] = {
-            "combination_id": SLS_COMBO,
+            "combination_id": sls_combo,
             "combination_role": "SLS",
             "b_mm": b_mm,
             "h_mm": h_mm,

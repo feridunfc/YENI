@@ -1,0 +1,45 @@
+{
+  "schema": "tbdy.next.model-profile.v1",
+  "id": "ETEX_TBDY2018_V1",
+  "mode": "MODE_B_GENERAL",
+  "case_roles": {
+    "live_load_pattern": "LL",
+    "spectrum_case_x": "SPECX_UST",
+    "spectrum_case_y": "SPECY_UST",
+    "gravity_service_combination": "DSG1. G+Q",
+    "gravity_ultimate_combination": "DSG2. 1.4G+1.6Q"
+  },
+  "dead_load_patterns": [
+    "DL",
+    "SDL",
+    "WDL"
+  ],
+  "weight_dead_patterns": [
+    "DL",
+    "SDL",
+    "WDL",
+    "DL_Temel",
+    "SDLALT",
+    "WDLALT"
+  ],
+  "weight_combination": "G+0.3Q",
+  "equivalent_static_cases": {
+    "X": "EX",
+    "Y": "EY"
+  },
+  "combo_book_profile": "ETEX_TBDY2018_V1",
+  "two_stage_basement_spectrum": {
+    "lower_x": "SPECX_ALT",
+    "lower_y": "SPECY_ALT",
+    "upper_x": "SPECX_UST",
+    "upper_y": "SPECY_UST",
+    "vertical": "SPECZ"
+  },
+  "table_4_2_modifiers": {
+    "column": 0.7,
+    "beam": 0.35,
+    "wall_in_plane": 0.5,
+    "wall_out_of_plane": 0.25,
+    "slab": 0.25
+  }
+}

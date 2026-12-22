@@ -15,6 +15,7 @@ from typing import Any, Mapping
 
 from .basis_linkage import _rounding_bound
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
+from .model_profile import load_model_profile, resolve_model_profile
 from .physical_story_scope import verified_excluded_stories
 from .story_delta import dec, tbl, DeltaSourceError
 from .story_geometry import STORIES, read_source_table, read_story_levels
@@ -49,13 +50,12 @@ def model_basename_matches(model_path: str, configured_basename: str) -> bool:
     )
 
 
-def _weight_terms(roles: Mapping[str, str]) -> dict[str, Decimal]:
-    """G+nQ seismic-weight component factors keyed by the resolved live pattern."""
-    return {
-        "LC_DL": Decimal("1"), "LC_SDL": Decimal("1"),
-        "LC_WDL": Decimal("1"), "LC_DDL": Decimal("1"),
-        roles["live_load_pattern"]: Decimal("0.3"),
-    }
+def _weight_terms(roles: Mapping[str, str], profile: Mapping[str, Any] | None = None) -> dict[str, Decimal]:
+    """G+nQ seismic-weight component factors keyed by the resolved profile patterns."""
+    prof = profile if profile is not None else load_model_profile("YENI_TEMPLATE_V1")
+    terms = {pat: Decimal("1") for pat in prof["weight_dead_patterns"]}
+    terms[roles["live_load_pattern"]] = Decimal("0.3")
+    return terms
 
 
 # Template default kept for backward import; bindings resolve per-source below.
@@ -160,10 +160,13 @@ def _index_drift(rows: list[dict], case: str, axis: str) -> dict[str, Decimal]:
     return result
 
 
-def _combo_terms(source: Mapping, roles: Mapping[str, str]) -> dict[str, Decimal]:
+def _combo_terms(source: Mapping, roles: Mapping[str, str],
+                 profile: Mapping[str, Any] | None = None) -> dict[str, Decimal]:
+    prof = profile if profile is not None else load_model_profile("YENI_TEMPLATE_V1")
+    weight_combo = prof["weight_combination"]
     rows = tbl(source, "Load Combination Definitions",
                {"Name", "Type", "LoadName", "SF"})
-    items = [r for r in rows if r["Name"] == "WGHT"]
+    items = [r for r in rows if r["Name"] == weight_combo]
     if not items or items[0]["Type"] != "Linear Add":
         raise DeltaSourceError("R08_WEIGHT_COMBINATION_NOT_LINEAR_ADD")
     terms: dict[str, Decimal] = {}
@@ -171,7 +174,7 @@ def _combo_terms(source: Mapping, roles: Mapping[str, str]) -> dict[str, Decimal
         if r["LoadName"] in terms or not r["LoadName"]:
             raise DeltaSourceError("R08_WGHT_DUPLICATE_TERM")
         terms[r["LoadName"]] = dec(r["SF"], "WGHT_FACTOR")
-    expected = _weight_terms(roles)
+    expected = _weight_terms(roles, prof)
     if "LC_S" in terms:
         expected["LC_S"] = Decimal("0.3")
     if terms != expected:
@@ -448,7 +451,15 @@ def bind_story_second_order(capture: Mapping | None, *,
         return out | {"reason_codes": ["R08_CAPTURE_ABSENT"]}
     story_names = []
     try:
-        roles = resolve_case_roles(capture.get("case_roles"))
+        declared_profile = capture.get("model_profile")
+        if declared_profile is None and isinstance(snapshot, Mapping):
+            declared_profile = snapshot.get("model_profile")
+        prof = resolve_model_profile(declared_profile)
+        weight_combo = prof["weight_combination"]
+        roles = resolve_case_roles(
+            capture.get("case_roles") if capture.get("case_roles") is not None
+            else (prof["case_roles"] if declared_profile is not None else None)
+        )
         case_x, case_y = roles["spectrum_case_x"], roles["spectrum_case_y"]
         if (capture.get("schema") != CAPTURE_SCHEMA
                 or capture.get("status") != "CAPTURED"
@@ -468,7 +479,7 @@ def bind_story_second_order(capture: Mapping | None, *,
         if (not isinstance(cfg, Mapping) or set(cfg) !=
                 {"x_case", "y_case", "weight_combo", "R", "D", "Ch", "live_model_basename"}
                 or cfg["x_case"] != case_x or cfg["y_case"] != case_y
-                or cfg["weight_combo"] != "WGHT"
+                or cfg["weight_combo"] != weight_combo
                 or not model_basename_matches(model, cfg["live_model_basename"])):
             raise DeltaSourceError("R08_EXACT_PROJECT_CASE_BINDING_REQUIRED")
         for assignment in (project_profile or {}).get("assignments", ()):
@@ -488,7 +499,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                 parameters[factor + "_" + axis] = float(dec(str(value), key))
         if ch <= 0 or any(value <= 0 for value in parameters.values()):
             raise DeltaSourceError("R08_R_D_CH_NONPOSITIVE")
-        terms = _combo_terms(rs, roles)
+        terms = _combo_terms(rs, roles, prof)
         levels, story_evidence = read_story_levels(rs)
         ordered = list(reversed(levels))  # highest to lowest, as code Eq 4.35 requires
         if not ordered:
@@ -504,7 +515,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                         {"Avg Drift": "m"})
         forces = {axis: _index_story(raw_rs, name, "LinRespSpec")
                   for axis, name in (("X", case_x), ("Y", case_y))}
-        weights = _index_story(raw_w, "WGHT", "Combination")
+        weights = _index_story(raw_w, weight_combo, "Combination")
         drifts = {axis: _index_drift(raw_drift, name, axis)
                   for axis, name in (("X", case_x), ("Y", case_y))}
         if not weights or any(not x for x in (*forces.values(), *drifts.values())):
@@ -523,7 +534,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                 raise DeltaSourceError("R08_SPECTRAL_BASE_MAX_STEP_UNPROVEN:" + axis)
         base_w = _result_rows(wsrc, "Base Reactions",
                      {"OutputCase", "CaseType", "FZ"}, {"FZ": "kN"})
-        base_found = [a for a in base_w if a["OutputCase"] == "WGHT"]
+        base_found = [a for a in base_w if a["OutputCase"] == weight_combo]
         if len(base_found) != 1 or base_found[0]["CaseType"] != "Combination":
             raise DeltaSourceError("R08_WGHT_BASE_REACTION_MISSING")
         _check_step(base_found[0], "Combination")
@@ -575,7 +586,7 @@ def bind_story_second_order(capture: Mapping | None, *,
             "weight_basis": "G_PLUS_NQ", "weight_kind": "INDIVIDUAL_STORY_WEIGHT",
             "weight_units": "kN", "shear_units": "kN",
             "drift_units": "m", "height_units": "m",
-            "combination_name": "WGHT", "weight_operator": "Linear Add",
+            "combination_name": weight_combo, "weight_operator": "Linear Add",
             "weight_terms": {k: float(v) for k, v in terms.items()},
             "n_live": 0.3,
             "directions": {
@@ -604,7 +615,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                     "check_instance_id": "GLOBAL_SECOND_ORDER:" + original["story"] + ":" + axis,
                     "story": original["story"], "direction": axis,
                     "case": case_x if axis == "X" else case_y,
-                    "weight_combo": "WGHT",
+                    "weight_combo": weight_combo,
                     "story_height_m": str(original["height_m"]),
                     "individual_seismic_weight_kn_candidate": str(original["individual_w_kN"]),
                     "cumulative_seismic_weight_kn_candidate": str(evaluated["cumulative_weight_kN"]),
@@ -700,7 +711,8 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
             for source in (spectrum, weight)
         ]
         if any(row["Story"] in excluded
-               and row["OutputCase"] in (case_x, case_y, "WGHT") for readings in forces for row in readings):
+               and row["OutputCase"] in (case_x, case_y, load_model_profile("YENI_TEMPLATE_V1")["weight_combination"])
+               for readings in forces for row in readings):
             return record
         missing = record["missing_story_direction"]
         removed = [row for row in missing if row["story"] in excluded]

@@ -1,0 +1,37 @@
+{
+  "schema": "tbdy.next.model-profile.v1",
+  "id": "YENI_TEMPLATE_V1",
+  "mode": "MODE_A_TEMPLATE",
+  "case_roles": {
+    "live_load_pattern": "LC_LL",
+    "spectrum_case_x": "RSX",
+    "spectrum_case_y": "RSY",
+    "gravity_service_combination": "Grav_Service",
+    "gravity_ultimate_combination": "Grav_Ult"
+  },
+  "dead_load_patterns": [
+    "LC_DL",
+    "LC_SDL",
+    "LC_WDL"
+  ],
+  "weight_dead_patterns": [
+    "LC_DL",
+    "LC_SDL",
+    "LC_WDL",
+    "LC_DDL"
+  ],
+  "weight_combination": "WGHT",
+  "equivalent_static_cases": {
+    "X": "LC_EQX",
+    "Y": "LC_EQY"
+  },
+  "combo_book_profile": "YENI_DESIGN_GROUPS_V1",
+  "two_stage_basement_spectrum": null,
+  "table_4_2_modifiers": {
+    "column": 0.7,
+    "beam": 0.35,
+    "wall_in_plane": 0.5,
+    "wall_out_of_plane": 0.25,
+    "slab": 0.25
+  }
+}
