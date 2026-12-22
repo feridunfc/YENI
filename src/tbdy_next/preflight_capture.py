@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 from .canonical import digest
+from .engineering.generation_proof import verify_analysis_generation_proof
 from .engineering.model_audit_gate import audit_tbdy_model_preflight
 from .etabs_source_gateway_windows import read_table, selected_cases, set_cases
 from .live_etabs import CAPTURE_UNIT_CODE, _with_etabs
@@ -144,6 +147,7 @@ def build_preflight_snapshot_from_tables(
     model_locked: bool | None = None,
     units: int | None = None,
     analysis_generation_proven: bool = False,
+    generation_proof: Mapping[str, Any] | None = None,
     base_shear_scaling: Mapping[str, Any] | None = None,
     model_profile: Any = None,
 ) -> dict[str, Any]:
@@ -204,12 +208,25 @@ def build_preflight_snapshot_from_tables(
         as_list = list(rows)
         return {"status": "CAPTURED", "row_count": len(as_list), "rows": as_list}
 
+    if generation_proof is not None:
+        proven_flag = bool(
+            isinstance(generation_proof, Mapping)
+            and generation_proof.get("analysis_generation_proven") is True
+            and generation_proof.get("status") == "SINGLE_SESSION_GENERATION_PROVEN"
+        )
+    else:
+        proven_flag = bool(analysis_generation_proven)
+
+    capture_meta: dict[str, Any] = {
+        "model_locked": model_locked,
+        "units": units,
+        "analysis_generation_proven": proven_flag,
+    }
+    if generation_proof is not None:
+        capture_meta["generation_proof"] = dict(generation_proof)
+
     snapshot: dict[str, Any] = {
-        "capture_metadata": {
-            "model_locked": model_locked,
-            "units": units,
-            "analysis_generation_proven": bool(analysis_generation_proven),
-        },
+        "capture_metadata": capture_meta,
         "analysis_setup": {
             "definition_coverage_known": True,
             "defined_load_patterns": [str(x) for x in load_patterns],
@@ -247,6 +264,58 @@ def _read_api_name_list(api_obj: Any, label: str) -> list[str]:
     return [str(n) for n in names]
 
 
+def _read_case_statuses(sap: Any) -> dict[str, int]:
+    raw = sap.Analyze.GetCaseStatus()
+    if not isinstance(raw, (tuple, list)) or len(raw) != 4:
+        raise RuntimeError("GET_CASE_STATUS_ABI_UNKNOWN")
+    count, names, statuses, ret = raw
+    if ret != 0 or type(count) is not int or count < 0:
+        raise RuntimeError(f"GET_CASE_STATUS_FAILED:ret={ret}")
+    if count == 0:
+        return {}
+    if (
+        not isinstance(names, (tuple, list))
+        or not isinstance(statuses, (tuple, list))
+        or len(names) != count
+        or len(statuses) != count
+    ):
+        raise RuntimeError("GET_CASE_STATUS_INVALID_ARRAY")
+    return {str(n): int(s) for n, s in zip(names, statuses)}
+
+
+def _file_sha256_or_none(path_str: Any) -> str | None:
+    if not isinstance(path_str, str) or not path_str.strip():
+        return None
+    path = Path(path_str)
+    if not path.is_file():
+        return None
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def _required_cases_for_profile(prof: Mapping[str, Any]) -> list[str]:
+    roles = prof["case_roles"]
+    req = [
+        "Modal",
+        roles["spectrum_case_x"],
+        roles["spectrum_case_y"],
+        *prof["dead_load_patterns"],
+        roles["live_load_pattern"],
+    ]
+    eq_cases = prof.get("equivalent_static_cases")
+    if isinstance(eq_cases, Mapping):
+        req.extend((eq_cases["X"], eq_cases["Y"]))
+    vert = prof.get("vertical_seismic_case")
+    if isinstance(vert, Mapping):
+        req.append(vert["name"])
+    two_stage = prof.get("two_stage_basement_spectrum")
+    if isinstance(two_stage, Mapping):
+        for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
+            req.append(two_stage[k])
+        if two_stage.get("vertical"):
+            req.append(two_stage["vertical"])
+    return sorted(set(req))
+
+
 def capture_live_preflight_snapshot(
     process_id: int | None = None,
     *,
@@ -259,6 +328,7 @@ def capture_live_preflight_snapshot(
 
     def _run(sap: Any) -> dict[str, Any]:
         model_filename = sap.GetModelFilename(True)
+        sha_before = _file_sha256_or_none(model_filename)
         locked_before = sap.GetModelIsLocked()
         units_before = sap.GetPresentUnits()
         if units_before != CAPTURE_UNIT_CODE:
@@ -344,10 +414,26 @@ def capture_live_preflight_snapshot(
                     selection_restored = False
                     raise RuntimeError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED")
 
+        case_statuses = _read_case_statuses(sap)
         locked_after = sap.GetModelIsLocked()
         units_after = sap.GetPresentUnits()
+        sha_after = _file_sha256_or_none(model_filename)
         if locked_before != locked_after or units_after != CAPTURE_UNIT_CODE:
             raise RuntimeError("CRITICAL_ETABS_LOCK_OR_UNITS_CHANGED")
+
+        gen_proof = verify_analysis_generation_proof(
+            {
+                "model_locked_before": locked_before,
+                "model_locked_after": locked_after,
+                "units": units_after,
+                "same_session_capture": True,
+                "selection_restored": selection_restored,
+                "model_sha_before": sha_before,
+                "model_sha_after": sha_after,
+                "case_statuses": case_statuses,
+            },
+            required_cases=_required_cases_for_profile(prof),
+        )
 
         snapshot = build_preflight_snapshot_from_tables(
             load_patterns=lp_names,
@@ -367,7 +453,7 @@ def capture_live_preflight_snapshot(
             modal_mass_rows=t_modal_mass,
             model_locked=locked_before,
             units=units_now,
-            analysis_generation_proven=False,
+            generation_proof=gen_proof,
             model_profile=prof["id"],
         )
         audit = audit_tbdy_model_preflight(snapshot, profile=prof, scope=scope)
@@ -381,10 +467,11 @@ def capture_live_preflight_snapshot(
             "units_before": units_before,
             "units_after": units_after,
             "selection_restored": selection_restored,
+            "generation_proof": gen_proof,
             "snapshot": snapshot,
             "preflight_audit": audit,
             "response_tables": response_tables,
-            "analysis_generation_proven": False,
+            "analysis_generation_proven": gen_proof["analysis_generation_proven"],
             "formal_compliance": "NOT_PROVEN",
             "engineering_release": "NOT_READY",
         }

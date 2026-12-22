@@ -4,8 +4,92 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from shlex import split
 
+from ..canonical import digest
 from ..drift_site import dominant_mode
 from .analysis_archive import _archive_bytes
+
+PERIOD_CAP_SCHEMA = "tbdy.next.period-cap-4-7-3.v1"
+CT_BY_SYSTEM = {
+    "RC_FRAME_AND_WALL": Decimal("0.07"),
+    "RC_FRAME_ONLY": Decimal("0.10"),
+    "STEEL_FRAME": Decimal("0.08"),
+    "BRACED_STEEL_FRAME": Decimal("0.08"),
+    "OTHER_WALL_SYSTEM": Decimal("0.05"),
+}
+_VALID_HN_ORIGINS = frozenset(("PROJECT_INPUT", "DERIVED_FROM_STORIES", "ETABS_PROJECT"))
+
+
+def evaluate_period_cap_tbdy_4_7_3(
+    *,
+    hn_m: object,
+    structural_system: str,
+    t_x_s: object,
+    t_y_s: object,
+    hn_origin: str = "PROJECT_INPUT",
+) -> dict:
+    """Evaluate TBDY 2018 §4.7.3.4 / Eq. 4.28 period cap (1.4 * TpA) fail-closed."""
+    reasons: list[str] = []
+    if hn_origin not in _VALID_HN_ORIGINS:
+        reasons.append("HN_ORIGIN_UNVERIFIED")
+    hn = _positive(hn_m) if not isinstance(hn_m, bool) else None
+    if hn is None:
+        reasons.append("HN_INVALID_OR_NONPOSITIVE")
+    ct = CT_BY_SYSTEM.get(structural_system)
+    if ct is None:
+        reasons.append(f"STRUCTURAL_SYSTEM_UNKNOWN:{structural_system}")
+    tx = _positive(t_x_s) if not isinstance(t_x_s, bool) else None
+    ty = _positive(t_y_s) if not isinstance(t_y_s, bool) else None
+    if tx is None:
+        reasons.append("TX_INVALID_OR_NONPOSITIVE")
+    if ty is None:
+        reasons.append("TY_INVALID_OR_NONPOSITIVE")
+
+    if reasons:
+        out: dict = {
+            "schema": PERIOD_CAP_SCHEMA,
+            "code_ref": "TBDY 2018 §4.7.3.4 / Eq. 4.28",
+            "status": "HOLD",
+            "reasons": reasons,
+            "hn_m": str(hn) if hn is not None else None,
+            "hn_origin": hn_origin,
+            "structural_system": structural_system,
+            "ct": str(ct) if ct is not None else None,
+            "tpa_s": None,
+            "cap_1_4_tpa_s": None,
+            "axes": {},
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+        out["result_sha256"] = digest(out)
+        return out
+
+    tpa, cap = period_limit(hn, ct)
+    axes = {}
+    for axis, t_val in (("X", tx), ("Y", ty)):
+        governing = min(t_val, cap)
+        axes[axis] = {
+            "t_modal_s": str(t_val),
+            "t_governing_s": str(governing),
+            "exceeds_cap": t_val > cap,
+            "ratio_to_cap": str(t_val / cap),
+        }
+    out = {
+        "schema": PERIOD_CAP_SCHEMA,
+        "code_ref": "TBDY 2018 §4.7.3.4 / Eq. 4.28",
+        "status": "EVALUATED",
+        "reasons": [],
+        "hn_m": str(hn),
+        "hn_origin": hn_origin,
+        "structural_system": structural_system,
+        "ct": str(ct),
+        "tpa_s": str(tpa),
+        "cap_1_4_tpa_s": str(cap),
+        "axes": axes,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    out["result_sha256"] = digest(out)
+    return out
 
 
 def _positive(value):

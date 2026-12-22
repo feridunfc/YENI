@@ -62,6 +62,15 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         if gen_proven is not True:
             reasons.append("ANALYSIS_GENERATION_UNPROVEN")
             status = "HOLD"
+        elif "generation_proof" in meta:
+            gp = meta.get("generation_proof")
+            if (
+                not isinstance(gp, Mapping)
+                or gp.get("status") != "SINGLE_SESSION_GENERATION_PROVEN"
+                or gp.get("analysis_generation_proven") is not True
+            ):
+                reasons.append("ANALYSIS_GENERATION_PROOF_INVALID")
+                status = "HOLD"
     safe_units = units if (type(units) is int or units is None) else str(type(units).__name__)
     return _check(
         "lock_units_generation",

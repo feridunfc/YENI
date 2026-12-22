@@ -275,3 +275,38 @@ def wall_batch(source, stages, boundaries, sections, bound, scope):
             "reference_joint": {"vertical_steel_ratio": .0075, "mu": 1.,
              "assumptions": "Anchored perpendicular bars, roughness at least 5 mm, zero compression credit, net direct tension reserved."},
             "source_model_sha256": bound.get("model_sha256"), "solution_reference": bound.get("solution_reference")}
+
+
+def summarize_wall_qualification_gaps(batch):
+    """Preserve exact wall denominator and group non-full-qualified blockers."""
+    from collections import Counter
+
+    rows = list((batch or {}).get("rows") or ())
+    component_ok = 0
+    conditional_design = 0
+    full_qualified = 0
+    blockers = Counter()
+    for row in rows:
+        design = row.get("design") or {}
+        if row.get("component_status") == "OK" or design.get("axial") or design.get("shear"):
+            component_ok += 1
+        exp_faces = design.get("expected_faces") or 0
+        cond_faces = design.get("conditional_faces") or 0
+        is_cond = bool(exp_faces and cond_faces == exp_faces)
+        if is_cond:
+            conditional_design += 1
+        if design.get("qualification_status") == "FULL_QUALIFIED":
+            full_qualified += 1
+        else:
+            reason = design.get("reason") or row.get("reason") or "QUALIFICATION_INCOMPLETE"
+            blockers[str(reason)] += 1
+    return {
+        "schema": "tbdy.next.wall-qualification-gap-summary.v1",
+        "total_rows": len(rows),
+        "component_ok_count": component_ok,
+        "conditional_design_count": conditional_design,
+        "full_qualified_count": full_qualified,
+        "blocker_counts": dict(sorted(blockers.items())),
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }

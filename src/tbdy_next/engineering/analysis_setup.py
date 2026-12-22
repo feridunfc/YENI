@@ -585,3 +585,89 @@ def project_analysis_setup_reconciliation(
         "reconciled_blocker_codes": blockers,
         **adopted,
     }
+
+
+def audit_seismic_100_30_combinations(
+    combo_rows: Sequence[Mapping[str, Any]],
+    *,
+    spectrum_x: str,
+    spectrum_y: str,
+) -> dict[str, Any]:
+    """Verify exact 100/30 orthogonal ratios across Linear Add seismic combinations."""
+    from fractions import Fraction
+    from ..earthquake_combinations import coefficient_subcondition
+    from ..source_control_bundle import MET
+
+    combo_op: dict[str, str] = {}
+    combo_terms: dict[str, list[tuple[str, Fraction]]] = {}
+    for row in combo_rows:
+        name = row.get("Name")
+        if not name:
+            continue
+        nm = str(name)
+        op = row.get("Type")
+        if op and str(op) != "None":
+            combo_op[nm] = str(op)
+        ref = row.get("LoadName")
+        sf = row.get("SF")
+        if ref and str(ref) != "None" and sf not in (None, "", "None"):
+            try:
+                fac = Fraction(str(sf))
+            except (ValueError, ZeroDivisionError):
+                continue
+            combo_terms.setdefault(nm, []).append((str(ref), fac))
+
+    def _flatten(name: str, seen: frozenset[str]) -> dict[str, Fraction]:
+        if name in seen or combo_op.get(name) != "Linear Add":
+            return {}
+        out: dict[str, Fraction] = {}
+        nxt = seen | {name}
+        for ref, fac in combo_terms.get(name, ()):
+            if ref in (spectrum_x, spectrum_y):
+                out[ref] = out.get(ref, Fraction(0)) + fac
+            elif ref in combo_terms and combo_op.get(ref) == "Linear Add":
+                sub = _flatten(ref, nxt)
+                for k, v in sub.items():
+                    out[k] = out.get(k, Fraction(0)) + fac * v
+        return out
+
+    evaluated = 0
+    exact_ok = 0
+    mismatched: list[dict[str, Any]] = []
+    for nm in sorted(combo_terms):
+        if combo_op.get(nm) != "Linear Add":
+            continue
+        coeffs = _flatten(nm, frozenset())
+        fx = coeffs.get(spectrum_x, Fraction(0))
+        fy = coeffs.get(spectrum_y, Fraction(0))
+        if fx == 0 and fy == 0:
+            continue
+        evaluated += 1
+        sub = coefficient_subcondition(fx, fy)
+        if sub["status"] == MET:
+            exact_ok += 1
+        else:
+            mismatched.append({
+                "combination": nm,
+                "coefficient_x": sub["coefficient_x"],
+                "coefficient_y": sub["coefficient_y"],
+                "minor_major_ratio": sub["minor_major_ratio"],
+            })
+
+    if evaluated == 0:
+        status = "NO_ORTHOGONAL_SEISMIC_COMBOS"
+    elif mismatched:
+        status = "ORTHOGONAL_RATIO_MISMATCH"
+    else:
+        status = "EXACT_100_30_VERIFIED"
+    return {
+        "schema": "tbdy.next.r03-seismic-100-30-audit.v1",
+        "code_ref": "TBDY 2018 §4.4.2.1 / Eq. 4.9",
+        "spectrum_x": spectrum_x,
+        "spectrum_y": spectrum_y,
+        "status": status,
+        "evaluated_seismic_combos": evaluated,
+        "exact_100_30_count": exact_ok,
+        "non_100_30_combos": mismatched,
+        "all_match_100_30": evaluated > 0 and not mismatched,
+    }
