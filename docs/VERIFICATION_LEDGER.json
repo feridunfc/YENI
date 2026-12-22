@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "f345d31b9b09cedf6836c786e7a09331a789b1c1",
+    "inspected_base_commit": "f13288bf1a4e1b13bb2a048e3c7223f4ab04fd04",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-MODE-B-E2E-LIVE-PIPELINE-20261222",
+    "evidence_id": "EV-S5-WALL-STRONG-WALL-AND-S3-SWAY-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23057,6 +23057,48 @@
         "tools/test_offline.py (2,212/2,212 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/bblok_e2e_mode_b_20261222/RUN-cee7da531ebe45b69ba121f4c5bf5115/; .receipts/offline_milestone_a_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S5-WALL-STRONG-WALL-AND-S3-SWAY-20261222",
+      "date": "2026-12-22",
+      "commit": "f13288bf1a4e1b13bb2a048e3c7223f4ab04fd04",
+      "branch": "baseline/local_import",
+      "kind": "S5_WALL_QUALIFICATION_AND_S3_SWAY_GATE",
+      "work_commits": [
+        "f13288b (pier_joint_strength clearance pre-filter, wall_batch section_metrics, TS500_7_13 rule card & manifest sync 538838fc, story_sway_index coupling, work/s5-wall-qualification-and-s3-sway)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "4e6b17756973c4d5b318845b14d1d730ea026903e74bced763d86ea8a56dc5fb",
+      "diff_sha256": "40cbe95923faf2ad0897b3560ab8bf7d2affea302f64fc15ac17dd560cd74e15",
+      "tested_files": [
+        "src/tbdy_next/engineering/pier_joint_strength.py",
+        "src/tbdy_next/engineering/wall_batch.py",
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "src/tbdy_next/verification/data/RULE_CARDS.json",
+        "src/tbdy_next/verification/data/SOURCE_MANIFEST.json",
+        "src/tbdy_next/verification/golden_gate.py",
+        "src/tbdy_next/static/column.js",
+        "docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md",
+        "tests/test_golden_scalar_adapters.py",
+        "tests/test_s5_wall_and_s3_sway_coupling.py"
+      ],
+      "summary": "Milestone B (S5 + S3): fixed storey-wide beam-clearance over-rejection in pier_joint_strength._beam_ends using conservative 3D translation+cardinal+width margin (4 dropped beams 342/14/725/863, ZI=-0.3m, 4.617m from nearest pier; nearby/reaching/unparseable beams remain fail-closed), extended summarize_wall_qualification_gaps with section_metrics, enriched TS500_7_13 rule card (CLAUSE_NORMATIVE, TS 500 §7.6.2.1 p.24-25 & Drive sway1.docx; SOURCE_MANIFEST SHA-256 538838fccfa3fd9e6073bb9546ae8e2c2a5043a8ceb974f894cb97cd6722b4d6 synced in golden_gate.py, test_golden_scalar_adapters.py, static/column.js), and coupled TS500_7_13 + S5 wall qualification gate into story_sway_index.py (zero edits to G2 17 fingerprinted files). Read-only RUN-8a7cb91b replay: strong_wall 0/160 -> 160/160 satisfied (max_upper_utilization=0.1377 at P3), conditional_seismic_sections 48/320 -> 320/320, conditional_piers 0/6 -> 6/6, sway wall_qualification_gate passed=true (+0.00 X Q=0.0471 HOLD_NEAR_LIMIT_REVIEW_REQUIRED, +0.00 Y Q=0.0403 CONDITIONAL_SWAY_PREVENTED_NOT_FORMAL, upper storeys CONDITIONAL_SWAY_PERMITTED_NOT_FORMAL, motor_sway_policy_changed=false).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s5_wall_and_s3_sway_coupling.py -v (8/8 PASS in 0.003s)",
+        "read-only targeted strong_wall_checks + story_sway_index replay on RUN-8a7cb91b (.receipts/s5_wall_strong_wall_impact_20261222.json, EXIT=0, 160/160 strong_wall, 320/320 conditional sections, 6/6 conditional piers)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2220 tests in 435.783s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "source_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069 (read-only)"
+      },
+      "tests_passed": [
+        "tests/test_s5_wall_and_s3_sway_coupling.py (8/8 PASS)",
+        "tools/test_offline.py (2,220/2,220 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s5_wall_strong_wall_impact_20261222.json; .receipts/offline_milestone_b_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
