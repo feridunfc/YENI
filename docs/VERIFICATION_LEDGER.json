@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6E5B_AND_S2_NORMATIVE_SOURCES_INTEGRATED",
+    "status": "S2_CONSUMER_BINDING_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "4b6c96392e0562817dd6495571b6efd1ad40c01b",
+    "inspected_base_commit": "8f127e49870a68dcf9f8286202eb2905a35657f8",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S2-NORMATIVE-SOURCES-20261222",
+    "evidence_id": "EV-S2-CONSUMER-BINDING-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22633,6 +22633,47 @@
       "log_path_private": ".receipts/s2_sources_manifest_20261222.json; .receipts/s2_sources_diff_20261222.patch; .receipts/s6e5b_s2_offline_20261222_r2.log; .receipts/s6e5b_s2_offline_20261222_r2.exit",
       "note_prior_attempt": "First offline run (.receipts/s6e5b_s2_offline_20261222.log, exit=1) passed 2,150/2,150 Python tests but caught stale golden source_manifest_sha256 pin in src/tbdy_next/static/column.js:571; fixed in 4b6c963 and re-verified green in r2.",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S2-CONSUMER-BINDING-20261222",
+      "date": "2026-12-22",
+      "commit": "8f127e49870a68dcf9f8286202eb2905a35657f8",
+      "branch": "baseline/local_import",
+      "kind": "NORMATIVE_PROVENANCE_SLICE",
+      "work_commits": [
+        "8f127e4 (leaf rule_cards.py loader and fail-closed consumer bindings, work/s2-consumer-binding, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "1fd9c7dc5c632b78f61ea5cc38c943bfbdd46270279fd816b7ad7802f244f428",
+      "diff_sha256": "973f6cf25a9ab215464ea8e54a6dfbaf4648bc4158a3993e8a7f2a29b13de36c",
+      "tested_files": [
+        "src/tbdy_next/verification/rule_cards.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/engineering/serviceability_checks.py",
+        "src/tbdy_next/column_engine/column_pmm_quality.py",
+        "src/tbdy_next/engineering/raft_punching.py",
+        "tests/test_s2_consumer_binding.py"
+      ],
+      "summary": "S2 consumer binding slice (AUD-06/07/08; S2 complete). Added leaf loader src/tbdy_next/verification/rule_cards.py (RuleCardError, load_rule_cards, require_rule_card, rule_card_binding) reading RULE_CARDS.json without modifying RULE_CARDS.json, SOURCE_MANIFEST.json, or any of G2's 17 fingerprinted files. Bound TS500_11_2_2_ONE_WAY_THICKNESS in slab_thickness.py (one-way branch fails closed to Missing input when card absent; additive rule_card_id/normative_status/clause_excerpt_ref when present), TS500_13_3_CRACK_AND_SLS in serviceability_checks.py (slab and beam SLS fail closed to Missing input while preserving steel Outside scope; additive metadata and top-level rule_card), and TS500_7_1_K1 in column_pmm_quality.py and raft_punching.py (fail-closed RuleCardError when card absent; top-level normative_rule_cards). All existing status strings and numerical outputs unchanged.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s2_consumer_binding.py ... (96/96 focused PASS incl. test_bridge_g2)",
+        "node tests/test_vs21_column_ui.cjs (PASS)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2159 tests in 583.812s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "node": "v26.13.1",
+        "live_etabs": "none (offline only)"
+      },
+      "tests_passed": [
+        "tests/test_s2_consumer_binding.py (9/9 PASS: loader, slab, slab/beam SLS, steel scope, column_pmm_quality, raft_punching, G2 list guard)",
+        "focused consumer & G2 batch (96/96 Python + test_vs21_column_ui.cjs PASS)",
+        "tools/test_offline.py (2,159/2,159 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s2_binding_manifest_20261222.json; .receipts/s2_binding_diff_20261222.patch; .receipts/s2_binding_offline_20261222.log; .receipts/s2_binding_offline_20261222.exit",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -22657,7 +22698,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-22T05:02:00+00:00",
+  "updated_at_utc": "2026-12-22T16:04:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

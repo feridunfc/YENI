@@ -175,7 +175,7 @@ crack-width expression and SLS divisor defaults (AUD-08). Sources: `TS500.pdf`,
 **Gate:** no delivered "OK" row in these families without a rule card; missing normative
 basis stays an explicit hold, not an invented clause.
 
-**Status (2026-12-22):** Normative sources delivered at `8058ce0` + `4b6c963` (`EV-S2-NORMATIVE-SOURCES-20261222`): rule cards `TS500_7_1_K1`, `TS500_11_2_2_ONE_WAY_THICKNESS`, `TS500_13_3_CRACK_AND_SLS`, clause excerpts in `S2_NORMATIVE_SOURCES_20261221.md`, independent reference tests (`tests/test_s2_normative_references.py`), and synced golden manifest SHA-256 (`34e068e4…`) incl. `static/column.js:571`. Next: S2 consumer binding (additive metadata; keep exact status strings and avoid G2's 17-file fingerprint unless replaying).
+**Status (2026-12-22):** Normative sources delivered at `8058ce0` + `4b6c963` (`EV-S2-NORMATIVE-SOURCES-20261222`): rule cards `TS500_7_1_K1`, `TS500_11_2_2_ONE_WAY_THICKNESS`, `TS500_13_3_CRACK_AND_SLS`, clause excerpts in `S2_NORMATIVE_SOURCES_20261221.md`, independent reference tests (`tests/test_s2_normative_references.py`), and synced golden manifest SHA-256 (`34e068e4…`) incl. `static/column.js:571`. Consumer binding delivered at `8f127e4` (`EV-S2-CONSUMER-BINDING-20261222`): leaf `verification/rule_cards.py` loader and fail-closed additive bindings across `slab_thickness.py`, `serviceability_checks.py`, `column_pmm_quality.py`, and `raft_punching.py` (no G2 17-file edits, no status-string changes); `2,159/2,159` offline Python + 12/12 CJS + Golden PASS. **S2 is complete.**
 
 ### S3 — P1-A basement effective length / sway (read-only root cause, supervisor-led)
 Five +0.00 columns (271/272/274/280/281, Column_80x80, k≈4.05, lk≈18 m, ~70× magnification).

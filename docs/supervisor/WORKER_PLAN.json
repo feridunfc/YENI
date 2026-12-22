@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "4b6c96392e0562817dd6495571b6efd1ad40c01b",
+  "inspected_base": "8f127e49870a68dcf9f8286202eb2905a35657f8",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S2-NORMATIVE-SOURCES-20261222",
+  "evidence_id": "EV-S2-CONSUMER-BINDING-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
