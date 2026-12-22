@@ -265,6 +265,8 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
             "status": st,
             "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
             "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+            "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
+            "all_steel_uncracked": audit.get("all_steel_uncracked", True),
             "wall_slab_modifiers_audited": False,
         }
         if area_mods is None:
@@ -277,6 +279,8 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         "status": st,
         "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
         "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+        "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
+        "all_steel_uncracked": audit.get("all_steel_uncracked", True),
         "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
     }
     reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")]

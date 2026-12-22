@@ -365,6 +365,11 @@ def _to_float_or_none(value: Any) -> float | None:
         return None
 
 
+def _is_steel_section(row: Mapping[str, Any]) -> bool:
+    shape = str(row.get("Shape") or "").strip().casefold()
+    return shape.startswith("steel ")
+
+
 def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     """Check ETABS section stiffness factors against TBDY 2018 Table 4.2 (0.70 col, 0.35 beam)."""
     gc = snapshot.get("geometry_capture") or {}
@@ -443,13 +448,43 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
             "matches_tbdy_table_4_2": matches,
         }
 
-    col_entries = [_entry(name, 0.70) for name in sorted(col_sec_names)]
-    beam_entries = [_entry(name, 0.35) for name in sorted(beam_sec_names)]
+    def _steel_entry(sec_name: str, role: str) -> dict[str, Any]:
+        row = by_name.get(sec_name) or {}
+        i2 = _to_float_or_none(row.get("I2Mod"))
+        i3 = _to_float_or_none(row.get("I3Mod"))
+        uncracked = (
+            i2 is not None
+            and i3 is not None
+            and abs(i2 - 1.0) <= 1e-4
+            and abs(i3 - 1.0) <= 1e-4
+        )
+        return {
+            "section": sec_name,
+            "role": role,
+            "shape": str(row.get("Shape") or ""),
+            "material": str(row.get("Material") or ""),
+            "i2_mod": i2,
+            "i3_mod": i3,
+            "uncracked_1_0": uncracked,
+        }
+
+    rc_col_names = [n for n in sorted(col_sec_names) if not _is_steel_section(by_name.get(n) or {})]
+    steel_col_names = [n for n in sorted(col_sec_names) if _is_steel_section(by_name.get(n) or {})]
+    rc_beam_names = [n for n in sorted(beam_sec_names) if not _is_steel_section(by_name.get(n) or {})]
+    steel_beam_names = [n for n in sorted(beam_sec_names) if _is_steel_section(by_name.get(n) or {})]
+
+    col_entries = [_entry(name, 0.70) for name in rc_col_names]
+    beam_entries = [_entry(name, 0.35) for name in rc_beam_names]
+    steel_entries = (
+        [_steel_entry(name, "Column") for name in steel_col_names]
+        + [_steel_entry(name, "Beam") for name in steel_beam_names]
+    )
     all_cols_ok = assignment_coverage_proven and bool(col_entries) and all(e["matches_tbdy_table_4_2"] for e in col_entries)
     all_beams_ok = assignment_coverage_proven and bool(beam_entries) and all(e["matches_tbdy_table_4_2"] for e in beam_entries)
+    all_steel_uncracked = all(e["uncracked_1_0"] for e in steel_entries)
     status = (
         "ETABS_TABLE_4_2_MODIFIERS_VERIFIED"
-        if all_cols_ok and all_beams_ok
+        if all_cols_ok and all_beams_ok and all_steel_uncracked
         else "MODIFIERS_INCOMPLETE_OR_MISMATCHED"
     )
     return {
@@ -460,8 +495,10 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
         "missing_assignment_ids": sorted((col_uids | beam_uids) - assigned_cols),
         "column_sections": col_entries,
         "beam_sections": beam_entries,
+        "non_rc_steel_sections": steel_entries,
         "all_columns_match_0_70": all_cols_ok,
         "all_beams_match_0_35": all_beams_ok,
+        "all_steel_uncracked": all_steel_uncracked,
         "notes": "Wall/slab area modifiers and TS500 creep ratio Rm require separate review.",
     }
 

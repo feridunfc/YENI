@@ -411,10 +411,47 @@ class PreflightCaptureAndGatewayTests(unittest.TestCase):
 
 
 class G2FingerprintUnaffectedTests(unittest.TestCase):
+    def test_mixed_rc_and_steel_beams_verified_and_fail_closed(self):
+        snap = _valid_snapshot("ETEX_TBDY2018_SINGLE_STAGE_V1")
+        tables = snap["geometry_capture"]["tables"]
+        tables["SECTION_SUMMARY"]["rows"].append({
+            "Name": "HE160A",
+            "Material": "S355",
+            "Shape": "Steel I/Wide Flange",
+            "I2Mod": 1.0,
+            "I3Mod": 1.0,
+            "AMod": 1.0,
+            "JMod": 1.0,
+        })
+        tables["SECTION_ASSIGNMENTS"]["rows"].append({"UniqueName": "3", "SectProp": "HE160A"})
+        tables["BEAM_CONNECTIVITY"]["rows"].append({"UniqueName": "3"})
+
+        res_ok = audit_tbdy_model_preflight(snap)
+        self.assertEqual(res_ok["gate_decision"], "QUALIFIED_FOR_CALCULATION")
+        mc_ok = next(c for c in res_ok["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertEqual(mc_ok["details"]["non_rc_steel_section_count"], 1)
+        self.assertTrue(mc_ok["details"]["all_steel_uncracked"])
+
+        snap_cracked = deepcopy(snap)
+        snap_cracked["geometry_capture"]["tables"]["SECTION_SUMMARY"]["rows"][-1]["I2Mod"] = 0.35
+        res_cracked = audit_tbdy_model_preflight(snap_cracked)
+        self.assertEqual(res_cracked["gate_decision"], "REJECTED_MODEL_DEFECT")
+        mc_cracked = next(c for c in res_cracked["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertFalse(mc_cracked["details"]["all_steel_uncracked"])
+
+        snap_unknown = deepcopy(snap)
+        snap_unknown["geometry_capture"]["tables"]["SECTION_SUMMARY"]["rows"][-1]["Shape"] = ""
+        res_unknown = audit_tbdy_model_preflight(snap_unknown)
+        self.assertEqual(res_unknown["gate_decision"], "REJECTED_MODEL_DEFECT")
+        mc_unknown = next(c for c in res_unknown["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertEqual(mc_unknown["details"]["non_rc_steel_section_count"], 0)
+        self.assertFalse(mc_unknown["details"]["all_beams_match_0_35"])
+
     def test_durak1_files_outside_g2_fingerprint_list(self):
         src = inspect.getsource(g2_contract.frame_implementation_sha256)
         for rel in (
             "model_profile.py",
+            "engineering/analysis_setup.py",
             "engineering/model_audit_gate.py",
             "preflight_capture.py",
             "etabs_source_gateway_windows.py",
