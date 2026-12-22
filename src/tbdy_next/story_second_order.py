@@ -174,11 +174,36 @@ def _combo_terms(source: Mapping, roles: Mapping[str, str],
         if r["LoadName"] in terms or not r["LoadName"]:
             raise DeltaSourceError("R08_WGHT_DUPLICATE_TERM")
         terms[r["LoadName"]] = dec(r["SF"], "WGHT_FACTOR")
-    expected = _weight_terms(roles, prof)
-    if "LC_S" in terms:
-        expected["LC_S"] = Decimal("0.3")
-    if terms != expected:
+    if prof.get("mode") != "MODE_B_GENERAL":
+        expected = _weight_terms(roles, prof)
+        if "LC_S" in terms:
+            expected["LC_S"] = Decimal("0.3")
+        if terms != expected:
+            raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        return terms
+    # Mode B general profiles: validate dead patterns (=1), optional extra weight
+    # dead patterns (=1), TBDY Table 4.3 live factor n in {0.3, 0.6, 0.8}, and
+    # optional snow pattern in {0.2, 0.3, 0.6}. Reject any unknown pattern.
+    required_dead = set(prof["dead_load_patterns"])
+    optional_dead = set(prof.get("weight_dead_patterns") or ()) - required_dead
+    live_pat = roles["live_load_pattern"]
+    snow_pats = {"Snow", "LC_S"}
+    allowed_n = {Decimal("0.3"), Decimal("0.6"), Decimal("0.8")}
+    allowed_snow = {Decimal("0.2"), Decimal("0.3"), Decimal("0.6")}
+    if not required_dead.issubset(terms) or live_pat not in terms:
         raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+    for pat, fac in terms.items():
+        if pat in required_dead or pat in optional_dead:
+            if fac != Decimal("1"):
+                raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        elif pat == live_pat:
+            if fac not in allowed_n:
+                raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        elif pat in snow_pats:
+            if fac not in allowed_snow:
+                raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        else:
+            raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
     return terms
 
 
@@ -493,7 +518,11 @@ def bind_story_second_order(capture: Mapping | None, *,
                 key = factor + axis.lower()
                 entry = (project_profile or {}).get("fields", {}).get(key)
                 # A standalone replay of an older R08 receipt carries its recorded scalar settings.
-                value = cfg[factor] if entry is None else entry["value"]
+                value = (
+                    cfg[factor]
+                    if (entry is None or (entry.get("value") is None and prof.get("mode") == "MODE_B_GENERAL"))
+                    else entry["value"]
+                )
                 if value is None:
                     raise DeltaSourceError("R08_PROJECT_PARAMETER_REQUIRED:" + key)
                 parameters[factor + "_" + axis] = float(dec(str(value), key))
@@ -588,7 +617,7 @@ def bind_story_second_order(capture: Mapping | None, *,
             "drift_units": "m", "height_units": "m",
             "combination_name": weight_combo, "weight_operator": "Linear Add",
             "weight_terms": {k: float(v) for k, v in terms.items()},
-            "n_live": 0.3,
+            "n_live": float(terms[roles["live_load_pattern"]]),
             "directions": {
                 axis: {"shear_case": case, "drift_case": case,
                        "case_type": "LinRespSpec", "step_type": "Max"}
@@ -711,7 +740,12 @@ def scope_story_second_order(record: Mapping, capture: Mapping | None,
             for source in (spectrum, weight)
         ]
         if any(row["Story"] in excluded
-               and row["OutputCase"] in (case_x, case_y, load_model_profile("YENI_TEMPLATE_V1")["weight_combination"])
+               and row["OutputCase"] in (
+                   case_x,
+                   case_y,
+                   (record.get("configuration") or {}).get("weight_combo")
+                   or load_model_profile("YENI_TEMPLATE_V1")["weight_combination"],
+               )
                for readings in forces for row in readings):
             return record
         missing = record["missing_story_direction"]

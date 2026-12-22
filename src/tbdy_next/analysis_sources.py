@@ -83,14 +83,15 @@ def capture_analysis_sources(
     before_units = sap.GetPresentUnits()
     original = _selected_cases(db)
     requested = tuple(candidates)
-    changed = requested != original
+    changed = not (len(requested) == len(original) and set(requested) == set(original))
     captured: dict[str, dict] = {}
     read_error: Exception | None = None
     try:
         if changed:
             # A setter can mutate display selection even if it raises.
             _set_cases(db, requested)
-            if _selected_cases(db) != requested:
+            got = _selected_cases(db)
+            if len(got) != len(requested) or set(got) != set(requested):
                 raise ModalCaptureError("VS04_SELECTED_CASES_NOT_CONFIRMED")
         for key in TABLES:
             captured[key] = _capture_table(db, key)
@@ -100,7 +101,8 @@ def capture_analysis_sources(
         if changed:
             try:
                 _set_cases(db, original)
-                if _selected_cases(db) != original:
+                restored = _selected_cases(db)
+                if len(restored) != len(original) or set(restored) != set(original):
                     raise ModalCaptureError("VS04_DISPLAY_SELECTION_RESTORE_MISMATCH")
             except Exception as exc:
                 raise ModalCaptureError(f"VS04_DISPLAY_SELECTION_RESTORE_FAILED: {exc}") from exc

@@ -165,8 +165,29 @@ def _combo_source(tables: Mapping[str, Any], cases: Mapping[str, Any], *,
     groups: dict[str, dict[str, Any]] = {}
     previous = None
     warnings = []
+    empty_auto_combinations: list[str] = []
     for index, row in enumerate(rows):
         name = _text(row["Name"], "COMBO_NAME")
+        is_empty_auto = (
+            row.get("IsAuto") == "Yes"
+            and row.get("LoadName") in ("", "None")
+            and row.get("SF") in ("", "None")
+        )
+        if is_empty_auto:
+            if name not in groups:
+                if row["Type"] in ("", "None"):
+                    raise SourceContractError("FIRST_COMBO_ROW_HAS_NO_OPERATOR:" + name)
+                if name in cases:
+                    raise SourceContractError("CASE_AND_COMBO_NAME_COLLISION:" + name)
+                groups[name] = {
+                    "operator_etabs": row["Type"],
+                    "operator_candidate": OPERATOR_MAP.get(row["Type"]),
+                    "guid": row["GUID"],
+                    "rows": [],
+                }
+            empty_auto_combinations.append(name)
+            previous = name
+            continue
         ref = _text(row["LoadName"], "LOAD_NAME")
         factor = _finite_decimal(row["SF"], "COMBO_FACTOR")
         if name not in groups:
@@ -284,6 +305,8 @@ def _combo_source(tables: Mapping[str, Any], cases: Mapping[str, Any], *,
         "candidate_operator_reference_shape_observed": not (
             unknown_refs or unsupported or cycles or warnings),
     }
+    if empty_auto_combinations:
+        summary["empty_auto_combinations"] = sorted(set(empty_auto_combinations))
     # Optional reuse by later pure numerical adapters. Historical callers keep
     # their exact summary and hash; no operator/reference parser is duplicated.
     return {**summary, "typed_graph": groups} if include_graph else summary

@@ -71,10 +71,11 @@ def capture_story_second_order(sap: Any, *,
         if spectrum.get("status") != "CAPTURED":
             raise StorySecondOrderCaptureError("R08_SPECTRUM_TABLES_INCOMPLETE")
         desired = (config["weight_combo"],)
-        if initial != desired:
+        if not (len(initial) == len(desired) and set(initial) == set(desired)):
             changed = True  # Setter may mutate even if it raises.
             set_combinations(db, desired)
-            if selected_combinations(db) != desired:
+            got = selected_combinations(db)
+            if len(got) != len(desired) or set(got) != set(desired):
                 raise StorySecondOrderCaptureError("R08_COMBO_DISPLAY_SELECTION_NOT_CONFIRMED")
         weight = gateway_capture(sap, action="capture", exact=WEIGHT_TABLES)
         if weight.get("status") != "CAPTURED":
@@ -85,7 +86,8 @@ def capture_story_second_order(sap: Any, *,
         if changed:
             try:
                 set_combinations(db, initial)
-                if selected_combinations(db) != initial:
+                restored_check = selected_combinations(db)
+                if len(restored_check) != len(initial) or set(restored_check) != set(initial):
                     raise StorySecondOrderCaptureError("R08_COMBO_DISPLAY_RESTORE_MISMATCH")
             except Exception as exc:
                 raise StorySecondOrderCaptureError("CRITICAL_R08_COMBINATION_RESTORE_FAILED: " +
@@ -94,7 +96,8 @@ def capture_story_second_order(sap: Any, *,
         raise StorySecondOrderCaptureError("R08_SOURCE_CAPTURE_FAILED: " + str(error)) from error
     restored = selected_combinations(db)
     if (sap.GetPresentUnits() != before_units or sap.GetModelIsLocked() is not True
-            or restored != initial or _model_name(sap) != model):
+            or len(restored) != len(initial) or set(restored) != set(initial)
+            or _model_name(sap) != model):
         raise StorySecondOrderCaptureError("CRITICAL_R08_SAPMODEL_CHANGED_DURING_CAPTURE")
     if spectrum.get("model") != model or weight.get("model") != model:
         raise StorySecondOrderCaptureError("R08_CROSS_SOURCE_MODEL_MISMATCH")

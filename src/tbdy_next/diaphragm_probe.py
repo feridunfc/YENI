@@ -119,7 +119,7 @@ def capture_diaphragm_modal_probe(
         original_modal = {"status":"NOT_AVAILABLE","table_key":SPECTRUM_MODAL_TABLE,
                           "fields":[],"rows":[],"row_count":0,
                           "field_metadata":{"status":"UNAVAILABLE"}}
-    changed = original != spectrum_cases
+    changed = not (len(original) == len(spectrum_cases) and set(original) == set(spectrum_cases))
     modal_selected = None
     supplemental = {}
     read_error = None
@@ -129,7 +129,7 @@ def capture_diaphragm_modal_probe(
             # attempt exact original selection restoration in finally.
             _set_cases(db, spectrum_cases)
         selected = _selected_cases(db)
-        if selected != spectrum_cases:
+        if len(selected) != len(spectrum_cases) or set(selected) != set(spectrum_cases):
             raise ModalCaptureError("VS04G_TEMPORARY_CASE_SELECTION_UNCONFIRMED")
         if SPECTRUM_MODAL_TABLE in available:
             modal_selected = _capture(db, SPECTRUM_MODAL_TABLE)
@@ -140,16 +140,18 @@ def capture_diaphragm_modal_probe(
                 else {"table_key": SPECTRUM_MODAL_TABLE, "status": "NOT_AVAILABLE"})
             supplemental["diaphragm_forces_selected_cases"] = _selected_table(db, available, DIAPHRAGM_FORCE_TABLE)
             supplemental["damping_source_context"] = _damping_source_context(sap, db, available)
-            if _selected_cases(db) != spectrum_cases:
+            cur = _selected_cases(db)
+            if len(cur) != len(spectrum_cases) or set(cur) != set(spectrum_cases):
                 raise ModalCaptureError("SPECTRUM_EVIDENCE_CASE_SELECTION_CHANGED")
     except Exception as exc:
         read_error = exc
     finally:
         try:
-            if changed or _selected_cases(db) != original:
+            cur_end = _selected_cases(db)
+            if changed or len(cur_end) != len(original) or set(cur_end) != set(original):
                 _set_cases(db, original)
                 restored = _selected_cases(db)
-                if restored != original:
+                if len(restored) != len(original) or set(restored) != set(original):
                     raise ModalCaptureError(
                         f"VS04G_DISPLAY_RESTORE_MISMATCH:{restored!r}!={original!r}")
         except Exception as exc:
@@ -157,7 +159,8 @@ def capture_diaphragm_modal_probe(
                 "VS04G_DISPLAY_RESTORE_FAILED:"+str(exc)) from exc
     if read_error is not None:
         raise ModalCaptureError("VS04G_SOURCE_READ_REJECTED:"+str(read_error)) from read_error
-    if _selected_cases(db) != original:
+    final_sel = _selected_cases(db)
+    if len(final_sel) != len(original) or set(final_sel) != set(original):
         raise ModalCaptureError("VS04G_FINAL_CASE_SELECTION_CHANGED")
     units_after = sap.GetPresentUnits()
     if type(units_after) is not int or units_before != units_after:
