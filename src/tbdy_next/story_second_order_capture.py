@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from .story_second_order import CAPTURE_SCHEMA
+from .story_second_order import CAPTURE_SCHEMA, model_basename_matches
 
 SPECTRUM_TABLES = (
     "Story Forces", "Story Max Over Avg Drifts", "Story Definitions",
@@ -52,7 +52,7 @@ def capture_story_second_order(sap: Any, *,
                        "live_model_basename"}:
         raise StorySecondOrderCaptureError("R08_CONFIGURATION_KEYS_INVALID")
     model = _model_name(sap)
-    if model.replace("\\", "/").split("/")[-1].casefold() != config["live_model_basename"].casefold():
+    if not model_basename_matches(model, config["live_model_basename"]):
         raise StorySecondOrderCaptureError("R08_PROJECT_MODEL_CONFIGURATION_MISMATCH")
     db = sap.DatabaseTables
     try:

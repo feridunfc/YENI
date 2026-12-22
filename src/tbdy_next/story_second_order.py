@@ -10,6 +10,7 @@ from decimal import Decimal
 from hashlib import sha256
 import json
 import math
+from pathlib import PurePosixPath
 from typing import Any, Mapping
 
 from .basis_linkage import _rounding_bound
@@ -23,6 +24,29 @@ from .engineering.story_pdelta import StorySourceError, review_story_pdelta
 CHECK_ID = "GLOBAL_SECOND_ORDER"
 SCHEMA = "tbdy.next.r08.story-pdelta-source-numerical.v2"
 CAPTURE_SCHEMA = "tbdy.next.r08.story-pdelta-capture.v1"
+
+
+_SAFE_COPY_EXTS = frozenset((".edb", ".$et"))
+
+
+def model_basename_matches(model_path: str, configured_basename: str) -> bool:
+    """Match exact basename or an ETABS safe-copy ``.EDB``/``.$et`` pair on the same stem."""
+    if not isinstance(model_path, str) or not isinstance(configured_basename, str):
+        return False
+    actual = model_path.replace("\\", "/").split("/")[-1].strip().casefold()
+    expected = configured_basename.replace("\\", "/").split("/")[-1].strip().casefold()
+    if not actual or not expected:
+        return False
+    if actual == expected:
+        return True
+    actual_p = PurePosixPath(actual)
+    expected_p = PurePosixPath(expected)
+    return (
+        bool(actual_p.stem)
+        and actual_p.stem == expected_p.stem
+        and actual_p.suffix in _SAFE_COPY_EXTS
+        and expected_p.suffix in _SAFE_COPY_EXTS
+    )
 
 
 def _weight_terms(roles: Mapping[str, str]) -> dict[str, Decimal]:
@@ -445,8 +469,7 @@ def bind_story_second_order(capture: Mapping | None, *,
                 {"x_case", "y_case", "weight_combo", "R", "D", "Ch", "live_model_basename"}
                 or cfg["x_case"] != case_x or cfg["y_case"] != case_y
                 or cfg["weight_combo"] != "WGHT"
-                or cfg["live_model_basename"].casefold() !=
-                   model.replace("\\", "/").split("/")[-1].casefold()):
+                or not model_basename_matches(model, cfg["live_model_basename"])):
             raise DeltaSourceError("R08_EXACT_PROJECT_CASE_BINDING_REQUIRED")
         for assignment in (project_profile or {}).get("assignments", ()):
             for axis in ("X", "Y"):

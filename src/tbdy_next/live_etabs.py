@@ -209,6 +209,7 @@ def read_modal_from_running_etabs(case: str, *, process_id: int | None = None) -
 def read_quick_suite_from_running_etabs(
     case: str, *, with_vs04: bool = False, process_id: int | None = None,
     column_axial_request: dict | None = None,
+    r08_configuration: dict[str, str] | None = None,
 ) -> dict:
     """Read modal + six exact geometry tables under one Windows COM session."""
     if sys.platform != "win32":
@@ -298,7 +299,8 @@ def read_quick_suite_from_running_etabs(
             # failure blocks ONLY this new check, never accepted VS01–VS06.
             try:
                 from .story_second_order_capture import capture_story_second_order
-                payload["r08_second_order_source"] = capture_story_second_order(sap)
+                payload["r08_second_order_source"] = capture_story_second_order(
+                    sap, configuration=r08_configuration)
             except Exception as exc:
                 payload["r08_second_order_capture_error"] = (
                     f"{type(exc).__name__}: {exc}")
