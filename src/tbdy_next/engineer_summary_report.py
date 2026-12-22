@@ -778,6 +778,21 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     walls_sec = _build_walls_and_joints(source)
     walls_sec["wall_boundaries"] = build_wall_boundaries_summary(source)
     walls_sec["wall_overturning_alpha_s"] = build_wall_overturning_alpha_s(source)
+    raw_preflight = report.get("preflight_model_audit") or _m(
+        source.get("analysis_setup_reconciliation")
+    ).get("preflight_model_audit")
+    preflight_summary = None
+    if isinstance(raw_preflight, Mapping) and raw_preflight.get("checks"):
+        preflight_summary = {
+            "profile_id": _text(raw_preflight.get("profile_id")),
+            "mode": _text(raw_preflight.get("mode")),
+            "scope": _text(raw_preflight.get("scope")),
+            "gate_decision": _text(raw_preflight.get("gate_decision")),
+            "eligible_for_calculation": bool(raw_preflight.get("eligible_for_calculation")),
+            "status_counts": dict(_m(raw_preflight.get("status_counts"))),
+            "checks": list(raw_preflight.get("checks") or ()),
+            "result_sha256": _text(raw_preflight.get("result_sha256")),
+        }
     return {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
@@ -786,6 +801,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "source_mode": _text(source.get("source_mode")),
         "engineering_release": release,
         "formal_compliance": compliance,
+        **({"preflight_model_audit": preflight_summary} if preflight_summary is not None else {}),
         "provenance": _build_provenance(source),
         "physical_scope": _build_physical_scope(source),
         "coverage": _build_coverage(source),
@@ -906,6 +922,24 @@ def _render_header(summary: Mapping[str, Any]) -> str:
 
 
 def _render_banner(summary: Mapping[str, Any]) -> str:
+    pf = summary.get("preflight_model_audit")
+    pf_html = ""
+    if isinstance(pf, Mapping) and pf.get("checks"):
+        counts = _m(pf.get("status_counts"))
+        counts_txt = " / ".join(f"{k}:{v}" for k, v in sorted(counts.items()))
+        rows_html = "".join(
+            f'<tr><td>{_esc(c.get("id"))}</td><td>{_esc(c.get("status"))}</td>'
+            f'<td>{_esc(", ".join(c.get("reasons") or ()) or "—")}</td></tr>'
+            for c in pf["checks"]
+            if isinstance(c, Mapping)
+        )
+        pf_html = (
+            '<div class="preflight-box">'
+            f'<strong>Pre-Flight Audit Gate:</strong> {_esc(pf.get("gate_decision"))} '
+            f'({_esc(pf.get("profile_id"))} · {_esc(counts_txt)})'
+            '<table><thead><tr><th>Check</th><th>Status</th><th>Reasons</th></tr></thead>'
+            f'<tbody>{rows_html}</tbody></table></div>'
+        )
     return (
         '<div class="banner">'
         f'<strong>Engineering release:</strong> {_esc(summary.get("engineering_release"))} '
@@ -913,6 +947,7 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
         '<p class="muted">This summary presents the sealed results already recorded in the source run. '
         "Delivered checks are shown in Part A; missing ETABS inputs are isolated in Part B.</p>"
         "</div>"
+        + pf_html
     )
 
 

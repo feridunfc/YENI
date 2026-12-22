@@ -2210,6 +2210,9 @@ def _assemble_complete_report(run_id: str, source: Mapping[str, Any],
             "analysis_setup", "analysis_setup_reconciliation", "column_axial", "column_pmm",
             "column_gates", "beam_r10", "r10_live", "r08_local_slenderness", "r14_closure",
         ) if stages[key] is not None},
+        **({"preflight_model_audit": stages["analysis_setup_reconciliation"]["preflight_model_audit"]}
+           if isinstance(stages.get("analysis_setup_reconciliation"), Mapping)
+           and stages["analysis_setup_reconciliation"].get("preflight_model_audit") is not None else {}),
         **{key: value for key, value in evidence.items() if value is not None},
         **({"equivalent_period_table": _equivalent_period_table(
             evidence["equivalent_periods"], evidence.get("period_report_edition"))}
@@ -2963,9 +2966,60 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
     return "".join(parts)
 
 
+def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
+    if not isinstance(preflight, Mapping) or not preflight.get("checks"):
+        return ""
+    counts = preflight.get("status_counts") or {}
+    counts_txt = " · ".join(f"{k}: {v}" for k, v in sorted(counts.items()))
+    rows = [
+        {
+            "id": c.get("id"),
+            "status": c.get("status"),
+            "reasons": ", ".join(c.get("reasons") or ()) or "—",
+        }
+        for c in preflight["checks"]
+        if isinstance(c, Mapping)
+    ]
+    return (
+        '<section class="preflight-audit"><h2>TBDY-2018 Pre-Flight Model Audit Gate</h2>'
+        f'<p><strong>Profile:</strong> {_val(preflight.get("profile_id"))} '
+        f'({_val(preflight.get("mode"))}, scope={_val(preflight.get("scope"))}) · '
+        f'<strong>Gate decision:</strong> {_val(preflight.get("gate_decision"))} · '
+        f'<strong>Counts:</strong> {_val(counts_txt or "—")} · '
+        f'<strong>Result SHA-256:</strong> {_val(preflight.get("result_sha256"))}</p>'
+        + _table((("id", "Check"), ("status", "Status"), ("reasons", "Reasons")), rows)
+        + '</section>'
+    )
+
+
+def render_preflight_audit_html(audit: Mapping[str, Any], *, model_name: str | None = None) -> str:
+    """Render a standalone printable HTML document for a pre-flight model audit result."""
+    section = _preflight_audit_section(audit)
+    model_line = f"<p><strong>Model:</strong> {_val(model_name)}</p>" if model_name else ""
+    return (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<title>TBDY-2018 Pre-Flight Model Audit Gate</title>"
+        "<style>body{font-family:Arial,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#15202b}"
+        "h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:14px 0 6px;border-bottom:2px solid #1f3a5f;padding-bottom:3px}"
+        "table{border-collapse:collapse;width:100%;font-size:12px;margin:10px 0}"
+        "th,td{border:1px solid #d4deea;padding:6px 8px;text-align:left}th{background:#e8eff7}"
+        ".banner{background:#f7f2e7;border-left:4px solid #b57c00;padding:8px 12px;margin:10px 0;font-size:12px}"
+        "@media print{body{margin:0;max-width:unset}}</style></head><body>"
+        "<h1>TBDY Next Engine — Pre-Flight Model Audit Report</h1>"
+        f"{model_line}"
+        f"<div class='banner'><strong>Formal compliance:</strong> {_val(audit.get('formal_compliance', 'NOT_PROVEN'))} · "
+        f"<strong>Engineering release:</strong> {_val(audit.get('engineering_release', 'NOT_READY'))}</div>"
+        f"{section}</body></html>\n"
+    )
+
+
 def build_printable_html(report: Mapping[str, Any]) -> str:
     """Self-contained print-ready HTML. All five checks and every member row."""
     checks = report["checks"]
+    preflight_obj = report.get("preflight_model_audit")
+    if preflight_obj is None and isinstance(report.get("analysis_setup_reconciliation"), Mapping):
+        preflight_obj = report["analysis_setup_reconciliation"].get("preflight_model_audit")
+    preflight_section = _preflight_audit_section(preflight_obj)
     building_section = ""
     building = report.get("building_design")
     if building:
@@ -3799,6 +3853,7 @@ th {{background:#e8eff7;font-weight:650}} tr:nth-child(even) td {{background:#f7
 <div class="toolstrip">Press <strong>Ctrl+P</strong> to print or save as PDF.</div>
 <h1>TBDY Next Engine — Engineering Check Report</h1>
 {example_notice}
+{preflight_section}
 {building_section}
 <p class="muted">{_val((report.get('check_inventory') or {}).get('count', len(checks)))} limited-scope checks from {source_description}. The STORY_DRIFT numerical result leaves TBDY compliance NOT_PROVEN.</p>
 <p class="muted">Hover over a rounded value to see the original. The JSON export also includes full precision.</p>

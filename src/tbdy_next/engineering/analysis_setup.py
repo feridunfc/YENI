@@ -576,6 +576,19 @@ def project_analysis_setup_reconciliation(
                        "engineering_approval": "NOT_GRANTED"}
         except (KeyError, TypeError, ValueError) as exc:
             blockers.append("ADOPTED_ANALYSIS_BASIS_INVALID:" + str(exc))
+    preflight_block: dict[str, Any] = {}
+    if isinstance(snapshot.get("preflight_inputs"), Mapping):
+        try:
+            from .design_assignments import ComboBookProfileError
+            from .model_audit_gate import audit_tbdy_model_preflight
+            from ..model_profile import ModelProfileError
+
+            preflight_snap = {**snapshot, "analysis_setup": analysis_setup}
+            preflight_block["preflight_model_audit"] = audit_tbdy_model_preflight(
+                preflight_snap, profile=snapshot.get("model_profile")
+            )
+        except (ModelProfileError, ComboBookProfileError, KeyError, TypeError, ValueError) as exc:
+            blockers.append("PREFLIGHT_MODEL_PROFILE_INVALID:" + str(exc))
     return {
         "schema": "tbdy.next.r03-reconciliation.v1",
         "design_families_assigned": bool(assigned),
@@ -584,6 +597,7 @@ def project_analysis_setup_reconciliation(
         "cracked_section_stiffness_audit": stiffness,
         "reconciled_blocker_codes": blockers,
         **adopted,
+        **preflight_block,
     }
 
 

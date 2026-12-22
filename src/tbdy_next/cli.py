@@ -164,7 +164,66 @@ def main(argv: list[str] | None = None) -> int:
     scut_cmd.add_argument("--no-story-cuts", action="store_true")
     scut_cmd.add_argument("--no-run-analysis", action="store_true")
     scut_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
+    audit_cmd = actions.add_parser(
+        "audit-model",
+        help="Run TBDY-2018 7-check Pre-Flight Model Audit Gate (offline JSON or live read-only ETABS)")
+    audit_src = audit_cmd.add_mutually_exclusive_group(required=True)
+    audit_src.add_argument("--input", type=Path, help="Offline pre-flight snapshot JSON")
+    audit_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
+    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID")
+    audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
+    audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
+    audit_cmd.add_argument("--html", type=Path, dest="html_path", help="Optional printable HTML output path")
     args = parser.parse_args(argv)
+    if args.action == "audit-model":
+        from .engineering.model_audit_gate import audit_tbdy_model_preflight
+        from .model_profile import ModelProfileError
+        from .engineering.design_assignments import ComboBookProfileError
+        from .reporting import render_preflight_audit_html
+        try:
+            if args.etabs_pid is not None:
+                from .preflight_capture import capture_live_preflight_snapshot
+                record = capture_live_preflight_snapshot(
+                    args.etabs_pid,
+                    profile=args.profile,
+                    scope=args.scope,
+                    include_response_tables=False,
+                )
+                audit = record["preflight_audit"]
+                model_name = record.get("model_filename")
+            else:
+                snapshot = read_json(args.input)
+                audit = audit_tbdy_model_preflight(snapshot, profile=args.profile, scope=args.scope)
+                record = {
+                    "snapshot_input": str(args.input),
+                    "preflight_audit": audit,
+                    "formal_compliance": "NOT_PROVEN",
+                    "engineering_release": "NOT_READY",
+                }
+                model_name = (snapshot.get("capture_metadata") or {}).get("model_filename") or args.input.name
+        except (SourceError, ModelProfileError, ComboBookProfileError, OSError, ValueError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        html_out = None
+        if args.html_path is not None:
+            args.html_path.parent.mkdir(parents=True, exist_ok=True)
+            args.html_path.write_text(render_preflight_audit_html(audit, model_name=model_name), encoding="utf-8")
+            html_out = str(args.html_path)
+        summary = {
+            "profile_id": audit["profile_id"],
+            "gate_decision": audit["gate_decision"],
+            "status_counts": audit["status_counts"],
+            "eligible_for_calculation": audit["eligible_for_calculation"],
+            "out": str(args.out),
+            "html": html_out,
+            "result_sha256": audit["result_sha256"],
+            "engineering_release": "NOT_READY",
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        decision = audit["gate_decision"]
+        return 0 if decision == "QUALIFIED_FOR_CALCULATION" else (2 if decision == "HOLD_MISSING_INPUT" else 3)
     if args.action in ("apply-beta-scale", "define-section-cuts"):
         from .etabs_model_actions import apply_beta_scaling, define_standard_section_cuts
         from .live_etabs import _with_etabs
