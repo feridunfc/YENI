@@ -5,6 +5,7 @@ import math
 from typing import Any, Mapping
 
 from ..etabs_geometry import SLAB_PROPERTIES
+from ..verification.rule_cards import rule_card_binding
 
 SLAB_SERVICE_SCHEMA = "tbdy.next.slab-serviceability.v1"
 BEAM_SERVICE_SCHEMA = "tbdy.next.beam-serviceability.v1"
@@ -391,6 +392,7 @@ def evaluate_slab_serviceability(
         (props.get(r.get("SectProp")) or {}).get("PropType") in {"Slab", "Mat", "Ribbed", "Waffle", "Drop"}
         for r in slabs)
 
+    binding, rule_err = rule_card_binding("TS500_13_3_CRACK_AND_SLS")
     rows: list[dict[str, Any]] = []
     for story, label, uid, section, assigned_mm in frozen:
         packet = packets.get(uid)
@@ -417,6 +419,13 @@ def evaluate_slab_serviceability(
             ),
         }
         if not isinstance(packet, Mapping):
+            rows.append(base)
+            continue
+
+        if rule_err is not None:
+            base["reason"] = rule_err
+            base["rule_card_id"] = None
+            base["normative_status"] = "UNRESOLVED"
             rows.append(base)
             continue
 
@@ -455,6 +464,9 @@ def evaluate_slab_serviceability(
                     result["deflection_status"], result["crack_status"]
                 ),
                 "reason": result["reason"],
+                "rule_card_id": binding["rule_card_id"],
+                "normative_status": binding["normative_status"],
+                "clause_excerpt_ref": binding["clause_excerpt_ref"],
             }
         )
         rows.append(base)
@@ -463,7 +475,7 @@ def evaluate_slab_serviceability(
     evaluated_deflection = sum(r["deflection_status"] in _EVALUATED for r in rows)
     evaluated_crack = sum(r["crack_status"] in _EVALUATED for r in rows)
     evaluated = sum(r["status"] in _EVALUATED for r in rows)
-    return {
+    payload: dict[str, Any] = {
         "schema": SLAB_SERVICE_SCHEMA,
         "expected": expected,
         "evaluated_deflection": evaluated_deflection,
@@ -471,7 +483,11 @@ def evaluate_slab_serviceability(
         "evaluated": evaluated,
         "counts": dict(Counter(r["status"] for r in rows)),
         "rows": rows,
+        "rule_card": binding,
     }
+    if rule_err is not None:
+        payload["rule_card_error"] = rule_err
+    return payload
 
 
 def _beam_geometry(
@@ -568,6 +584,7 @@ def evaluate_beam_serviceability(
         frozen.append((str(story), str(label), uid))
     frozen.sort(key=lambda item: (item[0], item[1], item[2]))
 
+    binding, rule_err = rule_card_binding("TS500_13_3_CRACK_AND_SLS")
     rows: list[dict[str, Any]] = []
     for story, label, uid in frozen:
         conn = connectivity[uid]
@@ -609,6 +626,13 @@ def evaluate_beam_serviceability(
                 base["crack_status"] = "Outside scope"
                 base["status"] = "Outside scope"
                 base["reason"] = f"Non-RC steel section ({sect_prop} / {shape_text}) outside TS 500 RC beam SLS scope"
+            rows.append(base)
+            continue
+
+        if rule_err is not None:
+            base["reason"] = rule_err
+            base["rule_card_id"] = None
+            base["normative_status"] = "UNRESOLVED"
             rows.append(base)
             continue
 
@@ -662,11 +686,14 @@ def evaluate_beam_serviceability(
                     result["deflection_status"], result["crack_status"]
                 ),
                 "reason": result["reason"],
+                "rule_card_id": binding["rule_card_id"],
+                "normative_status": binding["normative_status"],
+                "clause_excerpt_ref": binding["clause_excerpt_ref"],
             }
         )
         rows.append(base)
 
-    return {
+    payload = {
         "schema": BEAM_SERVICE_SCHEMA,
         "expected": len(rows),
         "evaluated_deflection": sum(
@@ -676,4 +703,8 @@ def evaluate_beam_serviceability(
         "evaluated": sum(r["status"] in _EVALUATED for r in rows),
         "counts": dict(Counter(r["status"] for r in rows)),
         "rows": rows,
+        "rule_card": binding,
     }
+    if rule_err is not None:
+        payload["rule_card_error"] = rule_err
+    return payload

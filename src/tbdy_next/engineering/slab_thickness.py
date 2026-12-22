@@ -6,6 +6,7 @@ from hashlib import sha256
 from shlex import split
 
 from ..etabs_geometry import SLAB_PROPERTIES
+from ..verification.rule_cards import require_rule_card
 from .analysis_archive import _archive_bytes
 from .column_clear_length import _index, _records
 from .perimeter_pressure import _clip
@@ -291,6 +292,7 @@ class _Floor:
         short_clear = max(x for x, l in zip(clear, lengths) if l == min(lengths))
         thickness = _number(shell["Thickness"]) * 1000
         if aspect > 2:
+            binding = require_rule_card("TS500_11_2_2_ONE_WAY_THICKNESS")
             long_edges = (0, 2) if lengths[0] > lengths[1] else (1, 3)
             continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local, edges=long_edges)
             continuous_supports = sum(1 for i in long_edges if continuous_edges[i])
@@ -298,6 +300,9 @@ class _Floor:
             continuous = continuous_supports * max(lengths)
             required = one_way_minimum_thickness_mm(short_clear * 1000, continuous_supports)
             result.update(slab_action="one_way", code_clause="TS 500 §11.2.2",
+                          rule_card_id=binding["rule_card_id"],
+                          normative_status=binding["normative_status"],
+                          clause_excerpt_ref=binding["clause_excerpt_ref"],
                           continuous_supports=continuous_supports,
                           clear_short_m=float(short_clear), continuous_m=float(continuous),
                           perimeter_m=float(support_length), continuity=float(continuous / support_length),

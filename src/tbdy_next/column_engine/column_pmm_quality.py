@@ -15,6 +15,7 @@ from .column_prechecks import _number
 from .csi_geometry import AXIS_CONVENTION
 from .native_archive import BankError, digest, finite
 from .section_capacity import k1_factor
+from ..verification.rule_cards import require_rule_card
 from .section_reference import (ReferenceSection, reference_radial_capacity, reference_state, LEVELS,
     FORCE_TOL_N, DIRECTION_ABS_TOL_NMM, DIRECTION_REL_TOL, INTEGRATION_ABS_TOL_NMM, INTEGRATION_REL_TOL)
 
@@ -227,6 +228,7 @@ def _compare(row,section,model_id):
 
 
 def build_column_pmm_quality(chain,cages,pmm,*,member_id=None,output_case=None):
+    k1_binding=require_rule_card("TS500_7_1_K1")
     proposals=_validate(chain,cages,pmm)
     profiles={p["profile_id"]:p for p in cages["profiles"]}
     grouped=defaultdict(list)
@@ -284,6 +286,7 @@ def build_column_pmm_quality(chain,cages,pmm,*,member_id=None,output_case=None):
         "reference_url":TS500,"same_declared_material_model":True,"independent_material_model_validation":False,
         "continuous_error_bound_proven":False,"global_root_uniqueness_proven":False,
         "actual_second_order_applied":False,"selected_design":None,"design_demand_authority":"DENIED",
-        "formal_compliance":"NOT_PROVEN","engineering_release":"NOT_READY"}
+        "formal_compliance":"NOT_PROVEN","engineering_release":"NOT_READY",
+        "normative_rule_cards":{"k1":k1_binding}}
     result["result_sha256"]=digest(result)
     return result

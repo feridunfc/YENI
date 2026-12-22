@@ -10,6 +10,7 @@ from ..column_engine.native_archive import finite
 from ..column_engine.section_capacity import k1_factor
 from ..column_engine.source_bank import native_frame_force_rows
 from ..etabs_geometry import AREA_INSERTION, FRAME_INSERTION, SLAB_PROPERTIES
+from ..verification.rule_cards import require_rule_card
 from .analysis_archive import _archive_bytes, normalize_solver_archive
 from .beam_independent_design import _req_flexural_steel_mm2
 from .column_clear_length import _index, _records
@@ -126,6 +127,7 @@ def _local_steel(width_mm, dx, dy, diameter, spacing, fcd, fyd, k1, es_mpa, dema
 
 
 def raft_punching(source, packet, input_sha):
+    k1_binding = require_rule_card("TS500_7_1_K1")
     export = _original_export(source, packet, input_sha)
     case = packet["case"]
     _, cases, graph = native_graph(source)
@@ -216,4 +218,5 @@ def raft_punching(source, packet, input_sha):
             "column_f_m": [v2,v3,axial,-m2,m3,torsion],"vnet_kn": vertical,"mx_knm": mx,"my_knm": my,
             "corners": corners,"governing": peak,"fctd_mpa": limit,"utilization": abs(peak["stress_mpa"])/limit,
             "steel_grade_mpa": fyk,"steel_mm2_per_m": pi*phi**2/4*1000/spacing,"transfer_band": bars,
-            "scope": "ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE","formal_compliance":"NOT_PROVEN"}
+            "scope": "ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE","formal_compliance":"NOT_PROVEN",
+            "normative_rule_cards": {"k1": k1_binding}}
