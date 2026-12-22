@@ -316,6 +316,167 @@ def _required_cases_for_profile(prof: Mapping[str, Any]) -> list[str]:
     return sorted(set(req))
 
 
+def capture_preflight_on_sap(
+    sap: Any,
+    *,
+    prof: Mapping[str, Any],
+    scope: str = "upper",
+    include_response_tables: bool = False,
+    process_id: int | None = None,
+) -> dict[str, Any]:
+    """Run read-only pre-flight capture & audit on an already-connected SapModel."""
+    model_filename = sap.GetModelFilename(True)
+    sha_before = _file_sha256_or_none(model_filename)
+    locked_before = sap.GetModelIsLocked()
+    units_before = sap.GetPresentUnits()
+    if units_before != CAPTURE_UNIT_CODE:
+        ret = sap.SetPresentUnits(CAPTURE_UNIT_CODE)
+        if ret != 0:
+            raise RuntimeError(f"SET_UNITS_KN_M_C_FAILED:ret={ret}")
+    units_now = sap.GetPresentUnits()
+    if units_now != CAPTURE_UNIT_CODE:
+        raise RuntimeError(f"UNITS_VERIFY_FAILED:got={units_now}")
+
+    db = sap.DatabaseTables
+    # Direct API avoids ETABS DatabaseTables display-filter omission of user patterns.
+    lp_names = _read_api_name_list(sap.LoadPatterns, "LOAD_PATTERNS")
+    lc_names = _read_api_name_list(sap.LoadCases, "LOAD_CASES")
+
+    t_stories = read_table(db, "Story Definitions")["rows"]
+    t_tower = read_table(db, "Tower and Base Story Definitions")["rows"]
+    t_spec_defs = read_table(db, "Load Case Definitions - Response Spectrum")["rows"]
+    t_combos = read_table(db, "Load Combination Definitions")["rows"]
+    t_sec_sum = read_table(db, "Frame Section Property Definitions - Summary")["rows"]
+    t_sec_rect = read_table(db, "Frame Section Property Definitions - Concrete Rectangular")["rows"]
+    t_sec_asgn = read_table(db, "Frame Assignments - Section Properties")["rows"]
+    t_col_conn = read_table(db, "Column Object Connectivity")["rows"]
+    t_beam_conn = read_table(db, "Beam Object Connectivity")["rows"]
+    t_wall_prop = read_table(db, "Wall Property Definitions - Specified")["rows"]
+    t_slab_prop = read_table(db, "Slab Property Definitions")["rows"]
+    t_modal_mass = read_table(db, "Modal Participating Mass Ratios")["rows"]
+
+    area_modifiers_by_name: dict[str, list[Any]] = {}
+    for row in [*t_wall_prop, *t_slab_prop]:
+        nm = row.get("Name")
+        if not nm:
+            continue
+        mods, ret = sap.PropArea.GetModifiers(str(nm))
+        if ret != 0:
+            raise RuntimeError(f"PROP_AREA_GET_MODIFIERS_FAILED:{nm}:ret={ret}")
+        area_modifiers_by_name[str(nm)] = list(mods)
+
+    response_tables: dict[str, Any] = {}
+    selection_restored = True
+    if include_response_tables:
+        orig_cases = selected_cases(db)
+        roles = prof["case_roles"]
+        desired_candidates = [
+            *prof["dead_load_patterns"],
+            *prof["weight_dead_patterns"],
+            roles["live_load_pattern"],
+            roles["spectrum_case_x"],
+            roles["spectrum_case_y"],
+            "Modal",
+        ]
+        vert = prof.get("vertical_seismic_case")
+        if isinstance(vert, Mapping):
+            desired_candidates.append(vert["name"])
+        eq_cases = prof.get("equivalent_static_cases")
+        if isinstance(eq_cases, Mapping):
+            desired_candidates.extend((eq_cases["X"], eq_cases["Y"]))
+        two_stage = prof.get("two_stage_basement_spectrum")
+        if isinstance(two_stage, Mapping):
+            for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
+                desired_candidates.append(two_stage[k])
+            if two_stage.get("vertical"):
+                desired_candidates.append(two_stage["vertical"])
+        lc_set = set(lc_names)
+        target_cases = tuple(dict.fromkeys(c for c in desired_candidates if c in lc_set))
+        try:
+            set_cases(db, target_cases)
+            got_cases = selected_cases(db)
+            if len(got_cases) != len(target_cases) or set(got_cases) != set(target_cases):
+                raise RuntimeError("TEMPORARY_CASE_SELECTION_NOT_CONFIRMED")
+            for key in (
+                "Base Reactions",
+                "Story Forces",
+                "Story Drifts",
+                "Story Max Over Avg Drifts",
+                "Mass Summary by Story",
+            ):
+                response_tables[key] = read_table(db, key)
+        finally:
+            set_cases(db, orig_cases)
+            restored_cases = selected_cases(db)
+            if len(restored_cases) != len(orig_cases) or set(restored_cases) != set(orig_cases):
+                selection_restored = False
+                raise RuntimeError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED")
+
+    case_statuses = _read_case_statuses(sap)
+    locked_after = sap.GetModelIsLocked()
+    units_after = sap.GetPresentUnits()
+    sha_after = _file_sha256_or_none(model_filename)
+    if locked_before != locked_after or units_after != CAPTURE_UNIT_CODE:
+        raise RuntimeError("CRITICAL_ETABS_LOCK_OR_UNITS_CHANGED")
+
+    gen_proof = verify_analysis_generation_proof(
+        {
+            "model_locked_before": locked_before,
+            "model_locked_after": locked_after,
+            "units": units_after,
+            "same_session_capture": True,
+            "selection_restored": selection_restored,
+            "model_sha_before": sha_before,
+            "model_sha_after": sha_after,
+            "case_statuses": case_statuses,
+        },
+        required_cases=_required_cases_for_profile(prof),
+    )
+
+    snapshot = build_preflight_snapshot_from_tables(
+        load_patterns=lp_names,
+        load_cases=lc_names,
+        stories_rows=t_stories,
+        tower_rows=t_tower,
+        spectrum_def_rows=t_spec_defs,
+        combo_rows=t_combos,
+        section_summary_rows=t_sec_sum,
+        rect_section_rows=t_sec_rect,
+        section_assignment_rows=t_sec_asgn,
+        column_connectivity_rows=t_col_conn,
+        beam_connectivity_rows=t_beam_conn,
+        wall_property_rows=t_wall_prop,
+        slab_property_rows=t_slab_prop,
+        area_modifiers_by_name=area_modifiers_by_name,
+        modal_mass_rows=t_modal_mass,
+        model_locked=locked_before,
+        units=units_now,
+        generation_proof=gen_proof,
+        model_profile=prof["id"],
+    )
+    audit = audit_tbdy_model_preflight(snapshot, profile=prof, scope=scope)
+    payload: dict[str, Any] = {
+        "schema": SCHEMA,
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "model_filename": str(model_filename),
+        "process_id": process_id,
+        "model_locked_before": locked_before,
+        "model_locked_after": locked_after,
+        "units_before": units_before,
+        "units_after": units_after,
+        "selection_restored": selection_restored,
+        "generation_proof": gen_proof,
+        "snapshot": snapshot,
+        "preflight_audit": audit,
+        "response_tables": response_tables,
+        "analysis_generation_proven": gen_proof["analysis_generation_proven"],
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    payload["payload_sha256"] = digest(payload)
+    return payload
+
+
 def capture_live_preflight_snapshot(
     process_id: int | None = None,
     *,
@@ -325,157 +486,13 @@ def capture_live_preflight_snapshot(
 ) -> dict[str, Any]:
     """Read-only live ETABS pre-flight capture, audit and sealed receipt."""
     prof = resolve_model_profile(profile)
-
-    def _run(sap: Any) -> dict[str, Any]:
-        model_filename = sap.GetModelFilename(True)
-        sha_before = _file_sha256_or_none(model_filename)
-        locked_before = sap.GetModelIsLocked()
-        units_before = sap.GetPresentUnits()
-        if units_before != CAPTURE_UNIT_CODE:
-            ret = sap.SetPresentUnits(CAPTURE_UNIT_CODE)
-            if ret != 0:
-                raise RuntimeError(f"SET_UNITS_KN_M_C_FAILED:ret={ret}")
-        units_now = sap.GetPresentUnits()
-        if units_now != CAPTURE_UNIT_CODE:
-            raise RuntimeError(f"UNITS_VERIFY_FAILED:got={units_now}")
-
-        db = sap.DatabaseTables
-        # Direct API avoids ETABS DatabaseTables display-filter omission of user patterns.
-        lp_names = _read_api_name_list(sap.LoadPatterns, "LOAD_PATTERNS")
-        lc_names = _read_api_name_list(sap.LoadCases, "LOAD_CASES")
-
-        t_stories = read_table(db, "Story Definitions")["rows"]
-        t_tower = read_table(db, "Tower and Base Story Definitions")["rows"]
-        t_spec_defs = read_table(db, "Load Case Definitions - Response Spectrum")["rows"]
-        t_combos = read_table(db, "Load Combination Definitions")["rows"]
-        t_sec_sum = read_table(db, "Frame Section Property Definitions - Summary")["rows"]
-        t_sec_rect = read_table(db, "Frame Section Property Definitions - Concrete Rectangular")["rows"]
-        t_sec_asgn = read_table(db, "Frame Assignments - Section Properties")["rows"]
-        t_col_conn = read_table(db, "Column Object Connectivity")["rows"]
-        t_beam_conn = read_table(db, "Beam Object Connectivity")["rows"]
-        t_wall_prop = read_table(db, "Wall Property Definitions - Specified")["rows"]
-        t_slab_prop = read_table(db, "Slab Property Definitions")["rows"]
-        t_modal_mass = read_table(db, "Modal Participating Mass Ratios")["rows"]
-
-        area_modifiers_by_name: dict[str, list[Any]] = {}
-        for row in [*t_wall_prop, *t_slab_prop]:
-            nm = row.get("Name")
-            if not nm:
-                continue
-            mods, ret = sap.PropArea.GetModifiers(str(nm))
-            if ret != 0:
-                raise RuntimeError(f"PROP_AREA_GET_MODIFIERS_FAILED:{nm}:ret={ret}")
-            area_modifiers_by_name[str(nm)] = list(mods)
-
-        response_tables: dict[str, Any] = {}
-        selection_restored = True
-        if include_response_tables:
-            orig_cases = selected_cases(db)
-            roles = prof["case_roles"]
-            desired_candidates = [
-                *prof["dead_load_patterns"],
-                *prof["weight_dead_patterns"],
-                roles["live_load_pattern"],
-                roles["spectrum_case_x"],
-                roles["spectrum_case_y"],
-                "Modal",
-            ]
-            vert = prof.get("vertical_seismic_case")
-            if isinstance(vert, Mapping):
-                desired_candidates.append(vert["name"])
-            eq_cases = prof.get("equivalent_static_cases")
-            if isinstance(eq_cases, Mapping):
-                desired_candidates.extend((eq_cases["X"], eq_cases["Y"]))
-            two_stage = prof.get("two_stage_basement_spectrum")
-            if isinstance(two_stage, Mapping):
-                for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
-                    desired_candidates.append(two_stage[k])
-                if two_stage.get("vertical"):
-                    desired_candidates.append(two_stage["vertical"])
-            lc_set = set(lc_names)
-            target_cases = tuple(dict.fromkeys(c for c in desired_candidates if c in lc_set))
-            try:
-                set_cases(db, target_cases)
-                got_cases = selected_cases(db)
-                if len(got_cases) != len(target_cases) or set(got_cases) != set(target_cases):
-                    raise RuntimeError("TEMPORARY_CASE_SELECTION_NOT_CONFIRMED")
-                for key in (
-                    "Base Reactions",
-                    "Story Forces",
-                    "Story Drifts",
-                    "Story Max Over Avg Drifts",
-                    "Mass Summary by Story",
-                ):
-                    response_tables[key] = read_table(db, key)
-            finally:
-                set_cases(db, orig_cases)
-                restored_cases = selected_cases(db)
-                if len(restored_cases) != len(orig_cases) or set(restored_cases) != set(orig_cases):
-                    selection_restored = False
-                    raise RuntimeError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED")
-
-        case_statuses = _read_case_statuses(sap)
-        locked_after = sap.GetModelIsLocked()
-        units_after = sap.GetPresentUnits()
-        sha_after = _file_sha256_or_none(model_filename)
-        if locked_before != locked_after or units_after != CAPTURE_UNIT_CODE:
-            raise RuntimeError("CRITICAL_ETABS_LOCK_OR_UNITS_CHANGED")
-
-        gen_proof = verify_analysis_generation_proof(
-            {
-                "model_locked_before": locked_before,
-                "model_locked_after": locked_after,
-                "units": units_after,
-                "same_session_capture": True,
-                "selection_restored": selection_restored,
-                "model_sha_before": sha_before,
-                "model_sha_after": sha_after,
-                "case_statuses": case_statuses,
-            },
-            required_cases=_required_cases_for_profile(prof),
-        )
-
-        snapshot = build_preflight_snapshot_from_tables(
-            load_patterns=lp_names,
-            load_cases=lc_names,
-            stories_rows=t_stories,
-            tower_rows=t_tower,
-            spectrum_def_rows=t_spec_defs,
-            combo_rows=t_combos,
-            section_summary_rows=t_sec_sum,
-            rect_section_rows=t_sec_rect,
-            section_assignment_rows=t_sec_asgn,
-            column_connectivity_rows=t_col_conn,
-            beam_connectivity_rows=t_beam_conn,
-            wall_property_rows=t_wall_prop,
-            slab_property_rows=t_slab_prop,
-            area_modifiers_by_name=area_modifiers_by_name,
-            modal_mass_rows=t_modal_mass,
-            model_locked=locked_before,
-            units=units_now,
-            generation_proof=gen_proof,
-            model_profile=prof["id"],
-        )
-        audit = audit_tbdy_model_preflight(snapshot, profile=prof, scope=scope)
-        payload: dict[str, Any] = {
-            "schema": SCHEMA,
-            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
-            "model_filename": str(model_filename),
-            "process_id": process_id,
-            "model_locked_before": locked_before,
-            "model_locked_after": locked_after,
-            "units_before": units_before,
-            "units_after": units_after,
-            "selection_restored": selection_restored,
-            "generation_proof": gen_proof,
-            "snapshot": snapshot,
-            "preflight_audit": audit,
-            "response_tables": response_tables,
-            "analysis_generation_proven": gen_proof["analysis_generation_proven"],
-            "formal_compliance": "NOT_PROVEN",
-            "engineering_release": "NOT_READY",
-        }
-        payload["payload_sha256"] = digest(payload)
-        return payload
-
-    return _with_etabs(process_id, _run)
+    return _with_etabs(
+        process_id,
+        lambda sap: capture_preflight_on_sap(
+            sap,
+            prof=prof,
+            scope=scope,
+            include_response_tables=include_response_tables,
+            process_id=process_id,
+        ),
+    )

@@ -174,7 +174,109 @@ def main(argv: list[str] | None = None) -> int:
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
     audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
     audit_cmd.add_argument("--html", type=Path, dest="html_path", help="Optional printable HTML output path")
+    live_suite = actions.add_parser(
+        "run-live-suite",
+        help="Capture a running ETABS model (read-only), run the full suite pipeline, and render reports")
+    live_suite.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
+    live_suite.add_argument("--case", default="Modal", help="Exact modal load case name")
+    live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID")
+    live_suite.add_argument("--out", type=Path, required=True, help="Receipt root directory")
+    live_suite.add_argument("--r08-r", type=float, help="Optional override for R in R08 second-order precheck")
+    live_suite.add_argument("--r08-d", type=float, help="Optional override for D in R08 second-order precheck")
+    live_suite.add_argument("--r08-ch", type=float, help="Optional override for Ch in R08 second-order precheck")
+    live_suite.add_argument("--html", type=Path, dest="html_path", help="Optional report.html output path")
+    live_suite.add_argument("--summary-html", type=Path, help="Optional engineer_summary.html output path")
+    live_suite.add_argument("--summary-json", type=Path, help="Optional engineer_summary.json output path")
+    live_suite.add_argument("--docx-template", type=Path, help="Optional immutable S8 Word template path")
+    live_suite.add_argument("--docx-out", type=Path, help="Optional output .docx projection path")
     args = parser.parse_args(argv)
+    if args.action == "run-live-suite":
+        from hashlib import sha256
+        from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+        from .engineering.design_assignments import ComboBookProfileError
+        from .engineering.pipeline import EnginePipelineRunner
+        from .etabs_modal import ModalCaptureError
+        from .live_etabs import read_quick_suite_from_running_etabs
+        from .model_profile import ModelProfileError
+        from .reporting import ReportUnavailable, build_complete_report, build_printable_html
+        try:
+            r08_params = {
+                k: v for k, v in (("R", args.r08_r), ("D", args.r08_d), ("Ch", args.r08_ch))
+                if v is not None
+            } or None
+            payload = read_quick_suite_from_running_etabs(
+                args.case,
+                with_vs04=True,
+                process_id=args.etabs_pid,
+                r08_parameters=r08_params,
+                model_profile=args.profile,
+                include_preflight=True,
+            )
+            raw = (json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+            input_sha = sha256(raw).hexdigest()
+            run = ReceiptRun(args.out)
+            run.archive_input(raw, expected_sha256=input_sha)
+            stages = EnginePipelineRunner().run(
+                payload, case=args.case, run=run, input_sha=input_sha, suite=True
+            )
+            report = build_complete_report(args.out, run.run_id)
+            report_html = build_printable_html(report)
+            default_html = run.root / "report.html"
+            html_targets = [default_html]
+            if args.html_path is not None and args.html_path != default_html:
+                html_targets.append(args.html_path)
+            for target in html_targets:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(report_html, encoding="utf-8")
+            summary = build_engineer_summary(report)
+            if args.summary_json is not None:
+                args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+                args.summary_json.write_text(
+                    json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                    encoding="utf-8",
+                )
+            if args.summary_html is not None:
+                args.summary_html.parent.mkdir(parents=True, exist_ok=True)
+                args.summary_html.write_text(render_engineer_summary_html(summary), encoding="utf-8")
+            docx_report = None
+            if args.docx_template is not None or args.docx_out is not None:
+                if args.docx_template is None or args.docx_out is None:
+                    raise ValueError("DOCX_TEMPLATE_AND_OUT_BOTH_REQUIRED")
+                from .reporting_docx import render_docx_projection
+                args.docx_out.parent.mkdir(parents=True, exist_ok=True)
+                docx_report = render_docx_projection(summary, args.docx_template, args.docx_out)
+            recon = stages.get("analysis_setup_reconciliation") or {}
+            preflight = recon.get("preflight_model_audit") or {}
+            r08 = stages.get("r08_second_order") or {}
+            drift = stages.get("story_drift") or {}
+            out_summary = {
+                "run_id": run.run_id,
+                "run_dir": str(run.root),
+                "profile_id": args.profile,
+                "input_sha256": input_sha,
+                "preflight_gate_decision": preflight.get("gate_decision"),
+                "preflight_status_counts": preflight.get("status_counts"),
+                "modal_status": (stages.get("result") or {}).get("status"),
+                "story_drift_status": drift.get("status"),
+                "story_drift_evaluated": drift.get("evaluated_story_case_direction_count"),
+                "r08_status": r08.get("status"),
+                "r08_directions": r08.get("direction_results"),
+                "report_html": str(args.html_path or default_html),
+                "summary_html": str(args.summary_html) if args.summary_html else None,
+                "summary_json": str(args.summary_json) if args.summary_json else None,
+                "docx_out": str(args.docx_out) if args.docx_out else None,
+                "docx_filled_count": len(docx_report["filled"]) if docx_report else None,
+                "docx_unfilled_count": sum(docx_report["unfilled"].values()) if docx_report else None,
+                "engineering_release": "NOT_READY",
+            }
+            print(json.dumps(out_summary, ensure_ascii=False, indent=2))
+            return 0
+        except (ModalCaptureError, SourceError, ModelProfileError, ComboBookProfileError,
+                ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
     if args.action == "audit-model":
         from .engineering.model_audit_gate import audit_tbdy_model_preflight
         from .model_profile import ModelProfileError

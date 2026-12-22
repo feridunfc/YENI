@@ -15,6 +15,10 @@ MATERIAL_TABLE = "Material Properties - Concrete Data"
 A1_TABLE = "Story Max Over Avg Drifts"
 
 
+def _same_selection(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
+    return len(a) == len(b) and set(a) == set(b)
+
+
 def _safe_source_table(db: Any, name: str) -> dict:
     # Failure of a *new* VS03 source must not erase the already-working VS01/02
     # numerical results. Keep the failed source and its diagnostics as NO_DATA.
@@ -44,21 +48,21 @@ def capture_next_facts(
     material = _safe_source_table(db, MATERIAL_TABLE)
     original = _selected_cases(db)
     wanted = (x_case, y_case)
-    changed = original != wanted
+    changed = not _same_selection(original, wanted)
     a1 = None
     try:
         if changed:
             # Mark the transaction as mutated before calling a setter because
             # a failed setter could still change the ETABS UI selection.
             _set_cases(db, wanted)
-            if _selected_cases(db) != wanted:
+            if not _same_selection(_selected_cases(db), wanted):
                 raise ModalCaptureError("A1 display-case selection mismatch")
         a1 = _safe_source_table(db, A1_TABLE)
     finally:
         if changed:
             try:
                 _set_cases(db, original)
-                if _selected_cases(db) != original:
+                if not _same_selection(_selected_cases(db), original):
                     raise ModalCaptureError("A1 display selection restore mismatch")
             except Exception as exc:
                 raise ModalCaptureError(f"A1 display selection restore failed: {exc}") from exc

@@ -11,7 +11,7 @@ from __future__ import annotations
 from ntpath import basename, normcase
 import sys
 from threading import Lock
-from typing import Callable
+from typing import Any, Callable, Mapping
 
 from .etabs_modal import ModalCaptureError, _model_name, capture_modal
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES
@@ -206,10 +206,68 @@ def read_modal_from_running_etabs(case: str, *, process_id: int | None = None) -
     return _capture_on_connected_model(process_id, lambda sap: capture_modal(sap, case))
 
 
+def _derive_mode_b_r08_config(
+    basis_probe: Mapping[str, Any] | None,
+    *,
+    x_case: str,
+    y_case: str,
+    weight_combo: str,
+    model_basename: str,
+    overrides: Mapping[str, Any] | None = None,
+) -> dict[str, str] | None:
+    """Derive R08 R/D/Ch config from captured TSC-2018 spectrum function rows."""
+    r_val: str | None = None
+    d_val: str | None = None
+    ch_val = "0.5"
+    if isinstance(overrides, Mapping):
+        if overrides.get("R") is not None:
+            r_val = str(overrides["R"])
+        if overrides.get("D") is not None:
+            d_val = str(overrides["D"])
+        if overrides.get("Ch") is not None:
+            ch_val = str(overrides["Ch"])
+    if r_val is None or d_val is None:
+        table = ((basis_probe or {}).get("table_reads") or {}).get(
+            "Functions - Response Spectrum - TSC-2018"
+        )
+        rows = table.get("rows") if isinstance(table, Mapping) and table.get("status") == "CAPTURED" else ()
+        for row in rows or ():
+            try:
+                r_raw = row.get("R")
+                d_raw = row.get("D")
+                if r_raw in (None, "", "None") or d_raw in (None, "", "None"):
+                    continue
+                if float(r_raw) > 0 and float(d_raw) > 0:
+                    if r_val is None:
+                        r_val = str(r_raw)
+                    if d_val is None:
+                        d_val = str(d_raw)
+                    break
+            except (TypeError, ValueError):
+                continue
+    try:
+        if r_val is None or d_val is None or float(r_val) <= 0 or float(d_val) <= 0 or float(ch_val) <= 0:
+            return None
+    except (TypeError, ValueError):
+        return None
+    return {
+        "x_case": x_case,
+        "y_case": y_case,
+        "weight_combo": weight_combo,
+        "R": r_val,
+        "D": d_val,
+        "Ch": ch_val,
+        "live_model_basename": model_basename,
+    }
+
+
 def read_quick_suite_from_running_etabs(
     case: str, *, with_vs04: bool = False, process_id: int | None = None,
     column_axial_request: dict | None = None,
     r08_configuration: dict[str, str] | None = None,
+    r08_parameters: Mapping[str, Any] | None = None,
+    model_profile: Any = None,
+    include_preflight: bool = False,
 ) -> dict:
     """Read modal + six exact geometry tables under one Windows COM session."""
     if sys.platform != "win32":
@@ -219,17 +277,28 @@ def read_quick_suite_from_running_etabs(
     if column_axial_request is not None and not with_vs04:
         raise ModalCaptureError("Column axial capture requires the combined source run.")
     from .etabs_geometry import capture_geometry
+    from .model_profile import resolve_model_profile
     from .next_capture import capture_next_facts
+
+    prof = resolve_model_profile(model_profile) if model_profile is not None else None
+    roles = prof["case_roles"] if prof is not None else REFERENCE_FAMILY_CASE_ROLES
+    x_case = roles["spectrum_case_x"]
+    y_case = roles["spectrum_case_y"]
+    run_preflight = bool(include_preflight or (prof is not None and with_vs04))
 
     def capture(sap):
         payload = capture_modal(sap, case)
+        if prof is not None:
+            payload["model_profile"] = prof["id"]
+            payload["case_roles"] = dict(roles)
+            payload["combo_book_profile"] = prof["combo_book_profile"]
         payload["geometry_capture"] = capture_geometry(sap)
         payload["next_capture"] = capture_next_facts(
-            sap, x_case=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
-            y_case=REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
+            sap, x_case=x_case, y_case=y_case)
         if with_vs04:
             from .analysis_sources import capture_analysis_sources
-            payload["analysis_sources"] = capture_analysis_sources(sap, modal_case=case)
+            payload["analysis_sources"] = capture_analysis_sources(
+                sap, modal_case=case, x_case=x_case, y_case=y_case)
             payload["analysis_sources"]["numeric_stage_required"] = True
             payload["analysis_sources"]["readiness_stage_required"] = True
             # VS04-E/G source tables share this exact locked SapModel,
@@ -238,7 +307,9 @@ def read_quick_suite_from_running_etabs(
             from .diaphragm_probe import capture_diaphragm_modal_probe
             payload["vs04_basis_probe"] = capture_basis_probe(sap)
             payload["vs04_diaphragm_probe"] = capture_diaphragm_modal_probe(
-                sap, capture_spectrum_evidence=bool((column_axial_request or {}).get("pmm_member")))
+                sap,
+                spectrum_cases=(x_case, y_case),
+                capture_spectrum_evidence=bool((column_axial_request or {}).get("pmm_member")))
             payload["analysis_sources"]["pipeline_stage_required"] = True
             payload["analysis_sources"]["pipeline_contract_version"] = "v2"
             payload["capture_metadata"]["vs04_same_session_capture"] = True
@@ -251,8 +322,8 @@ def read_quick_suite_from_running_etabs(
                 from .etabs_source_gateway_windows import capture as capture_tables
                 payload["vs05_delta_source"] = capture_tables(
                     sap, action="capture", preset="delta",
-                    cases=(case, REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
-                           REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"]))
+                    cases=(case, x_case, y_case),
+                    case_roles=dict(roles) if prof is not None else None)
             except Exception as exc:
                 # Do not lose accepted VS04 checks if an optional
                 # VS05 table is unavailable.  Persist a BLOCKED check.
@@ -299,11 +370,43 @@ def read_quick_suite_from_running_etabs(
             # failure blocks ONLY this new check, never accepted VS01–VS06.
             try:
                 from .story_second_order_capture import capture_story_second_order
-                payload["r08_second_order_source"] = capture_story_second_order(
-                    sap, configuration=r08_configuration)
+                effective_r08_cfg = r08_configuration
+                if effective_r08_cfg is None and prof is not None and prof.get("mode") == "MODE_B_GENERAL":
+                    effective_r08_cfg = _derive_mode_b_r08_config(
+                        payload.get("vs04_basis_probe"),
+                        x_case=x_case,
+                        y_case=y_case,
+                        weight_combo=prof["weight_combination"],
+                        model_basename=basename(_model_name(sap)),
+                        overrides=r08_parameters,
+                    )
+                    if effective_r08_cfg is None:
+                        raise ValueError("R08_MODE_B_RD_PARAMETERS_NOT_FOUND")
+                r08_source = capture_story_second_order(sap, configuration=effective_r08_cfg)
+                if prof is not None:
+                    r08_source["model_profile"] = prof["id"]
+                    r08_source["case_roles"] = dict(roles)
+                payload["r08_second_order_source"] = r08_source
             except Exception as exc:
                 payload["r08_second_order_capture_error"] = (
                     f"{type(exc).__name__}: {exc}")
+        if run_preflight:
+            from .preflight_capture import capture_preflight_on_sap
+            pf_prof = prof if prof is not None else resolve_model_profile(None)
+            pf = capture_preflight_on_sap(
+                sap,
+                prof=pf_prof,
+                scope="upper",
+                include_response_tables=False,
+                process_id=process_id,
+            )
+            payload["preflight_inputs"] = pf["snapshot"]["preflight_inputs"]
+            payload["capture_metadata"].update(
+                model_locked=pf["model_locked_after"],
+                units=pf["units_after"],
+                generation_proof=pf["generation_proof"],
+                analysis_generation_proven=pf["analysis_generation_proven"],
+            )
         return payload
 
     return _capture_on_connected_model(

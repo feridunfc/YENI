@@ -607,7 +607,8 @@ def capture(sap: Any, *, action: str, cases: tuple[str, ...] = (),
             preset: str | None = None, exact: tuple[str, ...] = (),
             matching: tuple[str, ...] = (), all_tables: bool = False,
             max_rows: int = 500_000,
-            frame_load_probe: bool = False) -> dict[str, Any]:
+            frame_load_probe: bool = False,
+            case_roles: Mapping[str, str] | None = None) -> dict[str, Any]:
     if action not in ("discover", "capture"):
         raise SourceError("UNKNOWN_CAPTURE_ACTION")
     if any(not isinstance(c, str) or not c or c != c.strip() for c in cases) or len(set(cases)) != len(cases):
@@ -703,6 +704,7 @@ def capture(sap: Any, *, action: str, cases: tuple[str, ...] = (),
         **({"frame_load_object_probe": frame_probe} if frame_probe is not None else {}),
         **({"physical_object_inventory": physical_inventory}
            if physical_inventory is not None else {}),
+        **({"case_roles": dict(case_roles)} if case_roles is not None else {}),
         "source_only": True,
         "analysis_generation_proven": False,
         "engineering_release": "NOT_READY",
