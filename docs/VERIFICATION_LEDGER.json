@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S2_CONSUMER_BINDING_INTEGRATED",
+    "status": "S6_COMBO_BOOK_PROFILES_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "8f127e49870a68dcf9f8286202eb2905a35657f8",
+    "inspected_base_commit": "1713ea75eb514d6af3f46af2eacc9a8d019c99fb",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S2-CONSUMER-BINDING-20261222",
+    "evidence_id": "EV-S6-COMBO-BOOK-PROFILES-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22674,6 +22674,47 @@
       ],
       "log_path_private": ".receipts/s2_binding_manifest_20261222.json; .receipts/s2_binding_diff_20261222.patch; .receipts/s2_binding_offline_20261222.log; .receipts/s2_binding_offline_20261222.exit",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-COMBO-BOOK-PROFILES-20261222",
+      "date": "2026-12-22",
+      "commit": "1713ea75eb514d6af3f46af2eacc9a8d019c99fb",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_SLICE",
+      "work_commits": [
+        "1713ea7 (ETEX_TBDY2018_V1 combo-book profile and Mode A/B qualification, work/s6-combo-book-profiles, ff-integrated to baseline/local_import)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "ee91d6ecc4183a4906f3f3bf3358b87c4741f482cfd8297d608512c22386e507",
+      "diff_sha256": "7f3e948f37d5558fc1c56f45ddf064d7a0eb54f427b3d1bcddf9fcd4a44849b5",
+      "combos_xlsx_sha256_private": "c1c4c663fca7be6ff070bd6aed8f0f1b572f7a94e13ad1e6c335ff9739bb6e24",
+      "tested_files": [
+        "pyproject.toml",
+        "src/tbdy_next/config/combo_books/etex_tbdy2018_v1.json",
+        "src/tbdy_next/engineering/design_assignments.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "tests/test_combo_book_profiles.py"
+      ],
+      "summary": "S6 combo-book profiles slice. Added generic ETEX_TBDY2018_V1 profile (config/combo_books/etex_tbdy2018_v1.json: 3 primitives, 11 families / 69 Linear Add design combos, 10 Envelope roles with concurrent_vector_allowed=false), added config/combo_books/*.json to pyproject.toml package-data, extended engineering/design_assignments.py with fail-closed Mode A/B validation/resolution (Mode A YENI_DESIGN_GROUPS_V1 byte-identical), and propagated combo_book_profile through engineering/analysis_setup.py::_reconcile_assigned_design_families. None of G2's 17 fingerprinted files were touched. Private read-only qualification against Drive combos.xlsx (= GUI-SRF-002.xlsx) matched 82/82 combinations (0 unassigned, 3/3 primitives, 10/10 envelopes, 6/6 upper, 5/5 lower). A/B-Blok Excel scan recorded that A_BLOK rebar sheets mix Mode A Crack_Seis* names while B_BLOK uses DSG1-5 / ENVE_EUD-EUHD (naming variant vs combos.xlsx ENVE_EU-EUH).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_combo_book_profiles.py tests/test_r03_analysis_setup.py tests/test_bridge_g2.py tests/test_canonical_digest.py (Ran 29 tests in 1.396s OK, skipped=1)",
+        ".\\.venv\\Scripts\\python.exe -B .receipts/etex_oracle_compare_20261222.py (82/82 combos.xlsx matched, 0 unassigned, 6/6 upper, 5/5 lower, 10/10 envelopes)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2165 tests in 582.820s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)",
+        "git --no-pager diff --check HEAD (clean)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "node": "v26.13.1",
+        "live_etabs": "none (offline + private read-only Drive Excel probe)"
+      },
+      "tests_passed": [
+        "tests/test_combo_book_profiles.py (6/6 PASS: Mode A byte-identity, ETEX upper/lower, fail-closed negatives, analysis_setup propagation, G2 guard)",
+        "focused batch (29/29 PASS, skipped=1)",
+        "tools/test_offline.py (2,165/2,165 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s6_combo_books_manifest_20261222.json; .receipts/s6_combo_books_diff_20261222.patch; .receipts/etex_oracle_matrix_20261222.json; .receipts/s6_combo_books_offline_20261222.log; .receipts/s6_combo_books_offline_20261222.exit",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -22698,7 +22739,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-22T16:04:00+00:00",
+  "updated_at_utc": "2026-12-22T16:24:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

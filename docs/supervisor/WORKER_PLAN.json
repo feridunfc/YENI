@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "8f127e49870a68dcf9f8286202eb2905a35657f8",
+  "inspected_base": "1713ea75eb514d6af3f46af2eacc9a8d019c99fb",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S2-CONSUMER-BINDING-20261222",
+  "evidence_id": "EV-S6-COMBO-BOOK-PROFILES-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
