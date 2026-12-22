@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "aa1e3104d27856285a794d7a99ef89b5df7d80eb",
+  "inspected_base": "3775279b7fb1dbd1ea61ab0911c125e308ba9ef5",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222",
+  "evidence_id": "EV-S6-PREFLIGHT-PIPELINE-REPORT-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

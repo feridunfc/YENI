@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S5_P1C_GENERATION_HN_WALL_GATE_INTEGRATED",
+    "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "aa1e3104d27856285a794d7a99ef89b5df7d80eb",
+    "inspected_base_commit": "3775279b7fb1dbd1ea61ab0911c125e308ba9ef5",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222",
+    "evidence_id": "EV-S6-PREFLIGHT-PIPELINE-REPORT-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22977,6 +22977,43 @@
         "tools/test_offline.py (2,197/2,197 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s5_bblok_live_7of7_20261222.json; .receipts/s5_p1c_foundations_offline_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-PREFLIGHT-PIPELINE-REPORT-20261222",
+      "date": "2026-12-22",
+      "commit": "3775279b7fb1dbd1ea61ab0911c125e308ba9ef5",
+      "branch": "baseline/local_import",
+      "kind": "PIPELINE_REPORT_CLI_INTEGRATION",
+      "work_commits": [
+        "3775279 (S6-Next pre-flight audit gate in reconciliation, reporting.py, engineer_summary_report.py & audit-model CLI, work/s6-preflight-pipeline-report)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "f636fa397a3ecd82f0216509e6ed75f20970defd382c6b99b85b2502bdcb9b1e",
+      "diff_sha256": "53bc44dc0ff1ae524e870852e8beb9947e47da53b18ba34aeccb70b96e06aed3",
+      "tested_files": [
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/cli.py",
+        "tests/test_s6_preflight_pipeline_report.py"
+      ],
+      "summary": "S6-Next: wired TBDY-2018 7-check Pre-Flight Model Audit Gate into analysis_setup.project_analysis_setup_reconciliation (runs only when preflight_inputs present; fail-closed blocker on invalid profile; zero edits to G2-fingerprinted pipeline.py), projected purely read-only into reporting.py (build_printable_html + standalone render_preflight_audit_html) and engineer_summary_report.py (JSON summary + banner table), and added cli.py 'audit-model' subcommand (--input or live read-only --etabs-pid, --profile, --scope, --out, optional --html; exit 0=QUALIFIED, 2=HOLD, 3=REJECTED). Live read-only CLI check on B-BLOK_E226_R1.EDB returned exit 0 (7/7 PASS, QUALIFIED_FOR_CALCULATION) with standalone HTML report (1,882 bytes).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s6_preflight_pipeline_report.py tests/test_model_audit_gate.py tests/test_engineer_summary_report.py tests/test_r10_r16_closure.py (37/37 PASS in 48.167s)",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli audit-model --etabs-pid <PID> --profile ETEX_TBDY2018_SINGLE_STAGE_V1 --out .receipts/bblok_preflight_cli_20261222.json --html .receipts/bblok_preflight_cli_20261222.html (EXIT=0, 7/7 PASS)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2202 tests in 596.522s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "v23.2.0 read-only (C:\\tmp\\B-BLOK_E226_R1.EDB)"
+      },
+      "tests_passed": [
+        "focused S6-Next suite (37/37 PASS)",
+        "tools/test_offline.py (2,202/2,202 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/bblok_preflight_cli_20261222.json; .receipts/bblok_preflight_cli_20261222.html; .receipts/s6_preflight_pipeline_report_offline_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
