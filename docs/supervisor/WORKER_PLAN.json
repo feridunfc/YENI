@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "4af91560c5dc3f5ca4ef5a809825d3d2cd4d76cc",
+  "inspected_base": "aa1e3104d27856285a794d7a99ef89b5df7d80eb",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S4-SLS-TS500-AND-BINDER-20261222",
+  "evidence_id": "EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

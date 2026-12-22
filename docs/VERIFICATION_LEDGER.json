@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S4_SLS_TS500_AND_BINDER_INTEGRATED",
+    "status": "S5_P1C_GENERATION_HN_WALL_GATE_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "4af91560c5dc3f5ca4ef5a809825d3d2cd4d76cc",
+    "inspected_base_commit": "aa1e3104d27856285a794d7a99ef89b5df7d80eb",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S4-SLS-TS500-AND-BINDER-20261222",
+    "evidence_id": "EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22938,6 +22938,45 @@
         "tools/test_offline.py (2,189/2,189 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s4_sls_impact_20261222.json; .receipts/s4_sls_ts500_offline_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222",
+      "date": "2026-12-22",
+      "commit": "aa1e3104d27856285a794d7a99ef89b5df7d80eb",
+      "branch": "baseline/local_import",
+      "kind": "P1C_ENGINE_FOUNDATIONS_AND_LIVE_7OF7",
+      "work_commits": [
+        "aa1e310 (S5 P1-C generation proof, H_N/1.4TpA cap, R03 100/30 audit & wall gap summary, work/s5-p1c-generation-hn-and-wall-gate)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "e5011f0cfe13bea06e784d8aa804ed3ddd6b41e9bdc68728c980470ff0904291",
+      "diff_sha256": "dfb4e7ba4940638819357f28253f801abd54eeb97019a110f165d04dd8c2a6a3",
+      "tested_files": [
+        "src/tbdy_next/engineering/generation_proof.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/equivalent_period.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/wall_batch.py",
+        "tests/test_s5_p1c_foundations.py"
+      ],
+      "summary": "S5 P1-C foundations: created fail-closed engineering/generation_proof.py (Analyze.GetCaseStatus()==4 for all required cases + unchanged on-disk .EDB SHA-256 + locked + units=6 + same_session + selection_restored), wired into preflight_capture.py and verified against contradictory claims in model_audit_gate.py; added model-independent evaluate_period_cap_tbdy_4_7_3 (TBDY 2018 §4.7.3.4 / Eq. 4.28) in equivalent_period.py; added exact Fraction audit_seismic_100_30_combinations (reusing earthquake_combinations.coefficient_subcondition) in analysis_setup.py; added denominator-preserving summarize_wall_qualification_gaps in wall_batch.py. Live read-only B-BLOK_E226_R1.EDB (PID 29364): 7/7 PASS — QUALIFIED_FOR_CALCULATION (SINGLE_SESSION_GENERATION_PROVEN, 8/8 required cases Finished=4); H_N=19.65m/Ct=0.07 -> TpA=0.6533s, 1.4*TpA=0.9146s (Tx=0.485s, Ty=0.522s below cap); 32/32 EU/EUD/EUH/EUHD exact 100/30 (4 unidirectional DWalS3-S6 flagged honestly). None of G2's 17 fingerprinted files touched.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_s5_p1c_foundations.py tests/test_model_audit_gate.py (24/24 PASS in 0.021s)",
+        "live read-only capture_live_preflight_snapshot on C:\\tmp\\B-BLOK_E226_R1.EDB (7/7 PASS, QUALIFIED_FOR_CALCULATION, 8/8 cases Finished=4)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2197 tests in 511.529s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "v23.2.0 PID 29364 read-only (C:\\tmp\\B-BLOK_E226_R1.EDB)"
+      },
+      "tests_passed": [
+        "focused S5 suite (24/24 PASS)",
+        "tools/test_offline.py (2,197/2,197 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s5_bblok_live_7of7_20261222.json; .receipts/s5_p1c_foundations_offline_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
