@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "3598a10ac6ee75794198659945b93aabd6f8f4a4",
+  "inspected_base": "e92cca3bb6c7be67159c67f614bc234551fb8a35",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S3-SWAY-CAPTURE-AND-Q-OWNER-20261222",
+  "evidence_id": "EV-S6-PREFLIGHT-MODEL-AUDIT-GATE-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
