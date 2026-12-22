@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6_DURAK2C_BBLOK_STEEL_MODIFIERS_INTEGRATED",
+    "status": "S4_SLS_TS500_AND_BINDER_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "f51502e566e254b5de6fa08d8564c7d43a838cb2",
+    "inspected_base_commit": "4af91560c5dc3f5ca4ef5a809825d3d2cd4d76cc",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-DURAK2C-BBLOK-STEEL-MODIFIERS-20261222",
+    "evidence_id": "EV-S4-SLS-TS500-AND-BINDER-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22901,6 +22901,43 @@
         "tools/test_offline.py (2,186/2,186 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/bblok_mode_b_qualification_20261222.json; .receipts/s6_bblok_steel_modifiers_offline_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S4-SLS-TS500-AND-BINDER-20261222",
+      "date": "2026-12-22",
+      "commit": "4af91560c5dc3f5ca4ef5a809825d3d2cd4d76cc",
+      "branch": "baseline/local_import",
+      "kind": "ENGINEERING_SLS_IMPLEMENTATION",
+      "work_commits": [
+        "4af9156 (S4-A/B TS 500 Table 13.3 defaults, signed moment-area & real rebar binder, work/s4-sls-ts500-and-binder)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "23d21da767b4984c4c8d4b1ecebf641613da2602f2a2bf90c99a3dfef4c8784b",
+      "diff_sha256": "73af642711951e209e13281c334e5aa277f6615654ff7b723a560cd52a93eb2c",
+      "tested_files": [
+        "src/tbdy_next/engineering/serviceability_checks.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/reporting.py",
+        "tests/test_serviceability_checks.py",
+        "tests/test_phase2_supplemental_binder.py"
+      ],
+      "summary": "S4-A/B: TS 500 Table 13.3/13.1 resolvers (ts500_deflection_divisors, ts500_crack_limit_mm; fail-closed on unknown inputs), beam default total deflection limit updated L/480 -> L/240 (GE-CHK-138 preserved with explicit total_span_divisor=480.0), exact parabolic SIGNED_END_MIDSPAN_MOMENT_AREA midspan deflection (simply-supported 5/384, fixed-fixed 1/384, propped-cantilever 2/384 verified to 1e-10), and optional beam_rebar_map/slab_rebar_map with compression steel rho_prime creep reduction + partition_condition / environment_class propagation in phase2_supplemental_binder.py. Updated reporting.py beam SLS note. Read-only replay of RUN-8a7cb91b beam packets (657 RC beams, SIMPLY_SUPPORTED_UDL): 297 -> 59 exceedances (238 cleared, 598 within L/240, 0 crack exc). Remaining 59 beams & 21+4 slab items await fresh multi-station beam/design-rebar capture. None of G2's 17 fingerprinted files touched.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_serviceability_checks.py tests/test_phase2_supplemental_binder.py tests/test_s2_consumer_binding.py tests/test_s2_normative_references.py tests/test_case_roles_slice5.py tests/test_model_audit_gate.py (58/58 PASS in 1.029s)",
+        "read-only RUN-8a7cb91b S4-A replay (657 RC beam packets: L/480=297 exc -> TS 500 L/240=59 exc, 238 cleared, 0 crack exc)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2189 tests in 570.645s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "none (offline + read-only sealed RUN-8a7cb91b)"
+      },
+      "tests_passed": [
+        "focused S4 suite (58/58 PASS)",
+        "tools/test_offline.py (2,189/2,189 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/s4_sls_impact_20261222.json; .receipts/s4_sls_ts500_offline_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
