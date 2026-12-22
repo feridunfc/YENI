@@ -31,16 +31,50 @@ def _beam_ends(source, stages, panel, thickness):
             continue
         entry = designed.get(uid, {})
         row = inserts[uid]
-        # A displaced beam anywhere on this storey can change the inferred incidence.
-        if (row["CardinalPt"] not in {"8 (Top Center)", "10 (Centroid)", "5 (Middle Center)"}
-                or not _no_translation(row, fields) or not entry.get("horizontal_local2_up")):
+        cardinal_pt = row.get("CardinalPt")
+        if not isinstance(cardinal_pt, str) or not cardinal_pt.strip():
             raise ValueError("BEAM_PLACEMENT_OR_HORIZONTAL_AXIS_UNBOUND")
+        shifts: dict[str, float] = {}
+        for f in fields:
+            raw_v = row.get(f)
+            if raw_v in (None, "", "None"):
+                shifts[f] = 0.0
+            else:
+                try:
+                    num = float(raw_v)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("BEAM_PLACEMENT_OR_HORIZONTAL_AXIS_UNBOUND") from exc
+                if not isfinite(num):
+                    raise ValueError("BEAM_PLACEMENT_OR_HORIZONTAL_AXIS_UNBOUND")
+                shifts[f] = num
+        shift_i = hypot(shifts.get("XI", 0.0), shifts.get("YI", 0.0), shifts.get("ZI", 0.0))
+        shift_j = hypot(shifts.get("XJ", 0.0), shifts.get("YJ", 0.0), shifts.get("ZJ", 0.0))
+        shift_m = max(shift_i, shift_j)
+        cardinal_ok = cardinal_pt in {"8 (Top Center)", "10 (Centroid)", "5 (Middle Center)"}
+        raw_width_mm = entry.get("width_mm")
+        try:
+            w_mm = float(raw_width_mm) if raw_width_mm not in (None, "", "None") else None
+        except (TypeError, ValueError):
+            w_mm = None
+        beam_half_m = (w_mm / 2000.0) if (w_mm is not None and isfinite(w_mm) and w_mm > 0.0) else 1.0
+        cardinal_slack = 0.0 if cardinal_ok else 1.0
+        margin_xy = beam_half_m + (thickness / 2000.0) + shift_m + cardinal_slack
         ids = [beam["UniquePtI"], beam["UniquePtJ"]]
         ends = [xyz(q) for q in ids]
-        if any(abs(q[2]-a[2]) > 1e-6 for q in ends):
-            raise ValueError("BEAM_STOREY_DATUM_DIFFERS")
         x = [(q[0]-a[0])*u + (q[1]-a[1])*v for q in ends]
         y = [-(q[0]-a[0])*v + (q[1]-a[1])*u for q in ends]
+        # Skip only beams provably disjoint even after worst-case 3D translation/cardinal shift.
+        if (
+            max(x) < -margin_xy - 1e-6
+            or min(x) > length + margin_xy + 1e-6
+            or min(y) > margin_xy
+            or max(y) < -margin_xy
+        ):
+            continue
+        if (not cardinal_ok or not _no_translation(row, fields) or not entry.get("horizontal_local2_up")):
+            raise ValueError("BEAM_PLACEMENT_OR_HORIZONTAL_AXIS_UNBOUND")
+        if any(abs(q[2]-a[2]) > 1e-6 for q in ends):
+            raise ValueError("BEAM_STOREY_DATUM_DIFFERS")
         width = float(entry["width_mm"])/2000 + thickness/2000
         if max(x) < -1e-6 or min(x) > length+1e-6 or min(y) > width or max(y) < -width:
             continue
