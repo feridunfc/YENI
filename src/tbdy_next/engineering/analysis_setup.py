@@ -479,7 +479,7 @@ def _reconcile_assigned_design_families(snapshot: Mapping[str, Any], setup: Mapp
     from .design_assignments import project_role_catalog
 
     scope = assignment.get("scope") or "upper"
-    catalog = project_role_catalog(setup, scope=scope)
+    catalog = project_role_catalog(setup, scope=scope, profile=snapshot.get("combo_book_profile"))
     assigned_ids = sorted(k for k, v in groups.items() if isinstance(v, list) and v)
     remaining = sorted(set(catalog["active_families"]) - set(assigned_ids))
     return {
