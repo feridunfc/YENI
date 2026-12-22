@@ -6,6 +6,7 @@ from .coupled_wall_transition import MESH_ABS, MESH_REL, SIGNED_CASES
 from .design_scenario import _digest
 from .gravity_wall_cut import _check, _real, _vector, joint_action_at_origin
 from .mixed_demands import linear_coefficients, native_graph
+from ..case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 from ..normative_basis import eq_4_31_base_scale
 
 SCHEMA = "tbdy.next.transition-design-trace.v1"
@@ -79,7 +80,10 @@ def _at_faces(raw, level, data, combinations):
     return result
 
 
-def _base_rows(raw, required):
+def _base_rows(raw, required, spectral=None):
+    if spectral is None:
+        spectral = (REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                    REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
     count, cases, steps, numbers, *arrays, x, y, z = raw
     _check(type(count) is int and count == len(cases) and len(arrays) == 6 and _vector([x,y,z],3)
            and all(len(v) == count for v in (cases,steps,numbers,*arrays)), "DESIGN_BASE_REACTION_SHAPE")
@@ -87,7 +91,7 @@ def _base_rows(raw, required):
     for case, step, number, *values in zip(cases,steps,numbers,*arrays,strict=True):
         if case not in required:
             continue
-        _check(number == 0 and step in (("Max",) if case in ("RSX","RSY") else ("Single Value",))
+        _check(number == 0 and step in (("Max",) if case in spectral else ("Single Value",))
                and case not in rows and _vector(values,6), "DESIGN_BASE_REACTION_STEP")
         rows[case] = dict(zip(GLOBAL, values, strict=True))
     _check(set(rows) == set(required), "DESIGN_BASE_REACTION_POPULATION")
@@ -174,7 +178,10 @@ def _conditional_scale(vte, vrs, scale):
                                                                 for r in scale_sensitivity(vte,at_g,reference_g)]}}
 
 
-def _load_equivalence(native):
+def _load_equivalence(native, spectral=None):
+    if spectral is None:
+        spectral = (REFERENCE_FAMILY_CASE_ROLES["spectrum_case_x"],
+                    REFERENCE_FAMILY_CASE_ROLES["spectrum_case_y"])
     specs = (("Mass Summary by Story",("Story",),("UX","UY","UZ")),
              ("Centers Of Mass And Rigidity",("Story","Diaphragm"),("MassX","MassY","XCM","YCM","XCR","YCR")),
              ("Story Forces",("Story","Location","OutputCase","StepType"),("P","VX","VY","T","MX","MY")))
@@ -187,7 +194,7 @@ def _load_equivalence(native):
         def indexed(table):
             result={}
             for item in table["rows"]:
-                if name=="Story Forces" and item.get("OutputCase") not in (*SIGNED_CASES,"RSX","RSY"):
+                if name=="Story Forces" and item.get("OutputCase") not in (*SIGNED_CASES,*spectral):
                     continue
                 key=tuple(str(item.get(k,"")) for k in keys)
                 _check(key not in result,"DESIGN_GLOBAL_STORY_ROW_DUPLICATE")
@@ -341,8 +348,13 @@ def project_design_trace(raw, source, transition_models):
     deck = trace["deck"]
     geometry = physical_interface(source)
     combos = _assigned(source, deck)
+    resolved = resolve_case_roles(source.get("case_roles"))
+    spectral = (resolved["spectrum_case_x"], resolved["spectrum_case_y"])
+    _check(all(deck["directions"][axis]["spectrum_case"] == name
+               for axis, name in zip("XY", spectral)),
+           "DESIGN_SPECTRUM_CASE_ROLE_DECLARATION_MISMATCH")
     roles = {c:[name for name,definition in combos.items() if c in definition["terms"]]
-             for c in (*SIGNED_CASES,"RSX","RSY")}
+             for c in (*SIGNED_CASES,*spectral)}
     models, faces, bases = [], [], []
     for level,data in zip(raw["levels"],trace["levels"], strict=True):
         faces.append(_at_faces(raw,level,data,combos))
@@ -411,7 +423,7 @@ def project_design_trace(raw, source, transition_models):
             "direct_equivalent_case_conflict":bool(roles["LC_EQX"] or roles["LC_EQY"]),
             "face_elevations_m":dict(zip(FACES,[raw["bracket_m"][0],raw["origin_m"][2],raw["origin_m"][2],raw["bracket_m"][1]])),
             "scale":scale,"parent_spectrum_observations":parent_spectrum,"native_scale_reapplied":False,
-            "global_load_equivalence":_load_equivalence(native) if all(native) else {},
+            "global_load_equivalence":_load_equivalence(native, spectral) if all(native) else {},
             "global_reference_point_m":bases[0][0],"global_comparison":globals_,"models":models,
             "signed_design_increments":increments, "assigned_comparison":design,"within_budget":passed,"expected":len(design),
             "decision":"INVESTIGATE_INTERFACE_FOR_USED_DEMAND" if passed < len(design) else "ASSIGNED_FRAME_COMPONENTS_WITHIN_BUDGET",

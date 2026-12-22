@@ -178,7 +178,8 @@ def project_interface(raw, data, geometry, deck):
             actions[uid]={"global_at_origin":dict(zip(GLOBAL,sums[:6],strict=True)),
                           "x_fz_knm":sums[6],"direct_my_knm":sums[7],"z_fx_knm":sums[8],"distribution":curve}
         results[case]=actions
-    at,base=_base_rows(data["base_reactions"],(*SIGNED_CASES,"RSX","RSY"))
+    spectral = tuple(deck["directions"][axis]["spectrum_case"] for axis in "XY")
+    at,base=_base_rows(data["base_reactions"],(*SIGNED_CASES,*spectral),spectral=spectral)
     return {"capture_sha256":data["capture_sha256"],"file_sha256":data["file_sha256"],
             "archived_controls":data["controls"],"model_generation":"NEW_LOCKED_NATIVE_READ",
             "base_reference_m":at,"base_reactions":base,"tables":data["tables"],

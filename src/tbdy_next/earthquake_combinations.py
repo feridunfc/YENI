@@ -197,7 +197,7 @@ def bind_earthquake_combinations(snapshot: Mapping[str, Any]) -> dict:
         _capture_rows(tables.get(SUMMARY), SUMMARY, ("Name", "Type", "GUID"), {})
         definitions = _capture_rows(tables.get(SPECTRUM), SPECTRUM,
             ("Name", "ModalCase", "LoadName", "Function", "CoordSys", "Angle"), {"Angle": "deg"})
-        book = _case_source(tables)
+        book = _case_source(tables, snapshot.get("case_roles"))
         capture = snapshot.get("next_capture")
         if (not isinstance(capture, Mapping) or capture.get("schema") != "tbdy.next.vs03.capture.v1"
                 or capture.get("units_before") != 6 or capture.get("units_after") != 6

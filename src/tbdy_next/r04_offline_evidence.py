@@ -12,6 +12,7 @@ import json
 from typing import Any, Mapping
 
 from .source import SourceError, parse_modal_capture
+from .case_roles import resolve_case_roles
 from .modal import evaluate_modal_mass
 from .analysis_sources import review_analysis_sources
 from .analysis_numerics import evaluate_analysis_numerics
@@ -111,6 +112,7 @@ def review_r04_historical_run(
                  and isinstance(snap.get("source_identity"), str)
                  and bool(snap["source_identity"]),
                  "MODAL_SNAPSHOT_IDENTITY_MISSING")
+        roles = resolve_case_roles(snap.get("case_roles"))
         analysis = snap.get("analysis_sources")
         basis_raw = snap.get("vs04_basis_probe")
         diaphragm_raw = snap.get("vs04_diaphragm_probe")
@@ -121,7 +123,8 @@ def review_r04_historical_run(
         _require(analysis.get("analysis_generation_proven") is False
                  and analysis.get("combination_roles_approved") is False
                  and analysis.get("requested_cases") ==
-                     {"modal": "Modal", "x_candidate": "RSX", "y_candidate": "RSY"},
+                     {"modal": "Modal", "x_candidate": roles["spectrum_case_x"],
+                      "y_candidate": roles["spectrum_case_y"]},
                  "UNAPPROVED_CASE_OR_GENERATION_CLAIM")
         _require(analysis.get("display_selection_restored") is True
                  and basis_raw.get("read_only_invariant_proven") is True
@@ -164,6 +167,8 @@ def review_r04_historical_run(
 
         basis = {"schema": "tbdy.next.vs04e.basis-probe-receipt.v1",
                  "source": basis_raw}
+        if snap.get("case_roles") is not None:
+            basis["case_roles"] = snap["case_roles"]
         g = {"schema": "tbdy.next.vs04g.diaphragm-source-receipt.v1",
              "source": diaphragm_raw}
         prior = {"schema": "tbdy.next.vs04.offline-source-replay.v1",
@@ -203,7 +208,7 @@ def review_r04_historical_run(
                  and old_b.get("beta_tE_X") is None
                  and old_b.get("beta_tE_Y") is None,
                  "VS04_J_RECORDED_UNAUTHORIZED_BETA_OR_VTE")
-        for k in ("RSX_FX", "RSY_FY"):
+        for k in (roles["spectrum_case_x"] + "_FX", roles["spectrum_case_y"] + "_FY"):
             _number_equal(old_b.get("source_case_base_reaction_components_kn", {}).get(k),
                           base_shear["source_case_base_reaction_components_kn"].get(k),
                           "VS04_J_REACTION_CONFLICT:" + k)

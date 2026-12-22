@@ -16,6 +16,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
 from .canonical import legacy_newline_bytes as _canonical, legacy_newline_digest as _digest
+from .case_roles import resolve_case_roles
 
 REPORT_SCHEMA = "tbdy.next.complete.engineering.report.v1"
 D4_SCHEMA = "tbdy.next.vs05.d4.source-authority-review.v1"
@@ -117,7 +118,7 @@ def _case_summary(tables: Mapping[str, Any], *, require_key: bool = False) -> di
     return out
 
 
-def _case_source(tables: Mapping[str, Any]) -> dict[str, Any]:
+def _case_source(tables: Mapping[str, Any], declared_roles: Any = None) -> dict[str, Any]:
     out = _case_summary(tables)
     rs = _source_table(tables, SPECTRUM,
                        {"Name", "LoadName", "ModalCase", "Function"})
@@ -136,7 +137,8 @@ def _case_source(tables: Mapping[str, Any]) -> dict[str, Any]:
             }
         else:
             raise SourceContractError("RS_CASE_MISSING_FROM_CASE_SUMMARY:" + name)
-    expected = {"RSX": "U1", "RSY": "U2"}
+    roles = resolve_case_roles(declared_roles)
+    expected = {roles["spectrum_case_x"]: "U1", roles["spectrum_case_y"]: "U2"}
     qualified = (set(direction_roles) == set(expected)
                  and all(direction_roles[name]["acceleration_axis"] == axis
                          and direction_roles[name]["summary_type"] == "Response Spectrum"
@@ -368,7 +370,7 @@ def audit_d4_source_authority(
     if not isinstance(metadata, Mapping) or metadata.get(
             "analysis_generation_proven") is not False:
         raise SourceContractError("CAPTURE_ANALYSIS_GENERATION_MUST_BE_UNPROVEN")
-    case = _case_source(tables)
+    case = _case_source(tables, source.get("case_roles"))
     combos = _combo_source(tables, case["cases"])
     mass = _seismic_mass(report)
     same_session = metadata.get("vs04_same_session_capture") is True

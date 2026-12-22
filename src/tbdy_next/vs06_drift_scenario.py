@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 from .normative_basis import eq_4_34_effective_drift
 from .story_drift_binding import _verify_generic_capture
+from .case_roles import CaseRoleError, resolve_case_roles
 from .drift_site import PROJECT_INPUTS, SITE_FIELDS, site_spectra
 
 SCHEMA = "tbdy.next.vs06.c2.drift-scenario.v1"
@@ -27,7 +28,6 @@ DEFAULTS = {
     "manual_wall_length_m": "0",
 }
 ALLOWED = frozenset(DEFAULTS) | SITE_FIELDS
-CASES = {"X": "RSX", "Y": "RSY"}
 
 
 class DriftScenarioError(ValueError):
@@ -253,6 +253,10 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
     instances = ready.get("check_instances")
     if not isinstance(source_rows, list) or not isinstance(instances, list):
         raise DriftScenarioError("DRIFT_SOURCE_OR_INSTANCES_INVALID")
+    try:
+        roles = resolve_case_roles((report.get("source_snapshot") or {}).get("case_roles"))
+    except CaseRoleError as exc:
+        raise DriftScenarioError(str(exc)) from exc
     from .physical_story_scope import verified_excluded_stories
     scope = report.get("physical_story_scope")
     excluded = verified_excluded_stories(scope, report.get("source_snapshot", {}).get("vs05_delta_source", {}))
@@ -290,7 +294,7 @@ def evaluate_drift_scenario(report: Mapping[str, Any], inputs: Mapping[str, Any]
     for instance in instances:
         story, case, direction = (instance["story"], instance["case"], instance["direction"])
         R = _positive(opt["r" + direction.lower()], "R" + direction, maximum="20")
-        if CASES[direction] != case:
+        if roles["spectrum_case_" + direction.lower()] != case:
             raise DriftScenarioError("NOT_PRIMARY_DIRECTION")
         raw = index.get((story, case, direction))
         if site:

@@ -10,6 +10,7 @@ from typing import Any, Mapping
 from .analysis_numerics import evaluate_analysis_numerics
 from .basis_probe import review_basis_probe
 from .basis_linkage import review_basis_linkage
+from .case_roles import CaseRoleError, resolve_case_roles
 from .diaphragm_probe import review_diaphragm_modal_probe
 from .diaphragm_linkage import review_vs04h_source
 from .spectrum_reconstruction import review_spectrum_reconstruction
@@ -91,6 +92,13 @@ def _legacy_single_run_source_pipeline(payload: Mapping[str, Any] | None) -> dic
         "source": g,
         "review": review_diaphragm_modal_probe(g),
     }
+    # Mode B: propagate an explicit source declaration into the receipts the
+    # slice-3 kernels read (basis receipt top level; diaphragm source level).
+    # Mode A (no declaration) keeps every receipt byte-identical.
+    declared = payload.get("case_roles")
+    if declared is not None:
+        e_receipt["case_roles"] = declared
+        g_receipt["source"] = {**g, "case_roles": declared}
     prior = {
         "schema": "tbdy.next.vs04.offline-source-replay.v1",
         "numeric_source_review": evaluate_analysis_numerics(sources),
@@ -171,6 +179,10 @@ def _v2_modal_display_resolution(
         "engineering_release": "NOT_READY",
     }
     stages = legacy.get("stages") or {}
+    try:
+        roles = resolve_case_roles(payload.get("case_roles"))
+    except CaseRoleError as exc:
+        return {**explanation, "reason_codes": [str(exc)]}
     e = stages.get("vs04_e") or {}
     f = stages.get("vs04_f") or {}
     g = stages.get("vs04_g") or {}
@@ -219,7 +231,7 @@ def _v2_modal_display_resolution(
         and "ret_code=1" in str(original.get("error", ""))
         and raw_e.get("display_cases_before") == []
         and raw_g.get("original_display_cases") == []
-        and raw_g.get("temporary_display_cases") == ["RSX", "RSY"]
+        and raw_g.get("temporary_display_cases") == [roles["spectrum_case_x"], roles["spectrum_case_y"]]
         and raw_g.get("display_selection_restored") is True
         and h.get("observed_source_component_count") == 4
         and h.get("source_component_count") == 4

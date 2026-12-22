@@ -6,12 +6,12 @@ from decimal import Decimal
 from math import cos, isfinite, radians, sin
 from typing import Mapping
 
+from ..case_roles import resolve_case_roles
 from ..etabs_geometry import POINT_RESTRAINT_SCHEMA
 from ..quick_checks import _rows
 from ..story_drift_binding import _verify_generic_capture
 
 BOUND = "MAT_HORIZONTAL_BOUNDARY_VERIFIED"
-SPECTRAL_CASES = {"RSX": ("X", "Ux"), "RSY": ("Y", "Uy")}
 
 
 def _global_restrained(flags, angles):
@@ -33,7 +33,7 @@ def _global_restrained(flags, angles):
     }
 
 
-def _read_displacements(source, point_ids):
+def _read_displacements(source, point_ids, spectral_cases):
     capture = source.get("vs05_delta_source") or {}
     try:
         model = (source.get("capture_metadata") or {}).get("model_filename")
@@ -53,19 +53,19 @@ def _read_displacements(source, point_ids):
         by_point_case = defaultdict(list)
         for row in rows:
             point, case = row["UniqueName"], row["OutputCase"]
-            if point in point_ids and case in SPECTRAL_CASES:
+            if point in point_ids and case in spectral_cases:
                 by_point_case[point, case].append(row)
         return by_point_case, None
     except (ValueError, KeyError, TypeError, ArithmeticError) as exc:
         return {}, str(exc)
 
 
-def _spectral_drift(rows, i, j):
+def _spectral_drift(rows, i, j, spectral_cases):
     """A zero restrained base permits the upper response without envelope subtraction."""
     references = {}
     missing = []
     conflicts = []
-    for case, (direction, key) in SPECTRAL_CASES.items():
+    for case, (direction, key) in spectral_cases.items():
         try:
             base, = rows.get((i, case), ())
             upper, = rows.get((j, case), ())
@@ -93,6 +93,9 @@ def _spectral_drift(rows, i, j):
 
 def project_mat_horizontal_supports(source, physical_members):
     """Match only the verified mat contacts in the current model, by native joint UID."""
+    roles = resolve_case_roles(source.get("case_roles"))
+    spectral_cases = {roles["spectrum_case_x"]: ("X", "Ux"),
+                      roles["spectrum_case_y"]: ("Y", "Uy")}
     r10 = (source.get("column_axial") or {}).get("r10_source") or {}
     captured = r10.get("point_restraints")
     if not isinstance(captured, Mapping):
@@ -101,7 +104,7 @@ def project_mat_horizontal_supports(source, physical_members):
     if not members:
         return {}
     point_ids = {contact[k] for contact in members.values() for k in ("base_joint_id", "upper_joint_id")}
-    displacements, displacement_error = _read_displacements(source, point_ids)
+    displacements, displacement_error = _read_displacements(source, point_ids, spectral_cases)
     observed = captured.get("observations") or {}
     errors = captured.get("errors") or {}
     roster = captured.get("point_ids") or []
@@ -133,7 +136,7 @@ def project_mat_horizontal_supports(source, physical_members):
         if not (global_dof["UX"] and global_dof["UY"]):
             row["reason"] = "HORIZONTAL_X_AND_Y_RESTRAINT_REQUIRED"
             continue
-        values, missing, conflicts = _spectral_drift(displacements, base, upper)
+        values, missing, conflicts = _spectral_drift(displacements, base, upper, spectral_cases)
         row.update(spectral_joint_reference=values, missing_spectral_cases=missing)
         if displacement_error:
             row["displacement_source_error"] = displacement_error
