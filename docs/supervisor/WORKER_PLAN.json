@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "99416be223a02bd67cfec3a8c3cbb428d22d651f",
+  "inspected_base": "f51502e566e254b5de6fa08d8564c7d43a838cb2",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S6-PREFLIGHT-LIVE-MODE-B-20261222",
+  "evidence_id": "EV-S6-DURAK2C-BBLOK-STEEL-MODIFIERS-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

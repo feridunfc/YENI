@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6_DURAK2B_LIVE_MODE_B_PREFLIGHT_INTEGRATED",
+    "status": "S6_DURAK2C_BBLOK_STEEL_MODIFIERS_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "99416be223a02bd67cfec3a8c3cbb428d22d651f",
+    "inspected_base_commit": "f51502e566e254b5de6fa08d8564c7d43a838cb2",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-PREFLIGHT-LIVE-MODE-B-20261222",
+    "evidence_id": "EV-S6-DURAK2C-BBLOK-STEEL-MODIFIERS-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22866,6 +22866,41 @@
         "tools/test_offline.py (2,185/2,185 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/ablok_mode_b_qualification_20261222.json; .receipts/s6_preflight_live_mode_b_offline_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-DURAK2C-BBLOK-STEEL-MODIFIERS-20261222",
+      "date": "2026-12-22",
+      "commit": "f51502e566e254b5de6fa08d8564c7d43a838cb2",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_AND_LIVE_READONLY_QUALIFICATION",
+      "work_commits": [
+        "f51502e (Durak 2c steel-frame exclusion in TBDY Table 4.2 modifier audit, work/s6-bblok-steel-modifiers)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "a471c3ccbe2a373c6654c08870b42daa62d2eec75927a4dfec408916b85c3a54",
+      "diff_sha256": "7ac5cc2134ee2d3ebf263caebda42bda8ba4760782d828881194683a5a904684",
+      "tested_files": [
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "tests/test_model_audit_gate.py"
+      ],
+      "summary": "S6 Durak 2c: mixed RC+Steel frame handling in analysis_setup._audit_cracked_section_modifiers and model_audit_gate._check_cracked_section_modifiers. Sections whose ETABS Shape starts with 'Steel ' are excluded from RC 0.70/0.35 cracked targets and verified uncracked (I2Mod=I3Mod=1.0) in non_rc_steel_sections (fail-closed: blank/unknown Shape stays RC; cracked steel fails). Live read-only B-BLOK_E226_R1.EDB qualification (PID 29364, locked=True, units=6, selection_restored=True): 6 PASS + 1 HOLD (ANALYSIS_GENERATION_UNPROVEN) + 0 FAIL, 3/3 RC columns 0.70, 13/13 RC beams 0.35, 1/1 steel beam HE160A uncracked 1.0/1.0, 9/9 area properties verified. Mode B story_pdelta (MsSrc1 n=0.6, W=176125.9 kN): theta_max X=0.00808, Y=0.00829 vs 0.08571 limit (numeric reference only). Beta-scaled base shear matches B_BLOK_HESAP_RAPORU.docx (Vx=2291.31 tonf = 1432.07*1.60, Vy=2187.89 tonf = 1488.36*1.47, 0.00 tonf diff); periods Tpy=0.522s, Tpx=0.485s; G+0.3Q (no DDL) 16674.29 tonf matches 16_IKINCI_MERTEBE AGIRLIK (0.00 tonf diff). A1 eta_bi shows 0.39-10.55% diff vs older revision in B_BLOK/17_DUZENSIZLIKLER.xlsx. G2 17 files untouched.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_model_audit_gate.py tests/test_audit_hardening.py tests/test_r10_r16_closure.py tests/test_engineer_summary_report.py (89/89 PASS in 86.487s)",
+        "live read-only capture_live_preflight_snapshot on C:\\tmp\\B-BLOK_E226_R1.EDB (6 PASS, 1 HOLD, 0 FAIL, 1 steel HE160A uncracked, 9/9 area mods, selection_restored=True)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2186 tests in 579.789s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "v23.2.0 PID 29364 read-only (C:\\tmp\\B-BLOK_E226_R1.EDB)"
+      },
+      "tests_passed": [
+        "focused suite (89/89 PASS)",
+        "tools/test_offline.py (2,186/2,186 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/bblok_mode_b_qualification_20261222.json; .receipts/s6_bblok_steel_modifiers_offline_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
