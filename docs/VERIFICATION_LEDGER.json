@@ -19,12 +19,12 @@
     "sync_execution": "Explicit milestone command, not a background job or schedule."
   },
   "local_checkpoint": {
-    "status": "S6_DURAK1_PREFLIGHT_GATE_INTEGRATED",
+    "status": "S6_DURAK2B_LIVE_MODE_B_PREFLIGHT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "e92cca3bb6c7be67159c67f614bc234551fb8a35",
+    "inspected_base_commit": "99416be223a02bd67cfec3a8c3cbb428d22d651f",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-PREFLIGHT-MODEL-AUDIT-GATE-20261222",
+    "evidence_id": "EV-S6-PREFLIGHT-LIVE-MODE-B-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -22827,6 +22827,45 @@
         "tools/test_offline.py (2,179/2,179 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s6_preflight_gate_manifest_20261222.json; .receipts/s6_preflight_gate_diff_20261222.patch; .receipts/s6_preflight_gate_offline_20261222.log; .receipts/s6_preflight_gate_offline_20261222.exit",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-PREFLIGHT-LIVE-MODE-B-20261222",
+      "date": "2026-12-22",
+      "commit": "99416be223a02bd67cfec3a8c3cbb428d22d651f",
+      "branch": "baseline/local_import",
+      "kind": "MODEL_INDEPENDENCE_AND_LIVE_READONLY_QUALIFICATION",
+      "work_commits": [
+        "99416be (Durak 2b single-stage Mode B profile, PropArea Table 4.2 audit, gateway set-check, live preflight_capture.py, work/s6-preflight-live-mode-b)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "56c42ba46337c9ef4b44b84ba6c7c2f31d273deae3981c67d52bdd3fca5bca30",
+      "diff_sha256": "87cee408cb024fa4bf67e90fc6ff5fd2fe35edab0f28064722e5439f2225912a",
+      "tested_files": [
+        "src/tbdy_next/model_profile.py",
+        "src/tbdy_next/config/model_profiles/etex_tbdy2018_single_stage_v1.json",
+        "src/tbdy_next/config/model_profiles/etex_tbdy2018_v1.json",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/etabs_source_gateway_windows.py",
+        "src/tbdy_next/preflight_capture.py",
+        "tests/test_model_audit_gate.py"
+      ],
+      "summary": "S6 Durak 2b: single-stage Mode B profile (ETEX_TBDY2018_SINGLE_STAGE_V1: equivalent_static_cases=null, vertical_seismic_case={EDZ, static}, two_stage_basement_spectrum=null, basement_wall_modifiers={0.8, 0.5}), optional vertical/basement fields in model_profile.py (backward-compatible), TBDY Table 4.2 PropArea modifier auditing in engineering/model_audit_gate.py (wall 0.50/0.25, basement_wall 0.80/0.50+f12=0.50, slab 0.25/0.25; fail-closed FAIL/HOLD, wall_slab_modifiers_audited=True when provided), set-based case-selection verification in etabs_source_gateway_windows.py, and read-only live pre-flight adapter tbdy_next/preflight_capture.py (direct LoadPatterns/LoadCases GetNameList + PropArea.GetModifiers + set-verified display restoration). Live read-only A-BLOK_E226_R1.EDB qualification (PID 29364, locked=True, units=6, selection_restored=True): 6 PASS + 1 HOLD (ANALYSIS_GENERATION_UNPROVEN) + 0 FAIL, 9/9 area properties verified, Mode B story_pdelta (theta_max X=0.00809, Y=0.00788 vs 0.08571 limit, numeric reference only), A1 torsion eta_bi within 0.000-0.244% of 17_DUZENSIZLIKLER.xlsx (8/8), base shear within 0.007-0.008% of A_BLOK_HESAP_RAPORU.docx. None of G2's 17 fingerprinted files touched.",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_model_audit_gate.py tests/test_combo_book_profiles.py tests/test_etabs_source_gateway.py (42/42 PASS in 0.030s)",
+        "live read-only capture_live_preflight_snapshot on C:\\tmp\\A-BLOK_E226_R1.EDB (6 PASS, 1 HOLD, 0 FAIL, 9/9 area mods, selection_restored=True)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2185 tests in 614.620s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "live_etabs": "v23.2.0 PID 29364 read-only (C:\\tmp\\A-BLOK_E226_R1.EDB)"
+      },
+      "tests_passed": [
+        "tests/test_model_audit_gate.py + test_combo_book_profiles.py + test_etabs_source_gateway.py (42/42 PASS)",
+        "tools/test_offline.py (2,185/2,185 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/ablok_mode_b_qualification_20261222.json; .receipts/s6_preflight_live_mode_b_offline_20261222.log",
       "engineering_release": "NOT_READY"
     }
   ],
