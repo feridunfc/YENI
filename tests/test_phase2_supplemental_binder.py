@@ -209,6 +209,75 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
         row_415 = next(r for r in beam_sls["rows"] if r["uid"] == "415")
         self.assertEqual(row_415["status"], "Missing input")
 
+    def test_continuous_signed_moments_and_design_rebar_reduce_deflection(self):
+        cont_beam_cap = seal(
+            {
+                "schema": "tbdy.next.phase2-beam-sls-forces.v1",
+                "parent_input_sha256": self.parent_sha,
+                "model_sha256": self.model_sha,
+                "force_source": {
+                    "errors": {},
+                    "rowsets": {
+                        "10": {
+                            "NumberResults": 12,
+                            "LoadCase": [
+                                "LC_DL", "LC_DL", "LC_DL",
+                                "LC_SDL", "LC_SDL", "LC_SDL",
+                                "LC_LL", "LC_LL", "LC_LL",
+                                "Grav_Service", "Grav_Service", "Grav_Service",
+                            ],
+                            "ObjSta": [0.0, 3.0, 6.0] * 4,
+                            "M3": [
+                                -45.0, 22.5, -45.0,
+                                -15.0, 7.5, -15.0,
+                                -20.0, 10.0, -20.0,
+                                -80.0, 40.0, -80.0,
+                            ],
+                        }
+                    },
+                },
+            }
+        )
+        pkt_fb = bind_phase2_sls_shell_inputs(
+            self.parent_payload, self.parent_sha, self.beam_capture, self.shell_capture
+        )
+        self.assertEqual(pkt_fb["beam_serviceability_inputs"]["beams"]["10"]["deflection_method"], "SIMPLY_SUPPORTED_FALLBACK")
+        self.assertEqual(pkt_fb["beam_serviceability_inputs"]["beams"]["10"]["reinforcement_role"], "CANDIDATE_SLS_ESTIMATE")
+
+        pkt_cont = bind_phase2_sls_shell_inputs(
+            self.parent_payload,
+            self.parent_sha,
+            cont_beam_cap,
+            self.shell_capture,
+            beam_rebar_map={"10": {"as_mm2": 1200.0, "as_prime_mm2": 600.0, "crack_bar_count": 6}},
+            slab_rebar_map={"33": {"phi_mm": 12.0, "s_mm": 150.0, "rho_prime": 0.005}},
+            partition_condition="floor_no_partition",
+            environment_class="indoor_normal",
+        )
+        b10 = pkt_cont["beam_serviceability_inputs"]["beams"]["10"]
+        self.assertEqual(b10["deflection_method"], "SIGNED_END_MIDSPAN_MOMENT_AREA")
+        self.assertEqual(b10["reinforcement_role"], "DESIGN_REBAR")
+        self.assertGreater(b10["rho_prime"], 0.0)
+        self.assertEqual(b10["partition_condition"], "floor_no_partition")
+        self.assertEqual(b10["environment_class"], "indoor_normal")
+        s33 = pkt_cont["slab_serviceability_inputs"]["panels"]["33"]
+        self.assertEqual(s33["rebar_basis"], "DESIGN_SLAB_MESH")
+        self.assertLess(s33["lambda_delta_ig_mm"], 2.0 * s33["delta_ig_mm"])
+
+        def _eval(pkt):
+            src = {
+                **self.parent_payload,
+                "column_axial": {"r10_source": {"table_reads": {"Slab Property Definitions": pkt["slab_property_definitions"]}}},
+                "beam_serviceability_inputs": pkt["beam_serviceability_inputs"],
+            }
+            return next(r for r in evaluate_beam_serviceability(src)["rows"] if r["uid"] == "10")
+
+        r_fb = _eval(pkt_fb)
+        r_cont = _eval(pkt_cont)
+        self.assertEqual(r_cont["deflection_method"], "SIGNED_END_MIDSPAN_MOMENT_AREA")
+        self.assertAlmostEqual(r_cont["total_limit_mm"], 6000.0 / 240.0, places=8)
+        self.assertLess(r_cont["delta_total_mm"], r_fb["delta_total_mm"])
+
     def test_rejects_mismatched_parent_or_model_sha(self):
         bad_parent = _make_beam_capture("c" * 64, self.model_sha)
         with self.assertRaises(SourceError) as ctx:

@@ -3,7 +3,8 @@ import unittest
 
 from tbdy_next.engineering.serviceability_checks import (
     beam_serviceability_check, evaluate_beam_serviceability,
-    evaluate_slab_serviceability, slab_serviceability_check, ts500_crack_width_mm,
+    evaluate_slab_serviceability, slab_serviceability_check, ts500_crack_limit_mm,
+    ts500_crack_width_mm, ts500_deflection_divisors,
 )
 
 BEAM_BENCHMARK = dict(
@@ -12,6 +13,7 @@ BEAM_BENCHMARK = dict(
     fck_mpa=30, fyk_mpa=420, w_g_n_per_mm=10, w_q_n_per_mm=5,
     rho_prime=0.0, gamma_t=2.0,
 )
+GE_CHK_138_BENCHMARK = {**BEAM_BENCHMARK, "total_span_divisor": 480.0}
 
 
 def table(rows):
@@ -104,7 +106,7 @@ class SlabServiceabilityTests(unittest.TestCase):
 
 class BeamServiceabilityTests(unittest.TestCase):
     def test_ge_chk_138_cracked_inertia_deflection(self):
-        row = beam_serviceability_check(**BEAM_BENCHMARK)
+        row = beam_serviceability_check(**GE_CHK_138_BENCHMARK)
         self.assertAlmostEqual(row["x_cr_mm"], 126.37377991720257, places=8)
         self.assertAlmostEqual(row["i_cr_mm4"], 1622187797.3592992, places=4)
         self.assertAlmostEqual(row["i_eff_mm4"], 4360803427.017007, places=4)
@@ -114,6 +116,64 @@ class BeamServiceabilityTests(unittest.TestCase):
         self.assertAlmostEqual(row["instant_limit_mm"], 20.0, places=10)
         self.assertAlmostEqual(row["total_limit_mm"], 15.0, places=10)
         self.assertEqual(row["deflection_status"], "Within limit")
+        self.assertEqual(row["deflection_method"], "SIMPLY_SUPPORTED_UDL")
+
+    def test_ts500_table_13_3_default_and_resolvers(self):
+        row = beam_serviceability_check(**BEAM_BENCHMARK)
+        self.assertAlmostEqual(row["instant_limit_mm"], 7200.0 / 360.0, places=10)
+        self.assertAlmostEqual(row["total_limit_mm"], 7200.0 / 240.0, places=10)
+        self.assertEqual(ts500_deflection_divisors("roof_no_nonstructural"), (180.0, 240.0))
+        self.assertEqual(ts500_deflection_divisors("floor_no_partition"), (360.0, 240.0))
+        self.assertEqual(ts500_deflection_divisors("floor_with_partition"), (480.0, 240.0))
+        self.assertEqual(ts500_deflection_divisors("strict_480_total_benchmark"), (360.0, 480.0))
+        with self.assertRaisesRegex(ValueError, "UNKNOWN_PARTITION_CONDITION"):
+            ts500_deflection_divisors("other")
+        self.assertEqual(ts500_crack_limit_mm("indoor_normal"), 0.40)
+        self.assertEqual(ts500_crack_limit_mm("indoor_humid"), 0.30)
+        self.assertEqual(ts500_crack_limit_mm("outdoor_normal"), 0.30)
+        self.assertEqual(ts500_crack_limit_mm("outdoor_humid"), 0.20)
+        self.assertEqual(ts500_crack_limit_mm("aggressive"), 0.10)
+        with self.assertRaisesRegex(ValueError, "UNKNOWN_ENVIRONMENT_CLASS"):
+            ts500_crack_limit_mm("marine_unknown")
+
+    def test_signed_moment_area_exact_cases_and_rho_prime(self):
+        L = 7200.0
+        w_g, w_q = 10.0, 5.0
+        ss_udl = beam_serviceability_check(**BEAM_BENCHMARK)
+        ss_ma = beam_serviceability_check(
+            **{**BEAM_BENCHMARK, "w_g_n_per_mm": None, "w_q_n_per_mm": None},
+            m_g_end1_nmm=0.0, m_g_end2_nmm=0.0, m_g_mid_nmm=w_g * L**2 / 8.0,
+            m_q_end1_nmm=0.0, m_q_end2_nmm=0.0, m_q_mid_nmm=w_q * L**2 / 8.0,
+        )
+        self.assertEqual(ss_ma["deflection_method"], "SIGNED_END_MIDSPAN_MOMENT_AREA")
+        self.assertAlmostEqual(ss_ma["delta_g_mm"], ss_udl["delta_g_mm"], places=10)
+        self.assertAlmostEqual(ss_ma["delta_q_mm"], ss_udl["delta_q_mm"], places=10)
+
+        ff_ma = beam_serviceability_check(
+            **{**BEAM_BENCHMARK, "w_g_n_per_mm": None, "w_q_n_per_mm": None},
+            m_g_end1_nmm=-w_g * L**2 / 12.0, m_g_end2_nmm=-w_g * L**2 / 12.0, m_g_mid_nmm=w_g * L**2 / 24.0,
+            m_q_end1_nmm=-w_q * L**2 / 12.0, m_q_end2_nmm=-w_q * L**2 / 12.0, m_q_mid_nmm=w_q * L**2 / 24.0,
+        )
+        self.assertAlmostEqual(
+            ff_ma["delta_g_mm"],
+            w_g * L**4 / (384.0 * BEAM_BENCHMARK["ec_mpa"] * ff_ma["i_eff_mm4"]),
+            places=10,
+        )
+
+        pc_ma = beam_serviceability_check(
+            **{**BEAM_BENCHMARK, "w_g_n_per_mm": None, "w_q_n_per_mm": None},
+            m_g_end1_nmm=-w_g * L**2 / 8.0, m_g_end2_nmm=0.0, m_g_mid_nmm=w_g * L**2 / 16.0,
+            m_q_end1_nmm=-w_q * L**2 / 8.0, m_q_end2_nmm=0.0, m_q_mid_nmm=w_q * L**2 / 16.0,
+        )
+        self.assertAlmostEqual(
+            pc_ma["delta_g_mm"],
+            2.0 * w_g * L**4 / (384.0 * BEAM_BENCHMARK["ec_mpa"] * pc_ma["i_eff_mm4"]),
+            places=10,
+        )
+
+        with_comp = beam_serviceability_check(**{**BEAM_BENCHMARK, "rho_prime": 0.01})
+        self.assertAlmostEqual(with_comp["lambda_long_term"], 2.0 / 1.5, places=10)
+        self.assertLess(with_comp["delta_total_mm"], ss_udl["delta_total_mm"])
 
     def test_ge_chk_138_crack_width_and_source_row(self):
         row = beam_serviceability_check(**BEAM_BENCHMARK, crack_a_mm=50, crack_c_mm=50,

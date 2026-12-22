@@ -1125,9 +1125,10 @@ def _beam_serviceability_table(result):
             "ω / limit (mm)", "Deflection", "Crack", "Open evidence"],
             "rows": rows, "status": summary,
             "note": summary + " TS 500 §§13.2–13.3. Cracked inertia uses Mcr/Mmax; δt = δG + δQ + λδG with "
-                "λ = γt/(1 + 50ρ′). The declared GE-CHK-138 benchmark uses L/360 and the conservative project "
-                "L/480 total limit; crack width uses the permitted 0.7 fyd approximation without surplus-area "
-                "reduction. Strength combinations never produce a service result."}
+                "λ = γt/(1 + 50ρ′). Default beam limits follow TS 500 Table 13.3 (L/360 instant, L/240 total; "
+                "explicit GE-CHK-138 benchmark overrides total limit to L/480). Crack width uses the permitted "
+                "0.7 fyd approximation when explicitly requested without surplus-area reduction. Strength "
+                "combinations never produce a service result."}
 
 
 def _diaphragm_transfer_table(result):

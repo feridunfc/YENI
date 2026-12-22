@@ -244,6 +244,10 @@ def bind_phase2_sls_shell_inputs(
     d_overstrength: float = 2.5,
     fck_mpa: float = DEFAULT_FCK_MPA,
     fyk_mpa: float = DEFAULT_FYK_MPA,
+    beam_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
+    slab_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
+    partition_condition: str | None = None,
+    environment_class: str | None = None,
 ) -> dict[str, Any]:
     """Bind sealed Phase 2 beam SLS and shell/diaphragm/raft captures into typed owner inputs."""
     verify(beam_sls_capture)
@@ -358,8 +362,21 @@ def bind_phase2_sls_shell_inputs(
         thickness_mm = slab_thickness.get(uid)
         if thickness_mm is None or thickness_mm <= 0.0:
             continue
+        slab_override = slab_rebar_map.get(uid) if isinstance(slab_rebar_map, Mapping) else None
         phi = 10.0
         s = 150.0
+        slab_rho_prime = 0.0
+        slab_rebar_basis = "CANDIDATE_SLAB_MESH_PHI10_150_V1"
+        if isinstance(slab_override, Mapping):
+            ov_phi = _float(slab_override, ("phi_mm",), None)
+            ov_s = _float(slab_override, ("s_mm",), None)
+            if ov_phi is not None and ov_phi > 0.0 and ov_s is not None and ov_s > 0.0:
+                phi = ov_phi
+                s = ov_s
+                ov_rp = _float(slab_override, ("rho_prime",), 0.0) or 0.0
+                slab_rho_prime = min(max(0.0, ov_rp), 0.04)
+                slab_rebar_basis = "DESIGN_SLAB_MESH"
+        slab_lambda_lt = 2.0 / (1.0 + 50.0 * slab_rho_prime)
         d_mm = thickness_mm - 25.0
         if d_mm <= 0.0:
             continue
@@ -387,7 +404,7 @@ def bind_phase2_sls_shell_inputs(
                 "s_1_mm": s,
                 "phi_2_mm": phi,
                 "s_2_mm": s,
-                "cage_revision": "CANDIDATE_SLAB_MESH_PHI10_150_V1",
+                "cage_revision": slab_rebar_basis,
             }
 
         floor_row = floor_by_uid.get(uid)
@@ -422,7 +439,7 @@ def bind_phase2_sls_shell_inputs(
                     crack_c_mm = 20.0
                     crack_at_mm2 = 2.0 * 25.0 * s
                     crack_sigma_s_mpa = m_ser_nmm / (0.87 * d * as_area)
-                    slab_serviceability_panels[uid] = {
+                    slab_entry: dict[str, Any] = {
                         "combination_id": sls_combo,
                         "combination_role": "SLS",
                         "ln_mm": ln_mm,
@@ -433,12 +450,18 @@ def bind_phase2_sls_shell_inputs(
                         "i_eff_mm4_per_m": i_eff,
                         "delta_ig_mm": delta_ig_mm,
                         "delta_iq_mm": delta_iq_mm,
-                        "lambda_delta_ig_mm": 2.0 * delta_ig_mm,
+                        "lambda_delta_ig_mm": slab_lambda_lt * delta_ig_mm,
                         "crack_c_mm": crack_c_mm,
                         "crack_at_mm2": crack_at_mm2,
                         "crack_sigma_s_mpa": crack_sigma_s_mpa,
                         "deflection_method": "MOMENT_CURVATURE_FROM_ETABS_SHELL_MOMENTS",
+                        "rebar_basis": slab_rebar_basis,
                     }
+                    if partition_condition is not None:
+                        slab_entry["partition_condition"] = partition_condition
+                    if environment_class is not None:
+                        slab_entry["environment_class"] = environment_class
+                    slab_serviceability_panels[uid] = slab_entry
 
     beam_connectivity: dict[str, Mapping[str, Any]] = {}
     for row in _rows(geom_tables, "BEAM_CONNECTIVITY"):
@@ -507,6 +530,7 @@ def bind_phase2_sls_shell_inputs(
             continue
 
         dead_m3: dict[float, float] = defaultdict(float)
+        live_m3: dict[float, float] = {}
         max_beam_m_q = 0.0
         max_beam_m_ser = 0.0
 
@@ -520,6 +544,9 @@ def bind_phase2_sls_shell_inputs(
             if lc in dead_cases:
                 dead_m3[sta] += m3_value
             elif lc == live_case:
+                prev_l = live_m3.get(sta)
+                if prev_l is None or abs(m3_value) > abs(prev_l):
+                    live_m3[sta] = m3_value
                 max_beam_m_q = max(max_beam_m_q, abs(m3_value))
             elif lc == sls_combo:
                 max_beam_m_ser = max(max_beam_m_ser, abs(m3_value))
@@ -530,16 +557,59 @@ def bind_phase2_sls_shell_inputs(
         w_g_n_per_mm = 8.0 * (m_g * 1e6) / (clear_span_mm**2)
         w_q_n_per_mm = 8.0 * (m_q * 1e6) / (clear_span_mm**2)
 
+        signed_moments: dict[str, float] | None = None
+        sorted_stas = sorted(set(dead_m3.keys()) | set(live_m3.keys()))
+        if len(sorted_stas) >= 3:
+            s_i, s_j = sorted_stas[0], sorted_stas[-1]
+            s_mid = min(sorted_stas, key=lambda s_val: abs(s_val - 0.5 * (s_i + s_j)))
+            if s_i < s_mid < s_j:
+                mg_e1 = dead_m3.get(s_i, 0.0)
+                mg_e2 = dead_m3.get(s_j, 0.0)
+                mg_mid = dead_m3.get(s_mid, 0.0)
+                mq_e1 = live_m3.get(s_i, 0.0)
+                mq_e2 = live_m3.get(s_j, 0.0)
+                mq_mid = live_m3.get(s_mid, 0.0)
+                if (
+                    (mg_mid > 0.0 or mq_mid > 0.0)
+                    and mg_e1 <= 0.0
+                    and mg_e2 <= 0.0
+                    and mq_e1 <= 0.0
+                    and mq_e2 <= 0.0
+                ):
+                    signed_moments = {
+                        "m_g_end1_nmm": mg_e1 * 1e6,
+                        "m_g_end2_nmm": mg_e2 * 1e6,
+                        "m_g_mid_nmm": mg_mid * 1e6,
+                        "m_q_end1_nmm": mq_e1 * 1e6,
+                        "m_q_end2_nmm": mq_e2 * 1e6,
+                        "m_q_mid_nmm": mq_mid * 1e6,
+                    }
+
         bar_area = math.pi * (16.0**2) / 4.0
-        as_req = max(
-            0.0025 * b_mm * d_mm,
-            (m_ser * 1e6) / (0.87 * d_mm * 0.65 * fyd_mpa),
-        )
-        n_bars = max(2, math.ceil(as_req / bar_area))
-        as_mm2 = n_bars * bar_area
+        beam_override = beam_rebar_map.get(uid) if isinstance(beam_rebar_map, Mapping) else None
+        ov_as = _float(beam_override, ("as_mm2",), None) if isinstance(beam_override, Mapping) else None
+        if ov_as is not None and ov_as > 0.0:
+            as_mm2 = ov_as
+            ov_as_prime = _float(beam_override, ("as_prime_mm2",), 0.0) or 0.0
+            rho_prime = min(max(0.0, ov_as_prime) / (b_mm * d_mm), 0.04)
+            ov_bars = beam_override.get("crack_bar_count")
+            if isinstance(ov_bars, int) and not isinstance(ov_bars, bool) and ov_bars > 0:
+                n_bars = ov_bars
+            else:
+                n_bars = max(2, math.ceil(as_mm2 / bar_area))
+            rebar_basis = "DESIGN_REBAR"
+        else:
+            as_req = max(
+                0.0025 * b_mm * d_mm,
+                (m_ser * 1e6) / (0.87 * d_mm * 0.65 * fyd_mpa),
+            )
+            n_bars = max(2, math.ceil(as_req / bar_area))
+            as_mm2 = n_bars * bar_area
+            rho_prime = 0.0
+            rebar_basis = "CANDIDATE_SLS_ESTIMATE"
         crack_sigma_s_mpa = (m_ser * 1e6) / (0.87 * d_mm * as_mm2)
 
-        beam_serviceability_beams[uid] = {
+        beam_entry: dict[str, Any] = {
             "combination_id": sls_combo,
             "combination_role": "SLS",
             "b_mm": b_mm,
@@ -547,6 +617,7 @@ def bind_phase2_sls_shell_inputs(
             "d_mm": d_mm,
             "clear_span_mm": clear_span_mm,
             "as_mm2": as_mm2,
+            "rho_prime": rho_prime,
             "ec_mpa": ec_mpa,
             "es_mpa": DEFAULT_ES_MPA,
             "fck_mpa": fck,
@@ -558,8 +629,20 @@ def bind_phase2_sls_shell_inputs(
             "crack_c_mm": 30.0,
             "crack_bar_count": n_bars,
             "crack_sigma_s_mpa": crack_sigma_s_mpa,
-            "reinforcement_role": "CANDIDATE_SLS_ESTIMATE",
+            "reinforcement_role": rebar_basis,
+            "deflection_method": (
+                "SIGNED_END_MIDSPAN_MOMENT_AREA"
+                if signed_moments is not None
+                else "SIMPLY_SUPPORTED_FALLBACK"
+            ),
         }
+        if signed_moments is not None:
+            beam_entry.update(signed_moments)
+        if partition_condition is not None:
+            beam_entry["partition_condition"] = partition_condition
+        if environment_class is not None:
+            beam_entry["environment_class"] = environment_class
+        beam_serviceability_beams[uid] = beam_entry
 
     eq_tables = None
     if isinstance(equivalent_static_capture, Mapping):

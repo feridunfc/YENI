@@ -49,6 +49,45 @@ def ts500_crack_width_mm(
     )
 
 
+_TS500_DEFLECTION_DIVISORS: dict[str, tuple[float, float]] = {
+    "roof_no_nonstructural": (180.0, 240.0),
+    "floor_no_partition": (360.0, 240.0),
+    "floor_with_partition": (480.0, 240.0),
+    "strict_480_total_benchmark": (360.0, 480.0),
+}
+
+_TS500_CRACK_LIMITS_MM: dict[str, float] = {
+    "indoor_normal": 0.40,
+    "indoor_humid": 0.30,
+    "outdoor_normal": 0.30,
+    "outdoor_humid": 0.20,
+    "aggressive": 0.10,
+}
+
+
+def ts500_deflection_divisors(partition_condition: str = "floor_no_partition") -> tuple[float, float]:
+    """Return (instant_span_divisor, total_span_divisor) per TS 500 Table 13.3."""
+    if not isinstance(partition_condition, str) or partition_condition not in _TS500_DEFLECTION_DIVISORS:
+        raise ValueError(f"UNKNOWN_PARTITION_CONDITION:{partition_condition}")
+    return _TS500_DEFLECTION_DIVISORS[partition_condition]
+
+
+def ts500_crack_limit_mm(environment_class: str = "indoor_normal") -> float:
+    """Return crack-width limit (mm) per TS 500 Table 13.1."""
+    if not isinstance(environment_class, str) or environment_class not in _TS500_CRACK_LIMITS_MM:
+        raise ValueError(f"UNKNOWN_ENVIRONMENT_CLASS:{environment_class}")
+    return _TS500_CRACK_LIMITS_MM[environment_class]
+
+
+def _finite_number(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    out = float(value)
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be a finite number")
+    return out
+
+
 def slab_serviceability_check(
     *,
     ln_mm: Any,
@@ -56,28 +95,45 @@ def slab_serviceability_check(
     delta_ig_mm: Any = None,
     delta_iq_mm: Any = None,
     lambda_delta_ig_mm: Any = None,
-    instant_span_divisor: float = 360.0,
-    total_span_divisor: float = 240.0,
+    instant_span_divisor: float | None = None,
+    total_span_divisor: float | None = None,
+    partition_condition: str | None = None,
+    environment_class: str | None = None,
     crack_at_mm2: Any = None,
     crack_c_mm: Any = None,
     crack_sigma_s_mpa: Any = None,
-    crack_limit_mm: float = 0.30,
+    crack_limit_mm: float | None = None,
 ) -> dict[str, Any]:
+    def_inst, def_tot = (
+        ts500_deflection_divisors(partition_condition)
+        if partition_condition is not None
+        else (360.0, 240.0)
+    )
+    inst_div = def_inst if instant_span_divisor is None else float(instant_span_divisor)
+    tot_div = def_tot if total_span_divisor is None else float(total_span_divisor)
+    def_crack = (
+        ts500_crack_limit_mm(environment_class)
+        if environment_class is not None
+        else 0.30
+    )
+    c_limit = def_crack if crack_limit_mm is None else float(crack_limit_mm)
     if not (ln_mm > 0):
         raise ValueError("ln_mm must be positive")
-    if not (instant_span_divisor > 0):
+    if not (inst_div > 0):
         raise ValueError("instant_span_divisor must be positive")
-    if not (total_span_divisor > 0):
+    if not (tot_div > 0):
         raise ValueError("total_span_divisor must be positive")
-    if not (crack_limit_mm > 0):
+    if not (c_limit > 0):
         raise ValueError("crack_limit_mm must be positive")
 
-    instant_limit_mm = float(ln_mm) / float(instant_span_divisor)
-    total_limit_mm = float(ln_mm) / float(total_span_divisor)
+    instant_limit_mm = float(ln_mm) / inst_div
+    total_limit_mm = float(ln_mm) / tot_div
 
     if combination_role != "SLS":
         return {
             "combination_role": combination_role,
+            "partition_condition": partition_condition,
+            "environment_class": environment_class,
             "ln_mm": float(ln_mm),
             "instant_limit_mm": instant_limit_mm,
             "total_limit_mm": total_limit_mm,
@@ -89,7 +145,7 @@ def slab_serviceability_check(
             "total_ok": None,
             "deflection_status": "Unavailable",
             "crack_width_mm": None,
-            "crack_limit_mm": float(crack_limit_mm),
+            "crack_limit_mm": c_limit,
             "crack_ok": None,
             "crack_status": "Unavailable",
             "reason": "Serviceability check requires an unfactored SLS combination",
@@ -116,7 +172,7 @@ def slab_serviceability_check(
         crack_at_mm2, crack_c_mm, crack_sigma_s_mpa
     )
     if crack_width_mm is not None:
-        crack_ok = crack_width_mm <= float(crack_limit_mm) + 1e-12
+        crack_ok = crack_width_mm <= c_limit + 1e-12
         crack_status = "Within limit" if crack_ok else "Exceeds limit"
     else:
         crack_ok = None
@@ -124,6 +180,8 @@ def slab_serviceability_check(
 
     return {
         "combination_role": combination_role,
+        "partition_condition": partition_condition,
+        "environment_class": environment_class,
         "ln_mm": float(ln_mm),
         "instant_limit_mm": instant_limit_mm,
         "total_limit_mm": total_limit_mm,
@@ -135,7 +193,7 @@ def slab_serviceability_check(
         "total_ok": total_ok,
         "deflection_status": deflection_status,
         "crack_width_mm": crack_width_mm,
-        "crack_limit_mm": float(crack_limit_mm),
+        "crack_limit_mm": c_limit,
         "crack_ok": crack_ok,
         "crack_status": crack_status,
         "reason": None,
@@ -155,19 +213,40 @@ def beam_serviceability_check(
     fyk_mpa: float = 420.0,
     w_g_n_per_mm: Any = None,
     w_q_n_per_mm: Any = None,
+    m_g_mid_nmm: Any = None,
+    m_g_end1_nmm: Any = None,
+    m_g_end2_nmm: Any = None,
+    m_q_mid_nmm: Any = None,
+    m_q_end1_nmm: Any = None,
+    m_q_end2_nmm: Any = None,
     rho_prime: float = 0.0,
     gamma_t: float = 2.0,
     combination_role: str = "SLS",
-    instant_span_divisor: float = 360.0,
-    total_span_divisor: float = 480.0,
+    instant_span_divisor: float | None = None,
+    total_span_divisor: float | None = None,
+    partition_condition: str | None = None,
+    environment_class: str | None = None,
     crack_a_mm: Any = None,
     crack_c_mm: Any = None,
     crack_bar_count: Any = None,
     crack_sigma_s_mpa: Any = None,
     use_approx_07_fyd: bool = False,
-    crack_limit_mm: float = 0.40,
+    crack_limit_mm: float | None = None,
     source_reported_omega_mm: Any = None,
 ) -> dict[str, Any]:
+    def_inst, def_tot = (
+        ts500_deflection_divisors(partition_condition)
+        if partition_condition is not None
+        else (360.0, 240.0)
+    )
+    inst_div = def_inst if instant_span_divisor is None else float(instant_span_divisor)
+    tot_div = def_tot if total_span_divisor is None else float(total_span_divisor)
+    def_crack = (
+        ts500_crack_limit_mm(environment_class)
+        if environment_class is not None
+        else 0.40
+    )
+    c_limit = def_crack if crack_limit_mm is None else float(crack_limit_mm)
     for name, value in (
         ("b_mm", b_mm),
         ("h_mm", h_mm),
@@ -178,6 +257,9 @@ def beam_serviceability_check(
         ("es_mpa", es_mpa),
         ("fck_mpa", fck_mpa),
         ("fyk_mpa", fyk_mpa),
+        ("instant_span_divisor", inst_div),
+        ("total_span_divisor", tot_div),
+        ("crack_limit_mm", c_limit),
     ):
         if not (value > 0):
             raise ValueError(f"{name} must be positive")
@@ -185,22 +267,25 @@ def beam_serviceability_check(
     ln_over_15_mm = float(length_mm) / 15.0
     h_exceeds_ln_over_15 = float(h_mm) > ln_over_15_mm
     source_omega_ratio = (
-        (float(source_reported_omega_mm) / float(crack_limit_mm))
+        (float(source_reported_omega_mm) / c_limit)
         if source_reported_omega_mm is not None
         else None
     )
-    instant_limit_mm = float(length_mm) / float(instant_span_divisor)
-    total_limit_mm = float(length_mm) / float(total_span_divisor)
+    instant_limit_mm = float(length_mm) / inst_div
+    total_limit_mm = float(length_mm) / tot_div
 
     if combination_role != "SLS":
         return {
             "combination_role": combination_role,
+            "partition_condition": partition_condition,
+            "environment_class": environment_class,
+            "deflection_method": None,
             "ln_over_15_mm": ln_over_15_mm,
             "h_exceeds_ln_over_15": h_exceeds_ln_over_15,
             "source_omega_ratio": source_omega_ratio,
             "instant_limit_mm": instant_limit_mm,
             "total_limit_mm": total_limit_mm,
-            "crack_limit_mm": float(crack_limit_mm),
+            "crack_limit_mm": c_limit,
             "x_cr_mm": None,
             "i_cr_mm4": None,
             "i_c_mm4": None,
@@ -232,7 +317,37 @@ def beam_serviceability_check(
     fctd_mpa = 0.35 * math.sqrt(fck_mpa) / 1.5
     m_cr_nmm = 2.5 * fctd_mpa * i_c_mm4 / (0.5 * h_mm)
 
-    if w_g_n_per_mm is not None and w_q_n_per_mm is not None:
+    signed_inputs = (
+        m_g_mid_nmm, m_g_end1_nmm, m_g_end2_nmm,
+        m_q_mid_nmm, m_q_end1_nmm, m_q_end2_nmm,
+    )
+    deflection_method: str | None = None
+    if all(v is not None for v in signed_inputs):
+        mg_mid = _finite_number(m_g_mid_nmm, "m_g_mid_nmm")
+        mg_e1 = _finite_number(m_g_end1_nmm, "m_g_end1_nmm")
+        mg_e2 = _finite_number(m_g_end2_nmm, "m_g_end2_nmm")
+        mq_mid = _finite_number(m_q_mid_nmm, "m_q_mid_nmm")
+        mq_e1 = _finite_number(m_q_end1_nmm, "m_q_end1_nmm")
+        mq_e2 = _finite_number(m_q_end2_nmm, "m_q_end2_nmm")
+        m_max_nmm = max(abs(mg_mid + mq_mid), abs(mg_e1 + mq_e1), abs(mg_e2 + mq_e2))
+        if m_max_nmm <= m_cr_nmm:
+            i_eff_mm4 = i_c_mm4
+        else:
+            ratio3 = (m_cr_nmm / m_max_nmm) ** 3
+            i_eff_mm4 = ratio3 * i_c_mm4 + (1.0 - ratio3) * i_cr_mm4
+        m_eq_g = max(0.0, mg_mid + 0.1 * (mg_e1 + mg_e2))
+        m_eq_q = max(0.0, mq_mid + 0.1 * (mq_e1 + mq_e2))
+        delta_g_mm = (5.0 / 48.0) * m_eq_g * (length_mm**2) / (ec_mpa * i_eff_mm4)
+        delta_q_mm = (5.0 / 48.0) * m_eq_q * (length_mm**2) / (ec_mpa * i_eff_mm4)
+        lambda_long_term = gamma_t / (1.0 + 50.0 * rho_prime)
+        delta_total_mm = delta_g_mm + delta_q_mm + lambda_long_term * delta_g_mm
+        instant_ok = delta_q_mm <= instant_limit_mm + 1e-12
+        total_ok = delta_total_mm <= total_limit_mm + 1e-12
+        deflection_status = (
+            "Within limit" if (instant_ok and total_ok) else "Exceeds limit"
+        )
+        deflection_method = "SIGNED_END_MIDSPAN_MOMENT_AREA"
+    elif w_g_n_per_mm is not None and w_q_n_per_mm is not None:
         m_max_nmm = (w_g_n_per_mm + w_q_n_per_mm) * (length_mm**2) / 8.0
         if m_max_nmm <= m_cr_nmm:
             i_eff_mm4 = i_c_mm4
@@ -252,6 +367,7 @@ def beam_serviceability_check(
         deflection_status = (
             "Within limit" if (instant_ok and total_ok) else "Exceeds limit"
         )
+        deflection_method = "SIMPLY_SUPPORTED_UDL"
     else:
         m_max_nmm = i_eff_mm4 = delta_g_mm = delta_q_mm = None
         lambda_long_term = delta_total_mm = instant_ok = total_ok = None
@@ -273,7 +389,7 @@ def beam_serviceability_check(
         crack_at_mm2 = 2.0 * float(crack_a_mm) * float(b_mm) / int(crack_bar_count)
         omega_mm = ts500_crack_width_mm(crack_at_mm2, crack_c_mm, sigma_used)
         crack_ok = (
-            (omega_mm <= float(crack_limit_mm) + 1e-12)
+            (omega_mm <= c_limit + 1e-12)
             if omega_mm is not None
             else None
         )
@@ -288,12 +404,15 @@ def beam_serviceability_check(
 
     return {
         "combination_role": combination_role,
+        "partition_condition": partition_condition,
+        "environment_class": environment_class,
+        "deflection_method": deflection_method,
         "ln_over_15_mm": ln_over_15_mm,
         "h_exceeds_ln_over_15": h_exceeds_ln_over_15,
         "source_omega_ratio": source_omega_ratio,
         "instant_limit_mm": instant_limit_mm,
         "total_limit_mm": total_limit_mm,
-        "crack_limit_mm": float(crack_limit_mm),
+        "crack_limit_mm": c_limit,
         "x_cr_mm": x_cr_mm,
         "i_cr_mm4": i_cr_mm4,
         "i_c_mm4": i_c_mm4,
@@ -438,12 +557,14 @@ def evaluate_slab_serviceability(
                 delta_ig_mm=packet.get("delta_ig_mm"),
                 delta_iq_mm=packet.get("delta_iq_mm"),
                 lambda_delta_ig_mm=packet.get("lambda_delta_ig_mm"),
-                instant_span_divisor=packet.get("instant_span_divisor", 360.0),
-                total_span_divisor=packet.get("total_span_divisor", 240.0),
+                instant_span_divisor=packet.get("instant_span_divisor"),
+                total_span_divisor=packet.get("total_span_divisor"),
+                partition_condition=packet.get("partition_condition"),
+                environment_class=packet.get("environment_class"),
                 crack_at_mm2=packet.get("crack_at_mm2"),
                 crack_c_mm=packet.get("crack_c_mm"),
                 crack_sigma_s_mpa=packet.get("crack_sigma_s_mpa"),
-                crack_limit_mm=packet.get("crack_limit_mm", 0.30),
+                crack_limit_mm=packet.get("crack_limit_mm"),
             )
         except (TypeError, ValueError, ZeroDivisionError):
             rows.append(base)
@@ -653,17 +774,25 @@ def evaluate_beam_serviceability(
                 fyk_mpa=packet.get("fyk_mpa", 420.0),
                 w_g_n_per_mm=packet.get("w_g_n_per_mm"),
                 w_q_n_per_mm=packet.get("w_q_n_per_mm"),
+                m_g_mid_nmm=packet.get("m_g_mid_nmm"),
+                m_g_end1_nmm=packet.get("m_g_end1_nmm"),
+                m_g_end2_nmm=packet.get("m_g_end2_nmm"),
+                m_q_mid_nmm=packet.get("m_q_mid_nmm"),
+                m_q_end1_nmm=packet.get("m_q_end1_nmm"),
+                m_q_end2_nmm=packet.get("m_q_end2_nmm"),
                 rho_prime=packet.get("rho_prime", 0.0),
                 gamma_t=packet.get("gamma_t", 2.0),
                 combination_role=packet.get("combination_role", "SLS"),
-                instant_span_divisor=packet.get("instant_span_divisor", 360.0),
-                total_span_divisor=packet.get("total_span_divisor", 480.0),
+                instant_span_divisor=packet.get("instant_span_divisor"),
+                total_span_divisor=packet.get("total_span_divisor"),
+                partition_condition=packet.get("partition_condition"),
+                environment_class=packet.get("environment_class"),
                 crack_a_mm=packet.get("crack_a_mm"),
                 crack_c_mm=packet.get("crack_c_mm"),
                 crack_bar_count=packet.get("crack_bar_count"),
                 crack_sigma_s_mpa=packet.get("crack_sigma_s_mpa"),
                 use_approx_07_fyd=packet.get("use_approx_07_fyd", False),
-                crack_limit_mm=packet.get("crack_limit_mm", 0.40),
+                crack_limit_mm=packet.get("crack_limit_mm"),
                 source_reported_omega_mm=packet.get("source_reported_omega_mm"),
             )
         except (TypeError, ValueError, ZeroDivisionError):
@@ -673,6 +802,7 @@ def evaluate_beam_serviceability(
         base.update(
             {
                 "ln_over_15_mm": result["ln_over_15_mm"],
+                "deflection_method": result["deflection_method"],
                 "i_eff_mm4": result["i_eff_mm4"],
                 "delta_q_mm": result["delta_q_mm"],
                 "instant_limit_mm": result["instant_limit_mm"],
