@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "b9e535599c3e4c393237744a5a8f7375ab86cea0",
+  "inspected_base": "28301b062ae78a185f84b7b89d65c8a51222bddf",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-MODE-B-PIER-SHEAR-SLAB-RELEASES-ABLOK-20261223",
+  "evidence_id": "EV-REPORTING-SPLIT5-BBLOK-DUAL-ORACLE-20261223",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

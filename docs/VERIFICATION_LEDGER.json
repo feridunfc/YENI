@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b9e535599c3e4c393237744a5a8f7375ab86cea0",
+    "inspected_base_commit": "28301b062ae78a185f84b7b89d65c8a51222bddf",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-MODE-B-PIER-SHEAR-SLAB-RELEASES-ABLOK-20261223",
+    "evidence_id": "EV-REPORTING-SPLIT5-BBLOK-DUAL-ORACLE-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23404,6 +23404,35 @@
       "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
       "tests_passed": "2270/2270 Python (skipped=2, 607.722s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/full-run-shear-unlocked/ablok_shear_unlock_summary.json",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORTING-SPLIT5-BBLOK-DUAL-ORACLE-20261223",
+      "date": "2026-12-23",
+      "commit": "28301b062ae78a185f84b7b89d65c8a51222bddf",
+      "branch": "baseline/local_import",
+      "kind": "REPORTING_SPLIT5_AND_DUAL_MODE_B_ORACLE",
+      "work_commits": [
+        "28301b0 (reporting_summary_sections.py -252 lines, work/reporting-split5-and-bblok-dual-oracle)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "72621846f47526db29520ec39e27e450605133c182a57bfa0e1e994f066f105d",
+      "diff_sha256": "cb7e64ee856edc739995b781aae0229566141cdd3c9e203742f4d15b727343b3",
+      "tested_files": [
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_summary_sections.py",
+        "tests/test_reporting_split5.py"
+      ],
+      "summary": "Extracted 4 self-contained HTML/table functions verbatim into src/tbdy_next/reporting_summary_sections.py (270 lines, AST unresolved=[]) with full re-export identity in reporting.py (1919 -> 1667 lines, -252; -3812 / -69.6% cumulative from 5479; zero G2 17-file edits; added tests/test_reporting_split5.py). Re-ran B-BLOK_E226_R1 full-building Mode B with TBDY_DUCTILE_BEAM_16_10_80_4LEG + TBDY_DUCTILE_COLUMN_14_12_75 presets and unlocked pier shear/capacity/joints (RUN-9374f03445a9412f9bae9bc6f1f8fc40, 1263.7s + 14.5s) and built dual-building A-BLOK + B-BLOK ETEX oracle matrix (.receipts/dual_mode_b_etex_oracle_20261223.json): B-BLOK 7/7 pre-flight PASS, axial 260/260 (5268.18 kN vs ETEX 5376.09 kN, -107.91 kN), beams 654/664 (9 HOLD, 1 exc), slab_thickness 152/368 (0 below min), pier gravity 68/92 (0 exc), shear_bounds 208/272/368, height_shear 168/272/368, capacity_shear 197/272/368 (max Ve/Vr=1.523), PMM boxes 266/272/368, joints 136/136/184 (max 0.8121), strong_wall 136/136/184, conditional_seismic_sections 168, conditional_piers 1, complete_rectangular_stacks 1, S8 .docx 30/33 (template SHA-256 unchanged 18889fbb...6b0e). A-BLOK RUN-eefc4fdb: axial 297/297 (5933.41 kN, 0.00 kN diff), beams 784/795 (4 exc), slabs 93/467, piers 480/480 sat (max 0.4915), joints 240/240 (max 0.2796), conditional_seismic_sections 64, S8 .docx 29/33. Offline gate: 2273/2273 Python (592.968s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".receipts/bblok_full_building_mode_b_20261223/run_bblok_full_building_presets.py (RUN-9374f034)",
+        ".receipts/dual_mode_b_etex_oracle_20261223.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
+      "tests_passed": "2273/2273 Python (skipped=2, 592.968s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/dual_mode_b_etex_oracle_20261223.json",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
