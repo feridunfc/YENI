@@ -22,7 +22,7 @@ from ..engineering import story_pdelta
 from . import report_oracles
 
 SCHEMA = "tbdy.next.golden-regression-gate.v1"
-MANIFEST_SHA256 = "538838fccfa3fd9e6073bb9546ae8e2c2a5043a8ceb974f894cb97cd6722b4d6"
+MANIFEST_SHA256 = "8b1d653a3920e6759b4f27f418096813ba95fc169a10c52c96918d673477a6fd"
 MATERIAL_BINDING_FILE = "data/golden02_material_binding.json"
 MATERIAL_BINDING_SHA256 = "69ce38622d51869d0cf6c09385adc73edd5b54c7e4fe50fe7799f64259d90bda"
 ROOT = Path(__file__).parent

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "f13288bf1a4e1b13bb2a048e3c7223f4ab04fd04",
+    "inspected_base_commit": "150e4fe0e74f6448c0dc1e1f1d50eeaf629e7c75",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S5-WALL-STRONG-WALL-AND-S3-SWAY-20261222",
+    "evidence_id": "EV-S8-DOCX-FULL-PROJECTION-20261222",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23099,6 +23099,44 @@
         "tools/test_offline.py (2,220/2,220 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/s5_wall_strong_wall_impact_20261222.json; .receipts/offline_milestone_b_20261222.log",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S8-DOCX-FULL-PROJECTION-20261222",
+      "date": "2026-12-23",
+      "commit": "150e4fe0e74f6448c0dc1e1f1d50eeaf629e7c75",
+      "branch": "baseline/local_import",
+      "kind": "S8_DOCX_FULL_PROJECTION_AND_LF_MANIFEST_REPAIR",
+      "work_commits": [
+        "150e4fe (reporting_docx.py v1 header-matched table projection + canonical LF golden manifest pin 8b1d653a, work/s8-docx-full-projection)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "901827bfae97375d8f6d9c9eaf0606ab8edbef92a9a06da7da81ea2d132b0bda",
+      "diff_sha256": "d3aff7f3b7b7509078998741d86b9157bcdbf1aa99f05bb4e876ea7f44dd1f5a",
+      "tested_files": [
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_s8_docx_full_projection.py",
+        "src/tbdy_next/verification/data/SOURCE_MANIFEST.json",
+        "src/tbdy_next/verification/golden_gate.py",
+        "tests/test_golden_scalar_adapters.py",
+        "src/tbdy_next/static/column.js"
+      ],
+      "summary": "Milestone C (S8 v1): upgraded reporting_docx.py (pure read-only projection, zero recalculation, immutable template, header/label matching) to populate T0 identity/run_id/HN, T36 dynamic analysis (Vt, T, participation %, YM), T37 base shear beta, T38 irregularities (A1/B1/B2), T39 governing story drifts, T40 governing P-delta theta_II, and an appended Pre-Flight Audit Gate & sealed provenance summary table. Also re-pinned SOURCE_MANIFEST.json on canonical LF bytes (8b1d653a3920e6759b4f27f418096813ba95fc169a10c52c96918d673477a6fd) after catching Milestone B CRLF->LF git-checkout normalization mismatch across golden_gate.py, test_golden_scalar_adapters.py, and static/column.js (zero edits to G2 17 fingerprinted files). Real Drive template SHA-256 unchanged (18889fbb...6b0e): Mode A RUN-8a7cb91b cleared 33/33 [Henüz Çözüm Yok] markers (6/6 tables, 33 cells, 14 non-analysis placeholders left); Mode B B-BLOK_E226_R1 cleared 28/33 markers (5/6 tables, 28 cells, 5 unavailable T/beta markers left).",
+      "commands": [
+        "$env:PYTHONPATH='tests'; .\\.venv\\Scripts\\python.exe -B -m unittest tests/test_golden_scalar_adapters.py tests/test_vs26_golden_gate.py tests/test_bridge_g2.py tests/test_s8_docx_full_projection.py tests/test_reporting_docx.py -v (51/51 PASS, skipped=1, in 3.370s)",
+        "real Drive template projection verification for Mode A RUN-8a7cb91b and Mode B B-BLOK_E226_R1 (template SHA-256 unchanged 18889fbb...6b0e)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py (Ran 2223 tests in 496.026s, OK skipped=2, 12/12 CJS PASS, Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS, EXIT=0)"
+      ],
+      "environment": {
+        "interpreter": ".venv Python 3.12.10 editable checkout",
+        "os": "Windows",
+        "python_docx": "1.2.0"
+      },
+      "tests_passed": [
+        "focused Golden/G2/S8 suite (51/51 PASS, skipped=1)",
+        "tools/test_offline.py (2,223/2,223 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
+      ],
+      "log_path_private": ".receipts/offline_milestone_c_20261223.log; .receipts/bblok_e2e_mode_b_20261222/B_BLOK_E226_R1_report_v1.docx; .receipts/s8_run8a7cb91b_full_projection_20261222.docx",
       "engineering_release": "NOT_READY"
     }
   ],
