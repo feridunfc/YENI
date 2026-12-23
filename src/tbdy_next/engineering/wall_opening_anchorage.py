@@ -253,7 +253,8 @@ def _lower(full, design, upper, mat, aggregate):
 
 def _require_mat_top(tables, uid, nodes):
     from ..etabs_geometry import AREA_INSERTION
-    from .column_clear_length import _SHELL_TRANSLATION, _index, _no_translation, _records, _translation_fields
+    from .basement_pier_geometry import no_shell_translation
+    from .column_clear_length import _SHELL_TRANSLATION, _index, _records, _translation_fields
 
     offsets = _translation_fields(tables[AREA_INSERTION], 2, _SHELL_TRANSLATION,
                                   ("CoordSys", "PointLabel", "PointName", "PointNumber"))
@@ -267,7 +268,7 @@ def _require_mat_top(tables, uid, nodes):
     else:
         required(len(rows) == 1, "OPENING_MAT_INSERTION_ROW_REQUIRED")
     required(all(row["CardinalPt"] == "Top" and row["Transform"] == "No"
-                 and _no_translation(row, offsets) for row in rows), "OPENING_MAT_TOP_FACE_UNVERIFIED")
+                 and no_shell_translation(row, offsets) for row in rows), "OPENING_MAT_TOP_FACE_UNVERIFIED")
 
 
 def _foundation_hook(source, deck, panel, xy, lower, material):

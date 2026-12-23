@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "0651042a2c95a03f554de6fd5e6c48e807d99e9d",
+  "inspected_base": "116a3841b5750594419b368834a5a30c8912b548",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORTING-SPLIT3-ABLOK-FULL-BUILDING-20261223",
+  "evidence_id": "EV-ETABS232-HARDENING-REPORTING-SPLIT4-ABLOK-20261223",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

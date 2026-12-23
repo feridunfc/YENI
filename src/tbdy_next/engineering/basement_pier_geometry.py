@@ -17,6 +17,15 @@ def close(a, b, tol=1e-7):
     return isclose(a, b, rel_tol=0, abs_tol=tol)
 
 
+def no_shell_translation(row, fields):
+    """Fail-closed shell insertion zero-offset check supporting ETABS 23.2 CoordSys='None'."""
+    if not fields:
+        return True
+    if row.get("CoordSys") == "None" and all(row.get(k) in ("", "None") for k in fields):
+        return True
+    return _no_translation(row, fields)
+
+
 def _bounds(a, b, thickness):
     x, y = a
     u, v = b
@@ -128,7 +137,7 @@ def web_area_at(context, columns, member_ids, z, face, material):
             continue
         thick = float(prop["Thickness"])
         required(isfinite(thick) and thick > 0 and prop["Material"] == material and inserts[uid]
-                 and all(r["CardinalPt"] == "Middle" and _no_translation(r, fields) for r in inserts[uid]),
+                 and all(r["CardinalPt"] == "Middle" and no_shell_translation(r, fields) for r in inserts[uid]),
                  "WALL_MATERIAL_THICKNESS_OR_INSERTION_UNQUALIFIED")
         strips.append(_bounds(a[:2], b[:2], thick))
         axis = "X" if close(a[1], b[1]) else "Y"
@@ -202,7 +211,7 @@ def _wall_edge(context, uid, joint, opposite, direction, material):
             prop = props[assignments[other]["SectProp"]]
             thick = float(prop["Thickness"])
             required(length>0 and close(a[2],b[2]) and thick>0 and prop["Material"] == material
-                     and inserts[other] and all(r["CardinalPt"]=="Middle" and _no_translation(r, fields)
+                     and inserts[other] and all(r["CardinalPt"]=="Middle" and no_shell_translation(r, fields)
                      for r in inserts[other]), "WALL_RETURN_GEOMETRY_UNBOUND")
             unit = [(b[k]-a[k])/length for k in (0,1)]
             alignment = abs(sum(x*y for x,y in zip(direction,unit)))
@@ -250,7 +259,7 @@ def _stepped_wall_seam(context, uid, joint, opposite, direction, material, membe
             prop = props[assignments[other]["SectProp"]]
             thick = float(prop["Thickness"])
             required(length > 0 and close(a[2], b[2]) and thick > 0 and prop["Material"] == material
-                     and inserts[other] and all(r["CardinalPt"] == "Middle" and _no_translation(r, fields)
+                     and inserts[other] and all(r["CardinalPt"] == "Middle" and no_shell_translation(r, fields)
                      for r in inserts[other]), "WALL_RETURN_GEOMETRY_UNBOUND")
             unit = [(b[k]-a[k])/length for k in (0, 1)]
             alignment = abs(sum(x*y for x, y in zip(direction, unit)))
@@ -282,7 +291,7 @@ def folded_section(source, bound, name, story, member_ids):
         prop = props[assignments[uid]["SectProp"]]
         thick = float(prop["Thickness"])
         required(prop["Material"] == native["Material"] and isfinite(thick) and thick > 0
-                 and shell_insert[uid] and all(z["CardinalPt"] == "Middle" and _no_translation(z, sf) for z in shell_insert[uid]),
+                 and shell_insert[uid] and all(z["CardinalPt"] == "Middle" and no_shell_translation(z, sf) for z in shell_insert[uid]),
                  "WALL_MATERIAL_THICKNESS_OR_INSERTION_UNQUALIFIED")
         i, j, jt, it = [row["UniquePt"+str(n)] for n in (1, 2, 3, 4)]
         a, b, upper_b, upper_a = [xyz[k] for k in (i, j, jt, it)]
@@ -312,7 +321,7 @@ def folded_section(source, bound, name, story, member_ids):
             x0, x1, y0, y1 = footprints[col]
             required(abs(dy)*(x1-x0) + abs(dx)*(y1-y0) >= thick-1e-9, "COLUMN_MUST_COVER_WEB_THICKNESS")
             section_name = frames[col]["SectProp"]
-            angle = angles[col]["AxisAngle"]
+            angle = angles[col].get("AxisAngle")
             support_sections[side] = {"column":col, "section":section_name, "material":shape[section_name]["Material"],
                 "depth_mm":1000*(abs(dx)*(x1-x0)+abs(dy)*(y1-y0)),
                 "axis_angle_deg":float(angle) if angle not in ("None",None,"") else 0.}
@@ -366,7 +375,7 @@ def folded_section(source, bound, name, story, member_ids):
         prop = props[assignments[uid]["SectProp"]]
         a, b, upper_b, upper_a = [xyz[row["UniquePt"+str(n)]][:2] for n in (1,2,3,4)]
         required(a == upper_a and b == upper_b and shell_insert[uid]
-                 and all(z["CardinalPt"] == "Middle" and _no_translation(z, sf) for z in shell_insert[uid]),
+                 and all(z["CardinalPt"] == "Middle" and no_shell_translation(z, sf) for z in shell_insert[uid]),
                  "FOREIGN_WALL_FOOTPRINT_UNRESOLVED")
         other = _bounds(a,b,float(prop["Thickness"]))
         required(all(_intersection(other, clear_rect) < 1e-9 for clear_rect in strips_clear), "FOREIGN_WALL_INTERSECTS_CLEAR_WEB")

@@ -232,7 +232,7 @@ class _Floor:
                            and _number(_value(exported, "B")) == _number(section["t2"])
                            and "CARDINALPT" in assigned and _value(assigned, "CARDINALPT") == "8"
                            and not any("OFFSET" in token for token in assigned)
-                           and (native.get("AxisAngle") == "None" or _number(native.get("AxisAngle")) == 0)
+                           and (native.get("AxisAngle") in (None, "", "None") or _number(native.get("AxisAngle")) == 0)
                            and native.get("Type") == "Beam" and section.get("DesignType") == "Beam"
                            and _value(assigned, "SECTION") == section.get("Name")
                            and len(line) == 6 and line[5] == "0" and self.z[i] == self.z[j] == 0)
@@ -437,7 +437,7 @@ def slab_thickness(source, archive_order):
         if geometry["FRAME_ASSIGNMENTS"]["field_metadata"]["units_by_field"].get("AxisAngle") != "deg":
             raise ValueError("Beam local-axis angles require degrees")
         native_frames = _index(_records(geometry, "FRAME_ASSIGNMENTS",
-                                        "UniqueName Label Story Type AnalysisSect AxisAngle"), "UniqueName")
+                                        "UniqueName Label Story Type AnalysisSect"), "UniqueName")
         frames = _unique(native_frames.values(), lambda r: (r["Story"], r["Label"]))
         export_shells = _unique((v for v in deck["SLAB PROPERTIES"] if "SLABTHICKNESS" in v), lambda r:r[1])
         floors = {}
