@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "5210f628ff888ad2c90b45073be0a4264598cc52",
+    "inspected_base_commit": "486cc0bd919d56e2182cf64f884c724814858d05",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-MODE-B-FULL-BUILDING-ORACLE-20261223",
+    "evidence_id": "EV-S3-SWAY-UNCRACKED-RECONCILIATION-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23167,6 +23167,32 @@
       "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
       "tests_passed": "2232/2232 Python (skipped=2, 559.152s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/bblok_full_building_mode_b_20261223/etex_oracle_comparison.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S3-SWAY-UNCRACKED-RECONCILIATION-20261223",
+      "date": "2026-12-23",
+      "commit": "486cc0bd919d56e2182cf64f884c724814858d05",
+      "branch": "baseline/local_import",
+      "kind": "S3_SWAY_TS500_UNCRACKED_RECONCILIATION",
+      "work_commits": [
+        "486cc0b (fail-closed TS 500 §7.6.2.1 uncracked sway reconciliation in story_sway_index.py, work/s3-sway-uncracked-reconciliation)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "7113b757d8dc7b54a9c517061ed2995b51a12f49f6e1bca88f3568cee7092039",
+      "diff_sha256": "c8e88e3042ae11c965254b66ef0c8058dd431db361120166375d7424f9d6c2c9",
+      "tested_files": [
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "tests/test_s3_sway_uncracked_reconciliation.py"
+      ],
+      "summary": "Added fail-closed evaluate_uncracked_sway_reconciliation and optional stiffness_reconciliation parameter to story_sway_index.evaluate_story_sway_index (100% backward-compatible when omitted; G2 17 files untouched). Supports CRACKED_TABLE_4_2_CONSERVATIVE_BOUND and DIRECT_UNCRACKED_MODEL; never flips SWAY_PERMITTED storeys on a bound alone; preserves motor_sway_policy_changed=False, formal_compliance=NOT_PROVEN, engineering_release=NOT_READY. Read-only S3/+0.00..+14.5 replay with RUN-8a7cb91b wall qualification & Table 4.2 modifiers (max_factor=0.80): +0.00 X Q_cr=0.047107 (94.21%) -> Q_unc_ub=0.037686 (75.37%, CONDITIONAL_UNCRACKED_MARGIN_VERIFIED_NOT_FORMAL, cols 271/272/274/280/281 attached); +0.00 Y 0.040291 -> 0.032233 (64.47%); +14.5 X 0.054679 -> 0.043743 (HOLD_DIRECT_UNCRACKED_MODEL_REQUIRED_FOR_BRANCH_CHANGE). Offline gate: 2240/2240 Python (635.754s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        "unittest tests/test_s3_sway_uncracked_reconciliation.py tests/test_s5_wall_and_s3_sway_coupling.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv)",
+      "tests_passed": "2240/2240 Python (skipped=2, 635.754s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/s3_basement_uncracked_reconciliation_20261223.json",
       "engineering_release": "NOT_READY"
     }
   ],

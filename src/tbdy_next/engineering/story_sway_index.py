@@ -26,6 +26,18 @@ CONDITIONAL_PREVENTED = "CONDITIONAL_SWAY_PREVENTED_NOT_FORMAL"
 CONDITIONAL_PERMITTED = "CONDITIONAL_SWAY_PERMITTED_NOT_FORMAL"
 CONDITIONAL_SYSTEM = "CONDITIONAL_PER_STOREY_SWAY_CLASSIFIED_NOT_FORMAL"
 CONDITIONAL_SYSTEM_WITH_HOLDS = "CONDITIONAL_WITH_NEAR_LIMIT_HOLDS"
+RECONCILIATION_SCHEMA = "tbdy.next.story-sway-uncracked-reconciliation.v1"
+BASIS_DIRECT_UNCRACKED = "DIRECT_UNCRACKED_MODEL"
+BASIS_CRACKED_TABLE_4_2_BOUND = "CRACKED_TABLE_4_2_CONSERVATIVE_BOUND"
+CLAUSE_UNCRACKED_SWAY = (
+    "TS 500-2000(R2018) §7.6.2.1 Eq. (7.13) — uncracked section assumption (çatlamamış kesit varsayımı)"
+)
+DISPOSITION_UNCRACKED_MARGIN_VERIFIED = "CONDITIONAL_UNCRACKED_MARGIN_VERIFIED_NOT_FORMAL"
+DISPOSITION_DIRECT_UNCRACKED_PREVENTED = "CONDITIONAL_DIRECT_UNCRACKED_PREVENTED_NOT_FORMAL"
+DISPOSITION_REMAINS_NEAR_LIMIT_HOLD = "HOLD_UNCRACKED_STILL_NEAR_LIMIT"
+DISPOSITION_EXCEEDS_SWAY_LIMIT = "SWAY_PERMITTED_OR_EXCEEDS_LIMIT"
+DISPOSITION_HOLD_BRANCH_CHANGE = "HOLD_DIRECT_UNCRACKED_MODEL_REQUIRED_FOR_BRANCH_CHANGE"
+DISPOSITION_HOLD_UNQUALIFIED = "HOLD_UNCRACKED_RECONCILIATION_UNQUALIFIED"
 _REQUIRED_KEYS = (
     "story",
     "direction",
@@ -74,6 +86,173 @@ def _wall_qualification_satisfied(summary: Mapping[str, Any]) -> bool:
     return False
 
 
+def evaluate_uncracked_sway_reconciliation(
+    sway_result: Mapping[str, Any],
+    *,
+    basis: str,
+    table_4_2_modifiers: Mapping[str, float] | None = None,
+    uncracked_sway_result: Mapping[str, Any] | None = None,
+    reviewed_members: Mapping[str, Sequence[str]] | None = None,
+) -> dict[str, Any]:
+    """Reconcile cracked-model Eq. 7.13 Q values against TS 500 §7.6.2.1 uncracked basis (fail-closed)."""
+    if not isinstance(sway_result, Mapping) or sway_result.get("schema") != SCHEMA:
+        raise StorySwayIndexError("SWAY_RECONCILIATION_REQUIRES_VALID_SWAY_RESULT")
+    if basis not in (BASIS_DIRECT_UNCRACKED, BASIS_CRACKED_TABLE_4_2_BOUND):
+        raise StorySwayIndexError(f"SWAY_RECONCILIATION_UNSUPPORTED_BASIS:{basis}")
+
+    blockers: list[str] = []
+    if not isinstance(sway_result.get("rule_card"), Mapping):
+        blockers.append(HOLD_RULE_CARD_UNAVAILABLE)
+
+    wall_gate = sway_result.get("wall_qualification_gate")
+    wall_gate_passed = isinstance(wall_gate, Mapping) and wall_gate.get("passed") is True
+    near_limit_threshold = SWAY_PHI_LIMIT * NEAR_LIMIT_RATIO
+
+    validated_modifiers: dict[str, float] | None = None
+    max_factor: float | None = None
+    uncracked_lookup: dict[tuple[str, str], Mapping[str, Any]] = {}
+
+    if basis == BASIS_CRACKED_TABLE_4_2_BOUND:
+        if not isinstance(table_4_2_modifiers, Mapping) or not table_4_2_modifiers:
+            blockers.append("TABLE_4_2_MODIFIERS_REQUIRED")
+        else:
+            parsed: dict[str, float] = {}
+            invalid = False
+            for key, raw_val in sorted(table_4_2_modifiers.items()):
+                if not isinstance(key, str) or not key.strip():
+                    invalid = True
+                    break
+                val = _finite_number(raw_val)
+                if val is None or not (0.0 < val <= 1.0):
+                    invalid = True
+                    break
+                parsed[key] = val
+            if invalid:
+                blockers.append("INVALID_TABLE_4_2_MODIFIER_DOMAIN")
+            else:
+                validated_modifiers = parsed
+                max_factor = max(parsed.values())
+                if max_factor >= 1.0:
+                    blockers.append("NO_CRACKED_STIFFNESS_REDUCTION_BOUND")
+    else:
+        if not isinstance(uncracked_sway_result, Mapping) or uncracked_sway_result.get("schema") != SCHEMA:
+            blockers.append("DIRECT_UNCRACKED_RESULT_INVALID")
+        elif uncracked_sway_result.get("analysis_generation_proven") is not True:
+            blockers.append("DIRECT_UNCRACKED_GENERATION_NOT_PROVEN")
+        else:
+            for item in uncracked_sway_result.get("by_story") or ():
+                if isinstance(item, Mapping):
+                    s, d = item.get("story"), item.get("direction")
+                    if isinstance(s, str) and isinstance(d, str):
+                        uncracked_lookup[(s, d)] = item
+
+    members_map: dict[str, list[str]] = {}
+    if isinstance(reviewed_members, Mapping):
+        for story_key, member_ids in reviewed_members.items():
+            if isinstance(story_key, str) and isinstance(member_ids, Sequence) and not isinstance(member_ids, (str, bytes)):
+                members_map[story_key] = [str(m) for m in member_ids]
+
+    rows: list[dict[str, Any]] = []
+    for item in sway_result.get("by_story") or ():
+        if not isinstance(item, Mapping):
+            continue
+        story = item.get("story")
+        direction = item.get("direction")
+        phi_cracked = _finite_number(item.get("phi_q_max"))
+        entry: dict[str, Any] = {
+            "story": story,
+            "direction": direction,
+            "phi_q_cracked": phi_cracked,
+            "governing_cracked_classification": item.get("engineering_classification"),
+            "cracked_branch": item.get("numerical_branch"),
+            "phi_q_uncracked": None,
+            "phi_q_uncracked_upper_bound": None,
+            "uncracked_utilization": None,
+            "clears_near_limit_band": None,
+            "disposition": DISPOSITION_HOLD_UNQUALIFIED,
+        }
+        if isinstance(story, str) and story in members_map:
+            entry["reviewed_members"] = members_map[story]
+
+        if blockers or phi_cracked is None:
+            entry["reason"] = blockers[0] if blockers else "CRACKED_PHI_Q_UNAVAILABLE"
+            rows.append(entry)
+            continue
+
+        if basis == BASIS_CRACKED_TABLE_4_2_BOUND:
+            assert max_factor is not None
+            upper = phi_cracked * max_factor
+            util = upper / SWAY_PHI_LIMIT
+            clears = upper <= near_limit_threshold
+            entry.update(
+                {
+                    "phi_q_uncracked_upper_bound": upper,
+                    "uncracked_utilization": util,
+                    "clears_near_limit_band": bool(clears),
+                }
+            )
+            if phi_cracked <= SWAY_PHI_LIMIT:
+                if not wall_gate_passed:
+                    entry["disposition"] = DISPOSITION_HOLD_UNQUALIFIED
+                    entry["reason"] = "WALL_QUALIFICATION_GATE_NOT_PASSED"
+                elif clears:
+                    entry["disposition"] = DISPOSITION_UNCRACKED_MARGIN_VERIFIED
+                else:
+                    entry["disposition"] = DISPOSITION_REMAINS_NEAR_LIMIT_HOLD
+            else:
+                if upper > SWAY_PHI_LIMIT:
+                    entry["disposition"] = DISPOSITION_EXCEEDS_SWAY_LIMIT
+                else:
+                    entry["disposition"] = DISPOSITION_HOLD_BRANCH_CHANGE
+        else:
+            matched = uncracked_lookup.get((story, direction)) if isinstance(story, str) and isinstance(direction, str) else None
+            phi_unc = _finite_number(matched.get("phi_q_max")) if matched else None
+            if phi_unc is None:
+                entry["disposition"] = DISPOSITION_HOLD_UNQUALIFIED
+                entry["reason"] = "DIRECT_UNCRACKED_STORY_PAIR_MISSING"
+            else:
+                util = phi_unc / SWAY_PHI_LIMIT
+                clears = phi_unc <= near_limit_threshold
+                entry.update(
+                    {
+                        "phi_q_uncracked": phi_unc,
+                        "uncracked_utilization": util,
+                        "clears_near_limit_band": bool(clears),
+                    }
+                )
+                if phi_unc <= SWAY_PHI_LIMIT:
+                    if not wall_gate_passed:
+                        entry["disposition"] = DISPOSITION_HOLD_UNQUALIFIED
+                        entry["reason"] = "WALL_QUALIFICATION_GATE_NOT_PASSED"
+                    elif clears:
+                        entry["disposition"] = DISPOSITION_DIRECT_UNCRACKED_PREVENTED
+                    else:
+                        entry["disposition"] = DISPOSITION_REMAINS_NEAR_LIMIT_HOLD
+                else:
+                    entry["disposition"] = DISPOSITION_EXCEEDS_SWAY_LIMIT
+        rows.append(entry)
+
+    payload: dict[str, Any] = {
+        "schema": RECONCILIATION_SCHEMA,
+        "basis": basis,
+        "clause_reference": CLAUSE_UNCRACKED_SWAY,
+        "threshold": SWAY_PHI_LIMIT,
+        "near_limit_threshold": near_limit_threshold,
+        "source_sway_sha256": sway_result.get("result_sha256"),
+        "blockers": blockers,
+        "table_4_2_modifiers": validated_modifiers,
+        "max_effective_stiffness_factor": max_factor,
+        "by_story": rows,
+        "disposition_counts": dict(sorted(Counter(r["disposition"] for r in rows).items())),
+        "motor_sway_policy_changed": False,
+        "policy_change_requires_engineer_signoff": True,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    payload["result_sha256"] = digest(payload)
+    return payload
+
+
 def evaluate_story_sway_index(
     rows: Sequence[Mapping[str, Any]],
     *,
@@ -81,6 +260,7 @@ def evaluate_story_sway_index(
     analysis_generation_proven: bool = False,
     wall_qualification_summary: Mapping[str, Any] | None = None,
     rule_cards: Mapping[str, Mapping[str, Any]] | None = None,
+    stiffness_reconciliation: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute per-storey, per-direction TS 500 Eq. 7.13 numerical Q outcomes (fail-closed)."""
     if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)) or not rows:
@@ -267,5 +447,15 @@ def evaluate_story_sway_index(
             "passed": wall_gate_passed,
             "blockers": gate_blockers,
         }
+    if stiffness_reconciliation is not None:
+        if not isinstance(stiffness_reconciliation, Mapping) or "basis" not in stiffness_reconciliation:
+            raise StorySwayIndexError("SWAY_RECONCILIATION_CONFIG_INVALID")
+        payload["uncracked_reconciliation"] = evaluate_uncracked_sway_reconciliation(
+            payload,
+            basis=str(stiffness_reconciliation["basis"]),
+            table_4_2_modifiers=stiffness_reconciliation.get("table_4_2_modifiers"),
+            uncracked_sway_result=stiffness_reconciliation.get("uncracked_sway_result"),
+            reviewed_members=stiffness_reconciliation.get("reviewed_members"),
+        )
     payload["result_sha256"] = digest(payload)
     return payload
