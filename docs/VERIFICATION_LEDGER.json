@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "5cbb86ad9211f99a7bb5805ddc90571ff610dcdd",
+    "inspected_base_commit": "fa0087b9acd7550d3b039d857f6af144f3cd376f",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-CLI-PRESETS-REPORTING-SPLIT-ABLOK-20261223",
+    "evidence_id": "EV-WALL-TRAPEZOID-ABLOK-PIER-REPORTING-SPLIT2-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23284,6 +23284,36 @@
       "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
       "tests_passed": "2250/2250 Python (skipped=2, 612.271s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/ablok_axial_beam_oracle_comparison.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-WALL-TRAPEZOID-ABLOK-PIER-REPORTING-SPLIT2-20261223",
+      "date": "2026-12-23",
+      "commit": "fa0087b9acd7550d3b039d857f6af144f3cd376f",
+      "branch": "baseline/local_import",
+      "kind": "WALL_TRAPEZOID_OPTIONAL_AXIS_ANGLE_ABLOK_PIER_AND_REPORTING_SPLIT2",
+      "work_commits": [
+        "fa0087b (vertical planar trapezoid walls, optional AxisAngle in basement_pier_geometry, reporting_wall_and_joint_tables.py -823 lines, work/wall-trapezoid-ablok-pier-and-reporting-split2)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "48a37bae6bbd18a41839887b6ff2ff5f7cf47d2344c9f7771a2ab1d2af292806",
+      "diff_sha256": "cf90aa407b485cd760aaad2d2f120d374ab76d3fe361d46c6583de671a8b6df0",
+      "tested_files": [
+        "src/tbdy_next/wall_modal_capture.py",
+        "src/tbdy_next/engineering/basement_pier_geometry.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_wall_and_joint_tables.py",
+        "tests/test_wall_trapezoid_and_reporting_split2.py"
+      ],
+      "summary": "Added fail-closed _is_vertical_planar_wall in wall_modal_capture.py (accepts vertical planar trapezoidal walls with horizontal top/bottom edges; rejects tilted/warped/non-horizontal/inverted/degenerate/bowtie) and aligned basement_pier_geometry._context/_column_footprints with frame_geometry.py for ETABS 23.2 omitted AxisAngle (defaults to 0.0 deg; still rejects missing UniqueName or non-orthogonal angles). Extracted 7 wall/joint/confinement table helpers into reporting_wall_and_joint_tables.py (reporting.py: 4983 -> 4160 lines, -823; -1319 cumulative; zero G2 edits). Live read-only A-BLOK_E226_R1.EDB pier_forces.json capture succeeded (EXIT=0, .EDB SHA-256 unchanged 8EB07D25...1874): 49 combos, 64 pier labels, 8930 Pier Forces rows, 47 Pier Section Properties rows, wall_modes=True (113/113 panels). Offline gate: 2254/2254 Python (453.674s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        "capture_assigned_pier_forces(..., wall_modes=True) (A-BLOK_E226_R1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/sync_governance.py --check",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
+      "tests_passed": "2254/2254 Python (skipped=2, 453.674s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/ablok_pier_capture_summary.json",
       "engineering_release": "NOT_READY"
     }
   ],
