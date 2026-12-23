@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "e8ffc6d85bc1432f6dc3740ea616d26516752d7d",
+    "inspected_base_commit": "5cbb86ad9211f99a7bb5805ddc90571ff610dcdd",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-AUDIT-HARDENING-STAGE3-SYNC-20261223",
+    "evidence_id": "EV-CLI-PRESETS-REPORTING-SPLIT-ABLOK-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23252,6 +23252,38 @@
       "environment": "Windows, Python 3.12.10 (.venv)",
       "tests_passed": "2248/2248 Python (skipped=2, 619.532s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/ablok_e2e_mode_b_20261223/ablok_etex_oracle_comparison.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-CLI-PRESETS-REPORTING-SPLIT-ABLOK-20261223",
+      "date": "2026-12-23",
+      "commit": "5cbb86ad9211f99a7bb5805ddc90571ff610dcdd",
+      "branch": "baseline/local_import",
+      "kind": "CLI_PRESETS_REPORTING_SPLIT_ARCHIVE_AND_ABLOK_FULL_CAPTURE",
+      "work_commits": [
+        "5cbb86a (CLI preset args, reporting_html_primitives.py, reporting_column_bank.py, reporting_modal.tsc_spectrum_parameters, work/debt-archive-presets-cli-and-ablok-capture)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "ed55a81a72e1e63f90d972de9102753b30fdbc517bd8d19f53c2581c6a4106a1",
+      "diff_sha256": "6d16c8eebc0158730775336347a44825f2856fe20040426ecfc076b0e83beeb4",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/cli_adapter.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_modal.py",
+        "src/tbdy_next/reporting_column_bank.py",
+        "src/tbdy_next/reporting_html_primitives.py",
+        "tests/test_cli_rebar_presets_and_reporting_split.py"
+      ],
+      "summary": "Wired named rebar presets into cli_adapter.py/cli.py; shrank reporting.py by 496 lines (5479 -> 4983) via reporting_html_primitives.py, reporting_column_bank.py, and reporting_modal.py (zero G2 edits); archived 2026-12-20..22 CURRENT_STATE bullets verbatim into docs/archive/CURRENT_STATE_20261222.md. Live read-only A-BLOK_E226_R1.EDB full-building capture (RUN-86828c47, .EDB SHA-256 unchanged 8EB07D25...1874): column axial 297/297, 5933.41 kN (0.4415) = exact 0.00 kN match vs ETEX A_BLOK; 795/795 beam candidates calculated (pmm=None); surfaced real-world wall_modal_capture.py:44 blocker on 4 vertical trapezoidal basement walls (458/W44, 465/W45, 440/W50, 441/W51). Offline gate: 2250/2250 Python (612.271s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        "tools/capture_phase2_full_building.py --profile ETEX_TBDY2018_SINGLE_STAGE_V1 (A-BLOK_E226_R1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/sync_governance.py --check",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
+      "tests_passed": "2250/2250 Python (skipped=2, 612.271s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/ablok_axial_beam_oracle_comparison.json",
       "engineering_release": "NOT_READY"
     }
   ],

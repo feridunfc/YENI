@@ -124,8 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--basement-matrices", type=Path, metavar="CASE.TXA",
                         help="Attach the private ETABS modal matrix files for the basement period comparison")
     replay.add_argument("--basement-ground-storey", metavar="STOREY", help="Ground-floor storey identity for the imported matrix pair")
-    replay.add_argument("--beam-selection", help="'default' or path to JSON beam selection policy")
-    replay.add_argument("--column-selection", help="'default' or path to JSON column selection policy")
+    replay.add_argument(
+        "--beam-selection",
+        help="'default', named preset (e.g. TBDY_DUCTILE_BEAM_16_10_80_4LEG or preset:<ID>), or path to JSON policy",
+    )
+    replay.add_argument(
+        "--column-selection",
+        help="'default', named preset (e.g. TBDY_DUCTILE_COLUMN_14_12_75 or preset:<ID>), or path to JSON policy",
+    )
     summary_cmd = actions.add_parser(
         "engineer-summary",
         help="Build a compact, single-authority Engineer Summary Report (HTML/JSON) from a sealed run")

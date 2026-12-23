@@ -36,10 +36,20 @@ def _write_new(path: Path, value: dict) -> None:
 
 def _load_selection_arg(value: str | None, kind: str) -> dict | None:
     from .design_scenario import normalize_selection_overrides
+    from .rebar_presets import get_beam_preset, get_column_preset, list_rebar_presets
 
     if not value:
         return None
-    raw = "default" if value.strip().lower() == "default" else _read(Path(value))
+    stripped = value.strip()
+    if stripped.lower() == "default":
+        raw: dict | str = "default"
+    elif stripped.lower().startswith("preset:"):
+        preset_id = stripped.split(":", 1)[1].strip()
+        raw = get_beam_preset(preset_id) if kind == "beam" else get_column_preset(preset_id)
+    elif stripped in list_rebar_presets()["beam_presets" if kind == "beam" else "column_presets"]:
+        raw = get_beam_preset(stripped) if kind == "beam" else get_column_preset(stripped)
+    else:
+        raw = _read(Path(value))
     key = kind + "_selection"
     return normalize_selection_overrides({key: raw})[key]
 

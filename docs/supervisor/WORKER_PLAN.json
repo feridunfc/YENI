@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "e8ffc6d85bc1432f6dc3740ea616d26516752d7d",
+  "inspected_base": "5cbb86ad9211f99a7bb5805ddc90571ff610dcdd",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-AUDIT-HARDENING-STAGE3-SYNC-20261223",
+  "evidence_id": "EV-CLI-PRESETS-REPORTING-SPLIT-ABLOK-20261223",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
