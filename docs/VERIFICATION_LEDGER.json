@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "fa0087b9acd7550d3b039d857f6af144f3cd376f",
+    "inspected_base_commit": "0651042a2c95a03f554de6fd5e6c48e807d99e9d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-WALL-TRAPEZOID-ABLOK-PIER-REPORTING-SPLIT2-20261223",
+    "evidence_id": "EV-REPORTING-SPLIT3-ABLOK-FULL-BUILDING-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23314,6 +23314,35 @@
       "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
       "tests_passed": "2254/2254 Python (skipped=2, 453.674s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/ablok_pier_capture_summary.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORTING-SPLIT3-ABLOK-FULL-BUILDING-20261223",
+      "date": "2026-12-23",
+      "commit": "0651042a2c95a03f554de6fd5e6c48e807d99e9d",
+      "branch": "baseline/local_import",
+      "kind": "REPORTING_SPLIT3_AND_ABLOK_FULL_BUILDING_ORACLE",
+      "work_commits": [
+        "0651042 (reporting_frame_sections.py -1379 lines, work/reporting-split3-and-ablok-full-run)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "eac6a66edce49907893414c18d485b9bf67f685975c9b36e30546611bf4b364c",
+      "diff_sha256": "d4a72a2363694a53ea3d113b2b0f5914f845b928dbe283cd631dc8179d75bc5e",
+      "tested_files": [
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_frame_sections.py",
+        "tests/test_reporting_split3.py"
+      ],
+      "summary": "Extracted 17 contiguous HTML section renderers (L2765-L4160) verbatim into src/tbdy_next/reporting_frame_sections.py (1430 lines, AST unresolved=[]) with full re-export identity in reporting.py (4160 -> 2781 lines, -1379; -2698 / -49.2% cumulative from 5479; zero G2 17-file edits; added tests/test_reporting_split3.py). Executed A-BLOK_E226_R1 full-building Mode B pipeline (RUN-cecb68b758ba44c292493c8e7073ed0e, 180.1s pipeline + 27.7s report/docx) with analysis_archive.json + pier_forces.json + TBDY_DUCTILE_BEAM_16_10_80_4LEG + TBDY_DUCTILE_COLUMN_14_12_75 presets: 7/7 pre-flight PASS, column axial 297/297 (0 exc, max 5933.41 kN / 0.4415 = exact 0.00 kN match vs ETEX A_BLOK), beam ULS 784/795 CONDITIONAL_DESIGN_CALCULATED (7 HOLD, 4 NUMERICAL_EXCEEDANCE), wall_batch 2444/2444 native_assigned_faces & 94/94 directional_moments, drift 16/16, R08 8/8 (max theta_X=0.008061, theta_Y=0.007856), A1 max 1.85 (0/X), S8 .docx 29/33 placeholders cleared (template SHA-256 unchanged 18889fbb...6b0e). Surfaced 3 real-world ETABS 23.2 gaps for next milestone: slab_thickness missing optional AxisAngle (467 slabs), pier_sections INVALID_SOURCE_NUMBER:Offset1 (120+2), and basement_piers SINGLE_BASEMENT_ENDING_AT_PROJECT_ZERO_REQUIRED (5 piers, story name 0). Offline gate: 2258/2258 Python (609.891s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".receipts/ablok_full_building_mode_b_20261223/run_ablok_full_building.py (RUN-cecb68b7)",
+        ".receipts/ablok_full_building_mode_b_20261223/compare_ablok_etex_oracle.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
+      "tests_passed": "2258/2258 Python (skipped=2, 609.891s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/full-run-with-walls/ablok_full_etex_oracle_comparison.json",
+      "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
   ],
