@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-22",
-  "inspected_base": "f13288bf1a4e1b13bb2a048e3c7223f4ab04fd04",
+  "inspected_base": "150e4fe0e74f6448c0dc1e1f1d50eeaf629e7c75",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S5-WALL-STRONG-WALL-AND-S3-SWAY-20261222",
+  "evidence_id": "EV-S8-DOCX-FULL-PROJECTION-20261222",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
