@@ -283,9 +283,18 @@ def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
 def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
     r = _m(report)
     fields = _m(_m(r.get("seismic_project_profile")).get("fields"))
-    rx = _num(_m(fields.get("Rx")).get("value")) or 7.0
-    ry = _num(_m(fields.get("Ry")).get("value")) or 7.0
-    imp = _num(_m(fields.get("I")).get("value")) or 1.5
+    tsc_params = _m(r.get("tsc_spectrum_parameters"))
+    tsc_r = _num(tsc_params.get("R"))
+    tsc_i = _num(tsc_params.get("I"))
+    rx = _num(_m(fields.get("Rx")).get("value"))
+    if rx is None:
+        rx = tsc_r
+    ry = _num(_m(fields.get("Ry")).get("value"))
+    if ry is None:
+        ry = tsc_r
+    imp = _num(_m(fields.get("I")).get("value"))
+    if imp is None:
+        imp = tsc_i
 
     drift_rows: list[dict[str, Any]] = []
     for item in _seq(_m(r.get("story_drift")).get("items")):
@@ -299,7 +308,8 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
             ratio = _num(item.get("drift_ratio"))
         delta_mm = _num(item.get("etabs_derived_delta_mm"))
         height_m = _num(item.get("height_m"))
-        eff = ratio * (r_val / imp) if ratio is not None else None
+        r_over_i = (r_val / imp) if (r_val is not None and imp is not None and imp > 0) else None
+        eff = (ratio * r_over_i) if (ratio is not None and r_over_i is not None) else None
         drift_rows.append({
             "story": _text(item.get("story")),
             "case": _text(item.get("case")),
@@ -307,7 +317,7 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
             "height_m": height_m,
             "delta_mm": delta_mm,
             "drift_ratio": ratio,
-            "r_over_i": r_val / imp,
+            "r_over_i": r_over_i,
             "effective_drift_ratio": eff,
             "ratio_0008": (eff / 0.008) if eff is not None else None,
             "ratio_0016": (eff / 0.016) if eff is not None else None,
