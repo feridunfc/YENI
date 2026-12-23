@@ -55,7 +55,7 @@ def _context(source):
     props = _index(_records(geom, "Wall Property Definitions - Specified", "Name Material Thickness", ("Thickness",)), "Name")
     shape = _index(_records(geom, "Frame Section Property Definitions - Concrete Rectangular", "Name t2 t3", ("t2", "t3")), "Name")
     frames = _index(_records(geom, "Frame Assignments - Section Properties", "UniqueName SectProp"), "UniqueName")
-    angles = _index(_records(source["geometry_capture"]["tables"], "FRAME_ASSIGNMENTS", "UniqueName AxisAngle"), "UniqueName")
+    angles = _index(_records(source["geometry_capture"]["tables"], "FRAME_ASSIGNMENTS", "UniqueName"), "UniqueName")
     columns = _records(geom, "Column Object Connectivity", "UniqueName Story UniquePtI UniquePtJ")
     offset = _translation_fields(native[FRAME_INSERTION], 1, _FRAME_TRANSLATION, ("OffsetCSys",))
     insert = _index(_records(native, FRAME_INSERTION, "UniqueName CardinalPt Story"), "UniqueName")
@@ -75,7 +75,7 @@ def _column_footprints(context, story):
         uid = col["UniqueName"]
         a, b = xyz[col["UniquePtI"]], xyz[col["UniquePtJ"]]
         placement = insert[uid]
-        angle = angles[uid]["AxisAngle"]
+        angle = angles[uid].get("AxisAngle")
         required(a[:2] == b[:2] and a[2] < b[2] and placement["CardinalPt"] in {"10 (Centroid)", "5 (Middle Center)"}
                  and _no_translation(placement, offsets), "VERTICAL_CENTRED_COLUMN_FOOTPRINT_REQUIRED")
         rotation = 0. if angle in ("None", None, "") else float(angle)

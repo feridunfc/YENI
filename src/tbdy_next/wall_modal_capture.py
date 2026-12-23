@@ -1,7 +1,7 @@
 """Read signed modal wall and storey cuts from an already solved ETABS session."""
 
 from collections import defaultdict
-from math import dist, fsum, isclose
+from math import dist, fsum, hypot, isclose
 
 from .etabs_source_gateway_windows import (
     SourceError,
@@ -26,6 +26,32 @@ def _native(raw, method):
     return list(raw[:-1]) if isinstance(raw, (list, tuple)) else []
 
 
+def _is_vertical_planar_wall(
+    a: tuple[float, float, float],
+    b: tuple[float, float, float],
+    c: tuple[float, float, float],
+    d: tuple[float, float, float],
+    *,
+    tol: float = 1e-6,
+) -> bool:
+    """Accept vertical rectangular or trapezoidal walls with horizontal top/bottom edges (fail-closed)."""
+    if a[2] != b[2] or c[2] != d[2] or c[2] <= a[2]:
+        return False
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l_bot = hypot(dx, dy)
+    l_top = hypot(c[0] - d[0], c[1] - d[1])
+    if l_bot <= 1e-9 or l_top <= 1e-9:
+        return False
+    ux, uy = dx / l_bot, dy / l_bot
+    # Both top corners must lie in the vertical plane containing bottom edge a -> b.
+    if abs((c[0] - a[0]) * (-uy) + (c[1] - a[1]) * ux) > tol:
+        return False
+    if abs((d[0] - a[0]) * (-uy) + (d[1] - a[1]) * ux) > tol:
+        return False
+    # Top edge (d -> c) must run in the same direction as bottom edge (a -> b), preventing bowties.
+    return (c[0] - d[0]) * ux + (c[1] - d[1]) * uy > 1e-9
+
+
 def wall_cut_plan(source):
     """Select lower edges of shells above each storey base using the physical source."""
     geom = source["vs06_b1_geometry_source"]["table_reads"]
@@ -40,7 +66,7 @@ def wall_cut_plan(source):
     for r in walls:
         uid, story = r["UniqueName"], r["Story"]
         a, b, c, d = (xyz[r["UniquePt" + str(i)]] for i in range(1, 5))
-        if a[:2] != d[:2] or b[:2] != c[:2] or a[2] != b[2] or c[2] != d[2] or a[2] >= c[2] or uid in spans:
+        if not _is_vertical_planar_wall(a, b, c, d) or uid in spans:
             raise ValueError("VERTICAL_RECTANGULAR_WALL_AT_IDENTIFIED_CUT_REQUIRED")
         if story not in bases or a[2] < bases[story] - 1e-7:
             raise ValueError("WALL_LOWER_END_OUTSIDE_NATIVE_STOREY:" + uid)
