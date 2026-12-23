@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6636616fbffe74e6311f945dd554fd1c4edf9ec9",
+    "inspected_base_commit": "e8ffc6d85bc1432f6dc3740ea616d26516752d7d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S6-BEAM-CALIBRATION-S8-PERIODS-ABLOK-20261223",
+    "evidence_id": "EV-AUDIT-HARDENING-STAGE3-SYNC-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23223,6 +23223,35 @@
       "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
       "tests_passed": "2245/2245 Python (skipped=2, 599.736s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/bblok_beam_stirrup_calibration_20261223.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-AUDIT-HARDENING-STAGE3-SYNC-20261223",
+      "date": "2026-12-23",
+      "commit": "e8ffc6d85bc1432f6dc3740ea616d26516752d7d",
+      "branch": "baseline/local_import",
+      "kind": "AUDIT_HARDENING_REPORTING_MODAL_SYNC_TOOL_STAGE3_TEST",
+      "work_commits": [
+        "e8ffc6d (TSC-2018 R/I resolution, reporting_modal.py extraction, tools/sync_governance.py, unrelated KULE_Z_STAGE3 E2E test, work/audit-hardening-stage3-and-debt)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "864574fb1b37569f5a74299bb5fb60ab5b53715a85bc5a19304aed0c87cbcb95",
+      "diff_sha256": "5a455aea9c11d239f57d3f82b215bce6c829c76a0701d20eaf8dfc96b6c7a7bc",
+      "tested_files": [
+        "src/tbdy_next/reporting_modal.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "tools/sync_governance.py",
+        "tests/test_s6_unrelated_model_e2e.py"
+      ],
+      "summary": "Audit-driven hardening (G2 17 files untouched): (1) removed silent hospital I=1.5 / R=7.0 defaults in engineer_summary_superstructure.build_drifts_periods_diaphragm and added reporting._tsc_spectrum_parameters (A-BLOK verified reading R=7.0/I=1.5 directly from its captured RESP_YATAY table; missing remains None); (2) extracted dominant_modal_periods into cohesive leaf reporting_modal.py; (3) added deterministic tools/sync_governance.py (--check / --sync-commit, canonical LF); (4) added unrelated Stage-3 synthetic building test tests/test_s6_unrelated_model_e2e.py (KULE_Z_STAGE3, R=8/I=1.0, zero reference-family literals). Offline gate: 2248/2248 Python (619.532s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/sync_governance.py --check",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv)",
+      "tests_passed": "2248/2248 Python (skipped=2, 619.532s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/ablok_e2e_mode_b_20261223/ablok_etex_oracle_comparison.json",
       "engineering_release": "NOT_READY"
     }
   ],
