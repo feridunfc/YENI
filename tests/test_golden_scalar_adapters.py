@@ -72,7 +72,7 @@ class GoldenScalarAdapterTests(unittest.TestCase):
             self.assertEqual(row["inputs"], case["inputs"])
             self.assertEqual(row["report"], case["expected"])
             self.assertEqual(row["report_rounding_tolerance"], case["absolute_tolerance"])
-        self.assertEqual(gate.MANIFEST_SHA256, "538838fccfa3fd9e6073bb9546ae8e2c2a5043a8ceb974f894cb97cd6722b4d6")
+        self.assertEqual(gate.MANIFEST_SHA256, "8b1d653a3920e6759b4f27f418096813ba95fc169a10c52c96918d673477a6fd")
         material = gate._material_binding(manifest)
         self.assertEqual(material["source_pdf_sha256"], next(r["sha256"] for r in manifest["reports"] if r["id"] == "GOLDEN-02"))
         self.assertEqual((material["pdf_page_1_based"], material["printed_page"], material["fck_mpa"]), (7, 5, 30))
