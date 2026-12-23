@@ -851,19 +851,32 @@ def capture_assigned_pier_forces(sap, process_id, parent, parent_sha, *, wall_mo
                           f"{len(observed)}/{len(original)} rows, missing cases {sorted({k[4] for k in archived.keys()-observed_keys})}, "
                           f"unmatched keys {len(observed_keys-archived.keys())}, differing rows {len(bad)}, "
                           f"largest difference {max(bad,key=lambda r:r[1],default=None)}, getter errors {control['errors']}")
+    empty_auto: set[str] = set()
+    basis_tables = (parent.get("vs04_basis_probe") or {}).get("table_reads")
+    if isinstance(basis_tables, dict):
+        try:
+            from .vs05_d4_source_authority import _case_summary, _combo_source
+
+            cases = _case_summary(basis_tables, require_key=True)
+            combo_summary = _combo_source(basis_tables, cases, include_graph=False, require_key=True)
+            empty_auto = set(combo_summary.get("empty_auto_combinations") or ())
+        except (KeyError, TypeError, ValueError):
+            empty_auto = set()
+    selectable_combos = [name for name in combos if name not in empty_auto]
     db = sap.DatabaseTables
     before = selected_combinations(db)
     try:
-        if set(before) != set(combos):
-            set_combinations(db, combos)
-        if set(selected_combinations(db)) != set(combos):
+        if set(before) != set(selectable_combos):
+            set_combinations(db, selectable_combos)
+        if set(selected_combinations(db)) != set(selectable_combos):
             raise SourceError("PIER_COMBINATIONS_NOT_SELECTED")
         receipt = capture(sap, action="capture", exact=("Pier Forces", "Pier Section Properties",
                                                         "Area Assignments - Pier Labels"))
     finally:
-        if set(before) != set(combos):
+        if set(before) != set(selectable_combos):
             set_combinations(db, before)
-        if selected_combinations(db) != before:
+        after = selected_combinations(db)
+        if len(after) != len(before) or set(after) != set(before):
             raise DisplaySelectionRestoreError("PIER_COMBINATION_DISPLAY_RESTORE_FAILED")
     extra = {}
     if wall_modes:
@@ -883,9 +896,12 @@ def capture_assigned_pier_forces(sap, process_id, parent, parent_sha, *, wall_mo
             or sha256(expected.read_bytes()).hexdigest() != file_sha):
         raise SourceError("PIER_TABLES_OR_MODEL_IDENTITY_INCOMPLETE")
     schema = "tbdy.next.private-pier-comparison.v1" if private_reference is not None else "tbdy.next.original-pier-read.v1"
-    return seal({"schema": schema, "parent_input_sha256": parent_sha,
-                 "model_sha256": file_sha, "control_member": member, "frame_control": control,
-                 "combinations": list(combos), "tables": receipt, **extra})
+    result_doc = {"schema": schema, "parent_input_sha256": parent_sha,
+                  "model_sha256": file_sha, "control_member": member, "frame_control": control,
+                  "combinations": list(selectable_combos), "tables": receipt, **extra}
+    if empty_auto:
+        result_doc["excluded_empty_auto_combinations"] = sorted(empty_auto)
+    return seal(result_doc)
 
 
 def main(argv: list[str] | None = None) -> int:

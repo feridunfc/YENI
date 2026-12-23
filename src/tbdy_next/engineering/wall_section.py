@@ -167,7 +167,11 @@ def wall_sections(source, stages, boundaries):
     assigned = (plan.get("design_assignment") or {}).get("groups", {}).get("gravity", [])
     static = {x["name"] for x in plan.get("combinations", []) if x.get("classification") == "STATIC_LINEAR_ADD"}
     roles = (stages.get("analysis_setup_reconciliation") or {}).get("assigned_design_families") or {}
-    seismic = (roles.get("project_role_catalog") or {}).get("available_groups", {}).get("wall", [])
+    avail = (roles.get("project_role_catalog") or {}).get("available_groups") or {}
+    seismic = avail.get("wall") or sorted({
+        n for key in ("wall_solid_upper", "wall_coupled_upper", "wall_solid_lower", "wall_coupled_lower")
+        for n in avail.get(key, ())
+    })
     scope = {"native_static": {}, "native_seismic": {}, "controls": {}, "other": []}
     if boundaries["piers"] or any(row.get("pier") for row in boundaries["walls"]):
         try:

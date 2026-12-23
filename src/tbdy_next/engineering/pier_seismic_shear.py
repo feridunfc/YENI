@@ -455,6 +455,24 @@ def wall_strength_assignments(source):
 
 def wall_load_scope(source):
     names = wall_strength_assignments(source)
+    if not names:
+        profile = source.get("combo_book_profile")
+        if isinstance(profile, str) and profile and profile != "YENI_DESIGN_GROUPS_V1":
+            basis_probe = source.get("vs04_basis_probe")
+            if isinstance(basis_probe, dict):
+                from .analysis_setup import audit_model_analysis_setup
+                from .design_assignments import design_assignments
+
+                setup = audit_model_analysis_setup(basis_probe)
+                assigned = design_assignments(setup, profile=profile)
+                upper = (assigned.get("defaults") or {}).get("upper") or {}
+                names = sorted(
+                    {
+                        combo_name
+                        for key in ("gravity", "ductile_upper", "wall_solid_upper", "wall_coupled_upper", "wall")
+                        for combo_name in upper.get(key, ())
+                    }
+                )
     _, cases, graph = native_graph(source)
     static, seismic, other = {}, {}, []
     for name in names:
@@ -470,7 +488,10 @@ def wall_load_scope(source):
             seismic[name] = {n: v for n, v in terms.items() if cases[n]["type"] == "Linear Static"}
         else:
             other.append(name)
-    controls = _model_controls(source, seismic)
+    try:
+        controls = _model_controls(source, seismic)
+    except (KeyError, ValueError, TypeError):
+        controls = {}
     return {"native_static": static, "native_seismic": seismic, "other": other, "controls": controls}
 
 
