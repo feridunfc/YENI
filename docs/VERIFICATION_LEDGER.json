@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-22",
+  "updated_on": "2026-12-23",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "150e4fe0e74f6448c0dc1e1f1d50eeaf629e7c75",
+    "inspected_base_commit": "5210f628ff888ad2c90b45073be0a4264598cc52",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S8-DOCX-FULL-PROJECTION-20261222",
+    "evidence_id": "EV-S6-MODE-B-FULL-BUILDING-ORACLE-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23137,6 +23137,36 @@
         "tools/test_offline.py (2,223/2,223 Python skipped=2 + 12/12 CJS + Golden 44 records, OFFLINE_SOFTWARE_REGRESSIONS=PASS)"
       ],
       "log_path_private": ".receipts/offline_milestone_c_20261223.log; .receipts/bblok_e2e_mode_b_20261222/B_BLOK_E226_R1_report_v1.docx; .receipts/s8_run8a7cb91b_full_projection_20261222.docx",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-MODE-B-FULL-BUILDING-ORACLE-20261223",
+      "date": "2026-12-23",
+      "commit": "5210f628ff888ad2c90b45073be0a4264598cc52",
+      "branch": "baseline/local_import",
+      "kind": "S6_MODE_B_FULL_BUILDING_CAPTURE_AND_ETEX_ORACLE",
+      "work_commits": [
+        "5210f62 (Mode B full-building capture, pier fallback, empty auto-combo exclusion, ETABS 23.2 restore fix, work/s6-mode-b-full-building)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "44d865567983bf217c48234c35de4352f1dd0c2939a19b15f25586474e8a43a8",
+      "diff_sha256": "500fd7764331b26a42b13f701d592f31c4cb008830d96a7115cdcf9bcf435006",
+      "tested_files": [
+        "src/tbdy_next/etabs_source_gateway_windows.py",
+        "src/tbdy_next/engineering/pier_seismic_shear.py",
+        "src/tbdy_next/engineering/wall_section.py",
+        "tools/capture_phase2_full_building.py",
+        "tests/test_s6_mode_b_full_building.py"
+      ],
+      "summary": "Wired Mode B (ETEX_TBDY2018_SINGLE_STAGE_V1 / ETEX_TBDY2018_V1) through tools/capture_phase2_full_building.py, pier_seismic_shear.wall_load_scope, wall_section.wall_sections, and etabs_source_gateway_windows.capture_assigned_pier_forces (ETABS 23.2 set+length restore + verified empty auto-combo exclusion; G2 17 files untouched). Live read-only B-BLOK_E226_R1.EDB (RUN-237b772dc320419b9d57f995e14b6a73, .EDB SHA-256 unchanged 61F2D6F4...137FB): 7/7 QUALIFIED_FOR_CALCULATION, modal 0.9999/0.9999, drift 16/16, R08 theta_X=0.00807/theta_Y=0.00828, column axial 260/260 (0 exc, max Nd=5268.18 kN vs ETEX 5376.09 kN, ratio 0.3920 vs 0.4000), column PMM 260/260, pier forces 1508/1508, beams ULS 656/664 (default stirrup candidate 656 NUMERICAL_EXCEEDANCE), S8 docx projected (template unchanged 18889fbb...6b0e). Offline gate: 2232/2232 Python (559.152s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        "tools/capture_phase2_full_building.py --profile ETEX_TBDY2018_SINGLE_STAGE_V1",
+        "EnginePipelineRunner().run(..., whole_building=True)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
+      "tests_passed": "2232/2232 Python (skipped=2, 559.152s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/bblok_full_building_mode_b_20261223/etex_oracle_comparison.json",
       "engineering_release": "NOT_READY"
     }
   ],

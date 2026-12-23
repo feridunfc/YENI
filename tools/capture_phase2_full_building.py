@@ -7,7 +7,7 @@ from base64 import b64encode
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 _SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(_SRC_DIR) not in sys.path:
@@ -21,6 +21,7 @@ from tbdy_next.engineering.analysis_archive import (
 )
 from tbdy_next.engineering.analysis_setup import audit_model_analysis_setup
 from tbdy_next.engineering.column_axial import column_strength_plan
+from tbdy_next.engineering.design_assignments import design_assignments
 from tbdy_next.etabs_source_gateway_windows import (
     SourceError,
     capture_assigned_pier_forces,
@@ -31,6 +32,7 @@ from tbdy_next.live_etabs import (
     _with_etabs,
     read_quick_suite_from_running_etabs,
 )
+from tbdy_next.model_profile import resolve_model_profile
 from tbdy_next.phase2_supplemental_capture import capture_phase2_supplemental_bundle
 from tbdy_next.receipts import ReceiptRun
 from tbdy_next.wall_modal_capture import _native
@@ -98,6 +100,33 @@ def verify_cases_solved(sap: Any, required_cases: set[str]) -> dict[str, int]:
             + " (run all load cases in ETABS first)"
         )
     return {c: status[c] for c in sorted(required_cases)}
+
+
+def build_profile_design_assignment(
+    basis_probe: dict[str, Any],
+    *,
+    model_profile: Mapping[str, Any],
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    combo_book_profile = model_profile["combo_book_profile"]
+    if combo_book_profile == "YENI_DESIGN_GROUPS_V1":
+        return deepcopy(DEFAULT_DESIGN_ASSIGNMENT), DEFAULT_REFERENCE_STATIC_CASES
+    setup = audit_model_analysis_setup(basis_probe)
+    assigned = design_assignments(setup, profile=combo_book_profile)
+    upper = (assigned.get("defaults") or {}).get("upper") or {}
+    ductile = sorted(upper.get("ductile") or upper.get("ductile_upper") or ())
+    gravity = sorted(upper.get("gravity") or ())
+    if not ductile or not gravity:
+        raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
+    eq_cases = (model_profile.get("case_roles") or {}).get("equivalent_static_cases")
+    ref_static_cases = tuple(eq_cases.values()) if isinstance(eq_cases, Mapping) else ()
+    return (
+        {
+            "profile": combo_book_profile,
+            "scope": "upper",
+            "groups": {"ductile": ductile, "gravity": gravity},
+        },
+        ref_static_cases,
+    )
 
 
 def build_column_axial_request(
@@ -273,17 +302,33 @@ def run_phase2_capture(
     sidecar_dir: Path | None = None,
     design_assignment: dict[str, Any] | None = None,
     reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
+    model_profile: str | None = None,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
+    prof = resolve_model_profile(model_profile) if model_profile is not None else None
 
     def _preprobe(sap: Any) -> dict[str, Any]:
         filename, _, _ = _prepare_etabs_session(sap, etabs_pid)
         probe = capture_basis_probe(sap)
-        required = extract_defined_case_names(probe) | {modal_case, "RSX", "RSY"}
+        spec_cases = (
+            {
+                prof["case_roles"]["spectrum_case_x"],
+                prof["case_roles"]["spectrum_case_y"],
+            }
+            if prof is not None
+            else {"RSX", "RSY"}
+        )
+        required = extract_defined_case_names(probe) | {modal_case} | spec_cases
         verify_cases_solved(sap, required)
         return {"model_filename": filename, "basis_probe": probe}
 
     pre = _with_etabs(etabs_pid, _preprobe)
+
+    if prof is not None and design_assignment is None:
+        design_assignment, reference_static_cases = build_profile_design_assignment(
+            pre["basis_probe"],
+            model_profile=prof,
+        )
 
     request = build_column_axial_request(
         pre["model_filename"],
@@ -292,12 +337,16 @@ def run_phase2_capture(
         reference_static_cases=reference_static_cases,
     )
 
-    payload = read_quick_suite_from_running_etabs(
-        modal_case,
-        with_vs04=True,
-        process_id=etabs_pid,
-        column_axial_request=request,
-    )
+    quick_kwargs: dict[str, Any] = {
+        "with_vs04": True,
+        "process_id": etabs_pid,
+        "column_axial_request": request,
+    }
+    if prof is not None:
+        quick_kwargs["model_profile"] = prof["id"]
+        quick_kwargs["include_preflight"] = True
+
+    payload = read_quick_suite_from_running_etabs(modal_case, **quick_kwargs)
 
     plan = column_strength_plan(payload, request)
     if plan["blockers"]:
@@ -340,7 +389,7 @@ def run_phase2_capture(
             out_dir=sup_dir,
         )
 
-    return {
+    result_summary: dict[str, Any] = {
         "run_id": run.run_id,
         "run_dir": str(run.root.resolve()),
         "model_filename": pre["model_filename"],
@@ -350,6 +399,9 @@ def run_phase2_capture(
         "wall_modes": wall_modes,
         **extra,
     }
+    if prof is not None:
+        result_summary["model_profile"] = prof["id"]
+    return result_summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -364,6 +416,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--supplemental-only", action="store_true")
     parser.add_argument("--parent-run-dir", type=Path, default=None)
     parser.add_argument("--sidecar-dir", type=Path, default=None)
+    parser.add_argument("--profile", dest="model_profile", type=str, default=None)
 
     args = parser.parse_args(argv)
 
@@ -387,6 +440,7 @@ def main(argv: list[str] | None = None) -> int:
                 wall_modes=not args.no_wall_modes,
                 with_supplemental=args.with_supplemental,
                 sidecar_dir=args.sidecar_dir,
+                model_profile=args.model_profile,
             )
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
         return 0
