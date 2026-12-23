@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "486cc0bd919d56e2182cf64f884c724814858d05",
+    "inspected_base_commit": "6636616fbffe74e6311f945dd554fd1c4edf9ec9",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-S3-SWAY-UNCRACKED-RECONCILIATION-20261223",
+    "evidence_id": "EV-S6-BEAM-CALIBRATION-S8-PERIODS-ABLOK-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23193,6 +23193,36 @@
       "environment": "Windows, Python 3.12.10 (.venv)",
       "tests_passed": "2240/2240 Python (skipped=2, 635.754s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/s3_basement_uncracked_reconciliation_20261223.json",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-S6-BEAM-CALIBRATION-S8-PERIODS-ABLOK-20261223",
+      "date": "2026-12-23",
+      "commit": "6636616fbffe74e6311f945dd554fd1c4edf9ec9",
+      "branch": "baseline/local_import",
+      "kind": "S6_REBAR_PRESETS_S8_MODE_B_PERIODS_AND_ABLOK_E2E",
+      "work_commits": [
+        "6636616 (non-G2 rebar_presets.py, Mode B dominant modal periods in reporting/summary/docx, live A-BLOK_E226_R1 E2E, work/s6-beam-presets-s8-periods-ablok)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "43e52f5b2d1c4829266895365bc9e9d356bce36c9b4dc27cca84c52a60edaa29",
+      "diff_sha256": "90a6961f9509e678f301fa4ce5b8ef71879a24e6a206a9b738a5a88592357843",
+      "tested_files": [
+        "src/tbdy_next/engineering/rebar_presets.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_s6_rebar_presets_and_s8_mode_b_periods.py"
+      ],
+      "summary": "Added non-G2 rebar_presets.py (4 beam presets, 2 column presets; G2 17 files untouched). B-BLOK_E226_R1 4-preset beam calibration vs ETEX (656 RC beams): DEFAULT_BASELINE 0/656 (656 spacing exc), ETEX_REFERENCE_2LEG 458/656, ETEX_REFERENCE_4LEG 644/656, TBDY_DUCTILE_16_10_80_4LEG 654/656 (0 shear/spacing exc, 1 dim screen). Wired dominant_modal_periods (Tx/Ty) into reporting.py -> engineer_summary_report.py -> reporting_docx.py: B-BLOK full-building docx cleared 30/33 placeholders (Tx=0.485s, Ty=0.522s, template unchanged 18889fbb...6b0e). Live read-only A-BLOK_E226_R1.EDB (RUN-7b064283, .EDB SHA-256 unchanged 8EB07D25...1874): audit-model 7/7 PASS QUALIFIED_FOR_CALCULATION, Tx=0.547s/Ty=0.571s, R08 theta_X=0.008061/theta_Y=0.007856, A1=1.850, B2=2/8, S8 docx 29 cells filled. Offline gate: 2245/2245 Python (599.736s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        "tbdy_next.cli audit-model --profile ETEX_TBDY2018_SINGLE_STAGE_V1 (A-BLOK_E226_R1)",
+        "tbdy_next.cli run-live-suite --profile ETEX_TBDY2018_SINGLE_STAGE_V1 (A-BLOK_E226_R1)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), ETABS v23.2.0 read-only COM",
+      "tests_passed": "2245/2245 Python (skipped=2, 599.736s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/bblok_beam_stirrup_calibration_20261223.json",
       "engineering_release": "NOT_READY"
     }
   ],
