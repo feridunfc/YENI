@@ -170,7 +170,8 @@ def wall_sections(source, stages, boundaries):
     roles = (stages.get("analysis_setup_reconciliation") or {}).get("assigned_design_families") or {}
     avail = (roles.get("project_role_catalog") or {}).get("available_groups") or {}
     seismic = avail.get("wall") or sorted({
-        n for key in ("wall_solid_upper", "wall_coupled_upper", "wall_solid_lower", "wall_coupled_lower")
+        n for key in ("capacity_upper", "wall_solid_upper", "wall_coupled_upper",
+                      "capacity_lower", "wall_solid_lower", "wall_coupled_lower")
         for n in avail.get(key, ())
     })
     scope = {"native_static": {}, "native_seismic": {}, "controls": {}, "other": []}
