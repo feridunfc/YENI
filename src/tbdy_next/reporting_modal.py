@@ -96,3 +96,39 @@ def dominant_modal_periods(
 
 # Backward-compatible private alias used by reporting.py and existing tests.
 _dominant_modal_periods = dominant_modal_periods
+
+
+def tsc_spectrum_parameters(source: Mapping[str, Any]) -> dict[str, float] | None:
+    """Extract unique horizontal R and I values from captured TSC-2018 spectrum rows (pure read-only)."""
+    table = ((source.get("vs04_basis_probe") or {}).get("table_reads") or {}).get(
+        "Functions - Response Spectrum - TSC-2018"
+    )
+    if not isinstance(table, Mapping) or table.get("status") != "CAPTURED":
+        return None
+    rows = table.get("rows")
+    if not isinstance(rows, list):
+        return None
+    out: dict[str, float] = {}
+    for key in ("R", "I"):
+        vals: set[float] = set()
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            direction = row.get("Direction")
+            if direction not in ("Horizontal", None, "", "None"):
+                continue
+            raw = row.get(key)
+            if raw in (None, "", "None"):
+                continue
+            try:
+                num = float(str(raw).strip())
+            except (TypeError, ValueError):
+                continue
+            if isfinite(num) and num > 0.0:
+                vals.add(num)
+        if len(vals) == 1:
+            out[key] = next(iter(vals))
+    return out or None
+
+
+_tsc_spectrum_parameters = tsc_spectrum_parameters
