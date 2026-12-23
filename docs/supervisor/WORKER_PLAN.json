@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-22",
-  "inspected_base": "150e4fe0e74f6448c0dc1e1f1d50eeaf629e7c75",
+  "as_of": "2026-12-23",
+  "inspected_base": "5210f628ff888ad2c90b45073be0a4264598cc52",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S8-DOCX-FULL-PROJECTION-20261222",
+  "evidence_id": "EV-S6-MODE-B-FULL-BUILDING-ORACLE-20261223",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
