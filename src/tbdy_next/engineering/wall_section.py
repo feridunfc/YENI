@@ -7,6 +7,7 @@ from ..column_engine.transverse_kernel import bar_area_mm2
 from ..etabs_geometry import AREA_INSERTION, FRAME_INSERTION
 from .beam_r10_live import _design_factors, _steel_grade_mpa
 from .basement_pier_design import basement_coverage, basement_piers
+from .basement_pier_geometry import no_shell_translation
 from .column_clear_length import _FRAME_TRANSLATION, _SHELL_TRANSLATION, _index, _no_translation, _records, _translation_fields
 from .pier_force_source import METHOD, ORIGINAL, bound_pier_forces, signed_vector
 from .pier_height_design import pier_design_checks
@@ -86,7 +87,7 @@ def _isolated_panel(member, story, source, bound, pier):
     wall_fields = _translation_fields(placement[AREA_INSERTION], 2, _SHELL_TRANSLATION,
                                       ("CoordSys", "PointLabel", "PointName", "PointNumber"))
     insertions = [r for r in _records(placement, AREA_INSERTION, "UniqueName CardinalPt Story") if r["UniqueName"] == member]
-    if not insertions or any(r["CardinalPt"] != "Middle" or not _no_translation(r, wall_fields) for r in insertions):
+    if not insertions or any(r["CardinalPt"] != "Middle" or not no_shell_translation(r, wall_fields) for r in insertions):
         raise ValueError("SHIFTED_PIER_FOOTPRINT_REQUIRES_SECTION_GEOMETRY")
     panel = panels[member]
     p, q = (points[panel[k]] for k in ("UniquePt1", "UniquePt2"))
