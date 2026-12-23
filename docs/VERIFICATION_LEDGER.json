@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "116a3841b5750594419b368834a5a30c8912b548",
+    "inspected_base_commit": "b9e535599c3e4c393237744a5a8f7375ab86cea0",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-ETABS232-HARDENING-REPORTING-SPLIT4-ABLOK-20261223",
+    "evidence_id": "EV-MODE-B-PIER-SHEAR-SLAB-RELEASES-ABLOK-20261223",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23374,6 +23374,36 @@
       "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
       "tests_passed": "2265/2265 Python (skipped=2, 615.761s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/full-run-hardened/ablok_full_hardened_comparison.json",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-MODE-B-PIER-SHEAR-SLAB-RELEASES-ABLOK-20261223",
+      "date": "2026-12-23",
+      "commit": "b9e535599c3e4c393237744a5a8f7375ab86cea0",
+      "branch": "baseline/local_import",
+      "kind": "MODE_B_PIER_SHEAR_CAPACITY_JOINTS_AND_SLAB_EDGE_RELEASES",
+      "work_commits": [
+        "b9e5355 (per-panel slab edge releases + Mode B D-controls/EQZ/pier shear/capacity-shear/joints, work/mode-b-pier-shear-and-slab-edge-releases)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "856c21837a028a342e074718db490143a95ee1f22c94e948b8d4f19234e53fee",
+      "diff_sha256": "2bfb53f7d79a3e0843b7140b8c79eda4f6ed948413783a37bc2ad202f25040a5",
+      "tested_files": [
+        "src/tbdy_next/engineering/column_spectral_shear.py",
+        "src/tbdy_next/engineering/pier_seismic_shear.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/engineering/wall_section.py",
+        "tests/test_mode_b_pier_shear_and_slab_releases.py"
+      ],
+      "summary": "Unlocked per-panel slab edge releases (slab_thickness.py isolates non-MOMENT AREAEDGERELEASE per panel and fails closed on neighbors touching it) and Mode B pier seismic shear / capacity shear / construction joints (zero G2 17-file edits): extended column_spectral_shear._model_controls for nested Linear Add combos and User-Defined functions under a unique Horizontal TSC-2018 D>1; added _attach_vertical_seismic_controls and Mode B cross-checked vertical_component in pier_seismic_shear.py (wall_load_scope keys unchanged; removed 1.2D/1.4D double-counting from base Mode B demands); added capacity_upper/lower to wall_section.wall_sections cap_roles. Re-ran A-BLOK_E226_R1 full-building Mode B (RUN-eefc4fdbb281453ba27e809f04902403, 256.1s pipeline, 100s faster than RUN-76098573 + 27.2s report/docx): slab_thickness 70 -> 93/467 Meets minimum (0 below min, 176 storey-wide blocks -> 0), pier evaluated_shear_bounds 0 -> 480/576 (480/480 sat, max 0.4915), height_shear 0 -> 480/576 (480/480 sat), capacity_shear 0 -> 480/576 (480/480 sat, max Ve/Vr=0.4915), satisfied_sections 0 -> 480/576 (480/480 sat), construction joints (TBDY 7.19) 0 -> 240/288 (240/240 sat, max 0.2796), conditional_seismic_sections 0 -> 64, wall_batch design_shear/friction storeys 0 -> 30/30, S8 .docx 29/33 (template SHA-256 unchanged 18889fbb...6b0e). Offline gate: 2270/2270 Python (607.722s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".receipts/ablok_full_building_mode_b_20261223/run_ablok_full_building.py (RUN-eefc4fdb)",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
+      "tests_passed": "2270/2270 Python (skipped=2, 607.722s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/ablok_full_building_mode_b_20261223/full-run-shear-unlocked/ablok_shear_unlock_summary.json",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

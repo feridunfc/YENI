@@ -155,10 +155,12 @@ class _Floor:
         if set(area_assigns) != set(area_objects):
             raise ValueError("Native and export area rosters differ on this storey")
         releases = defaultdict(set)
+        self.unresolved_releases = {}
         for tag in deck["AREA ASSIGNS"]:
             if tag[2] == story and tag[0] == "AREAEDGERELEASE":
                 if len(tag) != 5 or tag[4] != "MOMENT":
-                    raise ValueError("Unresolved area edge release")
+                    self.unresolved_releases[tag[1]] = "Unresolved area edge release"
+                    continue
                 releases[tag[1]].add(int(tag[3]) - 1)
         self.loads = defaultdict(list)
         for row in deck["SHELL OBJECT LOADS"]:
@@ -244,6 +246,8 @@ class _Floor:
             raise ValueError("Native and export beam rosters differ on this storey")
 
     def evaluate(self, label, shell, result):
+        if label in self.unresolved_releases:
+            raise ValueError(self.unresolved_releases[label])
         nodes, ring, released, assignment = self.panels[label]
         if len(nodes) != 4 or len(set(nodes)) != 4:
             raise ValueError("Requires one rectangular physical bay")
@@ -338,6 +342,8 @@ class _Floor:
                     low, high = sorted((a[1 - axis], b[1 - axis]))
                     if min(1, high) <= max(0, low) or edge in released or j in hinges:
                         continue
+                    if other in self.unresolved_releases:
+                        raise ValueError(f"Unresolved area edge release at neighbor {other}")
                     if low < 0 or high > 1:
                         raise ValueError(f"Shared panel corner and continuity at {other} need qualification")
                     for idx, p in ((j, a), ((j + 1) % len(ids), b)):

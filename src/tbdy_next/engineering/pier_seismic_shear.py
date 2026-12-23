@@ -453,6 +453,64 @@ def wall_strength_assignments(source):
     return sorted(set(re.findall(r'^\s*COMBO\s+"([^"]+)"\s+DESIGN\s+"Wall"\s+COMBOTYPE\s+"Strength"', text, re.M)))
 
 
+def _attach_vertical_seismic_controls(controls, native_seismic, graph, cases):
+    """Discover unique scaled static vertical-seismic combo (e.g. EQZ = k*G) inside Mode B controls."""
+    if not controls:
+        return
+    static_graph = {}
+    for name, group in graph.items():
+        terms = group.get("rows") or []
+        if group.get("operator_etabs") != "Linear Add" or not terms:
+            continue
+        try:
+            coeffs = linear_coefficients(name, graph, cases)
+        except ValueError:
+            continue
+        if coeffs and all(cases[k]["type"] == "Linear Static" for k in coeffs):
+            static_graph[name] = coeffs
+    for combo, ctrl in controls.items():
+        combo_static = native_seismic.get(combo)
+        if not combo_static or "EDZ" in combo_static:
+            continue
+        children = [
+            (row["ref"], row["factor"])
+            for row in (graph.get(combo) or {}).get("rows") or ()
+            if row.get("ref_type") == "COMBO" and row.get("ref") in static_graph
+        ]
+        found = []
+        for vs_ref, vs_factor in children:
+            vs_coeffs = static_graph[vs_ref]
+            for base_ref, _ in children:
+                if base_ref == vs_ref:
+                    continue
+                base_coeffs = static_graph[base_ref]
+                if set(vs_coeffs) != set(base_coeffs):
+                    continue
+                ratios = {vs_coeffs[k] / base_coeffs[k] for k in base_coeffs if base_coeffs[k] != 0}
+                if len(ratios) == 1:
+                    ratio = next(iter(ratios))
+                    if 0 < ratio < 1:
+                        found.append((vs_ref, vs_coeffs, vs_factor))
+                        break
+        unique_refs = {(r, str(f)): c for r, c, f in found}
+        if len(unique_refs) != 1:
+            continue
+        (vs_ref, vs_factor_str), vs_coeffs = next(iter(unique_refs.items()))
+        from fractions import Fraction
+        vs_factor = Fraction(vs_factor_str)
+        rest_static = {
+            k: combo_static.get(k, Fraction(0)) - vs_factor * vs_coeffs.get(k, Fraction(0))
+            for k in set(combo_static) | set(vs_coeffs)
+        }
+        rest_static = {k: v for k, v in rest_static.items() if v != 0}
+        grav_controls = sorted(k for k, v in static_graph.items() if v == rest_static)
+        ctrl["vertical_seismic"] = {
+            "combination": vs_ref,
+            "factor": float(vs_factor),
+            "gravity_controls": grav_controls,
+        }
+
+
 def wall_load_scope(source):
     names = wall_strength_assignments(source)
     if not names:
@@ -469,7 +527,7 @@ def wall_load_scope(source):
                 names = sorted(
                     {
                         combo_name
-                        for key in ("gravity", "ductile_upper", "wall_solid_upper", "wall_coupled_upper", "wall")
+                        for key in ("gravity", "ductile_upper", "wall")
                         for combo_name in upper.get(key, ())
                     }
                 )
@@ -492,6 +550,7 @@ def wall_load_scope(source):
         controls = _model_controls(source, seismic)
     except (KeyError, ValueError, TypeError):
         controls = {}
+    _attach_vertical_seismic_controls(controls, seismic, graph, cases)
     return {"native_static": static, "native_seismic": seismic, "other": other, "controls": controls}
 
 
@@ -524,7 +583,23 @@ def vertical_component(scope, groups, key):
                 static = signed_vector(groups[*key, gravity], ORIGINAL)["V2"]
                 estimates.append(((center-static)/float(factor), 2*DISPLAY_KN/abs(float(factor))))
     if not estimates:
-        raise ValueError("VERTICAL_EARTHQUAKE_SHEAR_SOURCE_UNRESOLVED")
+        cross_checked = False
+        for combo, ctrl in sorted((scope.get("controls") or {}).items()):
+            vs = ctrl.get("vertical_seismic")
+            if not vs or not vs.get("factor") or (*key, vs["combination"]) not in groups:
+                continue
+            vs_v2 = signed_vector(groups[*key, vs["combination"]], ORIGINAL)["V2"]
+            factor_z = float(vs["factor"])
+            for grav_name in vs.get("gravity_controls") or ():
+                if (*key, grav_name) in groups and (*key, combo) in groups:
+                    center, _ = _center_radius(envelope(groups[*key, combo]))
+                    static_v2 = signed_vector(groups[*key, grav_name], ORIGINAL)["V2"]
+                    if abs(center - static_v2 - factor_z * vs_v2) > (2 + abs(factor_z)) * DISPLAY_KN:
+                        raise ValueError("VERTICAL_EARTHQUAKE_COMPONENT_CONTROLS_DIFFER")
+                    cross_checked = True
+                    estimates.append((vs_v2, DISPLAY_KN))
+        if not estimates or not cross_checked:
+            raise ValueError("VERTICAL_EARTHQUAKE_SHEAR_SOURCE_UNRESOLVED")
     lo, hi = max(v-e for v, e in estimates), min(v+e for v, e in estimates)
     if lo > hi:
         raise ValueError("VERTICAL_EARTHQUAKE_COMPONENT_CONTROLS_DIFFER")
@@ -542,7 +617,10 @@ def upper_shear(scope, combo, groups, key, cap_roles, detail, edz):
     d = control["d_factor"]
     if abs(cap_center-center) > 2*DISPLAY_KN or abs(cap_radius - d*radius) > (1+d)*DISPLAY_KN:
         raise ValueError("AMPLIFIED_PIER_V2_ENVELOPE_CONTROL_DIFFERS")
-    factor_z = float(scope["native_seismic"][combo].get("EDZ", 0))
+    edz_raw = scope["native_seismic"][combo].get("EDZ")
+    if edz_raw is None:
+        edz_raw = (control.get("vertical_seismic") or {}).get("factor", 0)
+    factor_z = float(edz_raw)
     contribution, error = factor_z*edz[0], abs(factor_z)*edz[1]
     limits = {}
     for classification, factor, strut in (("solid", 1.2, "solid_strut_limit_kn"), ("coupled", 1.4, "coupled_strut_limit_kn")):

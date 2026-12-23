@@ -27,10 +27,13 @@ def _model_controls(source, names):
     coefficients = {}
     for name, group in graph.items():
         terms = group.get("rows") or []
-        if (group.get("operator_etabs") == "Linear Add" and terms
-                and all(t["ref_type"] == "CASE" for t in terms)
-                and len({t["ref"] for t in terms}) == len(terms)):
-            coefficients[name] = linear_coefficients(name, graph, cases)
+        if group.get("operator_etabs") == "Linear Add" and terms:
+            if all(t["ref_type"] == "CASE" for t in terms) and len({t["ref"] for t in terms}) != len(terms):
+                continue
+            try:
+                coefficients[name] = linear_coefficients(name, graph, cases)
+            except ValueError:
+                continue
     controls = {}
     # Preserve a reproducible case witness when several verified D controls have equal shear.
     for name in sorted(names):
@@ -42,9 +45,15 @@ def _model_controls(source, names):
             continue
         functions = {r["Function"] for r in definitions}
         factors = [r for r in curves if r["Name"] in functions and r["D"] not in ("", "None", None)]
-        if ({r["Name"] for r in factors} != functions or any(r["Direction"] != "Horizontal" for r in factors)):
+        if {r["Name"] for r in factors} == functions:
+            if any(r["Direction"] != "Horizontal" for r in factors):
+                continue
+            values = {_number(r["D"]) for r in factors}
+        elif not any(r["Name"] in functions for r in curves):
+            horiz = [r for r in curves if r["Direction"] == "Horizontal" and r["D"] not in ("", "None", None)]
+            values = {_number(r["D"]) for r in horiz}
+        else:
             continue
-        values = {_number(r["D"]) for r in factors}
         if len(values) != 1:
             continue
         d = values.pop()
