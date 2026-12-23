@@ -793,6 +793,10 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
             "checks": list(raw_preflight.get("checks") or ()),
             "result_sha256": _text(raw_preflight.get("result_sha256")),
         }
+    seismic_and_modal = build_seismic_and_modal(source)
+    dom_periods = source.get("dominant_modal_periods")
+    if isinstance(dom_periods, Mapping) and (dom_periods.get("x") or dom_periods.get("y")):
+        seismic_and_modal = {**seismic_and_modal, "dominant_modal_periods": dict(dom_periods)}
     return {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
@@ -805,7 +809,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "provenance": _build_provenance(source),
         "physical_scope": _build_physical_scope(source),
         "coverage": _build_coverage(source),
-        "seismic_and_modal": build_seismic_and_modal(source),
+        "seismic_and_modal": seismic_and_modal,
         "global_behavior": global_behavior,
         "irregularities": build_irregularities(source),
         "columns": columns_sec,

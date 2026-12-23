@@ -113,7 +113,7 @@ def _extract_dynamic_values(summary: Mapping[str, Any]) -> dict[str, str]:
         vals["vt_x"] = f"{max(vx_vals):.2f}"
     if vy_vals:
         vals["vt_y"] = f"{max(vy_vals):.2f}"
-    # Dominant periods T (s) from period_table rows when populated.
+    # Dominant periods T (s) from period_table rows when populated; fallback to dominant_modal_periods (Mode B).
     pt = _m(_m(gb.get("drifts_periods_diaphragm")).get("period_table"))
     for row in _seq(pt.get("rows")):
         r = _seq(row)
@@ -122,6 +122,13 @@ def _extract_dynamic_values(summary: Mapping[str, Any]) -> dict[str, str]:
             t_txt = _fmt(r[3], 3)
             if axis in ("X", "Y") and t_txt is not None:
                 vals[f"t_{axis.lower()}"] = t_txt
+    dom_periods = _m(sm.get("dominant_modal_periods"))
+    for axis in ("x", "y"):
+        if f"t_{axis}" not in vals:
+            entry = _m(dom_periods.get(axis))
+            t_txt = _fmt(entry.get("period_s"), 3)
+            if t_txt is not None:
+                vals[f"t_{axis}"] = t_txt
     # Modal participation ratios (%) and mode count (YM).
     modal_rows = _seq(_m(sm.get("modal")).get("rows"))
     if modal_rows:
@@ -337,6 +344,21 @@ def _append_engine_summary_section(document: Any, summary: Mapping[str, Any]) ->
         rows.append(("Ön Denetim Kararı", f"{pf.get('gate_decision')} ({counts})"))
         if pf.get("result_sha256"):
             rows.append(("Ön Denetim SHA-256", str(pf.get("result_sha256"))))
+    dyn = _extract_dynamic_values(summary)
+    if "t_x" in dyn or "t_y" in dyn:
+        rows.append(("Hakim Modal Periyot (Tx / Ty, s)", f"{dyn.get('t_x', '—')} / {dyn.get('t_y', '—')}"))
+    dpd_rows = _seq(_m(_m(summary.get("global_behavior")).get("drifts_periods_diaphragm")).get("drift_rows"))
+    if dpd_rows:
+        dx = [n for r in dpd_rows if isinstance(r, Mapping) and str(r.get("direction") or "").upper() == "X" and (n := _num(r.get("effective_drift_ratio"))) is not None]
+        dy = [n for r in dpd_rows if isinstance(r, Mapping) and str(r.get("direction") or "").upper() == "Y" and (n := _num(r.get("effective_drift_ratio"))) is not None]
+        if dx or dy:
+            rows.append(("Maks. Göreli Kat Ötelemesi (X / Y)", (f"{max(dx):.6f}" if dx else "—") + " / " + (f"{max(dy):.6f}" if dy else "—")))
+    theta_rows = _seq(_m(_m(summary.get("global_behavior")).get("storey_theta")).get("rows"))
+    if theta_rows:
+        tx = [n for r in theta_rows if len(_seq(r)) >= 7 and "/X" in str(_seq(r)[1]).upper() and (n := _num(_seq(r)[6])) is not None]
+        ty = [n for r in theta_rows if len(_seq(r)) >= 7 and "/Y" in str(_seq(r)[1]).upper() and (n := _num(_seq(r)[6])) is not None]
+        if tx or ty:
+            rows.append(("Maks. 2. Mertebe İndeksi θII (X / Y)", (f"{max(tx):.6f}" if tx else "—") + " / " + (f"{max(ty):.6f}" if ty else "—")))
     if cols and cols.get("expected_count"):
         rows.append(("Kolon Durum Dağılımı", str(cols.get("status_counts") or {})))
     if beams and beams.get("beam_count"):
