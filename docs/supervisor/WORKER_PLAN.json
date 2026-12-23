@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "5210f628ff888ad2c90b45073be0a4264598cc52",
+  "inspected_base": "486cc0bd919d56e2182cf64f884c724814858d05",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-S6-MODE-B-FULL-BUILDING-ORACLE-20261223",
+  "evidence_id": "EV-S3-SWAY-UNCRACKED-RECONCILIATION-20261223",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
