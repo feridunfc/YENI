@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "890252363eb1a4ce019eb731f385e4a869deccaa",
+  "inspected_base": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ2-MESA-FULL-BUILDING-ELEMENT-ORACLE-20261224",
+  "evidence_id": "EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "890252363eb1a4ce019eb731f385e4a869deccaa",
+    "inspected_base_commit": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ2-MESA-FULL-BUILDING-ELEMENT-ORACLE-20261224",
+    "evidence_id": "EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23655,6 +23655,50 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/faz2_mesa_full_20261224/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224",
+      "date": "2026-12-24",
+      "commit": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
+      "branch": "work/faz2b-archive-nmm-staged-slabs-walls",
+      "kind": "faz2b_archive_nmm_staged_turkish_and_mesa_slabs_walls_unlock",
+      "work_commits": [
+        "84b3a277adc0fc0294f0e7af6dfee8cca73988b5"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "ef9d57c6f6eeb1fe8c7194f1828858993888fc0155ccffcb136527c61d3febd0",
+      "diff_sha256": "76a59c90ef90e81c581be36dbb183583bf4e74ee737fc9f3866cdff051ab8f56",
+      "tested_files": [
+        "src/tbdy_next/engineering/analysis_archive.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/pier_force_source.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/engineering/wall_boundary.py",
+        "tests/test_faz2b_archive_nmm_staged_and_turkish.py"
+      ],
+      "summary": "Added general N-MM-C exact-Decimal meter normalization in slab_thickness._sections (also feeding untouched G2 column_r10_live), UTF-8/cp1254 decoding and Turkish case-key folding plus fail-closed geometrically linear staged-construction modal initcond verification in analysis_archive.py (TYPE OF GEOMETRIC NONLINEARITY=NONE, NEGATIVE EIGENVALUES=0, FORMING/USING STIFFNESS AT THE END OF CASE), optional ETABS 23.2 omitted NonlinCase column in analysis_setup.py (still failing closed for StiffType=Nonlinear Case), and UTF-8 export decoding in wall_boundary.py and pier_force_source.py (G2 17 files untouched, zero project literals). Offline MESA OTOPARK full-building replay (RUN-f2d1c97f9d7c4817a34aab8fea8cd571, 91.2 s, template SHA unchanged 18889fbb...6b0e): archived_analysis_order ARCHIVED_SOLVER_FIRST_ORDER_MATCHED (FIRST_ORDER, Modal_ÜstYapı->NSC_ÜstYapı, 50+12 modes), wall_sections.basis=ORIGINAL_ASSIGNED_COMBINATIONS (source_reason=None, 2 static + 8 seismic), wall_boundaries.walls_with_pier=147/152, wall_batch.pier_storeys=66/66 (1,300/1,320 native assigned faces), basement_piers.physical_panels=116 (700 expected cuts, 1,160 pressure combos, 232 ends, 2,320 end combos), slab_thickness missing_input=None (reaches physical split-level sloped ramp slabs F51/F14/F103). Zero-synthetic TDV_RV17 check (RUN-1b95e4e2 probe + C:\\tmp\\TDV_RV17.$et/.LOG): 19 linear static settings captured with zero blocker, ARCHIVED_SOLVER_FIRST_ORDER_MATCHED (27/27 solved, Modal_Bodrum->NSC_Bodrum 50 modes, Modal_ÜstYapı->NSC_ÜstYapı 50 modes), 1,440 points normalized to meters.",
+      "commands": [
+        "tbdy_next.cli run-pipeline --source <MESA RUN-99e6690c input.source> --case Modal_ÜstYapı --whole-building --design-scenario <mesa_design_scenario_kn_m.json> --out .receipts/faz2b_mesa_unlocked_20261224/full_run_v2",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "mesa_capture_run_id": "RUN-99e6690cb6ce4b5f8d5b695d1d0438a0",
+        "mesa_pipeline_run_id": "RUN-f2d1c97f9d7c4817a34aab8fea8cd571",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4af8a0c16b0e"
+      },
+      "tests_passed": {
+        "python_unittest": 2303,
+        "python_skipped": 2,
+        "python_duration_s": 563.011,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/faz2b_mesa_unlocked_20261224/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
