@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a",
+  "inspected_base": "d518b70be066d89e718711a8a91b820ca338c12e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-STAGE3-TDV-RV17-TWO-STAGE-LIVE-20261224",
+  "evidence_id": "EV-STAGE3-MESA-OTOPARK-R08-MODAL-FIX-20261224",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
