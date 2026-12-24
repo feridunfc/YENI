@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "28301b062ae78a185f84b7b89d65c8a51222bddf",
+  "inspected_base": "1bf7ff851f6e041054334858248860eda0ecfd14",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORTING-SPLIT5-BBLOK-DUAL-ORACLE-20261223",
+  "evidence_id": "EV-REPORTING-SPLIT6-WALL-ETEX-ORACLE-20261224",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
