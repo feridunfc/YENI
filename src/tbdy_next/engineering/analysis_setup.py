@@ -254,19 +254,22 @@ def audit_model_analysis_setup(
             diagnostics["unresolved_selections"] = unknown
 
     try:
-        raw_settings = _source_table(gateway_tables, STATIC_CASES, {"Name", "StiffType", "NonlinCase"},
+        raw_settings = _source_table(gateway_tables, STATIC_CASES, {"Name", "StiffType"},
                                      require_key=True)
         observed = {}
         for row in raw_settings:
             name = _text(row["Name"], "STATIC_CASE_NAME")
             stiffness = row["StiffType"]
-            if stiffness not in ("", "None"):
+            nonlin = row.get("NonlinCase")
+            if stiffness not in (None, "", "None"):
+                if "NonlinCase" not in row and stiffness == "Nonlinear Case":
+                    raise ValueError("STATIC_CASE_NONLINEAR_PREDECESSOR_MISSING:" + name)
                 # Each case has one header followed by rows for additional load terms.
                 if name in observed:
                     raise ValueError("STATIC_CASE_DUPLICATE_HEADER:" + name)
                 observed[name] = {"case": name, "stiffness_setting": stiffness,
-                                  "nonlinear_case": row["NonlinCase"]}
-            elif name not in observed or row["NonlinCase"] not in ("", "None", observed[name]["nonlinear_case"]):
+                                  "nonlinear_case": nonlin}
+            elif name not in observed or nonlin not in (None, "", "None", observed[name]["nonlinear_case"]):
                 raise ValueError("STATIC_CASE_SETTINGS_HEADER_UNRESOLVED:" + name)
         settings = list(observed.values())
         if cases and combo_capture is None:

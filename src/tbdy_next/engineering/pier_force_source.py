@@ -63,7 +63,11 @@ def _method(raw, source, gravity, original_deck):
         level.get(k) == raw[k] for k in ("model_sha256", "analysis_generation"))]
     if len(matched) != 1 or matched[0].get("kinematics", {}).get("case_step") != ["Step", 1]:
         raise ValueError("PIER_METHOD_SOLVED_GENERATION_NOT_IN_ENGINE_INPUT")
-    deck = _archive_bytes(raw["model_export_base64"], 2_000_000).decode("latin-1")
+    deck_bytes = _archive_bytes(raw["model_export_base64"], 2_000_000)
+    try:
+        deck = deck_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        deck = deck_bytes.decode("latin-1")
     for record in ("AREA", "AREAASSIGN", "PIERNAME", "SHELLPROP", "FRAMESECTION", "MATERIAL", "STORY", "LINE"):
         original = _deck_records(original_deck, record)
         if not original or original != _deck_records(deck, record):
@@ -117,7 +121,11 @@ def bound_pier_forces(source, gravity):
     raw = source.get("pier_section_forces") or {}
     if not raw or not gravity:
         raise ValueError("ASSIGNED_GRAVITY_PIER_FORCE_SOURCE_REQUIRED")
-    deck = _archive_bytes(source["analysis_archive"]["model_export_base64"], 2_000_000).decode("latin-1")
+    deck_bytes = _archive_bytes(source["analysis_archive"]["model_export_base64"], 2_000_000)
+    try:
+        deck = deck_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        deck = deck_bytes.decode("latin-1")
     if raw["kind"] == METHOD:
         tables, cases, deck, model, revision = _method(raw, source, gravity, deck)
     else:
