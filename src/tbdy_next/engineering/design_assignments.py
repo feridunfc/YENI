@@ -12,6 +12,7 @@ _VALID_SCOPES = frozenset(("upper", "lower"))
 NAMED_COMBO_BOOKS = {
     "YENI_DESIGN_GROUPS_V1": "design_combination_groups.json",
     "ETEX_TBDY2018_V1": "combo_books/etex_tbdy2018_v1.json",
+    "ETEX_TBDY2018_TWO_STAGE_V2": "combo_books/etex_tbdy2018_two_stage_v2.json",
 }
 _PROFILE = json.loads(files("tbdy_next").joinpath("config", "design_combination_groups.json").read_bytes())
 _LOADED_PROFILES = {"YENI_DESIGN_GROUPS_V1": _PROFILE}

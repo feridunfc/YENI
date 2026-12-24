@@ -399,6 +399,7 @@ def read_quick_suite_from_running_etabs(
                 scope="upper",
                 include_response_tables=False,
                 process_id=process_id,
+                modal_case=case,
             )
             payload["preflight_inputs"] = pf["snapshot"]["preflight_inputs"]
             payload["capture_metadata"].update(
