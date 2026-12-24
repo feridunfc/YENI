@@ -1,0 +1,395 @@
+{
+  "schema": "tbdy.next.combo-book-profile.v1",
+  "id": "ETEX_TBDY2018_TWO_STAGE_V2",
+  "primitives": [
+    "G",
+    "Q",
+    "G+NQ",
+    "EQZ (2/3SdsG)"
+  ],
+  "families": {
+    "service": {
+      "spectrum": false,
+      "names": [
+        "DSG1. G+Q"
+      ]
+    },
+    "gravity": {
+      "spectrum": false,
+      "names": [
+        "DSG2. 1.4G+1.6Q",
+        "DSG5. G+1.2Q+1.2T"
+      ]
+    },
+    "soil": {
+      "spectrum": false,
+      "names": [
+        "DSG3. 1.4G+1.6Q+1.6Ho",
+        "DSG4. 0.9G+1.6Ho"
+      ]
+    },
+    "ductile_upper": {
+      "spectrum": true,
+      "zone": "upper",
+      "names": [
+        "EU1 G+Q+EX+0.3EY+0.3EQZ",
+        "EU2 G+Q+EY+0.3EX+0.3EQZ",
+        "EU3 0.9G+EX+0.3EY-0.3EQZ",
+        "EU4 0.9G+EY+0.3EX-0.3EQZ",
+        "EUH1 G+Q+H+EX+0.3EY+0.3EQZ",
+        "EUH2 G+Q+H+EY+0.3EX+0.3EQZ",
+        "EUH3 0.9G+H+EX+0.3EY-0.3EQZ",
+        "EUH4 0.9G+H+EY+0.3EX-0.3EQZ"
+      ]
+    },
+    "capacity_upper": {
+      "spectrum": true,
+      "zone": "upper",
+      "overstrength": "1.0D",
+      "names": [
+        "EUD1 G+Q+D(EX+0.3EY)+0.3EQZ",
+        "EUD2 G+Q+D(EY+0.3EX)+0.3EQZ",
+        "EUD3 0.9G+D(EX+0.3EY)-0.3EQZ",
+        "EUD4 0.9G+D(EY+0.3EX)-0.3EQZ",
+        "EUHD1 G+Q+H+D(EX+0.3EY)+0.3EQZ",
+        "EUHD2 G+Q+H+D(EY+0.3EX)+0.3EQZ",
+        "EUHD3 0.9G+H+D(EX+0.3EY)-0.3EQZ",
+        "EUHD4 0.9G+H+D(EY+0.3EX)-0.3EQZ"
+      ]
+    },
+    "wall_solid_upper": {
+      "spectrum": true,
+      "zone": "upper",
+      "overstrength": "1.2D",
+      "names": [
+        "EUD5 G+Q+1.2D(EX+0.3EY)+0.3EQZ",
+        "EUD6 G+Q+1.2D(EY+0.3EX)+0.3EQZ",
+        "EUD7 0.9G+1.2D(EX+0.3EY)-0.3EQZ",
+        "EUD8 0.9G+1.2D(EY+0.3EX)-0.3EQZ",
+        "EUHD5 G+Q+H+1.2D(EX+0.3EY)+0.3EQZ",
+        "EUHD6 G+Q+H+1.2D(EY+0.3EX)+0.3EQZ",
+        "EUHD7 0.9G+H+1.2D(EX+0.3EY)-0.3EQZ",
+        "EUHD8 0.9G+H+1.2D(EY+0.3EX)-0.3EQZ"
+      ]
+    },
+    "wall_coupled_upper": {
+      "spectrum": true,
+      "zone": "upper",
+      "overstrength": "1.4D",
+      "names": [
+        "EUD9 G+Q+1.4D(EX+0.3EY)+0.3EQZ",
+        "EUD10 G+Q+1.4D(EY+0.3EX)+0.3EQZ",
+        "EUD11 0.9G+1.4D(EX+0.3EY)-0.3EQZ",
+        "EUD12 0.9G+1.4D(EY+0.3EX)-0.3EQZ",
+        "EUHD9 G+Q+H+1.4D(EX+0.3EY)+0.3EQZ",
+        "EUHD10 G+Q+H+1.4D(EY+0.3EX)+0.3EQZ",
+        "EUHD11 0.9G+H+1.4D(EX+0.3EY)-0.3EQZ",
+        "EUHD12 0.9G+H+1.4D(EY+0.3EX)-0.3EQZ"
+      ]
+    },
+    "ductile_lower": {
+      "spectrum": true,
+      "zone": "lower",
+      "names": [
+        "EA1 G+Q+EX+0.3EY+0.3EQZ",
+        "EA2 G+Q+EY+0.3EX+0.3EQZ",
+        "EA3 0.9G+EX+0.3EY-0.3EQZ",
+        "EA4 0.9G+EY+0.3EX-0.3EQZ",
+        "EAH1 G+Q+H+EX+0.3EY+0.3EQZ",
+        "EAH2 G+Q+H+EY+0.3EX+0.3EQZ",
+        "EAH3 0.9G+H+EX+0.3EY-0.3EQZ",
+        "EAH4 0.9G+H+EY+0.3EX-0.3EQZ"
+      ]
+    },
+    "capacity_lower": {
+      "spectrum": true,
+      "zone": "lower",
+      "overstrength": "1.0D",
+      "names": [
+        "EAD1 G+Q+D(EX+0.3EY)+0.3EQZ",
+        "EAD2 G+Q+D(EY+0.3EX)+0.3EQZ",
+        "EAD3 0.9G+D(EX+0.3EY)-0.3EQZ",
+        "EAD4 0.9G+D(EY+0.3EX)-0.3EQZ",
+        "EAHD1 G+Q+H+D(EX+0.3EY)+0.3EQZ",
+        "EAHD2 G+Q+H+D(EY+0.3EX)+0.3EQZ",
+        "EAHD3 0.9G+H+D(EX+0.3EY)-0.3EQZ",
+        "EAHD4 0.9G+H+D(EY+0.3EX)-0.3EQZ"
+      ]
+    },
+    "wall_solid_lower": {
+      "spectrum": true,
+      "zone": "lower",
+      "overstrength": "1.2D",
+      "names": [
+        "EAD5 G+Q+1.2D(EX+0.3EY)+0.3EQZ",
+        "EAD6 G+Q+1.2D(EY+0.3EX)+0.3EQZ",
+        "EAD7 0.9G+1.2D(EX+0.3EY)-0.3EQZ",
+        "EAD8 0.9G+1.2D(EY+0.3EX)-0.3EQZ",
+        "EAHD5 G+Q+H+1.2D(EX+0.3EY)+0.3EQZ",
+        "EAHD6 G+Q+H+1.2D(EY+0.3EX)+0.3EQZ",
+        "EAHD7 0.9G+H+1.2D(EX+0.3EY)-0.3EQZ",
+        "EAHD8 0.9G+H+1.2D(EY+0.3EX)-0.3EQZ"
+      ]
+    },
+    "wall_coupled_lower": {
+      "spectrum": true,
+      "zone": "lower",
+      "overstrength": "1.4D",
+      "names": [
+        "EAD9 G+Q+1.4D(EX+0.3EY)+0.3EQZ",
+        "EAD10 G+Q+1.4D(EY+0.3EX)+0.3EQZ",
+        "EAD11 0.9G+1.4D(EX+0.3EY)-0.3EQZ",
+        "EAD12 0.9G+1.4D(EY+0.3EX)-0.3EQZ",
+        "EAHD9 G+Q+H+1.4D(EX+0.3EY)+0.3EQZ",
+        "EAHD10 G+Q+H+1.4D(EY+0.3EX)+0.3EQZ",
+        "EAHD11 0.9G+H+1.4D(EX+0.3EY)-0.3EQZ",
+        "EAHD12 0.9G+H+1.4D(EY+0.3EX)-0.3EQZ"
+      ]
+    }
+  },
+  "groups": [
+    {
+      "id": "gravity",
+      "title": "Gravity member design",
+      "family": "gravity",
+      "scopes": [
+        "upper",
+        "lower"
+      ],
+      "checks": [
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "5.2",
+        "8.1"
+      ]
+    },
+    {
+      "id": "ductile_upper",
+      "title": "Superstructure ductile seismic design",
+      "family": "ductile_upper",
+      "scopes": [
+        "upper"
+      ],
+      "checks": [
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "5.2",
+        "8.1"
+      ]
+    },
+    {
+      "id": "capacity_upper",
+      "title": "Superstructure capacity design (1.0D)",
+      "family": "capacity_upper",
+      "scopes": [
+        "upper"
+      ],
+      "checks": [
+        "4.7",
+        "5.4"
+      ]
+    },
+    {
+      "id": "joint_upper",
+      "title": "Superstructure joints and SCWB (1.0D)",
+      "family": "capacity_upper",
+      "scopes": [
+        "upper"
+      ],
+      "checks": [
+        "4.8",
+        "6.2",
+        "6.3"
+      ]
+    },
+    {
+      "id": "wall_solid_upper",
+      "title": "Superstructure solid wall shear (1.2D)",
+      "family": "wall_solid_upper",
+      "scopes": [
+        "upper"
+      ],
+      "checks": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7"
+      ]
+    },
+    {
+      "id": "wall_coupled_upper",
+      "title": "Superstructure coupled wall shear (1.4D)",
+      "family": "wall_coupled_upper",
+      "scopes": [
+        "upper"
+      ],
+      "checks": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7"
+      ]
+    },
+    {
+      "id": "ductile_lower",
+      "title": "Rigid basement ductile seismic design",
+      "family": "ductile_lower",
+      "scopes": [
+        "lower"
+      ],
+      "checks": [
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "5.2",
+        "8.1"
+      ]
+    },
+    {
+      "id": "capacity_lower",
+      "title": "Rigid basement capacity design (1.0D)",
+      "family": "capacity_lower",
+      "scopes": [
+        "lower"
+      ],
+      "checks": [
+        "4.7",
+        "5.4"
+      ]
+    },
+    {
+      "id": "wall_solid_lower",
+      "title": "Rigid basement solid wall shear (1.2D)",
+      "family": "wall_solid_lower",
+      "scopes": [
+        "lower"
+      ],
+      "checks": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7"
+      ]
+    },
+    {
+      "id": "wall_coupled_lower",
+      "title": "Rigid basement coupled wall shear (1.4D)",
+      "family": "wall_coupled_lower",
+      "scopes": [
+        "lower"
+      ],
+      "checks": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7"
+      ]
+    },
+    {
+      "id": "service",
+      "title": "Serviceability",
+      "family": "service",
+      "scopes": [
+        "upper",
+        "lower"
+      ],
+      "checks": []
+    },
+    {
+      "id": "soil",
+      "title": "Substructure earth pressure",
+      "family": "soil",
+      "scopes": [
+        "lower"
+      ],
+      "checks": []
+    }
+  ],
+  "envelope_roles": {
+    "basement_retaining_wall": {
+      "name": "ENVE_Bap",
+      "scope": "lower",
+      "design_purpose": "retaining_wall_flexure",
+      "concurrent_vector_allowed": false
+    },
+    "slab_flexure_lower": {
+      "name": "ENVE_DosemeAlt",
+      "scope": "lower",
+      "design_purpose": "slab_flexure",
+      "concurrent_vector_allowed": false
+    },
+    "slab_flexure_upper": {
+      "name": "ENVE_DosemeUst",
+      "scope": "upper",
+      "design_purpose": "slab_flexure",
+      "concurrent_vector_allowed": false
+    },
+    "cracked_section_lower": {
+      "name": "ENVE_EA-EAH",
+      "scope": "lower",
+      "design_purpose": "cracked_section_envelope",
+      "concurrent_vector_allowed": false
+    },
+    "cracked_section_upper": {
+      "name": "ENVE_EU-EUH",
+      "scope": "upper",
+      "design_purpose": "cracked_section_envelope",
+      "concurrent_vector_allowed": false
+    },
+    "capacity_envelope_lower": {
+      "name": "ENVE_EAD-EAHD",
+      "scope": "lower",
+      "design_purpose": "capacity_envelope",
+      "concurrent_vector_allowed": false
+    },
+    "capacity_envelope_upper": {
+      "name": "ENVE_EUD-EUHD",
+      "scope": "upper",
+      "design_purpose": "capacity_envelope",
+      "concurrent_vector_allowed": false
+    },
+    "wall_shear_solid_lower": {
+      "name": "ENVE_PerdeAlt_1.2D",
+      "scope": "lower",
+      "design_purpose": "wall_shear_solid",
+      "concurrent_vector_allowed": false
+    },
+    "wall_shear_coupled_lower": {
+      "name": "ENVE_PerdeAlt_1.4D",
+      "scope": "lower",
+      "design_purpose": "wall_shear_coupled",
+      "concurrent_vector_allowed": false
+    },
+    "wall_shear_solid_upper": {
+      "name": "ENVE_PerdeUst_1.2D",
+      "scope": "upper",
+      "design_purpose": "wall_shear_solid",
+      "concurrent_vector_allowed": false
+    },
+    "wall_shear_coupled_upper": {
+      "name": "ENVE_PerdeUst_1.4D",
+      "scope": "upper",
+      "design_purpose": "wall_shear_coupled",
+      "concurrent_vector_allowed": false
+    },
+    "foundation_raft": {
+      "name": "ENVE_Temel",
+      "scope": "lower",
+      "design_purpose": "mat_flexure_shear_punching_bearing",
+      "concurrent_vector_allowed": false
+    }
+  }
+}

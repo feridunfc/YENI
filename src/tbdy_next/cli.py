@@ -176,7 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     audit_src = audit_cmd.add_mutually_exclusive_group(required=True)
     audit_src.add_argument("--input", type=Path, help="Offline pre-flight snapshot JSON")
     audit_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
-    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID")
+    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID or path to .json file")
+    audit_cmd.add_argument("--case", default=None, help="Optional modal load case name (auto-derived from spectrum ModalCase if omitted)")
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
     audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
     audit_cmd.add_argument("--html", type=Path, dest="html_path", help="Optional printable HTML output path")
@@ -185,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Capture a running ETABS model (read-only), run the full suite pipeline, and render reports")
     live_suite.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
     live_suite.add_argument("--case", default="Modal", help="Exact modal load case name")
-    live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID")
+    live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID or path to .json file")
     live_suite.add_argument("--out", type=Path, required=True, help="Receipt root directory")
     live_suite.add_argument("--r08-r", type=float, help="Optional override for R in R08 second-order precheck")
     live_suite.add_argument("--r08-d", type=float, help="Optional override for D in R08 second-order precheck")
@@ -296,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
                     profile=args.profile,
                     scope=args.scope,
                     include_response_tables=False,
+                    modal_case=args.case,
                 )
                 audit = record["preflight_audit"]
                 model_name = record.get("model_filename")

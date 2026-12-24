@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
+import re
 from typing import Any
 
 from .canonical import digest
@@ -23,6 +24,8 @@ from .model_profile import resolve_model_profile
 SCHEMA = "tbdy.next.preflight-live-capture.v1"
 
 _BASEMENT_WALL_KEYWORDS = ("bsmnt", "bodrum", "retain", "perde_alt", "istinat")
+_BASEMENT_WALL_CODE_RE = re.compile(r"^ip\d+(?:[^a-z0-9].*)?$")
+_MAT_SLAB_PREFIXES = ("radye", "mat_", "mat ", "raft", "temel", "rdt")
 
 
 def classify_area_property_role(name: str, kind: str) -> str:
@@ -31,11 +34,33 @@ def classify_area_property_role(name: str, kind: str) -> str:
     if norm_kind == "slab":
         return "slab"
     if norm_kind == "wall":
-        folded = str(name or "").casefold()
-        if any(kw in folded for kw in _BASEMENT_WALL_KEYWORDS):
+        folded = str(name or "").strip().casefold()
+        if any(kw in folded for kw in _BASEMENT_WALL_KEYWORDS) or _BASEMENT_WALL_CODE_RE.match(folded):
             return "basement_wall"
         return "wall"
     raise ValueError(f"UNKNOWN_AREA_PROPERTY_KIND:{kind}")
+
+
+def _is_mat_foundation_slab_row(row: Mapping[str, Any]) -> bool:
+    if str(row.get("PropType") or "").strip().casefold() == "mat":
+        return True
+    if str(row.get("SlabType") or "").strip().casefold() == "mat":
+        return True
+    folded = str(row.get("Name") or "").strip().casefold()
+    return folded.startswith(_MAT_SLAB_PREFIXES)
+
+
+def _assigned_area_property_names(
+    area_assignment_rows: Sequence[Mapping[str, Any]] | None,
+) -> set[str] | None:
+    if area_assignment_rows is None:
+        return None
+    out: set[str] = set()
+    for row in area_assignment_rows:
+        val = row.get("SectProp") or row.get("SectionProperty")
+        if val not in (None, "", "None", "N.A."):
+            out.add(str(val))
+    return out
 
 
 def _to_float_or_none(value: Any) -> float | None:
@@ -95,9 +120,12 @@ def _build_area_modifiers_list(
     wall_property_rows: Sequence[Mapping[str, Any]],
     slab_property_rows: Sequence[Mapping[str, Any]],
     area_modifiers_by_name: Mapping[str, Sequence[Any]] | None,
+    *,
+    area_assignment_rows: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]] | None:
     if area_modifiers_by_name is None:
         return None
+    assigned = _assigned_area_property_names(area_assignment_rows)
     entries: list[dict[str, Any]] = []
     for kind, rows in (("wall", wall_property_rows), ("slab", slab_property_rows)):
         for row in rows:
@@ -105,6 +133,10 @@ def _build_area_modifiers_list(
             if not name:
                 continue
             nm = str(name)
+            if kind == "slab" and _is_mat_foundation_slab_row(row):
+                continue
+            if assigned and nm not in assigned:
+                continue
             mods = area_modifiers_by_name.get(nm)
             if mods is None or isinstance(mods, (str, bytes)) or len(mods) < 6:
                 entries.append({
@@ -143,7 +175,9 @@ def build_preflight_snapshot_from_tables(
     wall_property_rows: Sequence[Mapping[str, Any]] = (),
     slab_property_rows: Sequence[Mapping[str, Any]] = (),
     area_modifiers_by_name: Mapping[str, Sequence[Any]] | None = None,
+    area_assignment_rows: Sequence[Mapping[str, Any]] | None = None,
     modal_mass_rows: Sequence[Mapping[str, Any]] = (),
+    active_modal_case: str | None = None,
     model_locked: bool | None = None,
     units: int | None = None,
     analysis_generation_proven: bool = False,
@@ -172,13 +206,29 @@ def build_preflight_snapshot_from_tables(
             base_name = candidate
     stories.append({"name": base_name, "height_m": 0.0, "is_base": True})
 
-    modal_participation: dict[str, float | None] | None = None
+    modal_participation: dict[str, Any] | None = None
     if modal_mass_rows:
-        last_modal = modal_mass_rows[-1]
-        modal_participation = {
-            "ux_cumulative": _to_float_or_none(last_modal.get("SumUX")),
-            "uy_cumulative": _to_float_or_none(last_modal.get("SumUY")),
-        }
+        explicit_modal = (
+            active_modal_case.strip()
+            if isinstance(active_modal_case, str) and active_modal_case.strip()
+            else None
+        )
+        has_case_col = any(str(r.get("Case") or "").strip() not in ("", "None") for r in modal_mass_rows)
+        if explicit_modal is not None and has_case_col:
+            filtered = [r for r in modal_mass_rows if str(r.get("Case") or "") == explicit_modal]
+            if filtered:
+                last_modal = filtered[-1]
+                modal_participation = {
+                    "modal_case": explicit_modal,
+                    "ux_cumulative": _to_float_or_none(last_modal.get("SumUX")),
+                    "uy_cumulative": _to_float_or_none(last_modal.get("SumUY")),
+                }
+        else:
+            last_modal = modal_mass_rows[-1]
+            modal_participation = {
+                "ux_cumulative": _to_float_or_none(last_modal.get("SumUX")),
+                "uy_cumulative": _to_float_or_none(last_modal.get("SumUY")),
+            }
 
     spectrum_defs: dict[str, dict[str, Any]] = {}
     for row in spectrum_def_rows:
@@ -191,7 +241,12 @@ def build_preflight_snapshot_from_tables(
             "sf": _to_float_or_none(row.get("TransAccSF")),
         }
 
-    area_mods = _build_area_modifiers_list(wall_property_rows, slab_property_rows, area_modifiers_by_name)
+    area_mods = _build_area_modifiers_list(
+        wall_property_rows,
+        slab_property_rows,
+        area_modifiers_by_name,
+        area_assignment_rows=area_assignment_rows,
+    )
     preflight_inputs: dict[str, Any] = {
         "defined_load_patterns": [str(x) for x in load_patterns],
         "defined_case_names": [str(x) for x in load_cases],
@@ -292,10 +347,55 @@ def _file_sha256_or_none(path_str: Any) -> str | None:
     return sha256(path.read_bytes()).hexdigest()
 
 
-def _required_cases_for_profile(prof: Mapping[str, Any]) -> list[str]:
+def _resolve_modal_cases(
+    prof: Mapping[str, Any],
+    spectrum_def_rows: Sequence[Mapping[str, Any]],
+    *,
+    scope: str = "upper",
+    modal_case: str | None = None,
+) -> tuple[str, list[str]]:
+    spec_modal_map = {
+        str(r["Name"]): str(r["ModalCase"])
+        for r in spectrum_def_rows
+        if r.get("Name") and r.get("ModalCase") not in (None, "", "None")
+    }
+    roles = prof["case_roles"]
+    declared_specs: list[str] = [roles["spectrum_case_x"], roles["spectrum_case_y"]]
+    two_stage = prof.get("two_stage_basement_spectrum")
+    if isinstance(two_stage, Mapping):
+        for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
+            declared_specs.append(two_stage[k])
+        if two_stage.get("vertical"):
+            declared_specs.append(two_stage["vertical"])
+    explicit_modal = modal_case.strip() if isinstance(modal_case, str) and modal_case.strip() else None
+    ordered_req: list[str] = []
+    if explicit_modal:
+        ordered_req.append(explicit_modal)
+    for sc in declared_specs:
+        mc = spec_modal_map.get(sc)
+        if mc and mc not in ordered_req:
+            ordered_req.append(mc)
+    required_modal_cases = ordered_req if ordered_req else ["Modal"]
+
+    active_modal_case: str | None = explicit_modal
+    if active_modal_case is None:
+        if scope == "lower" and isinstance(two_stage, Mapping):
+            active_modal_case = spec_modal_map.get(two_stage["lower_x"]) or spec_modal_map.get(two_stage["lower_y"])
+        else:
+            active_modal_case = spec_modal_map.get(roles["spectrum_case_x"]) or spec_modal_map.get(roles["spectrum_case_y"])
+    if active_modal_case is None:
+        active_modal_case = required_modal_cases[0]
+    return active_modal_case, required_modal_cases
+
+
+def _required_cases_for_profile(
+    prof: Mapping[str, Any],
+    *,
+    modal_cases: Sequence[str] | None = None,
+) -> list[str]:
     roles = prof["case_roles"]
     req = [
-        "Modal",
+        *(modal_cases if modal_cases else ("Modal",)),
         roles["spectrum_case_x"],
         roles["spectrum_case_y"],
         *prof["dead_load_patterns"],
@@ -323,6 +423,7 @@ def capture_preflight_on_sap(
     scope: str = "upper",
     include_response_tables: bool = False,
     process_id: int | None = None,
+    modal_case: str | None = None,
 ) -> dict[str, Any]:
     """Run read-only pre-flight capture & audit on an already-connected SapModel."""
     model_filename = sap.GetModelFilename(True)
@@ -353,17 +454,29 @@ def capture_preflight_on_sap(
     t_beam_conn = read_table(db, "Beam Object Connectivity")["rows"]
     t_wall_prop = read_table(db, "Wall Property Definitions - Specified")["rows"]
     t_slab_prop = read_table(db, "Slab Property Definitions")["rows"]
+    t_area_asgn = read_table(db, "Area Assignments - Section Properties")["rows"]
     t_modal_mass = read_table(db, "Modal Participating Mass Ratios")["rows"]
 
+    active_modal_case, required_modal_cases = _resolve_modal_cases(
+        prof, t_spec_defs, scope=scope, modal_case=modal_case,
+    )
+    assigned_area_names = _assigned_area_property_names(t_area_asgn)
+
     area_modifiers_by_name: dict[str, list[Any]] = {}
-    for row in [*t_wall_prop, *t_slab_prop]:
-        nm = row.get("Name")
-        if not nm:
-            continue
-        mods, ret = sap.PropArea.GetModifiers(str(nm))
-        if ret != 0:
-            raise RuntimeError(f"PROP_AREA_GET_MODIFIERS_FAILED:{nm}:ret={ret}")
-        area_modifiers_by_name[str(nm)] = list(mods)
+    for kind, rows in (("wall", t_wall_prop), ("slab", t_slab_prop)):
+        for row in rows:
+            nm = row.get("Name")
+            if not nm:
+                continue
+            name_str = str(nm)
+            if kind == "slab" and _is_mat_foundation_slab_row(row):
+                continue
+            if assigned_area_names and name_str not in assigned_area_names:
+                continue
+            mods, ret = sap.PropArea.GetModifiers(name_str)
+            if ret != 0:
+                raise RuntimeError(f"PROP_AREA_GET_MODIFIERS_FAILED:{name_str}:ret={ret}")
+            area_modifiers_by_name[name_str] = list(mods)
 
     response_tables: dict[str, Any] = {}
     selection_restored = True
@@ -376,7 +489,7 @@ def capture_preflight_on_sap(
             roles["live_load_pattern"],
             roles["spectrum_case_x"],
             roles["spectrum_case_y"],
-            "Modal",
+            *required_modal_cases,
         ]
         vert = prof.get("vertical_seismic_case")
         if isinstance(vert, Mapping):
@@ -430,7 +543,7 @@ def capture_preflight_on_sap(
             "model_sha_after": sha_after,
             "case_statuses": case_statuses,
         },
-        required_cases=_required_cases_for_profile(prof),
+        required_cases=_required_cases_for_profile(prof, modal_cases=required_modal_cases),
     )
 
     snapshot = build_preflight_snapshot_from_tables(
@@ -448,7 +561,9 @@ def capture_preflight_on_sap(
         wall_property_rows=t_wall_prop,
         slab_property_rows=t_slab_prop,
         area_modifiers_by_name=area_modifiers_by_name,
+        area_assignment_rows=t_area_asgn,
         modal_mass_rows=t_modal_mass,
+        active_modal_case=active_modal_case,
         model_locked=locked_before,
         units=units_now,
         generation_proof=gen_proof,
@@ -483,6 +598,7 @@ def capture_live_preflight_snapshot(
     profile: Any = None,
     scope: str = "upper",
     include_response_tables: bool = False,
+    modal_case: str | None = None,
 ) -> dict[str, Any]:
     """Read-only live ETABS pre-flight capture, audit and sealed receipt."""
     prof = resolve_model_profile(profile)
@@ -494,5 +610,6 @@ def capture_live_preflight_snapshot(
             scope=scope,
             include_response_tables=include_response_tables,
             process_id=process_id,
+            modal_case=modal_case,
         ),
     )

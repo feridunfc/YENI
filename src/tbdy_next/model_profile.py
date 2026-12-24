@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from importlib.resources import files
 import json
 import math
+from pathlib import Path
 from typing import Any
 
 from .case_roles import CaseRoleError, resolve_case_roles
@@ -16,6 +17,7 @@ NAMED_MODEL_PROFILES = {
     "YENI_TEMPLATE_V1": "model_profiles/yeni_template_v1.json",
     "ETEX_TBDY2018_V1": "model_profiles/etex_tbdy2018_v1.json",
     "ETEX_TBDY2018_SINGLE_STAGE_V1": "model_profiles/etex_tbdy2018_single_stage_v1.json",
+    "ETEX_TBDY2018_TWO_STAGE_V2": "model_profiles/etex_tbdy2018_two_stage_v2.json",
 }
 VALID_VERTICAL_KINDS = frozenset(("static", "spectrum"))
 _CACHE: dict[str, dict[str, Any]] = {}
@@ -169,9 +171,18 @@ def load_model_profile(profile_id: str) -> dict[str, Any]:
 
 
 def resolve_model_profile(profile: Any = None) -> dict[str, Any]:
-    """Resolve Mode A default (None), named profile ID, or inline declaration."""
+    """Resolve Mode A default (None), named profile ID, JSON file path, or inline declaration."""
     if profile is None:
         return load_model_profile("YENI_TEMPLATE_V1")
+    if isinstance(profile, Path) or (isinstance(profile, str) and profile.casefold().endswith(".json")):
+        path = Path(profile)
+        if not path.is_file():
+            raise ModelProfileError(f"MODEL_PROFILE_FILE_NOT_FOUND:{path}")
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ModelProfileError(f"MODEL_PROFILE_JSON_INVALID:{exc}") from exc
+        return validate_model_profile(raw)
     if isinstance(profile, str):
         return load_model_profile(profile)
     if isinstance(profile, Mapping):
