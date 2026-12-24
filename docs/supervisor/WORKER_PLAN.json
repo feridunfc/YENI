@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "1bf7ff851f6e041054334858248860eda0ecfd14",
+  "inspected_base": "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-REPORTING-SPLIT6-WALL-ETEX-ORACLE-20261224",
+  "evidence_id": "EV-STAGE3-TDV-RV17-TWO-STAGE-LIVE-20261224",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

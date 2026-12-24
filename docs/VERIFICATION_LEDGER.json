@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "1bf7ff851f6e041054334858248860eda0ecfd14",
+    "inspected_base_commit": "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-REPORTING-SPLIT6-WALL-ETEX-ORACLE-20261224",
+    "evidence_id": "EV-STAGE3-TDV-RV17-TWO-STAGE-LIVE-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23461,6 +23461,54 @@
       "environment": "Windows, Python 3.12.10 (.venv), offline capture & Drive read-only Excel oracle",
       "tests_passed": "2276/2276 Python (skipped=2, 527.256s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/dual_pier_etex_oracle_20261223.json",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-STAGE3-TDV-RV17-TWO-STAGE-LIVE-20261224",
+      "date": "2026-12-24",
+      "commit": "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a",
+      "branch": "work/stage3-two-stage-etex-v2-and-tdv-live",
+      "kind": "stage3_two_stage_mode_b_live_and_oracle",
+      "work_commits": [
+        "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "91dcd81a7d57320176a637c5b6acf3373f23baec3290489ea34500b6824087ae",
+      "diff_sha256": "83c0031d5f6634c9273c7955ef534a7fc0cc79c0b00651c302437139a9d7990f",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/config/combo_books/etex_tbdy2018_two_stage_v2.json",
+        "src/tbdy_next/config/model_profiles/etex_tbdy2018_two_stage_v2.json",
+        "src/tbdy_next/engineering/design_assignments.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/model_profile.py",
+        "src/tbdy_next/preflight_capture.py",
+        "tests/test_stage3_two_stage_preflight.py"
+      ],
+      "summary": "Added general two-stage Mode B profile and combo book ETEX_TBDY2018_TWO_STAGE_V2 (zero project literals), JSON file path support in resolve_model_profile, auto-derived ModalCase and active modal-mass filtering, Turkish IP\\d+ basement-wall classification, mat/unused area exclusion in preflight_capture.py, --case CLI flag on audit-model, and modal_case forwarding in live_etabs.py (G2 17 fingerprinted files untouched). Executed read-only live Stage-3 verification on unrelated 3rd real-world 10-story two-stage model TDV_RV17.EDB (SHA-256 unchanged 0e4c25d417a32777ce21c7bba5664a2b9e4188a78e50b413176ebf5b07adefcd; template SHA-256 unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): audit-model upper and lower both returned REJECTED_MODEL_DEFECT (6 PASS, 1 FAIL; 0 unassigned combos, 12/12 envelopes, Modal_ÜstYapı 0.9603/0.9679, Modal_Bodrum 0.9974/0.9972; honestly caught assigned wall P40 f11Mod=1.0, m12Mod=1.0 vs Table 4.2 0.5/0.25). run-live-suite RUN-1b95e4e23f934503a437d9d096b421ec (49 s, EXIT=0, R=6, D=2.5) observed 40/40 drift rows (DOCX/YENI ratio matches R/(I*beta) with beta_x=1.2399, beta_y=1.3999), A1 20/20 (max |diff|=0.043), S8 docx 3/42 filled. Documented three honest Stage-3 findings: (1) dominant_modal_periods selected Modal_Bodrum (0.071/0.074 s) instead of Modal_ÜstYapı (1.052/0.850 s); (2) r08_second_order blocked on nested G+NQ (R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED); (3) EccenRatio=0 on all 4 response spectrum cases.",
+      "commands": [
+        "tbdy_next.cli audit-model --etabs-pid <PID> --profile ETEX_TBDY2018_TWO_STAGE_V2 --scope upper/lower",
+        "tbdy_next.cli run-live-suite --etabs-pid <PID> --case Modal_ÜstYapı --profile ETEX_TBDY2018_TWO_STAGE_V2 --r08-r 6 --r08-d 2.5",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (units=6 kN·m·°C)",
+        "model_sha256": "0e4c25d417a32777ce21c7bba5664a2b9e4188a78e50b413176ebf5b07adefcd",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e",
+        "live_run_id": "RUN-1b95e4e23f934503a437d9d096b421ec"
+      },
+      "tests_passed": {
+        "python_unittest": 2282,
+        "python_skipped": 2,
+        "python_duration_s": 578.617,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/stage3_tdv_rv17_20261224/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
