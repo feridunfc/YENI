@@ -303,26 +303,36 @@ def run_phase2_capture(
     design_assignment: dict[str, Any] | None = None,
     reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
     model_profile: str | None = None,
+    r08_parameters: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    prof = resolve_model_profile(model_profile) if model_profile is not None else None
+    is_auto = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
+    prof = None if (model_profile is None or is_auto) else resolve_model_profile(model_profile)
 
     def _preprobe(sap: Any) -> dict[str, Any]:
         filename, _, _ = _prepare_etabs_session(sap, etabs_pid)
+        active_prof = prof
+        if is_auto:
+            from tbdy_next.preflight_capture import detect_live_model_profile
+            det = detect_live_model_profile(sap)
+            if det["status"] != "MATCHED" or not det.get("profile_id"):
+                raise ValueError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+            active_prof = resolve_model_profile(det["profile_id"])
         probe = capture_basis_probe(sap)
         spec_cases = (
             {
-                prof["case_roles"]["spectrum_case_x"],
-                prof["case_roles"]["spectrum_case_y"],
+                active_prof["case_roles"]["spectrum_case_x"],
+                active_prof["case_roles"]["spectrum_case_y"],
             }
-            if prof is not None
+            if active_prof is not None
             else {"RSX", "RSY"}
         )
         required = extract_defined_case_names(probe) | {modal_case} | spec_cases
         verify_cases_solved(sap, required)
-        return {"model_filename": filename, "basis_probe": probe}
+        return {"model_filename": filename, "basis_probe": probe, "profile": active_prof}
 
     pre = _with_etabs(etabs_pid, _preprobe)
+    prof = pre["profile"]
 
     if prof is not None and design_assignment is None:
         design_assignment, reference_static_cases = build_profile_design_assignment(
@@ -342,6 +352,8 @@ def run_phase2_capture(
         "process_id": etabs_pid,
         "column_axial_request": request,
     }
+    if r08_parameters is not None:
+        quick_kwargs["r08_parameters"] = dict(r08_parameters)
     if prof is not None:
         quick_kwargs["model_profile"] = prof["id"]
         quick_kwargs["include_preflight"] = True
@@ -417,6 +429,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--parent-run-dir", type=Path, default=None)
     parser.add_argument("--sidecar-dir", type=Path, default=None)
     parser.add_argument("--profile", dest="model_profile", type=str, default=None)
+    parser.add_argument("--r08-r", type=float, default=None)
+    parser.add_argument("--r08-d", type=float, default=None)
+    parser.add_argument("--r08-ch", type=float, default=None)
 
     args = parser.parse_args(argv)
 
@@ -433,6 +448,10 @@ def main(argv: list[str] | None = None) -> int:
                 out_dir=args.out,
             )
         else:
+            r08_params = {
+                k: v for k, v in (("R", args.r08_r), ("D", args.r08_d), ("Ch", args.r08_ch))
+                if v is not None
+            } or None
             summary = run_phase2_capture(
                 etabs_pid=args.etabs_pid,
                 out_dir=args.out,
@@ -441,6 +460,7 @@ def main(argv: list[str] | None = None) -> int:
                 with_supplemental=args.with_supplemental,
                 sidecar_dir=args.sidecar_dir,
                 model_profile=args.model_profile,
+                r08_parameters=r08_params,
             )
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
         return 0

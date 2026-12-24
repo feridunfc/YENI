@@ -57,7 +57,23 @@ def linear_coefficients(name, graph, cases, path=()):
             raise ValueError("COMPONENT_CASE_COMBO_COLLISION")
         return {name: Fraction(1)}
     group = graph.get(name)
-    if not group or group.get("operator_etabs") != "Linear Add" or not group.get("rows"):
+    if not group or not group.get("rows"):
+        raise ValueError("COMPONENT_NON_LINEAR_ADD_OR_MISSING_DEFINITION:" + name)
+    op = group.get("operator_etabs")
+    if op == "Envelope":
+        rows = group["rows"]
+        if len(rows) != 1:
+            raise ValueError("COMPONENT_NON_LINEAR_ADD_OR_MISSING_DEFINITION:" + name)
+        sole = rows[0]
+        if (
+            sole.get("ref_type") != "CASE"
+            or sole.get("ref") not in cases
+            or cases[sole["ref"]].get("type") != "Response Spectrum"
+            or _number(sole["factor"]) <= 0
+        ):
+            raise ValueError("COMPONENT_NON_LINEAR_ADD_OR_MISSING_DEFINITION:" + name)
+        return {sole["ref"]: _number(sole["factor"])}
+    if op != "Linear Add":
         raise ValueError("COMPONENT_NON_LINEAR_ADD_OR_MISSING_DEFINITION:" + name)
     result = {}
     for row in group["rows"]:
