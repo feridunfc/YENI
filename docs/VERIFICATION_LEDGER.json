@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "28301b062ae78a185f84b7b89d65c8a51222bddf",
+    "inspected_base_commit": "1bf7ff851f6e041054334858248860eda0ecfd14",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-REPORTING-SPLIT5-BBLOK-DUAL-ORACLE-20261223",
+    "evidence_id": "EV-REPORTING-SPLIT6-WALL-ETEX-ORACLE-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23433,6 +23433,34 @@
       "environment": "Windows, Python 3.12.10 (.venv), offline capture replay",
       "tests_passed": "2273/2273 Python (skipped=2, 592.968s) + 12/12 CJS + Golden (44)",
       "log_path_private": ".receipts/dual_mode_b_etex_oracle_20261223.json",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-REPORTING-SPLIT6-WALL-ETEX-ORACLE-20261224",
+      "date": "2026-12-24",
+      "commit": "1bf7ff851f6e041054334858248860eda0ecfd14",
+      "branch": "baseline/local_import",
+      "kind": "REPORTING_SPLIT6_AND_WALL_ETEX_ORACLE",
+      "work_commits": [
+        "1bf7ff8 (reporting_legacy.py -327 lines, -75.5% cumulative, work/reporting-split6-and-wall-etex-oracle)"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "e0f82bd7e42dd080679ec3724fd3ca85684fa02a1584de75d495952948bac489",
+      "diff_sha256": "5e83fec78299cca2708d07a910452ccb30b4a803c3fc60b579291a88fd343430",
+      "tested_files": [
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_legacy.py",
+        "tests/test_reporting_split6.py"
+      ],
+      "summary": "Extracted legacy v1/VS05 report builders verbatim into src/tbdy_next/reporting_legacy.py (347 lines, AST unresolved=[], isolated import OK, lazy import inside _build_legacy_report), cutting reporting.py 1667 -> 1340 lines (-327; -4139 / -75.5% cumulative from 5479; zero G2 17-file edits; added tests/test_reporting_split6.py). Audited A-BLOK strong_wall HOLD (all 55 framing beams have real 400 mm rigid end offsets, so pier_joint_strength.py:97-100 stays conservatively fail-closed). Completed dual pier shear/axial ETEX Excel oracle comparison (.receipts/dual_pier_etex_oracle_20261223.json): ETEX 03_PERDE_KESME_KONTROL*.xlsx sets beta_v=1.0 and divides Ve by concrete crushing cap 0.85*Ach*sqrt(fck) (6034.4 kN / 8850.5 kN), whereas YENI conservatively applies beta_v=1.5 capacity shear against actual web-steel Vr=Ach*(0.65*fctd+rho_h*fyd) (2551.9 / 3742.8 kN, min Ø12/200, rho_h=0.00283): A-BLOK max Ve/Vr=0.4915 (0 exc) vs ETEX 0.3195; B-BLOK P4..P7 Ve/Vr=1.0253..1.5230 (Ve/Vmax <= 0.644) vs ETEX 0.2482..0.3428. Offline gate: 2276/2276 Python (527.256s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".receipts/compare_dual_pier_etex_oracle_20261223.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows, Python 3.12.10 (.venv), offline capture & Drive read-only Excel oracle",
+      "tests_passed": "2276/2276 Python (skipped=2, 527.256s) + 12/12 CJS + Golden (44)",
+      "log_path_private": ".receipts/dual_pier_etex_oracle_20261223.json",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
