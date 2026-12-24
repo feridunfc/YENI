@@ -277,21 +277,29 @@ def read_quick_suite_from_running_etabs(
     if column_axial_request is not None and not with_vs04:
         raise ModalCaptureError("Column axial capture requires the combined source run.")
     from .etabs_geometry import capture_geometry
-    from .model_profile import resolve_model_profile
+    from .model_profile import ModelProfileError, resolve_model_profile
     from .next_capture import capture_next_facts
 
-    prof = resolve_model_profile(model_profile) if model_profile is not None else None
-    roles = prof["case_roles"] if prof is not None else REFERENCE_FAMILY_CASE_ROLES
-    x_case = roles["spectrum_case_x"]
-    y_case = roles["spectrum_case_y"]
-    run_preflight = bool(include_preflight or (prof is not None and with_vs04))
+    is_auto_profile = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
+    prof = None if (model_profile is None or is_auto_profile) else resolve_model_profile(model_profile)
 
     def capture(sap):
+        active_prof = prof
+        if is_auto_profile:
+            from .preflight_capture import detect_live_model_profile
+            det = detect_live_model_profile(sap)
+            if det["status"] != "MATCHED" or not det.get("profile_id"):
+                raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+            active_prof = resolve_model_profile(det["profile_id"])
+        roles = active_prof["case_roles"] if active_prof is not None else REFERENCE_FAMILY_CASE_ROLES
+        x_case = roles["spectrum_case_x"]
+        y_case = roles["spectrum_case_y"]
+        run_preflight = bool(include_preflight or (active_prof is not None and with_vs04))
         payload = capture_modal(sap, case)
-        if prof is not None:
-            payload["model_profile"] = prof["id"]
+        if active_prof is not None:
+            payload["model_profile"] = active_prof["id"]
             payload["case_roles"] = dict(roles)
-            payload["combo_book_profile"] = prof["combo_book_profile"]
+            payload["combo_book_profile"] = active_prof["combo_book_profile"]
         payload["geometry_capture"] = capture_geometry(sap)
         payload["next_capture"] = capture_next_facts(
             sap, x_case=x_case, y_case=y_case)
@@ -323,7 +331,7 @@ def read_quick_suite_from_running_etabs(
                 payload["vs05_delta_source"] = capture_tables(
                     sap, action="capture", preset="delta",
                     cases=(case, x_case, y_case),
-                    case_roles=dict(roles) if prof is not None else None)
+                    case_roles=dict(roles) if active_prof is not None else None)
             except Exception as exc:
                 # Do not lose accepted VS04 checks if an optional
                 # VS05 table is unavailable.  Persist a BLOCKED check.
@@ -371,20 +379,20 @@ def read_quick_suite_from_running_etabs(
             try:
                 from .story_second_order_capture import capture_story_second_order
                 effective_r08_cfg = r08_configuration
-                if effective_r08_cfg is None and prof is not None and prof.get("mode") == "MODE_B_GENERAL":
+                if effective_r08_cfg is None and active_prof is not None and active_prof.get("mode") == "MODE_B_GENERAL":
                     effective_r08_cfg = _derive_mode_b_r08_config(
                         payload.get("vs04_basis_probe"),
                         x_case=x_case,
                         y_case=y_case,
-                        weight_combo=prof["weight_combination"],
+                        weight_combo=active_prof["weight_combination"],
                         model_basename=basename(_model_name(sap)),
                         overrides=r08_parameters,
                     )
                     if effective_r08_cfg is None:
                         raise ValueError("R08_MODE_B_RD_PARAMETERS_NOT_FOUND")
                 r08_source = capture_story_second_order(sap, configuration=effective_r08_cfg)
-                if prof is not None:
-                    r08_source["model_profile"] = prof["id"]
+                if active_prof is not None:
+                    r08_source["model_profile"] = active_prof["id"]
                     r08_source["case_roles"] = dict(roles)
                 payload["r08_second_order_source"] = r08_source
             except Exception as exc:
@@ -392,7 +400,7 @@ def read_quick_suite_from_running_etabs(
                     f"{type(exc).__name__}: {exc}")
         if run_preflight:
             from .preflight_capture import capture_preflight_on_sap
-            pf_prof = prof if prof is not None else resolve_model_profile(None)
+            pf_prof = active_prof if active_prof is not None else resolve_model_profile(None)
             pf = capture_preflight_on_sap(
                 sap,
                 prof=pf_prof,

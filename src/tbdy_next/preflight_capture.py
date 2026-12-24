@@ -19,7 +19,7 @@ from .engineering.generation_proof import verify_analysis_generation_proof
 from .engineering.model_audit_gate import audit_tbdy_model_preflight
 from .etabs_source_gateway_windows import read_table, selected_cases, set_cases
 from .live_etabs import CAPTURE_UNIT_CODE, _with_etabs
-from .model_profile import resolve_model_profile
+from .model_profile import ModelProfileError, detect_model_profile, resolve_model_profile
 
 SCHEMA = "tbdy.next.preflight-live-capture.v1"
 
@@ -235,11 +235,14 @@ def build_preflight_snapshot_from_tables(
         nm = row.get("Name")
         if not nm:
             continue
-        spectrum_defs[str(nm)] = {
+        entry: dict[str, Any] = {
             "axis": row.get("LoadName"),
             "function": row.get("Function"),
             "sf": _to_float_or_none(row.get("TransAccSF")),
         }
+        if "EccenRatio" in row:
+            entry["eccen_ratio"] = _to_float_or_none(row.get("EccenRatio"))
+        spectrum_defs[str(nm)] = entry
 
     area_mods = _build_area_modifiers_list(
         wall_property_rows,
@@ -592,6 +595,26 @@ def capture_preflight_on_sap(
     return payload
 
 
+def detect_live_model_profile(sap: Any) -> dict[str, Any]:
+    """Inspect a connected ETABS SapModel (read-only) and detect its matching bundled profile."""
+    db = sap.DatabaseTables
+    lp_names = _read_api_name_list(sap.LoadPatterns, "LOAD_PATTERNS")
+    t_spec_defs = read_table(db, "Load Case Definitions - Response Spectrum")["rows"]
+    t_combos = read_table(db, "Load Combination Definitions")["rows"]
+    spec_names = sorted({str(r["Name"]) for r in t_spec_defs if r.get("Name")})
+    combo_names = sorted({str(r["Name"]) for r in t_combos if r.get("Name")})
+    return detect_model_profile(
+        defined_combination_names=combo_names,
+        spectrum_case_names=spec_names,
+        load_patterns=lp_names,
+    )
+
+
+def detect_live_model_profile_by_pid(process_id: int | None = None) -> dict[str, Any]:
+    """Attach read-only to a running ETABS process and detect its matching bundled profile."""
+    return _with_etabs(process_id, detect_live_model_profile)
+
+
 def capture_live_preflight_snapshot(
     process_id: int | None = None,
     *,
@@ -601,15 +624,23 @@ def capture_live_preflight_snapshot(
     modal_case: str | None = None,
 ) -> dict[str, Any]:
     """Read-only live ETABS pre-flight capture, audit and sealed receipt."""
-    prof = resolve_model_profile(profile)
-    return _with_etabs(
-        process_id,
-        lambda sap: capture_preflight_on_sap(
+    is_auto = isinstance(profile, str) and profile.strip().casefold() == "auto"
+
+    def _run(sap: Any) -> dict[str, Any]:
+        if is_auto:
+            det = detect_live_model_profile(sap)
+            if det["status"] != "MATCHED" or not det.get("profile_id"):
+                raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+            prof = resolve_model_profile(det["profile_id"])
+        else:
+            prof = resolve_model_profile(profile)
+        return capture_preflight_on_sap(
             sap,
             prof=prof,
             scope=scope,
             include_response_tables=include_response_tables,
             process_id=process_id,
             modal_case=modal_case,
-        ),
-    )
+        )
+
+    return _with_etabs(process_id, _run)

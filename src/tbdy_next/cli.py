@@ -170,13 +170,19 @@ def main(argv: list[str] | None = None) -> int:
     scut_cmd.add_argument("--no-story-cuts", action="store_true")
     scut_cmd.add_argument("--no-run-analysis", action="store_true")
     scut_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
+    detect_cmd = actions.add_parser(
+        "detect-profile",
+        help="Auto-detect matching bundled TBDY-2018 model profile (offline snapshot JSON or live read-only ETABS)")
+    detect_src = detect_cmd.add_mutually_exclusive_group(required=True)
+    detect_src.add_argument("--input", type=Path, help="Offline pre-flight snapshot JSON")
+    detect_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
     audit_cmd = actions.add_parser(
         "audit-model",
         help="Run TBDY-2018 7-check Pre-Flight Model Audit Gate (offline JSON or live read-only ETABS)")
     audit_src = audit_cmd.add_mutually_exclusive_group(required=True)
     audit_src.add_argument("--input", type=Path, help="Offline pre-flight snapshot JSON")
     audit_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
-    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID or path to .json file")
+    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID, 'auto', or path to .json file")
     audit_cmd.add_argument("--case", default=None, help="Optional modal load case name (auto-derived from spectrum ModalCase if omitted)")
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
     audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
@@ -186,29 +192,80 @@ def main(argv: list[str] | None = None) -> int:
         help="Capture a running ETABS model (read-only), run the full suite pipeline, and render reports")
     live_suite.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
     live_suite.add_argument("--case", default="Modal", help="Exact modal load case name")
-    live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID or path to .json file")
+    live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID, 'auto', or path to .json file")
     live_suite.add_argument("--out", type=Path, required=True, help="Receipt root directory")
     live_suite.add_argument("--r08-r", type=float, help="Optional override for R in R08 second-order precheck")
     live_suite.add_argument("--r08-d", type=float, help="Optional override for D in R08 second-order precheck")
     live_suite.add_argument("--r08-ch", type=float, help="Optional override for Ch in R08 second-order precheck")
+    live_suite.add_argument("--project-parameters", type=Path, help="Optional JSON object of project seismic parameters (Rx, Ry, Dx, Dy, I, SDS, HN, SiteClass, ...)")
+    live_suite.add_argument("--project-i", type=float, help="Optional building importance factor I (TBDY Table 3.1)")
+    live_suite.add_argument("--project-hn", type=float, help="Optional building height HN in meters (TBDY §3.3.1)")
+    live_suite.add_argument("--project-sds", type=float, help="Optional DD-2 short-period design spectral acceleration SDS")
+    live_suite.add_argument("--project-site-class", type=str, help="Optional TBDY site class (ZA..ZF)")
     live_suite.add_argument("--html", type=Path, dest="html_path", help="Optional report.html output path")
     live_suite.add_argument("--summary-html", type=Path, help="Optional engineer_summary.html output path")
     live_suite.add_argument("--summary-json", type=Path, help="Optional engineer_summary.json output path")
     live_suite.add_argument("--docx-template", type=Path, help="Optional immutable S8 Word template path")
     live_suite.add_argument("--docx-out", type=Path, help="Optional output .docx projection path")
     args = parser.parse_args(argv)
+    if args.action == "detect-profile":
+        from .model_profile import ModelProfileError, detect_model_profile
+        from .engineering.design_assignments import ComboBookProfileError
+        try:
+            if args.etabs_pid is not None:
+                from .preflight_capture import detect_live_model_profile_by_pid
+                det = detect_live_model_profile_by_pid(args.etabs_pid)
+            else:
+                snapshot = read_json(args.input)
+                setup = snapshot.get("analysis_setup") or {}
+                pre = snapshot.get("preflight_inputs") or {}
+                spec_defs = pre.get("spectrum_definitions") or {}
+                det = detect_model_profile(
+                    defined_combination_names=setup.get("defined_combination_names") or (),
+                    spectrum_case_names=list(spec_defs.keys()) if isinstance(spec_defs, dict) else (),
+                    load_patterns=pre.get("defined_load_patterns") or setup.get("defined_load_patterns") or (),
+                )
+        except (SourceError, ModelProfileError, ComboBookProfileError, OSError, ValueError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        det_out = {**det, "engineering_release": "NOT_READY"}
+        print(json.dumps(det_out, ensure_ascii=False, indent=2))
+        return 0 if det.get("status") == "MATCHED" else 2
     if args.action == "run-live-suite":
         from hashlib import sha256
         from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
         from .engineering.design_assignments import ComboBookProfileError
+        from .engineering.design_scenario import prepare_pipeline_source
         from .engineering.pipeline import EnginePipelineRunner
         from .etabs_modal import ModalCaptureError
         from .live_etabs import read_quick_suite_from_running_etabs
         from .model_profile import ModelProfileError
         from .reporting import ReportUnavailable, build_complete_report, build_printable_html
         try:
+            merged_proj_params: dict = {}
+            if args.project_parameters is not None:
+                loaded_pp = read_json(args.project_parameters)
+                if not isinstance(loaded_pp, dict):
+                    raise ValueError("PROJECT_PARAMETERS_JSON_MUST_BE_OBJECT")
+                merged_proj_params.update(loaded_pp)
+            if args.project_i is not None:
+                merged_proj_params["I"] = args.project_i
+            if args.project_hn is not None:
+                merged_proj_params["HN"] = args.project_hn
+            if args.project_sds is not None:
+                merged_proj_params["SDS"] = args.project_sds
+            if args.project_site_class is not None:
+                merged_proj_params["SiteClass"] = args.project_site_class
+            if args.r08_r is not None:
+                merged_proj_params.setdefault("Rx", args.r08_r)
+                merged_proj_params.setdefault("Ry", args.r08_r)
+            if args.r08_d is not None:
+                merged_proj_params.setdefault("Dx", args.r08_d)
+                merged_proj_params.setdefault("Dy", args.r08_d)
+            eff_r = args.r08_r if args.r08_r is not None else merged_proj_params.get("Rx")
+            eff_d = args.r08_d if args.r08_d is not None else merged_proj_params.get("Dx")
             r08_params = {
-                k: v for k, v in (("R", args.r08_r), ("D", args.r08_d), ("Ch", args.r08_ch))
+                k: v for k, v in (("R", eff_r), ("D", eff_d), ("Ch", args.r08_ch))
                 if v is not None
             } or None
             payload = read_quick_suite_from_running_etabs(
@@ -221,9 +278,15 @@ def main(argv: list[str] | None = None) -> int:
             )
             raw = (json.dumps(payload, ensure_ascii=False, sort_keys=True,
                               separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+            prepared = None
+            if merged_proj_params:
+                prepared = prepare_pipeline_source(raw, project_parameters=merged_proj_params)
+                raw, payload = prepared.raw, prepared.payload
             input_sha = sha256(raw).hexdigest()
             run = ReceiptRun(args.out)
             run.archive_input(raw, expected_sha256=input_sha)
+            if prepared is not None:
+                prepared.archive_parent(run.root)
             stages = EnginePipelineRunner().run(
                 payload, case=args.case, run=run, input_sha=input_sha, suite=True
             )
@@ -260,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
             out_summary = {
                 "run_id": run.run_id,
                 "run_dir": str(run.root),
-                "profile_id": args.profile,
+                "profile_id": payload.get("model_profile") or args.profile,
                 "input_sha256": input_sha,
                 "preflight_gate_decision": preflight.get("gate_decision"),
                 "preflight_status_counts": preflight.get("status_counts"),
@@ -268,6 +331,9 @@ def main(argv: list[str] | None = None) -> int:
                 "story_drift_status": drift.get("status"),
                 "story_drift_evaluated": drift.get("evaluated_story_case_direction_count"),
                 "r08_status": r08.get("status"),
+                "r08_evaluated": r08.get("evaluated_story_direction_count"),
+                "r08_expected": r08.get("expected_story_direction_count"),
+                "r08_weight_balance_mode": r08.get("weight_balance_mode"),
                 "r08_directions": r08.get("direction_results"),
                 "report_html": str(args.html_path or default_html),
                 "summary_html": str(args.summary_html) if args.summary_html else None,
@@ -275,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
                 "docx_out": str(args.docx_out) if args.docx_out else None,
                 "docx_filled_count": len(docx_report["filled"]) if docx_report else None,
                 "docx_unfilled_count": sum(docx_report["unfilled"].values()) if docx_report else None,
+                "docx_table_cells_filled": docx_report["table_cells_filled"] if docx_report else None,
+                "docx_tables_populated": docx_report["tables_populated"] if docx_report else None,
                 "engineering_release": "NOT_READY",
             }
             print(json.dumps(out_summary, ensure_ascii=False, indent=2))
@@ -303,7 +371,21 @@ def main(argv: list[str] | None = None) -> int:
                 model_name = record.get("model_filename")
             else:
                 snapshot = read_json(args.input)
-                audit = audit_tbdy_model_preflight(snapshot, profile=args.profile, scope=args.scope)
+                offline_profile = args.profile
+                if isinstance(offline_profile, str) and offline_profile.strip().casefold() == "auto":
+                    from .model_profile import detect_model_profile
+                    setup = snapshot.get("analysis_setup") or {}
+                    pre = snapshot.get("preflight_inputs") or {}
+                    spec_defs = pre.get("spectrum_definitions") or {}
+                    det = detect_model_profile(
+                        defined_combination_names=setup.get("defined_combination_names") or (),
+                        spectrum_case_names=list(spec_defs.keys()) if isinstance(spec_defs, dict) else (),
+                        load_patterns=pre.get("defined_load_patterns") or setup.get("defined_load_patterns") or (),
+                    )
+                    if det["status"] != "MATCHED" or not det.get("profile_id"):
+                        raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+                    offline_profile = det["profile_id"]
+                audit = audit_tbdy_model_preflight(snapshot, profile=offline_profile, scope=args.scope)
                 record = {
                     "snapshot_input": str(args.input),
                     "preflight_audit": audit,

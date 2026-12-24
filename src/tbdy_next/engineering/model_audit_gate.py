@@ -343,20 +343,38 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         if two_stage.get("vertical"):
             expected_axes[two_stage["vertical"]] = "U3"
     reasons: list[str] = []
+    eccen_by_case: dict[str, float] = {}
+    eccen_below_5: list[str] = []
     for case_name, axis in sorted(expected_axes.items()):
         entry = defs.get(case_name)
         if not isinstance(entry, Mapping):
             reasons.append(f"SPECTRUM_DEF_MISSING:{case_name}")
-        elif entry.get("axis") != axis:
-            reasons.append(f"SPECTRUM_AXIS_MISMATCH:{case_name}:{entry.get('axis')}!={axis}")
+        else:
+            if entry.get("axis") != axis:
+                reasons.append(f"SPECTRUM_AXIS_MISMATCH:{case_name}:{entry.get('axis')}!={axis}")
+            ecc = _finite(entry.get("eccen_ratio"))
+            if ecc is not None:
+                eccen_by_case[case_name] = ecc
+                if ecc < 0.05 - 1e-6:
+                    eccen_below_5.append(case_name)
     scaling = pre.get("base_shear_scaling")
     details: dict[str, Any] = {
         "expected_axes": expected_axes,
         "beta_scaling_recorded": isinstance(scaling, Mapping),
     }
+    if eccen_by_case:
+        details["eccen_ratio_by_case"] = eccen_by_case
+        details["eccentricity_below_5_pct"] = eccen_below_5
+        details["all_eccentricity_ge_5_pct"] = not eccen_below_5
     status = "FAIL" if reasons else "PASS"
-    if status == "PASS" and not isinstance(scaling, Mapping):
-        reasons.append("BETA_SCALING_PENDING_V08")
+    if status == "PASS":
+        if eccen_below_5:
+            reasons.append(
+                "TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT:"
+                + ",".join(f"{c}={eccen_by_case[c]:g}" for c in eccen_below_5)
+            )
+        if not isinstance(scaling, Mapping):
+            reasons.append("BETA_SCALING_PENDING_V08")
     return _check("spectrum_axis_and_scaling", status, reasons, details)
 
 
