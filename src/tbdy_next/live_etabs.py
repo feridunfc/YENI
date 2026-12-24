@@ -140,12 +140,20 @@ def _verify_connection(sap, filename: str, session: dict) -> None:
         raise ModalCaptureError("The ETABS model or lock state changed during capture.")
 
 
+def _database_units_code(sap) -> int | None:
+    try:
+        raw = sap.GetDatabaseUnits()
+    except AttributeError:
+        return None
+    return raw if type(raw) is int and raw > 0 else None
+
+
 def _prepare_etabs_session(sap, process_id: int | None) -> tuple[str, dict, dict]:
     if sap.GetModelIsLocked() is not True:
         raise ModalCaptureError("Live capture requires a locked ETABS model with available analysis results.")
     filename = _model_name(sap)
     before = _session_info(sap, process_id, True)
-    if _supports_capture_units(before):
+    if _supports_capture_units(before) and _database_units_code(sap) in (None, CAPTURE_UNIT_CODE):
         return filename, before, before
 
     result = sap.SetPresentUnits(CAPTURE_UNIT_CODE)

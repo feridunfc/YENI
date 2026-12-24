@@ -59,7 +59,11 @@ def classify_combinations(cases, combinations):
                 if case.get("status") != "OBSERVED" or type(case.get("case_type")) is not int:
                     raise BankError("CONSTITUENT_CASE_TYPE_UNRESOLVED")
                 kinds.add(case["case_type"]); leaves.add(ref)
-        memo[name] = kinds, leaves, operators
+        effective_ops = operators
+        if (operator == 1 and len(terms) == 1 and terms[0].get("type") == 0
+                and terms[0].get("factor", 0) > 0 and kinds == {4}):
+            effective_ops = {0}
+        memo[name] = kinds, leaves, effective_ops
         return memo[name]
 
     result = {}

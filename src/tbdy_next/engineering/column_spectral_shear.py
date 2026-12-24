@@ -22,8 +22,11 @@ def _model_controls(source, names):
     tables, cases, graph = native_graph(source)
     spectra = _source_table(tables, "Load Case Definitions - Response Spectrum",
                             {"Name", "Function", "LoadName"}, require_key=True)
-    curves = _source_table(tables, "Functions - Response Spectrum - TSC-2018",
-                           {"Name", "D", "Direction"}, require_key=True)
+    try:
+        curves = _source_table(tables, "Functions - Response Spectrum - TSC-2018",
+                               {"Name", "D", "Direction"}, allow_empty=True, require_key=True)
+    except (ValueError, KeyError, TypeError):
+        curves = []
     coefficients = {}
     for name, group in graph.items():
         terms = group.get("rows") or []
@@ -54,6 +57,36 @@ def _model_controls(source, names):
             values = {_number(r["D"]) for r in horiz}
         else:
             continue
+        if not values:
+            pp_vals = (
+                ((source.get("design_scenario") or {}).get("calculation_bases") or {})
+                .get("project_parameter_inputs", {})
+                .get("values")
+                or (source.get("project_parameter_inputs") or {}).get("values")
+                or {}
+            )
+            if (
+                isinstance(pp_vals, dict)
+                and pp_vals.get("Dx") not in ("", "None", None)
+                and pp_vals.get("Dy") not in ("", "None", None)
+            ):
+                dx = _number(pp_vals["Dx"])
+                dy = _number(pp_vals["Dy"])
+                if dx == dy and dx > 1:
+                    values = {dx}
+            if not values:
+                from ..model_profile import ModelProfileError, resolve_model_profile
+                mp = source.get("model_profile")
+                if mp is not None:
+                    try:
+                        if resolve_model_profile(mp).get("mode") == "MODE_B_GENERAL":
+                            cfg_d = ((source.get("r08_second_order_source") or {}).get("configuration") or {}).get("D")
+                            if cfg_d not in ("", "None", None):
+                                dv = _number(cfg_d)
+                                if dv > 1:
+                                    values = {dv}
+                    except ModelProfileError:
+                        pass
         if len(values) != 1:
             continue
         d = values.pop()
