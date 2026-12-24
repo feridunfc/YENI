@@ -18,6 +18,7 @@ NAMED_MODEL_PROFILES = {
     "ETEX_TBDY2018_V1": "model_profiles/etex_tbdy2018_v1.json",
     "ETEX_TBDY2018_SINGLE_STAGE_V1": "model_profiles/etex_tbdy2018_single_stage_v1.json",
     "ETEX_TBDY2018_TWO_STAGE_V2": "model_profiles/etex_tbdy2018_two_stage_v2.json",
+    "ETEX_TBDY2018_SINGLE_STAGE_V2": "model_profiles/etex_tbdy2018_single_stage_v2.json",
 }
 VALID_VERTICAL_KINDS = frozenset(("static", "spectrum"))
 _CACHE: dict[str, dict[str, Any]] = {}
