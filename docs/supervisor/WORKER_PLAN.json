@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-23",
-  "inspected_base": "d518b70be066d89e718711a8a91b820ca338c12e",
+  "inspected_base": "5f2f9a562fce37e62b19f5e2c5be7349f89a8009",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-STAGE3-MESA-OTOPARK-R08-MODAL-FIX-20261224",
+  "evidence_id": "EV-FAZ1-R08-RADYE-PARAMS-AUTODETECT-20261224",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
