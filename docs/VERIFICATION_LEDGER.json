@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "4d16c51a3de4899e71ca67ae9727d4dba9fbcf7a",
+    "inspected_base_commit": "d518b70be066d89e718711a8a91b820ca338c12e",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-STAGE3-TDV-RV17-TWO-STAGE-LIVE-20261224",
+    "evidence_id": "EV-STAGE3-MESA-OTOPARK-R08-MODAL-FIX-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23509,6 +23509,55 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/stage3_tdv_rv17_20261224/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-STAGE3-MESA-OTOPARK-R08-MODAL-FIX-20261224",
+      "date": "2026-12-24",
+      "commit": "d518b70be066d89e718711a8a91b820ca338c12e",
+      "branch": "work/stage3-single-stage-v2-r08-modal-and-mesa-live",
+      "kind": "stage3_single_stage_mode_b_live_and_fixes",
+      "work_commits": [
+        "d518b70be066d89e718711a8a91b820ca338c12e"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "f877abd04a0d5b31791a3090e311c395da1b04c2db29d19ac8f9083fb2107cca",
+      "diff_sha256": "82b71b2aab570a7a560c422595773c6600693d089f2bdcd996a4ebd0e8b67324",
+      "tested_files": [
+        "src/tbdy_next/config/combo_books/etex_tbdy2018_single_stage_v2.json",
+        "src/tbdy_next/config/model_profiles/etex_tbdy2018_single_stage_v2.json",
+        "src/tbdy_next/engineering/design_assignments.py",
+        "src/tbdy_next/model_profile.py",
+        "src/tbdy_next/reporting_modal.py",
+        "src/tbdy_next/story_second_order.py",
+        "tests/test_stage3_single_stage_v2_and_r08_modal.py"
+      ],
+      "summary": "Added general single-stage Mode B profile and combo book ETEX_TBDY2018_SINGLE_STAGE_V2 (zero project literals), fixed dominant_modal_periods to extract modal_result['payload']['case'], implemented fail-closed recursive nested Linear Add expansion in story_second_order._combo_terms (supporting ALT live and Snow=0.06..0.6), and added tests/test_stage3_single_stage_v2_and_r08_modal.py (G2 17 files untouched). Live read-only MESA OTOPARK DL1 R12.EDB (SHA-256 unchanged c7c652f678cda1442a7d6a501b20354c94e2b54ad06de1e6666d2ae8858a5277; tpl unchanged 18889fbb...6b0e): audit-model returned REJECTED_MODEL_DEFECT (6 PASS, 1 FAIL; 0 unassigned, 6/6 envelopes, Modal_ÜstYapı 0.9959/0.9961, R50/R60 mats excluded; honestly caught single assigned default Slab1 196/W105 4000Psi 1.0 modifiers). run-live-suite RUN-7574c1f82c5140a1b10441969b6f67a6 (22 s, EXIT=0, R=6, D=2.5): dominant_modal_periods exact 0.200/0.178 s (DOCX 0.20/0.18 s), +122.40 elastic drift 0.000683/0.000702 vs DOCX effective 0.0041/0.00419 (R/I=6.0), A1 1.495/1.657 (DOCX 1.43/1.64), docx 3/42. Offline TDV_RV17 replay RUN-25933e192dfc4548a790024010158b0f confirmed dominant_modal_periods now selects Modal_ÜstYapı (1.050/0.847 s). Both models pass nested _combo_terms and stop honestly at R08_WGHT_BASE_STORY_BALANCE_MISMATCH because Base Reactions FZ includes mat foundation and soil-supported walls below the lowest reported Story Forces P (+122.40: 15,806.49 kN vs DOCX 1,612.86 ton; Base FZ 70,391.71 kN).",
+      "commands": [
+        "tbdy_next.cli audit-model --etabs-pid <PID> --profile ETEX_TBDY2018_SINGLE_STAGE_V2 --scope upper",
+        "tbdy_next.cli run-live-suite --etabs-pid <PID> --case Modal_ÜstYapı --profile ETEX_TBDY2018_SINGLE_STAGE_V2 --r08-r 6 --r08-d 2.5",
+        "tbdy_next.cli run-pipeline --source <tdv input.source> --case Modal_ÜstYapı --out .receipts/stage3_tdv_rv17_20261224/replay_r08_fixed",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (units=6 kN·m·°C)",
+        "model_sha256": "c7c652f678cda1442a7d6a501b20354c94e2b54ad06de1e6666d2ae8858a5277",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e",
+        "live_run_id": "RUN-7574c1f82c5140a1b10441969b6f67a6",
+        "tdv_replay_run_id": "RUN-25933e192dfc4548a790024010158b0f"
+      },
+      "tests_passed": {
+        "python_unittest": 2285,
+        "python_skipped": 2,
+        "python_duration_s": 574.459,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/stage3_mesa_otopark_20261224/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

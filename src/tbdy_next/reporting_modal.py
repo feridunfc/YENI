@@ -32,8 +32,20 @@ def dominant_modal_periods(
         return None
 
     active_case = None
-    if isinstance(modal_result, Mapping) and isinstance(modal_result.get("case"), str) and modal_result["case"].strip():
-        active_case = modal_result["case"].strip()
+    if isinstance(modal_result, Mapping):
+        direct_case = modal_result.get("case")
+        if isinstance(direct_case, str) and direct_case.strip():
+            active_case = direct_case.strip()
+        elif isinstance(modal_result.get("payload"), Mapping):
+            payload_case = modal_result["payload"].get("case")
+            if isinstance(payload_case, str) and payload_case.strip():
+                active_case = payload_case.strip()
+    if active_case is None:
+        for key in ("case", "modal_case"):
+            src_case = source.get(key)
+            if isinstance(src_case, str) and src_case.strip():
+                active_case = src_case.strip()
+                break
 
     periods: dict[tuple[str, int], float] = {}
     for row in p_rows:

@@ -181,30 +181,78 @@ def _combo_terms(source: Mapping, roles: Mapping[str, str],
         if terms != expected:
             raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
         return terms
-    # Mode B general profiles: validate dead patterns (=1), optional extra weight
-    # dead patterns (=1), TBDY Table 4.3 live factor n in {0.3, 0.6, 0.8}, and
-    # optional snow pattern in {0.2, 0.3, 0.6}. Reject any unknown pattern.
+    # Mode B general profiles: recursively flatten nested Linear Add combinations
+    # (e.g., G+NQ = 1.0*G + 0.3*Q) and validate dead patterns (=1), optional extra
+    # weight dead patterns (=1), TBDY Table 4.3 live factor n in {0.3, 0.6, 0.8},
+    # matching two-stage ALT live pattern, and optional snow pattern (direct or n*0.2).
+    # Reject cycles, non-Linear-Add children, unknown patterns, or disallowed factors.
+    combo_op: dict[str, str] = {}
+    combo_refs: dict[str, list[tuple[str, Any]]] = {}
+    for r in rows:
+        nm = r.get("Name")
+        if not nm:
+            continue
+        op = r.get("Type")
+        if nm not in combo_op:
+            combo_op[nm] = op or ""
+        elif op not in (None, "", "None") and op != combo_op[nm]:
+            combo_op[nm] = op
+        ref = r.get("LoadName")
+        if not ref or ref == "None":
+            continue
+        combo_refs.setdefault(nm, []).append((ref, r.get("SF")))
+
+    def _expand_linear_add(name: str, visiting: frozenset[str]) -> dict[str, Decimal]:
+        if name in visiting:
+            raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        if combo_op.get(name) != "Linear Add":
+            raise DeltaSourceError("R08_WEIGHT_COMBINATION_NOT_LINEAR_ADD")
+        entries = combo_refs.get(name, ())
+        if not entries:
+            raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        seen_local: set[str] = set()
+        next_visiting = visiting | {name}
+        expanded_local: dict[str, Decimal] = {}
+        for ref, raw_sf in entries:
+            if ref in seen_local:
+                raise DeltaSourceError("R08_WGHT_DUPLICATE_TERM")
+            seen_local.add(ref)
+            fac = dec(raw_sf, "WGHT_FACTOR")
+            if ref in combo_refs:
+                sub = _expand_linear_add(ref, next_visiting)
+                for leaf, sub_fac in sub.items():
+                    expanded_local[leaf] = expanded_local.get(leaf, Decimal(0)) + fac * sub_fac
+            else:
+                expanded_local[ref] = expanded_local.get(ref, Decimal(0)) + fac
+        return expanded_local
+
+    expanded = _expand_linear_add(weight_combo, frozenset())
     required_dead = set(prof["dead_load_patterns"])
     optional_dead = set(prof.get("weight_dead_patterns") or ()) - required_dead
     live_pat = roles["live_load_pattern"]
+    optional_live = {f"{live_pat}ALT"} if prof.get("two_stage_basement_spectrum") else set()
     snow_pats = {"Snow", "LC_S"}
     allowed_n = {Decimal("0.3"), Decimal("0.6"), Decimal("0.8")}
-    allowed_snow = {Decimal("0.2"), Decimal("0.3"), Decimal("0.6")}
-    if not required_dead.issubset(terms) or live_pat not in terms:
+    allowed_snow = {Decimal("0.06"), Decimal("0.12"), Decimal("0.16"), Decimal("0.2"), Decimal("0.3"), Decimal("0.6")}
+    if not required_dead.issubset(expanded) or live_pat not in expanded:
         raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
-    for pat, fac in terms.items():
+    live_n = expanded[live_pat]
+    for pat, fac in expanded.items():
         if pat in required_dead or pat in optional_dead:
             if fac != Decimal("1"):
                 raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
         elif pat == live_pat:
             if fac not in allowed_n:
                 raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
+        elif pat in optional_live:
+            if fac != live_n:
+                raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
         elif pat in snow_pats:
             if fac not in allowed_snow:
                 raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
         else:
             raise DeltaSourceError("R08_WGHT_G_PLUS_NQ_COMPONENTS_NOT_AS_DECLARED")
-    return terms
+    return expanded
 
 
 def _weight_component_reactions(terms, story_rows, base_rows, stories, combination):
