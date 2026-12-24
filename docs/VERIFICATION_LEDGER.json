@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "5f2f9a562fce37e62b19f5e2c5be7349f89a8009",
+    "inspected_base_commit": "890252363eb1a4ce019eb731f385e4a869deccaa",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ1-R08-RADYE-PARAMS-AUTODETECT-20261224",
+    "evidence_id": "EV-FAZ2-MESA-FULL-BUILDING-ELEMENT-ORACLE-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23608,6 +23608,53 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/faz1_20261224/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ2-MESA-FULL-BUILDING-ELEMENT-ORACLE-20261224",
+      "date": "2026-12-24",
+      "commit": "890252363eb1a4ce019eb731f385e4a869deccaa",
+      "branch": "work/faz2-stage3-full-building-etex-v2-mesa",
+      "kind": "faz2_stage3_full_building_unit_bug_fix_and_element_oracle",
+      "work_commits": [
+        "890252363eb1a4ce019eb731f385e4a869deccaa"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "58c74b9a61ec4ffe7710bdd60f0888b6a690fbc01dc79a1a1928998ec21c7ed5",
+      "diff_sha256": "72cb340da3163ad94b78ef65fb6b7b016a9742dfa478949bc6407aa17c27a660",
+      "tested_files": [
+        "src/tbdy_next/column_engine/demand_chain.py",
+        "src/tbdy_next/engineering/column_spectral_shear.py",
+        "src/tbdy_next/engineering/mixed_demands.py",
+        "src/tbdy_next/live_etabs.py",
+        "tests/test_faz2_single_child_envelope_and_user_defined_d.py",
+        "tools/capture_phase2_full_building.py"
+      ],
+      "summary": "Discovered and fixed silent ETABS v23.2.0 1000x COM unit bug on DatabaseUnits!=6 models (live_etabs.py::_database_units_code forces SetPresentUnits(6) when GetDatabaseUnits()!=6; live-proven on MESA OTOPARK DL1 R12.EDB where Results.FrameForce returned -1,002,208.89 N / 1100.003 mm while GetPresentUnits()==6). Added strictly single-child positive-factor Response Spectrum Envelope support in mixed_demands.py and column_engine/demand_chain.py (multi-child/static/non-positive remain NON_LINEAR_ADD_ROUTE), missing/empty TSC-2018 equal-D>1 fallback in column_spectral_shear.py, and --profile auto / --r08-* in tools/capture_phase2_full_building.py (G2 17 files untouched, zero project literals). Re-captured MESA in kN·m·°C (RUN-99e6690cb6ce4b5f8d5b695d1d0438a0, --no-wall-modes, 45 s, .EDB SHA unchanged c7c652f6...5277) and ran full-building Mode B pipeline (RUN-19032aa35a824a33bc8be526cd1dd5d8, 87.86 s, S8 docx tpl unchanged 18889fbb...6b0e). Element-level oracle vs MESA_ZEKERIYAKOY_OTOPARK1_HESAP_RAPORU_R2.docx (TBL 12-20): column_axial 47/47 (470/470 member-combos, 0 exc; DSG2 n=27 median |dN|=0.256 kN / 0.0683%, max |dratio|=0.0232; DSG3 earth-pressure n=20 median 4.68 kN / 0.60%; seismic EU/EUH n=47 median 0.38 kN / 0.13%, max |dratio|=0.0175); column_pmm 47/47 evaluated (18 complete, 124/338 stations, 1 exc), r10_joints=94, r14 0 closed / 39 partial / 8 normative fail (COLUMN_TRANSVERSE_AND_CROSSTIE_TBDY_RULES_NOT_MET); beam_r10 39/39 (2 candidates calculated [B30 Ve=448.0 kN, B40 Ve=271.1 kN], 32 BEAM_DESIGN_STATION_NOT_FOUND, 5 BEAM_HORIZONTAL_LOCAL2_UP_NOT_BOUND sloped ramp beams); pier_forces.json 66/66 cuts matched (max_thickness_diff=0.0049 m, max_width_diff=0.0050 m; P01 EU no-H V2=56.20 kN vs ETEX Ve2=55.11 kN). Honest boundaries: wall_modes=False (21/153 sloped/multi-story retaining walls), slab_thickness 0/131 and pipeline wall_sections 0 (reconcile_archived_order stays fail-closed on N-MM-C .$et, UTF-8/cp1254 Turkish case names, and NSC_ÜstYapı), audit-model 6/7 (Slab1 + EccenRatio=0), S8 docx 5/6 tables / 27 cells / 4 tokens / 20 unfilled.",
+      "commands": [
+        "tools/capture_phase2_full_building.py --etabs-pid <PID> --case Modal_ÜstYapı --profile auto --no-wall-modes --r08-r 6 --r08-d 2.5 --r08-ch 0.5 --out .receipts/faz2_mesa_full_20261224/capture_kn_m",
+        "tbdy_next.cli run-pipeline --source <capture_kn_m input.source> --case Modal_ÜstYapı --whole-building --design-scenario <mesa_design_scenario_kn_m.json> --out .receipts/faz2_mesa_full_20261224/full_run_kn_m",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (DatabaseUnits=9 N-mm-C, forced SetPresentUnits(6) kN·m·°C)",
+        "mesa_model_sha256": "c7c652f678cda1442a7d6a501b20354c94e2b54ad06de1e6666d2ae8858a5277",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4af8a0c16b0e",
+        "capture_run_id": "RUN-99e6690cb6ce4b5f8d5b695d1d0438a0",
+        "pipeline_run_id": "RUN-19032aa35a824a33bc8be526cd1dd5d8"
+      },
+      "tests_passed": {
+        "python_unittest": 2293,
+        "python_skipped": 2,
+        "python_duration_s": 488.336,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/faz2_mesa_full_20261224/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
