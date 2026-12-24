@@ -52,6 +52,28 @@ def _unique(rows, key):
     return index
 
 
+def _mm_to_m_str(token):
+    return format(_number(token) / Decimal(1000), "f")
+
+
+def _normalize_nmm_sections(sections):
+    for row in sections["POINT COORDINATES"]:
+        if row and row[0] == "POINT" and len(row) in (4, 5):
+            for idx in range(2, len(row)):
+                row[idx] = _mm_to_m_str(row[idx])
+    for row in sections["FRAME SECTIONS"]:
+        if row and row[0] == "FRAMESECTION":
+            for idx in range(len(row) - 1):
+                if row[idx] in ("B", "D", "TF", "TW"):
+                    row[idx + 1] = _mm_to_m_str(row[idx + 1])
+    for row in sections["SLAB PROPERTIES"]:
+        if row and row[0] == "SHELLPROP":
+            for idx in range(len(row) - 1):
+                if row[idx] == "SLABTHICKNESS":
+                    row[idx + 1] = _mm_to_m_str(row[idx + 1])
+    return sections
+
+
 def _sections(raw):
     required = {"CONTROLS", "STORIES - IN SEQUENCE FROM TOP", "FRAME SECTIONS",
                 "POINT COORDINATES", "LINE CONNECTIVITIES", "LINE ASSIGNS",
@@ -73,8 +95,11 @@ def _sections(raw):
         elif section in sections and line.strip():
             sections[section].append(split(line))
     missing = required - sections.keys()
-    if missing or ["UNITS", "KN", "M", "C"] not in sections.get("CONTROLS", []):
-        raise ValueError(f"Complete kN-m model export required. Missing sections {sorted(missing)}")
+    units_set = {tuple(r) for r in sections.get("CONTROLS", []) if r and r[0] == "UNITS"}
+    if missing or units_set not in ({("UNITS", "KN", "M", "C")}, {("UNITS", "N", "MM", "C")}):
+        raise ValueError(f"Complete kN-m or N-mm model export required. Missing sections {sorted(missing)}")
+    if units_set == {("UNITS", "N", "MM", "C")}:
+        return _normalize_nmm_sections(sections)
     return sections
 
 

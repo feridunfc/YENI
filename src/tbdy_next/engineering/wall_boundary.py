@@ -210,7 +210,11 @@ def wall_boundaries(source, stages, evidence, wall_inventory):
     if sha256(data).hexdigest() != matched.get("model_export_sha256"):
         return result
     assign = defaultdict(list)
-    for line in data.decode("latin-1").splitlines():
+    try:
+        export_text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        export_text = data.decode("latin-1")
+    for line in export_text.splitlines():
         match = _ASSIGN.match(line)
         if match:
             label, story, fields = match.groups()
