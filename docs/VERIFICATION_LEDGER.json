@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "d518b70be066d89e718711a8a91b820ca338c12e",
+    "inspected_base_commit": "5f2f9a562fce37e62b19f5e2c5be7349f89a8009",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-STAGE3-MESA-OTOPARK-R08-MODAL-FIX-20261224",
+    "evidence_id": "EV-FAZ1-R08-RADYE-PARAMS-AUTODETECT-20261224",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23558,6 +23558,56 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/stage3_mesa_otopark_20261224/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ1-R08-RADYE-PARAMS-AUTODETECT-20261224",
+      "date": "2026-12-24",
+      "commit": "5f2f9a562fce37e62b19f5e2c5be7349f89a8009",
+      "branch": "work/faz1-r08-radye-project-params-autodetect",
+      "kind": "faz1_r08_radye_autodetect_and_docx_unlock",
+      "work_commits": [
+        "5f2f9a562fce37e62b19f5e2c5be7349f89a8009"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "fa66406b1cbc474cf3f4a4974d9246432299265b4f08ed2950319bde10f251f5",
+      "diff_sha256": "d7d070466497575b847783881e2b91fa4625467c0340fbd2345c0251f07f8eaa",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/model_profile.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/story_second_order.py",
+        "tests/test_faz1_r08_radye_autodetect_and_params.py"
+      ],
+      "summary": "Unlocked Mode B R08 mat/spring excess (weight_balance_mode, substructure_gravity_kn, base_mass_weight_kn) and trailing substructure stories in story_second_order.py while preserving Mode A byte identity (test_case_roles 57/57 PASS) and fail-closed interior-gap/under-balance checks. Added fail-closed detect_model_profile across all 5 bundled profiles, eccen_ratio capture and TBDY 4.5.10.2 <5% diagnostic warning, detect-profile CLI, --profile auto support, and --project-parameters/--project-i/--project-hn/--project-sds/--project-site-class wired through prepare_pipeline_source + archive_parent (G2 17 files untouched, zero project literals). Live MESA OTOPARK (RUN-aed8557966074dabaafe24ace2878c08, 29 s, SHA unchanged c7c652f6...5277, tpl unchanged 18889fbb...6b0e): auto-detected ETEX_TBDY2018_SINGLE_STAGE_V2 (10/10), audit-model 6 PASS / 1 FAIL (Slab1 + TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT), R08 2/6 (theta_max X=0.003083 / Y=0.002424 <= 0.10), effective drift 0.004098 / 0.004212 (DOCX 0.0041 / 0.00419), BKS=3/DTS=1/BYS=7, S8 docx 5/6 tables, 27 cells + 4 tokens, 20 unfilled. Offline TDV_RV17 replay (RUN-aa3437c5832645b1b2975662b41cb65b): R08 20/20 (theta_max X=0.015132 / Y=0.011981 <= 0.10, substructure_gravity_kn=20848.22 vs base_mass_weight_kn=20894.10 = 0.22% match), BKS=3/DTS=2/BYS=5, S8 docx 5/6 tables, 27 cells + 4 tokens, 20 unfilled.",
+      "commands": [
+        "tbdy_next.cli detect-profile --etabs-pid <PID>",
+        "tbdy_next.cli audit-model --etabs-pid <PID> --profile auto --scope upper",
+        "tbdy_next.cli run-live-suite --etabs-pid <PID> --case Modal_ÜstYapı --profile auto --r08-r 6 --r08-d 2.5 --project-i 1.0 --project-hn 8.4 --project-sds 0.793 --project-site-class ZD",
+        "tbdy_next.cli run-pipeline --source <tdv input.source> --case Modal_ÜstYapı --project-parameters <pp.json>",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (units=6 kN·m·°C)",
+        "mesa_model_sha256": "c7c652f678cda1442a7d6a501b20354c94e2b54ad06de1e6666d2ae8858a5277",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e",
+        "mesa_live_run_id": "RUN-aed8557966074dabaafe24ace2878c08",
+        "tdv_replay_run_id": "RUN-aa3437c5832645b1b2975662b41cb65b"
+      },
+      "tests_passed": {
+        "python_unittest": 2288,
+        "python_skipped": 2,
+        "python_duration_s": 557.075,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/faz1_20261224/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

@@ -1,7 +1,7 @@
 """Leaf model-profile loader and fail-closed validator for Mode A / Mode B ETABS models."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from importlib.resources import files
 import json
 import math
@@ -189,3 +189,102 @@ def resolve_model_profile(profile: Any = None) -> dict[str, Any]:
     if isinstance(profile, Mapping):
         return validate_model_profile(profile)
     raise ModelProfileError("MODEL_PROFILE_INVALID_TYPE")
+
+
+def detect_model_profile(
+    *,
+    defined_combination_names: Sequence[str],
+    spectrum_case_names: Sequence[str],
+    load_patterns: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Deterministically detect the unique matching bundled model profile (fail-closed)."""
+    from .engineering.design_assignments import resolve_combo_book_profile
+
+    combo_set = {str(x) for x in defined_combination_names if x}
+    spec_set = {str(x) for x in spectrum_case_names if x}
+    pat_set = {str(x) for x in (load_patterns or ()) if x}
+
+    all_two_stage_lower: set[str] = set()
+    loaded_profiles: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    for pid in NAMED_MODEL_PROFILES:
+        prof = load_model_profile(pid)
+        book = resolve_combo_book_profile(prof["combo_book_profile"])
+        loaded_profiles.append((pid, prof, book))
+        ts = prof.get("two_stage_basement_spectrum")
+        if isinstance(ts, Mapping):
+            all_two_stage_lower.add(ts["lower_x"])
+            all_two_stage_lower.add(ts["lower_y"])
+
+    candidates: list[dict[str, Any]] = []
+    eligible_scored: list[tuple[tuple[Any, ...], str]] = []
+    for pid, prof, book in loaded_profiles:
+        roles = prof["case_roles"]
+        ts = prof.get("two_stage_basement_spectrum")
+        req_specs = {roles["spectrum_case_x"], roles["spectrum_case_y"]}
+        if isinstance(ts, Mapping):
+            req_specs.update((ts["lower_x"], ts["lower_y"], ts["upper_x"], ts["upper_y"]))
+        spectrum_matched = req_specs <= spec_set
+
+        if isinstance(ts, Mapping):
+            two_stage_exact = ts["lower_x"] in spec_set and ts["lower_y"] in spec_set
+        else:
+            two_stage_exact = not bool(all_two_stage_lower & spec_set)
+
+        fam_names: set[str] = set()
+        fam_keys = ["gravity", "ductile_upper"]
+        if isinstance(ts, Mapping):
+            fam_keys.append("ductile_lower")
+        families = book.get("families") or {}
+        for fk in fam_keys:
+            fam = families.get(fk)
+            if isinstance(fam, Mapping):
+                fam_names.update(str(n) for n in fam.get("names") or ())
+        matched_count = len(fam_names & combo_set)
+        ratio = (matched_count / len(fam_names)) if fam_names else 0.0
+
+        weight_matched = prof["weight_combination"] in combo_set
+        req_pats = {*prof["dead_load_patterns"], roles["live_load_pattern"]}
+        pat_matched = len(req_pats & pat_set) if pat_set else 0
+
+        eligible = bool(spectrum_matched and ratio >= 0.75)
+        entry = {
+            "profile_id": pid,
+            "eligible": eligible,
+            "spectrum_matched": spectrum_matched,
+            "two_stage_exact": two_stage_exact,
+            "weight_matched": weight_matched,
+            "combo_matched_count": matched_count,
+            "combo_expected_count": len(fam_names),
+            "combo_match_ratio": round(ratio, 4),
+            "pattern_matched_count": pat_matched,
+        }
+        candidates.append(entry)
+        if eligible:
+            score = (
+                1 if two_stage_exact else 0,
+                round(ratio, 6),
+                matched_count,
+                1 if weight_matched else 0,
+                pat_matched,
+            )
+            eligible_scored.append((score, pid))
+
+    candidates.sort(
+        key=lambda c: (
+            1 if c["eligible"] else 0,
+            1 if c["two_stage_exact"] else 0,
+            c["combo_match_ratio"],
+            c["combo_matched_count"],
+            1 if c["weight_matched"] else 0,
+            c["pattern_matched_count"],
+        ),
+        reverse=True,
+    )
+    if not eligible_scored:
+        return {"status": "UNMATCHED", "profile_id": None, "candidates": candidates}
+    eligible_scored.sort(key=lambda item: item[0], reverse=True)
+    top_score = eligible_scored[0][0]
+    winners = [pid for score, pid in eligible_scored if score == top_score]
+    if len(winners) > 1:
+        return {"status": "AMBIGUOUS", "profile_id": None, "candidates": candidates}
+    return {"status": "MATCHED", "profile_id": winners[0], "candidates": candidates}

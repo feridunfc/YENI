@@ -617,31 +617,74 @@ def bind_story_second_order(capture: Mapping | None, *,
         _check_step(base_found[0], "Combination")
         base_fz = abs(dec(base_found[0]["FZ"], "BASE_FZ"))
         weight_last = max(abs(dec(a["P"], "W_P")) for a in weights.values())
-        if (base_fz <= 0 or
-                abs(base_fz - weight_last) > max(Decimal("0.05"),
-                                                base_fz * Decimal("0.00001"))):
+        tol = max(Decimal("0.05"), base_fz * Decimal("0.00001"))
+        is_mode_b = prof.get("mode") == "MODE_B_GENERAL"
+        base_mass_weight_kn: str | None = None
+        if base_fz <= 0:
             raise DeltaSourceError("R08_WGHT_BASE_STORY_BALANCE_MISMATCH")
+        if not is_mode_b:
+            if abs(base_fz - weight_last) > tol:
+                raise DeltaSourceError("R08_WGHT_BASE_STORY_BALANCE_MISMATCH")
+            weight_balance_mode = "EXACT_FIXED_BASE"
+            substructure_gravity_kn = Decimal(0)
+        elif base_fz < weight_last - tol:
+            raise DeltaSourceError("R08_WGHT_BASE_STORY_BALANCE_MISMATCH")
+        elif abs(base_fz - weight_last) <= tol:
+            weight_balance_mode = "EXACT_FIXED_BASE"
+            substructure_gravity_kn = Decimal(0)
+        else:
+            weight_balance_mode = "MAT_OR_SPRING_SUBSTRUCTURE_EXCESS_OBSERVED"
+            substructure_gravity_kn = base_fz - weight_last
+            try:
+                mass_tbl = (rs.get("table_reads") or {}).get("Mass Summary by Story") or {}
+                mass_units = ((mass_tbl.get("field_metadata") or {}).get("units_by_field") or {})
+                if mass_tbl.get("status") == "CAPTURED" and mass_units.get("UX") in {"ton", "kN-s2/m"}:
+                    for mrow in mass_tbl.get("rows") or ():
+                        if str(mrow.get("Story") or "").strip().casefold() == "base":
+                            m_ux = dec(mrow.get("UX"), "BASE_MASS_UX")
+                            if m_ux > 0:
+                                base_mass_weight_kn = str((m_ux * Decimal("9.80665")).quantize(Decimal("0.01")))
+                            break
+            except (DeltaSourceError, KeyError, TypeError, ValueError, ArithmeticError):
+                base_mass_weight_kn = None
         rows = []
         missing = []
         prev_cumulative = Decimal(0)
         saw_first = False
+        saw_trailing_substructure = False
         for level in ordered:
             story = level.story
             if story not in weights:
                 missing.extend({"story": story, "direction": axis, "reason": "STORY_WEIGHT_ROW_MISSING"}
                                for axis in ("X", "Y"))
                 if saw_first:
-                    # An interior missing story would silently roll its load into a lower one.
-                    raise DeltaSourceError("R08_INTERIOR_STORY_WEIGHT_GAP")
+                    if not is_mode_b:
+                        # An interior missing story would silently roll its load into a lower one.
+                        raise DeltaSourceError("R08_INTERIOR_STORY_WEIGHT_GAP")
+                    saw_trailing_substructure = True
                 continue
-            saw_first = True
             if any(story not in forces[axis] or story not in drifts[axis]
                    for axis in ("X", "Y")):
-                raise DeltaSourceError("R08_SPECTRAL_STORY_MISSING_NO_INFERRED_ZERO:" + story)
+                if not is_mode_b:
+                    raise DeltaSourceError("R08_SPECTRAL_STORY_MISSING_NO_INFERRED_ZERO:" + story)
+                missing.extend({"story": story, "direction": axis, "reason": "R08_SPECTRAL_STORY_MISSING_NO_INFERRED_ZERO"}
+                               for axis in ("X", "Y"))
+                if saw_first:
+                    saw_trailing_substructure = True
+                continue
             total = abs(dec(weights[story]["P"], "CUMULATIVE_STORY_W"))
             wi = total - prev_cumulative
             if wi <= 0:
-                raise DeltaSourceError("R08_CUMULATIVE_WEIGHT_NOT_STRICTLY_INCREASING")
+                if not is_mode_b:
+                    raise DeltaSourceError("R08_CUMULATIVE_WEIGHT_NOT_STRICTLY_INCREASING")
+                missing.extend({"story": story, "direction": axis, "reason": "R08_SUBSTRUCTURE_NONCUMULATIVE_STORY_WEIGHT"}
+                               for axis in ("X", "Y"))
+                if saw_first:
+                    saw_trailing_substructure = True
+                continue
+            if saw_trailing_substructure:
+                raise DeltaSourceError("R08_INTERIOR_STORY_WEIGHT_GAP")
+            saw_first = True
             prev_cumulative = total
             h = level.height_m
             vx = abs(dec(forces["X"][story]["VX"], "RSX_VX"))
@@ -725,6 +768,11 @@ def bind_story_second_order(capture: Mapping | None, *,
             **({"project_design_parameters": parameters} if project_profile is not None else {}),
             "weight_components": {k: str(v) for k, v in terms.items()},
             "weight_base_reaction_kn": str(base_fz),
+            **({"weight_balance_mode": weight_balance_mode} if is_mode_b else {}),
+            **({"substructure_gravity_kn": str(substructure_gravity_kn)}
+               if substructure_gravity_kn > 0 else {}),
+            **({"base_mass_weight_kn": base_mass_weight_kn}
+               if substructure_gravity_kn > 0 and base_mass_weight_kn is not None else {}),
             **({"weight_component_reactions": _weight_component_reactions(
                 terms, raw_w, base_w, [row["story"] for row in rows], cfg["weight_combo"])}
                if any(r["OutputCase"] in terms for r in (*base_w, *raw_w)) else {}),
