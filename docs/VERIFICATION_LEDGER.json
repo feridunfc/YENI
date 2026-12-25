@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-23",
+  "updated_on": "2026-12-25",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6d6da83a5b335f7effe6dc32d1dfaf13010e12ac",
+    "inspected_base_commit": "c51c7ce357fb4ace31665b9d21b2c26af3abfb90",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ2E-OPENING-ISOLATION-TDV-SCOPE-ALL-ORACLE-20261225",
+    "evidence_id": "EV-FAZ3-1-PRODUCTIZATION-CLI-DOCX-SCOPE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23816,6 +23816,41 @@
       "log_path_private": ".receipts/faz2e_tdv_scope_all_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ3-1-PRODUCTIZATION-CLI-DOCX-SCOPE-20261225",
+      "date": "2026-12-25",
+      "commit": "c51c7ce357fb4ace31665b9d21b2c26af3abfb90",
+      "branch": "work/faz3-1-productization-cli-docx-scope",
+      "kind": "faz3_1_productization_run_project_cli_roof_scope_dsg3_and_docx_elements",
+      "work_commits": [
+        "c51c7ce357fb4ace31665b9d21b2c26af3abfb90"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "a4917b445e8409cc88fb716980d0ec7fe885849a62267e514ab42f90917221cf",
+      "diff_sha256": "ab7fb4ff23b3c19f202318e39351f54aad3a9fcfba5c0ae3df71835733c6fb56",
+      "tested_files": [
+        "src/tbdy_next/story_geometry.py",
+        "src/tbdy_next/reporting_docx.py",
+        "src/tbdy_next/phase2_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/cli.py",
+        "tools/capture_phase2_full_building.py",
+        "tests/test_faz3_1_productization_cli_docx_scope.py",
+        "tests/test_phase2_capture_contract.py",
+        "tests/test_s6_mode_b_full_building.py"
+      ],
+      "summary": "Faz 3.1 non-G2 productization (G2 17 files untouched, zero project literals): allowed top-story above-roof points in story_geometry.read_story_levels only when >=1 at_level_points anchor exists (fail-closed otherwise, Mode A metadata keys byte-identical when count==0); added wheel-safe src/tbdy_next/phase2_capture.py with include_soil_gravity (DSG3/DSG4) option; added unified run-project orchestration in src/tbdy_next/project_runner.py (lazy display imports) and cli.py; enhanced reporting_docx.py with explicit project_metadata tokens ([LAT]/[LON]/[X]/[Y]/[Z]/[28.0]/[2000]), Fiziksel Kat Sayisi / B2 rows, and appended element summary tables (critical_columns_summary, governing_beams_summary, walls_and_joints_summary). Real sealed replays: TDV_RV17 soft_story_b2 unlocked to SOURCE_NUMERICAL 36/36 (0 unresolved, above_top=562); MESA run-project RUN-4d2e8610 generated manifest, HTML/JSON, and 8-table DOCX (tpl SHA unchanged bc1e8f450e65); TDV_full_elements_faz3_1.docx populated all 8 tables (tpl SHA unchanged). Honest Faz 3.2 findings: physical_story_scope stops at PHYSICAL_WALL_CENSUS_MISMATCH on MESA & TDV; MESA soft_story_b2 stops at B2_AVERAGE_OR_CROSSCHECK_ROW_MISSING. Installed-wheel build + verification: 634/634 PASS (212.484 s, exact method_fingerprint match). Full offline suite: 2,321/2,321 Python (422.770 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --no-build-isolation -w .receipts/faz3_1_wheel_20261225 .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/faz3_1_wheel_20261225"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
+      "tests_passed": "2321/2321 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
+      "log_path_private": ".receipts/faz3_1_verify_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -23840,7 +23875,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-22T17:14:00+00:00",
+  "updated_at_utc": "2026-12-25T00:00:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
