@@ -1,0 +1,80 @@
+# Faz 3 Cross-Model Validation Dossier & Open-GAP Closure Matrix (2026-12-25)
+
+> **Release status:** `formal_release = NOT_READY` · `formal_compliance = NOT_PROVEN`  
+> **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json)  
+> **G2 Replay Integrity:** `FRAME_REPLAY_SHA256 = 92c1f7023b85b35d64934c72e8e3d26c5354ea7cb7e24827d1b532056bd11988` (`EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225`, `45.03 s`, zero numerical diffs).
+
+## 1. Executive Summary
+
+`feridunfc/YENI` (`src/tbdy_next`) has progressed from a single-project reference pipeline to a **model-independent TBDY-2018 structural calculation engine** verified across **5 real ETABS models / 4 distinct buildings / 3 unrelated project families** (including single-stage, two-stage basement-tower, and underground parking topologies, both `kN-m-C` and `N-mm-C` database units, and UTF-8/`cp1254` Turkish case names), with **zero project-specific literals** in `src/`.
+
+Formal engineering release remains intentionally **fail-closed (`NOT_READY`)** until responsible-engineer sign-off (`tbdy.next.engineer-signoff.v1`) and the remaining physical/normative evidence on the 6 `PARTIAL` GAPs are closed.
+
+---
+
+## 2. Five-Model Cross-Validation Matrix
+
+| Model (Family / Mode) | Profile | Preflight (`audit-model`) | Axial Oracle (vs ETEX) | Columns PMM / R14 | Beams ULS | Walls / Piers | Slabs (`slab_thickness`) | Physical Scope & B2 | Word S8 `.docx` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **`B-BLOK_Revised_Rev1`** (Mode A · 4-story) | `YENI_TEMPLATE_V1` | Mode A reference | `260/260` OK · SCWB `484/484` `0` fail (`RUN-8a7cb91b`) | `43` Cond / `212` Hold / `5` Fail (`+0.00` `k=4.05`) | `655/666` qual · SLS `297→59` | Comp `320/320` OK · Full `0/320` | `353/353` strip · `21` defl / `4` crack | Reference | `33/33` tokens |
+| **`B-BLOK_E226_R1`** (Mode B · single-stage v1) | `ETEX_TBDY2018_SINGLE_STAGE_V1` | **`7/7` PASS** (`QUALIFIED`) | `Vx/Vy` & `G+0.3Q` exact match | `260` cols complete | `654/664` calc | `1,508` pier rows · `168` cond. | `152/368` calc | R08 & A1 aligned | `30/33` tokens |
+| **`A-BLOK_E226_R1`** (Mode B · single-stage v1) | `ETEX_TBDY2018_SINGLE_STAGE_V1` | **`7/7` PASS** (`QUALIFIED`) | **`0.00 kN` exact** (`5,933.41 kN`) | `297` cols · `240/288` joints | `784/795` calc | `480/576` shear (`0` exc, `max 0.4915`) | `93/467` calc | R08 & A1 aligned | `29/33` tokens |
+| **`MESA OTOPARK DL1 R12`** (Mode B · single-stage v2 · `N-MM-C`) | `ETEX_TBDY2018_SINGLE_STAGE_V2` | `6/7` (`Slab1` + `EccenRatio=0` caught) | `47/47`: `DSG2` **`0.068%`**, `EU` **`0.13%`**, `DSG3` `0.60%` | `47/47` (`18` comp, `1` exc) · R14 `39` hold / `8` fail | `39/39` (`2` calc, `32` no ETABS design, `5` ramp) | `66/66` (`1,300/1,320` faces, `147/152` pier) | `missing_input=None` (per-panel physical reasons) | **`PHYSICAL_SOURCE_CENSUS_COMPLETE` (`3` stories, `Wall=152+1`)** · B2 `B2_AVERAGE_OR_CROSSCHECK_ROW_MISSING` | `8` tables (`RUN-4d2e8610`) |
+| **`TDV_RV17`** (Mode B · two-stage v2 · `--scope all` · `N-MM-C`) | `ETEX_TBDY2018_TWO_STAGE_V2` | `6/7` (`P40` + `EccenRatio=0` caught) | `129/129` (`2,322/2,322`): `DSG2` **`0.39%`**, `EU` **`0.34%`**, `EA` **`1.03%`** | `129/129` (`115` comp, `1` exc) · R14 `90` hold / `39` fail | `271/307` (`88.3%`) calc (`26` design msg, `9` sloped) | `83/83` (`2,158/2,158` faces, `KP06` `BOUNDARY_MINIMA_CALCULATED`) | `848` `Opening A200` aborts cleared; `54` shifted `KMB_D20` isolated | **`PHYSICAL_SOURCE_CENSUS_COMPLETE` (`10` stories, `Wall=473+45`)** · **B2 `36/36` (`0` unresolved)** | `8` tables (tpl SHA unchanged) |
+
+---
+
+## 3. Faz 3 Delivered Capabilities & Performance Gains
+
+| Phase | Key Delivery | Evidence ID | Verification Highlight |
+| --- | --- | --- | --- |
+| **Faz 3.1** | Wheel-safe `phase2_capture.py` (`--include-soil-gravity` `DSG3/DSG4`), unified `run-project` CLI (`project_runner.py`), top-story above-roof point unlock (`story_geometry.py`), S8 DOCX metadata tokens & 3 element summary tables | `EV-FAZ3-1-PRODUCTIZATION-CLI-DOCX-SCOPE-20261225` | `2,321/2,321` offline + `634/634` wheel; `TDV` B2 `36/36` |
+| **Faz 3.2** | `Slab`-section vertical wall census (`WallWithSlabSection`), Mode B `beam_independent_design` fallback (`10`/`18` combos), `Membrane` slab thickness support, opt-in `include_wall_materials`, contiguous collinear pier merging, `allow_nonvertical_exclusions` | `EV-FAZ3-2-REAL-WORLD-WALL-SLAB-BEAM-COVERAGE-20261225` | `2,330/2,330` offline; `MESA` & `TDV` `PHYSICAL_SOURCE_CENSUS_COMPLETE` |
+| **Faz 3.3** | Controlled single-file G2 optimization (`section_capacity.py`: cached `Material._k1`, pre-unpacked `_Curve` bar tuples, `solver` LRU `12→256`, bounded `128`-slice exact-`N` cache) + AUD-02 single `FRAME_REPLAY_SHA256` replacement | `EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225` | `verify_g2_frame.py` **`321 s → 45.03 s` (`7.1×`, zero num. diffs)**; `MESA` **`79.5 → 34.27 s` (`2.3×`)**; `TDV` **`759.8 → 251.57 s` (`3.02×`)**; offline **`-39%`** (`364.8 s`); wheel **`634/634` (`129.4 s`)** |
+| **Faz 3.4** | Fail-closed `release_gate.py` (`G1`–`G7`), hash-bound `tbdy.next.engineer-signoff.v1`, `evaluate-release-gate` CLI, `run-project` manifest integration, and this 5-model dossier | `EV-FAZ3-4-RELEASE-GATE-SIGNOFF-AND-DOSSIER-20261225` | Sealed `MESA`/`TDV` gates honestly evaluated as `NOT_READY` |
+
+---
+
+## 4. Stage 1–4 Product Acceptance Status
+
+| Stage | Target | Status | Summary |
+| --- | --- | --- | --- |
+| **Stage 1** | Source & Report Integrity | **PASS (Software)** | Single-authority HTML/JSON/DOCX projections, fail-closed preflight gate, atomic receipts, `2,333+` offline + `634` wheel tests |
+| **Stage 2** | `B-BLOK` Engineering Closure | **PARTIAL (`NOT_READY`)** | Open P1/P2 physical items listed in Section 5 (`+0.00` sway `k=4.05`, `59` beam SLS / `21` slab defl / `4` crack, wall full qualification `0/320`, foundation `V33–V36`) |
+| **Stage 3** | Model Independence | **PASS (Technical)** | Proven live across 3 unrelated project families (`B/A-BLOK`, `MESA`, `TDV`), single- & two-stage, `kN-m-C` & `N-mm-C`, Turkish names |
+| **Stage 4** | Independent Verification | **PARTIAL (`NOT_PROVEN`)** | Bit-exact G2 replay + Golden (`44`: `36` match / `4` interp / `4` insuff.) + ETEX axial oracles (`0.00%–1.03%`); formal human engineer sign-off pending |
+
+---
+
+## 5. Open Engineering GAP Disposition Matrix (`12 CLOSED`, `6 PARTIAL`, `0 OPEN`)
+
+| GAP | Priority | Status | Remaining Evidence Required for Closure |
+| --- | --- | --- | --- |
+| **`GAP-006`** | P0 | `PARTIAL` | `C104/W22` horizontal mesh face-step convergence, wall-coupled column interfaces, and physical continuity evidence |
+| **`GAP-009`** | P0 | `PARTIAL` | Coupled wall-frame critical-load method (14 wall-coupled columns) and direct uncracked-model audit for `B-BLOK +0.00` 5 columns (`k=4.05`) |
+| **`GAP-011`** | P0 | `PARTIAL` | `C21–C24/F186` and `39` `+0.00 Foundation_60cm` TBDY §7.3.4.1 continuation failures, special anchorages, and engineer sign-off |
+| **`GAP-012`** | P0 | `PARTIAL` | `9` held `B-BLOK_Revised` beams, residual `59` beam SLS deflection exceedances, beam `354` spectral-bound review, and Phase 2 re-acceptance |
+| **`GAP-015`** | P1 | `PARTIAL` | `§3.3.1.1(a)` lower `W22` enclosure decision, `xP2` opening-adjacent panel detailing (`W21–W23`), non-collinear multi-leg core stacks, as-built verification |
+| **`GAP-018`** | P0 | `PARTIAL` | Responsible-engineer policy acceptance for RSA Max/Min directional envelope/bound simultaneity (`138/4,824` residual scalar controls) |
+
+---
+
+## 6. Live `evaluate-release-gate` Results on Sealed Mode B Summaries
+
+Executed via `src/tbdy_next/engineering/release_gate.py` against pre-Faz-3.2 sealed `engineer_summary.json` artifacts (zero overrides, no signoff supplied):
+
+| Sealed Run | Decision | Passed | Held | Failed | `result_sha256` |
+| --- | --- | --- | --- | --- | --- |
+| **`MESA` (`RUN-b1c07341`)** | **`NOT_READY`** | `G2`, `G4` | `G3*`, `G6` (`0/39`), `G7` (`71` wall holds) | `G1` (`Slab1`), `G5` (`8` col fail, `39` hold) | `8a70ab6c549f39bfba6ed087c5e84563a0cfc6b8c24a0d2827ddfa6039059f1b` |
+| **`TDV` (`RUN-63d0e6e7`)** | **`NOT_READY`** | `G2`, `G4` | `G3*`, `G6` (`0/307`), `G7` (`181` wall holds) | `G1` (`P40`), `G5` (`39` col fail, `14` SCWB `<1.0`, `90` hold) | `6be0f1032a5b49050f51d5b537f9e30077affe510e9e0f6d2ca146731043d0d2` |
+
+*\*Note: `G3_PHYSICAL_STORY_SCOPE` was `HOLD` on these pre-Faz-3.2 sealed JSON snapshots; post-Faz-3.2 `review_physical_story_scope` reports `PHYSICAL_SOURCE_CENSUS_COMPLETE` on both `MESA` (`3` stories) and `TDV` (`10` stories).*
+
+---
+
+## 7. Path from `NOT_READY` to `SIGNED_ENGINEER_RELEASE_CANDIDATE`
+
+1. Correct genuine ETABS model defects flagged by `G1` (e.g., `MESA` `Slab1`, `TDV` `P40` cracked modifiers, `EccenRatio = 0.05`).
+2. Re-run `tbdy-next run-project --etabs-pid <PID> --whole-building --profile auto --scope all` in a single locked session.
+3. Resolve element-level `G5`/`G6`/`G7` failures & holds (transverse cages, SCWB, beam/slab SLS, multi-leg walls, foundation continuation).
+4. Have the responsible engineer review the sealed `project_manifest.json` + `engineer_summary.html` + `rapor.docx`, issue a hash-bound `tbdy.next.engineer-signoff.v1` JSON binding exact `run_id`, `input_sha256`, and `results_sha256`, and verify via `tbdy-next evaluate-release-gate --run-id <RUN-*> --out <dir> --signoff signoff.json` (`EXIT=0`).
