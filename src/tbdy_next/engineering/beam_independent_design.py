@@ -20,9 +20,13 @@ SCHEMA = "tbdy.next.beam-independent-design.v1"
 
 
 def _assigned_case_steps(source, stages):
-    groups = (source.get("analysis_basis") or {}).get("design_groups") or {}
-    cases = set(groups.get("gravity", ())) | set(groups.get("ductile", ()))
     plan = (stages.get("column_axial") or {}).get("combination_plan") or {}
+    groups = (
+        (source.get("analysis_basis") or {}).get("design_groups")
+        or (plan.get("design_assignment") or {}).get("groups")
+        or {}
+    )
+    cases = set(groups.get("gravity", ())) | set(groups.get("ductile", ()))
     semantics = {case["name"]: case.get("force_semantics") for case in plan.get("combinations", ())}
     step_types = {"STATIC_SIGNED_VECTOR": ("Single Value",), "SCALAR_COMPONENT_ENVELOPE": ("Max", "Min")}
     return semantics, {case: step_types.get(semantics.get(case), ()) for case in sorted(cases)}
@@ -274,7 +278,7 @@ def _verify_e2k_beam_modifiers_and_releases(source, stages, physical, beam_map):
     except ValueError as exc:
         return {"verified": False, "source_bound": False, "reason": str(exc)}
     export_hash = sha256(raw).hexdigest()
-    source_hash = (source.get("analysis_basis") or {}).get("source_data_sha256")
+    source_hash = (source.get("analysis_basis") or {}).get("source_data_sha256") or archive.get("source_data_sha256")
     bound = (matched.get("status") == "ARCHIVED_SOLVER_FIRST_ORDER_MATCHED"
              and export_hash == matched.get("model_export_sha256")
              and isinstance(source_hash, str) and re.fullmatch("[0-9a-f]{64}", source_hash) is not None

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "c51c7ce357fb4ace31665b9d21b2c26af3abfb90",
+    "inspected_base_commit": "da5d2556a9053ad8fef3d9571c3873aec49b363f",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ3-1-PRODUCTIZATION-CLI-DOCX-SCOPE-20261225",
+    "evidence_id": "EV-FAZ3-2-REAL-WORLD-WALL-SLAB-BEAM-COVERAGE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23849,6 +23849,38 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
       "tests_passed": "2321/2321 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
       "log_path_private": ".receipts/faz3_1_verify_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ3-2-REAL-WORLD-WALL-SLAB-BEAM-COVERAGE-20261225",
+      "date": "2026-12-25",
+      "commit": "da5d2556a9053ad8fef3d9571c3873aec49b363f",
+      "branch": "work/faz3-2-real-world-wall-slab-beam-coverage",
+      "kind": "faz3_2_real_world_wall_census_beam_mode_b_membrane_slabs_and_collinear_piers",
+      "work_commits": [
+        "da5d2556a9053ad8fef3d9571c3873aec49b363f"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "1e44603b6737e36789ecc31d12c214aa4d9afab1f1ecf7fc1d2a9b86a279f4ba",
+      "diff_sha256": "5db99d2f32f003df5ae21610cc620bc79bc5a1f9e766635fd912bd0235d8c6c3",
+      "tested_files": [
+        "src/tbdy_next/physical_story_scope.py",
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/etabs_geometry.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/engineering/wall_boundary.py",
+        "src/tbdy_next/wall_modal_capture.py",
+        "tests/test_faz3_2_real_world_wall_slab_beam_coverage.py"
+      ],
+      "summary": "Faz 3.2 non-G2 real-world wall/slab/beam coverage (G2 17 files untouched, zero project literals): allowed Slab-section Wall objects in physical_story_scope.review_physical_story_scope (tracking WallWithSlabSection only when >0, matching Wall Object Connectivity hash); added Mode B design_assignment fallback in beam_independent_design._assigned_case_steps and archive source_data_sha256 fallback; allowed horizontal unshifted Membrane slabs in slab_thickness (tagging model_type='Membrane' only for Membrane); added opt-in include_wall_materials in etabs_geometry.capture_geometry (enabled in live_etabs.py, keeping direct 6-table contract intact); added contiguous collinear equal-thickness merging in wall_boundary._stack (preserving MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION for L/U/T/gapped/variable); added allow_nonvertical_exclusions in wall_modal_capture.wall_cut_plan (default False). Real sealed replays: MESA physical_story_scope -> PHYSICAL_SOURCE_CENSUS_COMPLETE (3 stories, Wall=152, WallWithSlabSection=1); TDV physical_story_scope -> PHYSICAL_SOURCE_CENSUS_COMPLETE (10 stories, Wall=473, WallWithSlabSection=45); beam_independent_design._assigned_case_steps -> MESA 10 / TDV 18 combos resolved; MESA wall_cut_plan(allow_nonvertical_exclusions=True) -> 23 vertical wall cuts (TDV stops at ANALYSIS_EDGE_LENGTH_DIFFERS_FROM_PHYSICAL_WALL:288); TDV wall_boundaries merged 87 multi-panel walls (KP06 4 panels -> BOUNDARY_MINIMA_CALCULATED; remaining 56 edge-ID / 49 outline changes). Full offline suite: 2,330/2,330 Python (597.397 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline",
+      "tests_passed": "2330/2330 Python (skipped=2) + 12/12 CJS + 44 Golden",
+      "log_path_private": ".receipts/faz3_2_verify_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

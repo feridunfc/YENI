@@ -308,7 +308,7 @@ def read_quick_suite_from_running_etabs(
             payload["model_profile"] = active_prof["id"]
             payload["case_roles"] = dict(roles)
             payload["combo_book_profile"] = active_prof["combo_book_profile"]
-        payload["geometry_capture"] = capture_geometry(sap)
+        payload["geometry_capture"] = capture_geometry(sap, include_wall_materials=True)
         payload["next_capture"] = capture_next_facts(
             sap, x_case=x_case, y_case=y_case)
         if with_vs04:

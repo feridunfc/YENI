@@ -96,7 +96,12 @@ def _read_one(db: Any, name: str) -> dict:
 
 
 
-def _capture_used_material_types(sap: Any, tables: dict[str, Any]) -> dict[str, Any]:
+def _capture_used_material_types(
+    sap: Any,
+    tables: dict[str, Any],
+    *,
+    extra_material_names: tuple[str, ...] | list[str] | set[str] = (),
+) -> dict[str, Any]:
     """Read exact, USED material classifications, not section-name heuristics.
 
     ETABS PropMaterial.GetTypeOAPI: known material enums 1..8, concrete = 2.
@@ -123,6 +128,10 @@ def _capture_used_material_types(sap: Any, tables: dict[str, Any]) -> dict[str, 
             material = str(exact[0].get("Material", "")).strip()
             if material:
                 names.add(material)
+    for extra in extra_material_names:
+        mat = str(extra or "").strip()
+        if mat:
+            names.add(mat)
     facts: dict[str, dict] = {}
     for name in sorted(names):
         try:
@@ -141,7 +150,7 @@ def _capture_used_material_types(sap: Any, tables: dict[str, Any]) -> dict[str, 
             "source_api": "PropMaterial.GetTypeOAPI", "facts": facts,
             "used_material_count": len(names)}
 
-def capture_geometry(sap: Any) -> dict:
+def capture_geometry(sap: Any, *, include_wall_materials: bool = False) -> dict:
     """Snapshot all relevant structural-frame geometry once, within one COM session."""
     before = sap.GetPresentUnits()
     db = sap.DatabaseTables
@@ -150,7 +159,18 @@ def capture_geometry(sap: Any) -> dict:
         record = _read_one(db, name)
         record["field_metadata"] = _metadata(db, name)
         tables[logical] = record
-    material_types = _capture_used_material_types(sap, tables)
+    extra_materials: set[str] = set()
+    if include_wall_materials:
+        try:
+            wall_props = _read_one(db, "Wall Property Definitions - Specified")
+            if wall_props.get("status") == "CAPTURED":
+                for row in wall_props.get("rows") or ():
+                    mat = str(row.get("Material", "")).strip()
+                    if mat:
+                        extra_materials.add(mat)
+        except Exception:
+            pass
+    material_types = _capture_used_material_types(sap, tables, extra_material_names=extra_materials)
     after = sap.GetPresentUnits()
     return {"schema": "tbdy.next.geometry.capture.v2",
             "present_units": before if type(before) is int else None,
