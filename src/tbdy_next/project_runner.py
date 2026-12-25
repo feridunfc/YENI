@@ -155,8 +155,10 @@ def _emit_outputs(
     summary_json_path: Path | None,
     docx_template: Path | None,
     docx_out: Path | None,
+    signoff_doc: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+    from .engineering.release_gate import evaluate_release_gate
     from .reporting import build_complete_report, build_printable_html
 
     run_dir = out_dir / run_id
@@ -199,6 +201,7 @@ def _emit_outputs(
     preflight = recon.get("preflight_model_audit") or summary.get("preflight_model_audit") or {}
     r08 = stages.get("r08_second_order") or {}
     drift = stages.get("story_drift") or {}
+    gate = evaluate_release_gate(summary, signoff=signoff_doc)
     manifest: dict[str, Any] = {
         "schema": MANIFEST_SCHEMA,
         "mode": mode,
@@ -224,6 +227,14 @@ def _emit_outputs(
         "docx_unfilled_count": docx_report["remaining_unfilled_count"] if docx_report else None,
         "docx_table_cells_filled": docx_report["table_cells_filled"] if docx_report else None,
         "docx_tables_populated": docx_report["tables_populated"] if docx_report else None,
+        "release_gate": {
+            "decision": gate["decision"],
+            "technical_gates_clear": gate["technical_gates_clear"],
+            "passed_gates": gate["passed_gates"],
+            "held_gates": gate["held_gates"],
+            "failed_gates": gate["failed_gates"],
+            "result_sha256": gate["result_sha256"],
+        },
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }
@@ -273,6 +284,7 @@ def run_project(
     summary_html_path: Path | None = None,
     summary_json_path: Path | None = None,
     r08_parameters: Mapping[str, Any] | None = None,
+    signoff_path: Path | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Run the unified single-owner YENI workflow offline or from live ETABS."""
     if (source_path is None) == (etabs_pid is None):
@@ -282,6 +294,7 @@ def run_project(
     if docx_out is not None and docx_template is None:
         raise ValueError("DOCX_OUT_REQUIRES_DOCX_TEMPLATE")
 
+    signoff_doc = _read_json_file_safe(signoff_path) if signoff_path is not None else None
     proj_params = dict(project_parameters or {})
     meta = dict(report_metadata or {})
     effective_source = source_path
@@ -367,6 +380,7 @@ def run_project(
             summary_json_path=summary_json_path,
             docx_template=docx_template,
             docx_out=docx_out,
+            signoff_doc=signoff_doc,
         )
         return 0, manifest
 
@@ -426,6 +440,7 @@ def run_project(
         summary_json_path=summary_json_path,
         docx_template=docx_template,
         docx_out=docx_out,
+        signoff_doc=signoff_doc,
     )
     return 0, manifest
 

@@ -241,7 +241,51 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--summary-json", type=Path, help="Optional engineer_summary.json output path")
     proj_cmd.add_argument("--docx-template", type=Path, help="Optional immutable S8 Word template path")
     proj_cmd.add_argument("--docx-out", type=Path, help="Optional output .docx projection path")
+    proj_cmd.add_argument("--signoff", type=Path, help="Optional responsible-engineer sign-off JSON for release-gate evaluation")
+    gate_cmd = actions.add_parser(
+        "evaluate-release-gate",
+        help="Evaluate fail-closed formal release gates from a sealed engineer_summary JSON or run ID")
+    gate_src = gate_cmd.add_mutually_exclusive_group(required=True)
+    gate_src.add_argument("--summary-json", type=Path, help="Sealed engineer_summary.json path")
+    gate_src.add_argument("--run-id", help="Sealed RUN-* identifier (requires --out)")
+    gate_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
+    gate_cmd.add_argument("--signoff", type=Path, help="Optional hash-bound engineer sign-off JSON")
+    gate_cmd.add_argument("--json", type=Path, dest="json_path", help="Optional output path for release-gate JSON receipt")
     args = parser.parse_args(argv)
+    if args.action == "evaluate-release-gate":
+        from .engineer_summary_report import build_engineer_summary
+        from .engineering.release_gate import (
+            DECISION_READY_FOR_SIGNOFF,
+            DECISION_SIGNED_CANDIDATE,
+            evaluate_release_gate,
+        )
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            if args.summary_json is not None:
+                summary_doc = read_json(args.summary_json)
+            else:
+                if args.out is None:
+                    raise ValueError("OUT_REQUIRED_WITH_RUN_ID")
+                summary_doc = build_engineer_summary(build_complete_report(args.out, args.run_id))
+            if not isinstance(summary_doc, dict):
+                raise ValueError("SUMMARY_JSON_MUST_BE_OBJECT")
+            signoff_doc = None
+            if args.signoff is not None:
+                signoff_doc = read_json(args.signoff)
+            result = evaluate_release_gate(summary_doc, signoff=signoff_doc)
+        except (SourceError, ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        if args.json_path is not None:
+            args.json_path.parent.mkdir(parents=True, exist_ok=True)
+            args.json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if result["decision"] == DECISION_SIGNED_CANDIDATE:
+            return 0
+        if result["decision"] == DECISION_READY_FOR_SIGNOFF:
+            return 2
+        return 3
     if args.action == "run-project":
         from .engineering.design_assignments import ComboBookProfileError
         from .etabs_modal import ModalCaptureError
@@ -287,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
                 summary_html_path=args.summary_html,
                 summary_json_path=args.summary_json,
                 r08_parameters=r08_params,
+                signoff_path=args.signoff,
             )
         except (ModalCaptureError, SourceError, ModelProfileError, ComboBookProfileError,
                 ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
