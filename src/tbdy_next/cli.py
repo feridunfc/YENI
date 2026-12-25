@@ -170,6 +170,16 @@ def main(argv: list[str] | None = None) -> int:
     scut_cmd.add_argument("--no-story-cuts", action="store_true")
     scut_cmd.add_argument("--no-run-analysis", action="store_true")
     scut_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
+    fix_cmd = actions.add_parser(
+        "fix-preflight-copy",
+        help="Apply G1 Table 4.2 area modifiers and 5%% RS eccentricity fixes on a safe ETABS copy")
+    fix_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
+    fix_cmd.add_argument("--save-as", type=Path, required=True, help="New .EDB copy path (never overwrites original)")
+    fix_cmd.add_argument("--profile", default="auto", help="Model profile ID, 'auto', or path to .json file")
+    fix_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
+    fix_cmd.add_argument("--case", default=None, help="Optional modal load case name")
+    fix_cmd.add_argument("--no-run-analysis", action="store_true", help="Write fixed copy without running analysis")
+    fix_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
     detect_cmd = actions.add_parser(
         "detect-profile",
         help="Auto-detect matching bundled TBDY-2018 model profile (offline snapshot JSON or live read-only ETABS)")
@@ -222,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--include-soil-gravity", action="store_true", help="Include soil gravity combos (e.g. DSG3/DSG4) in column gravity group")
     proj_cmd.add_argument("--strict-preflight", action="store_true", help="Stop with exit 2/3 when pre-flight audit does not qualify")
     proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
+    proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
     proj_cmd.add_argument("--r08-r", type=float)
     proj_cmd.add_argument("--r08-d", type=float)
     proj_cmd.add_argument("--r08-ch", type=float)
@@ -323,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
                 include_soil_gravity=args.include_soil_gravity,
                 strict_preflight=args.strict_preflight,
                 pier_forces_path=args.pier_forces,
+                analysis_archive_path=args.analysis_archive,
                 project_parameters=proj_params or None,
                 report_metadata=rep_meta or None,
                 docx_template=args.docx_template,
@@ -548,6 +560,29 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         decision = audit["gate_decision"]
         return 0 if decision == "QUALIFIED_FOR_CALCULATION" else (2 if decision == "HOLD_MISSING_INPUT" else 3)
+    if args.action == "fix-preflight-copy":
+        from .engineering.design_assignments import ComboBookProfileError
+        from .etabs_model_actions import remediate_preflight_on_copy_by_pid
+        from .model_profile import ModelProfileError
+        try:
+            result = remediate_preflight_on_copy_by_pid(
+                args.etabs_pid,
+                save_as=args.save_as,
+                profile=args.profile,
+                scope=args.scope,
+                modal_case=args.case,
+                run_analysis=not args.no_run_analysis,
+            )
+        except (SourceError, ModelProfileError, ComboBookProfileError, OSError, ValueError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0 if (args.no_run_analysis or result.get("status") == "REMEDIATION_VERIFIED_QUALIFIED") else 3
     if args.action in ("apply-beta-scale", "define-section-cuts"):
         from .etabs_model_actions import apply_beta_scaling, define_standard_section_cuts
         from .live_etabs import _with_etabs

@@ -259,8 +259,12 @@ def _resolve_offline_preflight(
 ) -> dict[str, Any] | None:
     if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
         return None
+    snap = dict(payload)
+    if not isinstance(snap.get("analysis_setup"), Mapping) and isinstance(snap.get("vs04_basis_probe"), Mapping):
+        from .engineering.analysis_setup import audit_model_analysis_setup
+        snap["analysis_setup"] = audit_model_analysis_setup(snap["vs04_basis_probe"])
     audit_scope = "upper" if scope == "all" else scope
-    return audit_tbdy_model_preflight(dict(payload), profile=profile_id, scope=audit_scope)
+    return audit_tbdy_model_preflight(snap, profile=profile_id, scope=audit_scope)
 
 
 def run_project(
@@ -276,6 +280,7 @@ def run_project(
     include_soil_gravity: bool = False,
     strict_preflight: bool = False,
     pier_forces_path: Path | None = None,
+    analysis_archive_path: Path | None = None,
     project_parameters: Mapping[str, Any] | None = None,
     report_metadata: Mapping[str, Any] | None = None,
     docx_template: Path | None = None,
@@ -299,6 +304,7 @@ def run_project(
     meta = dict(report_metadata or {})
     effective_source = source_path
     effective_pier_path = pier_forces_path
+    effective_archive_path = analysis_archive_path
     live_mode = etabs_pid is not None
     profile_id: str | None = None if (isinstance(profile, str) and profile.strip().casefold() == "auto") else profile
 
@@ -317,6 +323,8 @@ def run_project(
         cap_dir = Path(cap["run_dir"])
         effective_source = cap_dir / "input.source"
         effective_pier_path = cap_dir / "pier_forces.json"
+        if (cap_dir / "analysis_archive.json").is_file():
+            effective_archive_path = cap_dir / "analysis_archive.json"
         profile_id = cap.get("model_profile") or profile_id
 
     if effective_source is not None:
@@ -350,12 +358,18 @@ def run_project(
             if effective_pier_path is not None
             else None
         )
+        analysis_archive = (
+            _read_json_file_safe(effective_archive_path)
+            if effective_archive_path is not None
+            else None
+        )
         prepared = prepare_pipeline_source(
             raw,
             source_directory=effective_source.parent,
             project_parameters=proj_params or None,
             whole_building=whole_building,
             pier_forces=pier_forces,
+            analysis_archive=analysis_archive,
         )
         raw, payload = prepared.raw, prepared.payload
         input_sha = sha256(raw).hexdigest()

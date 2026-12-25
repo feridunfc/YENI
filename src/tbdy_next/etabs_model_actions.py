@@ -9,6 +9,7 @@ first). All TBDY 4.8.3.1 beta calculations delegate to the single-authority
 
 from __future__ import annotations
 
+from hashlib import sha256
 import math
 import shutil
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ from .normative_basis import eq_4_31_base_scale
 
 BETA_SCALING_RECEIPT_SCHEMA = "tbdy.next.etabs-beta-scaling.v1"
 SECTION_CUTS_RECEIPT_SCHEMA = "tbdy.next.etabs-section-cuts.v1"
+PREFLIGHT_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-preflight-remediation.v1"
 
 
 def _rc(value: Any, label: str = "ETABS_COM") -> int:
@@ -1300,3 +1302,241 @@ def define_standard_section_cuts(
         "story_shears": story_shears,
         "status": status,
     }
+
+
+def _file_sha256(path: Path) -> str:
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def _summarize_audit(audit: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(audit, Mapping):
+        return None
+    return {
+        "profile_id": audit.get("profile_id"),
+        "scope": audit.get("scope"),
+        "gate_decision": audit.get("gate_decision"),
+        "status_counts": dict(audit.get("status_counts") or {}),
+        "eligible_for_calculation": bool(audit.get("eligible_for_calculation")),
+        "result_sha256": audit.get("result_sha256"),
+        "checks": [
+            {
+                "id": c.get("id"),
+                "status": c.get("status"),
+                "reasons": list(c.get("reasons") or ()),
+            }
+            for c in (audit.get("checks") or ())
+            if isinstance(c, Mapping)
+        ],
+    }
+
+
+def _unpack_area_modifiers(raw: Any, name: str) -> list[float]:
+    if not isinstance(raw, (tuple, list)) or len(raw) != 2:
+        raise SourceError(f"PROP_AREA_GET_MODIFIERS_ABI_UNKNOWN:{name}")
+    mods, ret = raw
+    if _rc(ret, "PropArea.GetModifiers") != 0:
+        raise SourceError(f"PROP_AREA_GET_MODIFIERS_FAILED:{name}")
+    if not isinstance(mods, (tuple, list)) or len(mods) < 6:
+        raise SourceError(f"PROP_AREA_GET_MODIFIERS_INVALID:{name}")
+    return [float(x) for x in mods]
+
+
+def _unpack_rs_eccentricity(raw: Any, case_name: str) -> float:
+    if not isinstance(raw, (tuple, list)) or len(raw) != 2:
+        raise SourceError(f"RS_GET_ECCENTRICITY_ABI_UNKNOWN:{case_name}")
+    val, ret = raw
+    if _rc(ret, "ResponseSpectrum.GetEccentricity") != 0:
+        raise SourceError(f"RS_GET_ECCENTRICITY_FAILED:{case_name}")
+    ecc = float(val)
+    if not math.isfinite(ecc):
+        raise SourceError(f"RS_GET_ECCENTRICITY_INVALID:{case_name}")
+    return ecc
+
+
+def remediate_preflight_on_copy(
+    sap: Any,
+    *,
+    save_as: Path,
+    profile: str = "auto",
+    scope: str = "upper",
+    modal_case: str | None = None,
+    run_analysis: bool = True,
+    process_id: int | None = None,
+) -> dict[str, Any]:
+    """Remediate G1 area modifiers and RS accidental eccentricity on a safe copy.
+
+    Never modifies the original .EDB file in place: enforces ``save_as`` distinct
+    from the active model and verifies the original file SHA-256 is unchanged.
+    """
+    if save_as is None:
+        raise SourceError("SAVE_AS_REQUIRED_FOR_MODEL_MUTATION")
+    save_path = Path(save_as)
+    orig_path = Path(model_file(sap))
+    if save_path.resolve() == orig_path.resolve():
+        raise SourceError("SAVE_AS_MUST_DIFFER_FROM_ORIGINAL_EDB")
+    orig_sha_before = _file_sha256(orig_path)
+
+    from .model_profile import ModelProfileError, resolve_model_profile
+    from .preflight_capture import capture_preflight_on_sap, detect_live_model_profile
+
+    is_auto = isinstance(profile, str) and profile.strip().casefold() == "auto"
+    if is_auto:
+        det = detect_live_model_profile(sap)
+        if det["status"] != "MATCHED" or not det.get("profile_id"):
+            raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+        prof = resolve_model_profile(det["profile_id"])
+    else:
+        prof = resolve_model_profile(profile)
+
+    before_cap = capture_preflight_on_sap(
+        sap,
+        prof=prof,
+        scope=scope,
+        include_response_tables=False,
+        process_id=process_id,
+        modal_case=modal_case,
+    )
+    before_audit = before_cap["preflight_audit"]
+
+    area_targets: list[tuple[str, dict[str, float]]] = []
+    eccen_cases: list[str] = []
+    for chk in before_audit.get("checks") or ():
+        if not isinstance(chk, Mapping):
+            continue
+        cid = chk.get("id")
+        details = chk.get("details") if isinstance(chk.get("details"), Mapping) else {}
+        if cid == "cracked_section_modifiers":
+            for item in details.get("mismatched_area_properties") or ():
+                if not isinstance(item, Mapping):
+                    continue
+                nm = item.get("name")
+                exp = item.get("expected")
+                if isinstance(nm, str) and nm.strip() and isinstance(exp, Mapping):
+                    area_targets.append((nm, {k: float(exp[k]) for k in ("f11", "f22", "f12", "m11", "m22", "m12")}))
+        elif cid == "spectrum_axis_and_scaling":
+            for cname in details.get("eccentricity_below_5_pct") or ():
+                if isinstance(cname, str) and cname.strip() and cname not in eccen_cases:
+                    eccen_cases.append(cname)
+
+    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False)
+
+    sap.SetModelIsLocked(False)
+
+    area_changes: list[dict[str, Any]] = []
+    mod_keys = ("f11", "f22", "f12", "m11", "m22", "m12")
+    for prop_name, expected in area_targets:
+        mods_before = _unpack_area_modifiers(sap.PropArea.GetModifiers(prop_name), prop_name)
+        new_mods = [expected[k] for k in mod_keys] + list(mods_before[6:])
+        res = sap.PropArea.SetModifiers(prop_name, new_mods)
+        if _rc(res, "PropArea.SetModifiers") != 0:
+            raise SourceError(f"PROP_AREA_SET_MODIFIERS_FAILED:{prop_name}")
+        mods_after = _unpack_area_modifiers(sap.PropArea.GetModifiers(prop_name), prop_name)
+        for idx, k in enumerate(mod_keys):
+            if abs(mods_after[idx] - expected[k]) > 1e-6:
+                raise SourceError(f"PROP_AREA_MODIFIERS_VERIFY_FAILED:{prop_name}:{k}")
+        area_changes.append({
+            "name": prop_name,
+            "before": mods_before,
+            "after": mods_after,
+            "expected": expected,
+        })
+
+    eccen_changes: list[dict[str, Any]] = []
+    target_ecc = 0.05
+    for case_name in eccen_cases:
+        ecc_before = _unpack_rs_eccentricity(
+            sap.LoadCases.ResponseSpectrum.GetEccentricity(case_name),
+            case_name,
+        )
+        res = sap.LoadCases.ResponseSpectrum.SetEccentricity(case_name, target_ecc)
+        if _rc(res, "ResponseSpectrum.SetEccentricity") != 0:
+            raise SourceError(f"RS_SET_ECCENTRICITY_FAILED:{case_name}")
+        ecc_after = _unpack_rs_eccentricity(
+            sap.LoadCases.ResponseSpectrum.GetEccentricity(case_name),
+            case_name,
+        )
+        if abs(ecc_after - target_ecc) > 1e-6:
+            raise SourceError(f"RS_ECCENTRICITY_VERIFY_FAILED:{case_name}")
+        eccen_changes.append({
+            "case": case_name,
+            "before": ecc_before,
+            "after": ecc_after,
+            "target": target_ecc,
+        })
+
+    save_res = sap.File.Save(files["active_edb"])
+    if _rc(save_res, "File.Save") != 0:
+        raise SourceError("ETABS_SAVE_FAILED")
+
+    after_audit = None
+    status = "REMEDIATION_APPLIED_ANALYSIS_SKIPPED"
+    if run_analysis:
+        run_res = sap.Analyze.RunAnalysis()
+        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
+            raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+
+        in_place_res = sap.File.Save("")
+        if _rc(in_place_res, "File.Save.InPlace") != 0:
+            raise SourceError("ETABS_SAVE_FAILED")
+
+        after_cap = capture_preflight_on_sap(
+            sap,
+            prof=prof,
+            scope=scope,
+            include_response_tables=False,
+            process_id=process_id,
+            modal_case=modal_case,
+        )
+        after_audit = after_cap["preflight_audit"]
+        status = (
+            "REMEDIATION_VERIFIED_QUALIFIED"
+            if after_audit.get("gate_decision") == "QUALIFIED_FOR_CALCULATION"
+            else "REMEDIATION_APPLIED_AUDIT_NOT_QUALIFIED"
+        )
+
+    orig_sha_after = _file_sha256(orig_path)
+    if orig_sha_after != orig_sha_before:
+        raise SourceError("ORIGINAL_EDB_MODIFIED_ABORT")
+
+    return {
+        "schema": PREFLIGHT_REMEDIATION_RECEIPT_SCHEMA,
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "profile_id": prof["id"],
+        "scope": scope,
+        "files": files,
+        "original_edb_sha256_before": orig_sha_before,
+        "original_edb_sha256_after": orig_sha_after,
+        "area_modifier_changes": area_changes,
+        "spectrum_eccentricity_changes": eccen_changes,
+        "before_audit": _summarize_audit(before_audit),
+        "after_audit": _summarize_audit(after_audit),
+        "status": status,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
+def remediate_preflight_on_copy_by_pid(
+    process_id: int | None,
+    *,
+    save_as: Path,
+    profile: str = "auto",
+    scope: str = "upper",
+    modal_case: str | None = None,
+    run_analysis: bool = True,
+) -> dict[str, Any]:
+    """Attach to a running ETABS instance and apply G1 preflight fixes on a safe copy."""
+    from .live_etabs import _with_etabs
+
+    return _with_etabs(
+        process_id,
+        lambda sap: remediate_preflight_on_copy(
+            sap,
+            save_as=save_as,
+            profile=profile,
+            scope=scope,
+            modal_case=modal_case,
+            run_analysis=run_analysis,
+            process_id=process_id,
+        ),
+    )

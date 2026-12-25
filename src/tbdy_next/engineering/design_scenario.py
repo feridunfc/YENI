@@ -256,6 +256,7 @@ def prepare_pipeline_source(
     confirm_project_profile: str | None = None,
     whole_building: bool = False,
     pier_forces: Mapping[str, Any] | None = None,
+    analysis_archive: Mapping[str, Any] | None = None,
     basement_matrices: Path | None = None,
     basement_ground_storey: str | None = None,
     wall_hinge_aggregate_storeys: list[str] | None = None,
@@ -276,8 +277,8 @@ def prepare_pipeline_source(
     if request is not None and selection_overrides is not None:
         raise ValueError("SCENARIO_AND_SELECTION_FLAGS_ARE_EXCLUSIVE")
     if type(whole_building) is not bool or (not whole_building and
-            (wall_hinge_aggregate_storeys is not None or pier_forces is not None or basement_matrices is not None
-             or maximum_aggregate_mm is not None)):
+            (wall_hinge_aggregate_storeys is not None or pier_forces is not None or analysis_archive is not None
+             or basement_matrices is not None or maximum_aggregate_mm is not None)):
         raise ValueError("BUILDING_SCOPE_OPTION_INVALID")
     if (basement_matrices is None) != (basement_ground_storey is None):
         raise ValueError("BASEMENT_MATRIX_IMPORT_REQUIRES_GROUND_STOREY")
@@ -330,6 +331,13 @@ def prepare_pipeline_source(
                     raise ValueError("PIER_FORCE_BASIS_ALREADY_SPECIFIED")
             request["pier_section_forces"] = {"schema": PIER_SCHEMA, "kind": ORIGINAL, "read": pier_forces,
                                                "source_data_sha256": _digest(_source_data(payload))}
+        if analysis_archive is not None:
+            if request.get("analysis_archive") is not None and explicit_request:
+                raise ValueError("ANALYSIS_ARCHIVE_ALREADY_SPECIFIED")
+            request["analysis_archive"] = {
+                **dict(analysis_archive),
+                "source_data_sha256": _digest(_source_data(payload)),
+            }
         policy = request.get("building_design")
         if policy is None:
             policy = {"schema": BUILDING_SCHEMA, "frame_method": FRAME_METHOD,
