@@ -55,21 +55,88 @@ def identity_token_map(summary: Mapping[str, Any]) -> dict[str, str]:
     return {"[PROJE ADI]": stem, "[BLOK ADI]": stem}
 
 
-def token_map(summary: Mapping[str, Any]) -> dict[str, str]:
-    """Map identity and top-level sealed scalar tokens (no fabrication)."""
-    mapping = identity_token_map(summary)
-    if not mapping:
+def _meta_float(meta: Mapping[str, Any], *keys: str, min_val: float | None = None,
+                max_val: float | None = None, strictly_positive: bool = False) -> float | None:
+    for key in keys:
+        if key not in meta:
+            continue
+        raw = meta[key]
+        if isinstance(raw, bool) or raw is None or (isinstance(raw, str) and not raw.strip()):
+            return None
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(val):
+            return None
+        if strictly_positive and val <= 0:
+            return None
+        if min_val is not None and val < min_val:
+            return None
+        if max_val is not None and val > max_val:
+            return None
+        return val
+    return None
+
+
+def _meta_nonneg_int(meta: Mapping[str, Any], key: str) -> int | None:
+    if key not in meta:
+        return None
+    raw = meta[key]
+    if isinstance(raw, bool) or raw is None or isinstance(raw, float):
+        return None
+    if isinstance(raw, int):
+        return raw if raw >= 0 else None
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s or not s.isdigit():
+            return None
+        return int(s)
+    return None
+
+
+def _metadata_token_map(project_metadata: Mapping[str, Any] | None) -> dict[str, str]:
+    if not isinstance(project_metadata, Mapping):
         return {}
-    run_id = summary.get("run_id")
-    if isinstance(run_id, str) and run_id.strip():
-        mapping["[PROJE NO]"] = run_id.strip()
-    sm = _m(summary.get("seismic_and_modal"))
-    for param in _seq(sm.get("seismic_params")):
-        if isinstance(param, Mapping) and param.get("key") == "HN":
-            hn_txt = _fmt(param.get("value"), 2)
-            if hn_txt is not None:
-                mapping["[X.XX]"] = hn_txt
-                break
+    out: dict[str, str] = {}
+    lat = _meta_float(project_metadata, "latitude", min_val=-90.0, max_val=90.0)
+    if lat is not None:
+        out["[LAT]"] = f"{lat:.4f}"
+    lon = _meta_float(project_metadata, "longitude", min_val=-180.0, max_val=180.0)
+    if lon is not None:
+        out["[LON]"] = f"{lon:.4f}"
+    for key, tok in (
+        ("basement_stories", "[X]"),
+        ("normal_stories", "[Y]"),
+        ("roof_stories", "[Z]"),
+    ):
+        val = _meta_nonneg_int(project_metadata, key)
+        if val is not None:
+            out[tok] = str(val)
+    bearing = _meta_float(project_metadata, "soil_bearing_t_m2", "soil_bearing", strictly_positive=True)
+    if bearing is not None:
+        out["[28.0]"] = f"{bearing:.1f}"
+    subgrade = _meta_float(project_metadata, "subgrade_modulus_t_m3", "subgrade_modulus", strictly_positive=True)
+    if subgrade is not None:
+        out["[2000]"] = f"{subgrade:.0f}" if subgrade.is_integer() else f"{subgrade:.1f}"
+    return out
+
+
+def token_map(summary: Mapping[str, Any], *, project_metadata: Mapping[str, Any] | None = None) -> dict[str, str]:
+    """Map identity, top-level sealed scalars, and explicit user metadata (no fabrication)."""
+    mapping = identity_token_map(summary)
+    if mapping:
+        run_id = summary.get("run_id")
+        if isinstance(run_id, str) and run_id.strip():
+            mapping["[PROJE NO]"] = run_id.strip()
+        sm = _m(summary.get("seismic_and_modal"))
+        for param in _seq(sm.get("seismic_params")):
+            if isinstance(param, Mapping) and param.get("key") == "HN":
+                hn_txt = _fmt(param.get("value"), 2)
+                if hn_txt is not None:
+                    mapping["[X.XX]"] = hn_txt
+                    break
+    mapping.update(_metadata_token_map(project_metadata))
     return mapping
 
 
@@ -382,6 +449,15 @@ def _append_engine_summary_section(document: Any, summary: Mapping[str, Any]) ->
         rows.append(("Perde Özeti", str(walls.get("wall_capacity_shear_status"))))
     if slabs and slabs.get("slab_thickness_status"):
         rows.append(("Döşeme Özeti", str(slabs.get("slab_thickness_status"))))
+    phys_count = _m(summary.get("physical_scope")).get("story_count")
+    if isinstance(phys_count, int) and not isinstance(phys_count, bool) and phys_count > 0:
+        rows.append(("Fiziksel Kat Sayısı", str(phys_count)))
+    b2 = _m(_m(summary.get("irregularities")).get("b2"))
+    b2_eval = b2.get("evaluated_count")
+    if isinstance(b2_eval, int) and not isinstance(b2_eval, bool) and b2_eval > 0:
+        b2_exc = b2.get("threshold_exceeded_comparisons")
+        exc_txt = f", {b2_exc} aşım (>2.0)" if b2_exc is not None else ""
+        rows.append(("B2 Yumuşak Kat Özeti", f"{b2_eval} karşılaştırma{exc_txt}"))
     if not rows:
         return False
     prov = _m(summary.get("provenance"))
@@ -433,7 +509,120 @@ def _populate_tables(document: Any, summary: Mapping[str, Any]) -> tuple[list[st
     return populated, total_cells
 
 
-def render_docx_projection(summary: Mapping[str, Any], template_path: str | Path, out_path: str | Path) -> dict[str, Any]:
+def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) -> list[str]:
+    """Append pure-projection element summary tables from sealed summary data."""
+    added: list[str] = []
+
+    col_rows = _seq(_m(summary.get("columns")).get("critical_schedule_rows"))[:15]
+    if col_rows:
+        document.add_heading("Kritik Kolonlar Özeti (İlk 15)", level=2)
+        headers = ["Eleman", "Kat", "Kesit", "Donatı %", "PMM (1.M)", "PMM (2.M)", "Durum"]
+        table = document.add_table(rows=1 + len(col_rows), cols=len(headers))
+        for j, h in enumerate(headers):
+            table.cell(0, j).text = h
+        for i, item in enumerate(col_rows, start=1):
+            r = _m(item)
+            label = str(r.get("label") or r.get("member_id") or "—")
+            if r.get("label") and r.get("member_id") and str(r["label"]) != str(r["member_id"]):
+                label = f"{r['label']} ({r['member_id']})"
+            vals = [
+                label,
+                str(r.get("story") or "—"),
+                str(r.get("section") or "—"),
+                _fmt(r.get("rho_percent"), 2) or "—",
+                _fmt(r.get("pmm_max_utilization"), 3) or "—",
+                _fmt(r.get("magnified_pmm_utilization"), 3) or "—",
+                str(r.get("selection_status") or "—"),
+            ]
+            for j, v in enumerate(vals):
+                table.cell(i, j).text = v
+        added.append("critical_columns_summary")
+
+    beam_rows = _seq(_m(summary.get("beams")).get("top_governing_beams"))[:15]
+    if beam_rows:
+        document.add_heading("Kritik Kirişler Özeti (İlk 15)", level=2)
+        headers = ["Eleman", "Kat", "Kesit", "Oran", "Burulma", "Durum"]
+        table = document.add_table(rows=1 + len(beam_rows), cols=len(headers))
+        for j, h in enumerate(headers):
+            table.cell(0, j).text = h
+        for i, item in enumerate(beam_rows, start=1):
+            r = _m(item)
+            label = str(r.get("label") or r.get("member_id") or "—")
+            if r.get("label") and r.get("member_id") and str(r["label"]) != str(r["member_id"]):
+                label = f"{r['label']} ({r['member_id']})"
+            vals = [
+                label,
+                str(r.get("story") or "—"),
+                str(r.get("section_name") or "—"),
+                _fmt(r.get("governing_ratio"), 3) or "—",
+                str(r.get("torsion_classification") or "—"),
+                str(r.get("uls_status") or "—"),
+            ]
+            for j, v in enumerate(vals):
+                table.cell(i, j).text = v
+        added.append("governing_beams_summary")
+
+    wj = _m(summary.get("walls_and_joints"))
+    ws = _m(wj.get("wall_sections_summary"))
+    js = _m(summary.get("joints_and_scwb"))
+    j_shear = _m(js.get("joint_shear"))
+    scwb = _m(js.get("scwb"))
+    wj_rows: list[tuple[str, str]] = []
+    if wj.get("wall_capacity_shear_status"):
+        wj_rows.append(("Perde Kesme Kapasite Durumu", str(wj["wall_capacity_shear_status"])))
+    if ws.get("physical_walls"):
+        wj_rows.append(("Fiziksel Perde Sayısı", str(ws["physical_walls"])))
+    if ws.get("evaluated_axial"):
+        wj_rows.append((
+            "Perde Eksenel (Değerlendirilen / Aşım)",
+            f"{ws['evaluated_axial']} / {ws.get('axial_limit_exceedances', 0)}",
+        ))
+    if ws.get("evaluated_capacity_shear"):
+        wj_rows.append((
+            "Perde Kapasite Kesme (Sağlanan / Değerlendirilen)",
+            f"{ws.get('satisfied_capacity_shear', 0)} / {ws['evaluated_capacity_shear']}",
+        ))
+    if ws.get("multi_panel_walls"):
+        wj_rows.append((
+            "Çok Panelli Bodrum Perdesi (Planlı / Toplam)",
+            f"{ws.get('multi_panel_scheduled', 0)} / {ws['multi_panel_walls']}",
+        ))
+    if j_shear.get("total"):
+        max_pct = _fmt(j_shear.get("max_pct"), 2)
+        pct_txt = f", maks. %{max_pct}" if max_pct is not None else ""
+        wj_rows.append((
+            "Birleşim Kesmesi (Adet / Aşım)",
+            f"{j_shear['total']} / {j_shear.get('exceedances', 0)}{pct_txt}",
+        ))
+    if scwb.get("total"):
+        min_r = _fmt(scwb.get("min_ratio_non_exempt"), 3)
+        r_txt = f", min oran {min_r}" if min_r is not None else ""
+        wj_rows.append((
+            "Güçlü Kolon (Sağlanan / Toplam)",
+            f"{scwb.get('satisfied_count', 0)} / {scwb['total']}{r_txt}",
+        ))
+    if wj.get("c29_joint_detail_status"):
+        wj_rows.append(("Birleşim 3B Detay Durumu", str(wj["c29_joint_detail_status"])))
+    if wj_rows:
+        document.add_heading("Perde ve Birleşim Özeti", level=2)
+        table = document.add_table(rows=1 + len(wj_rows), cols=2)
+        table.cell(0, 0).text = "Kalem"
+        table.cell(0, 1).text = "Mühürlü Değer"
+        for i, (k, v) in enumerate(wj_rows, start=1):
+            table.cell(i, 0).text = k
+            table.cell(i, 1).text = v
+        added.append("walls_and_joints_summary")
+
+    return added
+
+
+def render_docx_projection(
+    summary: Mapping[str, Any],
+    template_path: str | Path,
+    out_path: str | Path,
+    *,
+    project_metadata: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Fill mapped tokens and summary tables in a copy of the template.
 
     The template file is never modified. Unmapped tokens (including status
@@ -442,7 +631,7 @@ def render_docx_projection(summary: Mapping[str, Any], template_path: str | Path
     """
     import docx  # optional dependency: docx-report
 
-    mapping = token_map(summary)
+    mapping = token_map(summary, project_metadata=project_metadata)
     document = docx.Document(str(template_path))
     tables_populated, table_cells_filled = _populate_tables(document, summary)
 
@@ -469,6 +658,7 @@ def render_docx_projection(summary: Mapping[str, Any], template_path: str | Path
 
     if _append_engine_summary_section(document, summary):
         tables_populated.append("preflight_and_sealed_summary")
+    tables_populated.extend(_append_element_summary_tables(document, summary))
 
     document.save(str(out_path))
     return {

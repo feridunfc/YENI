@@ -1,0 +1,443 @@
+"""Unified one-command project runner (pure orchestration, zero calculation).
+
+Coordinates profile detection, pre-flight audit gate, live ETABS capture (or
+offline archived input.source replay), EnginePipelineRunner, HTML/JSON reports,
+optional S8 Word (.docx) projection, and project_manifest.json emission.
+"""
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+from pathlib import Path
+from typing import Any, Mapping
+
+from .archive_blobs import MAX_SOURCE_BYTES, archive_bytes
+from .column_engine.native_archive import decode
+from .engineering.design_assignments import ComboBookProfileError
+from .engineering.design_scenario import prepare_pipeline_source
+from .engineering.model_audit_gate import audit_tbdy_model_preflight
+from .engineering.pipeline import EnginePipelineRunner
+from .etabs_modal import ModalCaptureError
+from .model_profile import ModelProfileError, detect_model_profile
+from .receipts import ReceiptRun
+from .source import SourceError, read_json
+
+MANIFEST_SCHEMA = "tbdy.next.project-run-manifest.v1"
+
+
+def parse_story_breakdown(spec: str) -> dict[str, int]:
+    """Parse 'B,N,C' into {'basement_stories', 'normal_stories', 'roof_stories'}."""
+    if not isinstance(spec, str):
+        raise ValueError("INVALID_STORY_BREAKDOWN")
+    parts = [p.strip() for p in spec.split(",")]
+    if len(parts) != 3 or any(not p.isdigit() for p in parts):
+        raise ValueError("INVALID_STORY_BREAKDOWN")
+    b, n, c = (int(p) for p in parts)
+    return {"basement_stories": b, "normal_stories": n, "roof_stories": c}
+
+
+def merge_project_parameters(
+    *,
+    project_parameters_path: Path | None = None,
+    project_i: float | None = None,
+    project_hn: float | None = None,
+    project_sds: float | None = None,
+    project_site_class: str | None = None,
+    r08_r: float | None = None,
+    r08_d: float | None = None,
+    r08_ch: float | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    merged: dict[str, Any] = {}
+    if project_parameters_path is not None:
+        loaded = read_json(project_parameters_path)
+        if not isinstance(loaded, dict):
+            raise ValueError("PROJECT_PARAMETERS_JSON_MUST_BE_OBJECT")
+        merged.update(loaded)
+    if project_i is not None:
+        merged["I"] = project_i
+    if project_hn is not None:
+        merged["HN"] = project_hn
+    if project_sds is not None:
+        merged["SDS"] = project_sds
+    if project_site_class is not None:
+        merged["SiteClass"] = project_site_class
+    if r08_r is not None:
+        merged.setdefault("Rx", r08_r)
+        merged.setdefault("Ry", r08_r)
+    if r08_d is not None:
+        merged.setdefault("Dx", r08_d)
+        merged.setdefault("Dy", r08_d)
+    eff_r = r08_r if r08_r is not None else merged.get("Rx")
+    eff_d = r08_d if r08_d is not None else merged.get("Dx")
+    r08_params = {
+        k: v for k, v in (("R", eff_r), ("D", eff_d), ("Ch", r08_ch))
+        if v is not None
+    } or None
+    return merged, r08_params
+
+
+def merge_report_metadata(
+    *,
+    report_metadata_path: Path | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
+    soil_bearing: float | None = None,
+    subgrade_k: float | None = None,
+    story_breakdown: str | None = None,
+) -> dict[str, Any]:
+    meta: dict[str, Any] = {}
+    if report_metadata_path is not None:
+        loaded = read_json(report_metadata_path)
+        if not isinstance(loaded, dict):
+            raise ValueError("REPORT_METADATA_JSON_MUST_BE_OBJECT")
+        meta.update(loaded)
+    if lat is not None:
+        meta["latitude"] = lat
+    if lon is not None:
+        meta["longitude"] = lon
+    if soil_bearing is not None:
+        meta["soil_bearing_t_m2"] = soil_bearing
+    if subgrade_k is not None:
+        meta["subgrade_modulus_t_m3"] = subgrade_k
+    if story_breakdown is not None:
+        meta.update(parse_story_breakdown(story_breakdown))
+    return meta
+
+
+def _detect_profile_from_payload(payload: Mapping[str, Any]) -> str | None:
+    setup = payload.get("analysis_setup") if isinstance(payload.get("analysis_setup"), Mapping) else {}
+    pre = payload.get("preflight_inputs") if isinstance(payload.get("preflight_inputs"), Mapping) else {}
+    spec_defs = pre.get("spectrum_definitions") if isinstance(pre.get("spectrum_definitions"), Mapping) else {}
+    combo_names = setup.get("defined_combination_names") or ()
+    spec_names = list(spec_defs.keys())
+    load_patterns = pre.get("defined_load_patterns") or setup.get("defined_load_patterns") or ()
+    if combo_names or spec_names or load_patterns:
+        det = detect_model_profile(
+            defined_combination_names=combo_names,
+            spectrum_case_names=spec_names,
+            load_patterns=load_patterns,
+        )
+        if det.get("status") == "MATCHED" and det.get("profile_id"):
+            return str(det["profile_id"])
+    existing = payload.get("model_profile")
+    if isinstance(existing, str) and existing.strip():
+        return existing.strip()
+    return None
+
+
+def _preflight_exit_code(audit: Mapping[str, Any] | None) -> int:
+    if not isinstance(audit, Mapping):
+        return 0
+    decision = audit.get("gate_decision")
+    if decision == "QUALIFIED_FOR_CALCULATION":
+        return 0
+    if decision == "HOLD_MISSING_INPUT":
+        return 2
+    return 3
+
+
+def _write_json(path: Path, doc: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def _emit_outputs(
+    *,
+    out_dir: Path,
+    run_id: str,
+    input_sha: str,
+    profile_id: str | None,
+    mode: str,
+    stages: Mapping[str, Any],
+    report_metadata: Mapping[str, Any],
+    html_path: Path | None,
+    summary_html_path: Path | None,
+    summary_json_path: Path | None,
+    docx_template: Path | None,
+    docx_out: Path | None,
+) -> dict[str, Any]:
+    from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+    from .reporting import build_complete_report, build_printable_html
+
+    run_dir = out_dir / run_id
+    report = build_complete_report(out_dir, run_id)
+    report_html = build_printable_html(report)
+    default_html = run_dir / "report.html"
+    default_html.parent.mkdir(parents=True, exist_ok=True)
+    default_html.write_text(report_html, encoding="utf-8")
+    if html_path is not None and html_path != default_html:
+        html_path.parent.mkdir(parents=True, exist_ok=True)
+        html_path.write_text(report_html, encoding="utf-8")
+
+    summary = build_engineer_summary(report)
+    default_summary_json = run_dir / "engineer_summary.json"
+    _write_json(default_summary_json, summary)
+    if summary_json_path is not None and summary_json_path != default_summary_json:
+        _write_json(summary_json_path, summary)
+
+    summary_html_text = render_engineer_summary_html(summary)
+    default_summary_html = run_dir / "engineer_summary.html"
+    default_summary_html.write_text(summary_html_text, encoding="utf-8")
+    if summary_html_path is not None and summary_html_path != default_summary_html:
+        summary_html_path.parent.mkdir(parents=True, exist_ok=True)
+        summary_html_path.write_text(summary_html_text, encoding="utf-8")
+
+    docx_report = None
+    target_docx = None
+    if docx_template is not None:
+        from .reporting_docx import render_docx_projection
+        target_docx = docx_out if docx_out is not None else (run_dir / "rapor.docx")
+        target_docx.parent.mkdir(parents=True, exist_ok=True)
+        docx_report = render_docx_projection(
+            summary,
+            docx_template,
+            target_docx,
+            project_metadata=report_metadata or None,
+        )
+
+    recon = stages.get("analysis_setup_reconciliation") or {}
+    preflight = recon.get("preflight_model_audit") or summary.get("preflight_model_audit") or {}
+    r08 = stages.get("r08_second_order") or {}
+    drift = stages.get("story_drift") or {}
+    manifest: dict[str, Any] = {
+        "schema": MANIFEST_SCHEMA,
+        "mode": mode,
+        "run_id": run_id,
+        "run_dir": str(run_dir),
+        "profile_id": profile_id,
+        "input_sha256": input_sha,
+        "preflight_gate_decision": preflight.get("gate_decision"),
+        "preflight_status_counts": preflight.get("status_counts"),
+        "physical_story_count": (summary.get("physical_scope") or {}).get("story_count"),
+        "b2_status": ((summary.get("irregularities") or {}).get("b2") or {}).get("status"),
+        "modal_status": (stages.get("result") or {}).get("status"),
+        "story_drift_status": drift.get("status"),
+        "story_drift_evaluated": drift.get("evaluated_story_case_direction_count"),
+        "r08_status": r08.get("status"),
+        "r08_evaluated": r08.get("evaluated_story_direction_count"),
+        "r08_expected": r08.get("expected_story_direction_count"),
+        "report_html": str(html_path or default_html),
+        "summary_html": str(summary_html_path or default_summary_html),
+        "summary_json": str(summary_json_path or default_summary_json),
+        "docx_out": str(target_docx) if target_docx is not None else None,
+        "docx_filled_count": len(docx_report["filled"]) if docx_report else None,
+        "docx_unfilled_count": docx_report["remaining_unfilled_count"] if docx_report else None,
+        "docx_table_cells_filled": docx_report["table_cells_filled"] if docx_report else None,
+        "docx_tables_populated": docx_report["tables_populated"] if docx_report else None,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    _write_json(run_dir / "project_manifest.json", manifest)
+    return manifest
+
+
+def _read_json_file_safe(path: Path, *, limit: int = MAX_SOURCE_BYTES) -> dict[str, Any]:
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
+        raise ValueError("SOURCE_PATH_MISSING_OR_UNSAFE:" + str(path))
+    data = decode(path.read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError("SOURCE_JSON_MUST_BE_OBJECT:" + str(path))
+    return data
+
+
+def _resolve_offline_preflight(
+    payload: Mapping[str, Any],
+    *,
+    profile_id: str | None,
+    scope: str,
+) -> dict[str, Any] | None:
+    if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
+        return None
+    audit_scope = "upper" if scope == "all" else scope
+    return audit_tbdy_model_preflight(dict(payload), profile=profile_id, scope=audit_scope)
+
+
+def run_project(
+    *,
+    out_dir: Path,
+    source_path: Path | None = None,
+    etabs_pid: int | None = None,
+    case: str = "Modal",
+    profile: str = "auto",
+    scope: str = "upper",
+    whole_building: bool = False,
+    wall_modes: bool = True,
+    include_soil_gravity: bool = False,
+    strict_preflight: bool = False,
+    pier_forces_path: Path | None = None,
+    project_parameters: Mapping[str, Any] | None = None,
+    report_metadata: Mapping[str, Any] | None = None,
+    docx_template: Path | None = None,
+    docx_out: Path | None = None,
+    html_path: Path | None = None,
+    summary_html_path: Path | None = None,
+    summary_json_path: Path | None = None,
+    r08_parameters: Mapping[str, Any] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Run the unified single-owner YENI workflow offline or from live ETABS."""
+    if (source_path is None) == (etabs_pid is None):
+        raise ValueError("EXACTLY_ONE_OF_SOURCE_OR_ETABS_PID_REQUIRED")
+    if scope not in ("upper", "lower", "all"):
+        raise ValueError(f"UNSUPPORTED_DESIGN_SCOPE:{scope}")
+    if docx_out is not None and docx_template is None:
+        raise ValueError("DOCX_OUT_REQUIRES_DOCX_TEMPLATE")
+
+    proj_params = dict(project_parameters or {})
+    meta = dict(report_metadata or {})
+    effective_source = source_path
+    effective_pier_path = pier_forces_path
+    live_mode = etabs_pid is not None
+    profile_id: str | None = None if (isinstance(profile, str) and profile.strip().casefold() == "auto") else profile
+
+    if live_mode and whole_building:
+        from .phase2_capture import run_phase2_capture
+        cap = run_phase2_capture(
+            etabs_pid=etabs_pid,
+            out_dir=out_dir / "_capture",
+            modal_case=case,
+            wall_modes=wall_modes,
+            model_profile=profile,
+            r08_parameters=r08_parameters,
+            design_scope=scope,
+            include_soil_gravity=include_soil_gravity,
+        )
+        cap_dir = Path(cap["run_dir"])
+        effective_source = cap_dir / "input.source"
+        effective_pier_path = cap_dir / "pier_forces.json"
+        profile_id = cap.get("model_profile") or profile_id
+
+    if effective_source is not None:
+        if (effective_source.is_symlink() or not effective_source.is_file()
+                or not 0 < effective_source.stat().st_size <= MAX_SOURCE_BYTES):
+            raise ValueError("SOURCE_PATH_MISSING_OR_UNSAFE")
+        raw = archive_bytes(effective_source)
+        payload = decode(raw)
+        if not isinstance(payload, dict):
+            raise ValueError("SOURCE_JSON_MUST_BE_OBJECT")
+        if profile_id is None:
+            profile_id = _detect_profile_from_payload(payload)
+            if isinstance(profile, str) and profile.strip().casefold() == "auto" and profile_id is None:
+                raise ModelProfileError("MODEL_PROFILE_AUTO_DETECT_UNMATCHED")
+
+        if strict_preflight:
+            audit = _resolve_offline_preflight(payload, profile_id=profile_id, scope=scope)
+            if audit is not None and audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
+                return _preflight_exit_code(audit), {
+                    "status": "PREFLIGHT_BLOCKED",
+                    "profile_id": profile_id,
+                    "gate_decision": audit.get("gate_decision"),
+                    "status_counts": audit.get("status_counts"),
+                    "result_sha256": audit.get("result_sha256"),
+                    "formal_compliance": "NOT_PROVEN",
+                    "engineering_release": "NOT_READY",
+                }
+
+        pier_forces = (
+            _read_json_file_safe(effective_pier_path)
+            if effective_pier_path is not None
+            else None
+        )
+        prepared = prepare_pipeline_source(
+            raw,
+            source_directory=effective_source.parent,
+            project_parameters=proj_params or None,
+            whole_building=whole_building,
+            pier_forces=pier_forces,
+        )
+        raw, payload = prepared.raw, prepared.payload
+        input_sha = sha256(raw).hexdigest()
+        run = ReceiptRun(out_dir)
+        run.archive_input(raw, expected_sha256=input_sha)
+        prepared.archive_parent(run.root)
+        suite = "geometry_capture" in payload or "analysis_sources" in payload
+        stages = EnginePipelineRunner().run(payload, case=case, run=run, input_sha=input_sha, suite=suite)
+        mode = "LIVE_WHOLE_BUILDING" if (live_mode and whole_building) else (
+            "OFFLINE_WHOLE_BUILDING" if whole_building else "OFFLINE_SUITE"
+        )
+        manifest = _emit_outputs(
+            out_dir=out_dir,
+            run_id=run.run_id,
+            input_sha=input_sha,
+            profile_id=profile_id or payload.get("model_profile"),
+            mode=mode,
+            stages=stages,
+            report_metadata=meta,
+            html_path=html_path,
+            summary_html_path=summary_html_path,
+            summary_json_path=summary_json_path,
+            docx_template=docx_template,
+            docx_out=docx_out,
+        )
+        return 0, manifest
+
+    # Live quick-suite mode (read-only ETABS).
+    from .live_etabs import read_quick_suite_from_running_etabs
+    if strict_preflight:
+        from .preflight_capture import capture_live_preflight_snapshot
+        audit_scope = "upper" if scope == "all" else scope
+        snap = capture_live_preflight_snapshot(
+            etabs_pid,
+            profile=profile,
+            scope=audit_scope,
+            include_response_tables=False,
+            modal_case=case,
+        )
+        audit = snap.get("preflight_audit") or {}
+        if audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
+            return _preflight_exit_code(audit), {
+                "status": "PREFLIGHT_BLOCKED",
+                "profile_id": audit.get("profile_id"),
+                "gate_decision": audit.get("gate_decision"),
+                "status_counts": audit.get("status_counts"),
+                "result_sha256": audit.get("result_sha256"),
+                "formal_compliance": "NOT_PROVEN",
+                "engineering_release": "NOT_READY",
+            }
+    payload = read_quick_suite_from_running_etabs(
+        case,
+        with_vs04=True,
+        process_id=etabs_pid,
+        r08_parameters=dict(r08_parameters) if r08_parameters else None,
+        model_profile=profile,
+        include_preflight=True,
+    )
+    raw = (json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+    prepared = None
+    if proj_params:
+        prepared = prepare_pipeline_source(raw, project_parameters=proj_params)
+        raw, payload = prepared.raw, prepared.payload
+    input_sha = sha256(raw).hexdigest()
+    run = ReceiptRun(out_dir)
+    run.archive_input(raw, expected_sha256=input_sha)
+    if prepared is not None:
+        prepared.archive_parent(run.root)
+    stages = EnginePipelineRunner().run(payload, case=case, run=run, input_sha=input_sha, suite=True)
+    manifest = _emit_outputs(
+        out_dir=out_dir,
+        run_id=run.run_id,
+        input_sha=input_sha,
+        profile_id=payload.get("model_profile") or profile_id,
+        mode="LIVE_SUITE",
+        stages=stages,
+        report_metadata=meta,
+        html_path=html_path,
+        summary_html_path=summary_html_path,
+        summary_json_path=summary_json_path,
+        docx_template=docx_template,
+        docx_out=docx_out,
+    )
+    return 0, manifest
+
+
+__all__ = [
+    "MANIFEST_SCHEMA",
+    "merge_project_parameters",
+    "merge_report_metadata",
+    "parse_story_breakdown",
+    "run_project",
+    "ComboBookProfileError",
+    "ModalCaptureError",
+    "ModelProfileError",
+    "SourceError",
+]

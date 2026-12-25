@@ -11,13 +11,7 @@ from tbdy_next.archive_blobs import archive_bytes
 from tbdy_next.etabs_source_gateway_windows import SourceError
 
 
-_SPEC = importlib.util.spec_from_file_location(
-    "capture_phase2_full_building",
-    Path(__file__).resolve().parents[1] / "tools" / "capture_phase2_full_building.py",
-)
-assert _SPEC is not None and _SPEC.loader is not None
-capture_tool = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(capture_tool)
+from tbdy_next import phase2_capture as capture_tool
 
 
 def _table(key, rows):
@@ -301,8 +295,9 @@ class Phase2CaptureContractTests(unittest.TestCase):
                     summary["parent_input_sha256"],
                 )
 
+            from tools.capture_phase2_full_building import main as capture_cli_main
             self.assertEqual(
-                capture_tool.main(["--etabs-pid", "0", "--out", str(root)]),
+                capture_cli_main(["--etabs-pid", "0", "--out", str(root)]),
                 2,
             )
 

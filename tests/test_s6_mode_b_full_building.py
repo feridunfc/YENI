@@ -1,7 +1,7 @@
 """Unit tests for Task 1: Mode B full-building capture, wall fallback & ETABS 23.2 restore."""
 from __future__ import annotations
 
-import importlib.util
+import unittest
 from pathlib import Path
 from unittest import TestCase, mock
 
@@ -9,13 +9,7 @@ from tbdy_next.engineering.pier_seismic_shear import wall_load_scope
 from tbdy_next.engineering.wall_section import wall_sections
 from tbdy_next.model_profile import resolve_model_profile
 
-_CAPTURE_SPEC = importlib.util.spec_from_file_location(
-    "capture_phase2_full_building",
-    Path(__file__).resolve().parents[1] / "tools" / "capture_phase2_full_building.py",
-)
-assert _CAPTURE_SPEC and _CAPTURE_SPEC.loader
-_cap = importlib.util.module_from_spec(_CAPTURE_SPEC)
-_CAPTURE_SPEC.loader.exec_module(_cap)
+from tbdy_next import phase2_capture as _cap
 
 
 class ModeBFullBuildingTests(TestCase):
