@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-25",
-  "inspected_base": "c51c7ce357fb4ace31665b9d21b2c26af3abfb90",
+  "inspected_base": "da5d2556a9053ad8fef3d9571c3873aec49b363f",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ3-1-PRODUCTIZATION-CLI-DOCX-SCOPE-20261225",
+  "evidence_id": "EV-FAZ3-2-REAL-WORLD-WALL-SLAB-BEAM-COVERAGE-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
