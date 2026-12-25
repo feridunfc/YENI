@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ4-2-NMM-BASEMENT-PIERS-AND-TDV-REBAR-REPLAY-20261225",
+  "evidence_id": "EV-FAZ4-3-MESA-G1FIX-LIVE-RUN-AND-TDV-AUDIT-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

@@ -24,7 +24,7 @@
     "integration_base_branch": "baseline/local_import",
     "inspected_base_commit": "02bf19798ebc49194452afe9e542efb909cccdd6",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-2-NMM-BASEMENT-PIERS-AND-TDV-REBAR-REPLAY-20261225",
+    "evidence_id": "EV-FAZ4-3-MESA-G1FIX-LIVE-RUN-AND-TDV-AUDIT-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24007,6 +24007,29 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline",
       "tests_passed": "2357/2357 Python (skipped=2) + 12/12 CJS + 44 Golden",
       "log_path_private": ".receipts/faz4_2_tdv_rebar_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-3-MESA-G1FIX-LIVE-RUN-AND-TDV-AUDIT-20261225",
+      "date": "2026-12-25",
+      "commit": "02bf19798ebc49194452afe9e542efb909cccdd6",
+      "branch": "work/faz4-3-mesa-g1fix-and-tdv-audit",
+      "kind": "faz4_3_mesa_g1fix_live_e2e_and_tdv_element_audit_docs_only",
+      "work_commits": [
+        "02bf19798ebc49194452afe9e542efb909cccdd6"
+      ],
+      "dirty_worktree": false,
+      "tested_files": [],
+      "summary": "Faz 4.3 docs-only live validation & audit over 02bf197 (zero code edits, 0/17 G2 files touched): (1) TDV_G1FIX-Rebar (RUN-b7557971) audit: 56 basement_piers hit SINGLE_BASEMENT_ENDING_AT_PROJECT_ZERO_REQUIRED (Z=-11.8..+20.2 m, 68 unique Z); 14 SCWB <1.0 joints localized to story 1000 S30x30 (505/412 0.141, 516/411 0.203, 519/412 0.420, 518/411 0.423) & story 100 (255/5 0.309, 253/4 0.309, 257/6 0.399, 272/266/262/274 0.823-0.846); 12 Ve>Vr columns on C26 (9 stories) & C12 (3 stories); 27 transverse/crosstie (16 on 100, 8 C22, 3 C23); 10 long. (max 30/B4 1.206) & 1 web-crushing beam (376/B69 K30x60 ratio 1.057, T=84.93 kNm); SLS missing (307/1071). (2) Live MESA OTOPARK DL1 R12 safe-copy fix (PID 29364, orig SHA unchanged c7c652f6...5277, S8 tpl SHA unchanged 18889fbb...6b0e): C:\\tmp\\MESA_OTOPARK_DL1_R12_G1FIX.EDB fixed Slab1->0.25 & SPECUSTX/Y EccenRatio->0.05 -> audit-model 7/7 PASS (QUALIFIED_FOR_CALCULATION). Live run-project default (RUN-c5ed87b2, 123.78 s, LIVE_WHOLE_BUILDING, --include-soil-gravity --strict-preflight): G1-G4 PASS, ARCHIVED_SOLVER_FIRST_ORDER_MATCHED, rapor.docx 8/8 tables (27 cells), G5 16 fail/31 hold, G6 1/39 qual (1 ULS exc). Controlled MESA_G1FIX-Rebar replay (RUN-0e4b3e8b, 49.47 s): G1-G4 PASS, G6 FAIL->HOLD (0 ULS exc, 2/39 qual, 32 hold, 6 num. exc), G5 connected-beam 10->0 & failed cols 16->8 (only transverse/crosstie), basement_piers 0 ARCHIVED_DECK_UNITS_REQUIRED (29 non-orthogonal, 5 multi-basement, 1 membership diff). Draft signoff verified fail-closed NOT_READY. Code tests: NOT_RUN (docs-only over EV-FAZ4-2).",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli fix-preflight-copy --etabs-pid 29364 --profile auto --scope upper --save-as C:\\tmp\\MESA_OTOPARK_DL1_R12_G1FIX.EDB --out .receipts/faz4_3_mesa_g1fix_20261225/g1fix_receipt.json",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project --etabs-pid 29364 --whole-building --profile auto --scope upper --case Modal_ÜstYapı --no-wall-modes --include-soil-gravity --strict-preflight --out .receipts/faz4_3_mesa_g1fix_20261225/run_default",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), ETABS v23.2.0 live safe-copy + offline docs-only",
+      "tests_passed": "NOT_RUN (docs-only over EV-FAZ4-2 2357/2357); governance 5/5 PASS",
+      "log_path_private": ".receipts/faz4_3_mesa_g1fix_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
