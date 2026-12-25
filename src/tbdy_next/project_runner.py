@@ -281,6 +281,8 @@ def run_project(
     strict_preflight: bool = False,
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
+    column_selection_path: Path | None = None,
+    beam_selection_path: Path | None = None,
     project_parameters: Mapping[str, Any] | None = None,
     report_metadata: Mapping[str, Any] | None = None,
     docx_template: Path | None = None,
@@ -363,9 +365,21 @@ def run_project(
             if effective_archive_path is not None
             else None
         )
+        selection_overrides: dict[str, Any] | None = None
+        if column_selection_path is not None or beam_selection_path is not None:
+            selection_overrides = {}
+            if column_selection_path is not None:
+                selection_overrides["column_selection"] = _read_json_file_safe(column_selection_path)
+            elif whole_building:
+                selection_overrides["column_selection"] = payload.get("column_selection") or "default"
+            if beam_selection_path is not None:
+                selection_overrides["beam_selection"] = _read_json_file_safe(beam_selection_path)
+            elif whole_building:
+                selection_overrides["beam_selection"] = payload.get("beam_selection") or "default"
         prepared = prepare_pipeline_source(
             raw,
             source_directory=effective_source.parent,
+            selection_overrides=selection_overrides,
             project_parameters=proj_params or None,
             whole_building=whole_building,
             pier_forces=pier_forces,

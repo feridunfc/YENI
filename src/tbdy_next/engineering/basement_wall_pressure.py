@@ -5,7 +5,7 @@ import re
 
 from ..column_engine.beam_capacity import signed_beam_capacity
 from ..column_engine.section_capacity import Bar, Section
-from .basement_pier_geometry import required
+from .basement_pier_geometry import deck_pressure_scale_to_kn_m2, required
 from .mixed_demands import _static_pattern_loads, linear_coefficients, native_graph
 
 DEFAULT_AGGREGATE_MM = 20.0
@@ -29,6 +29,7 @@ _NORMAL = re.compile(r'DIR\s+"3"\s+LC\s+"([^"]+)"\s+FVAL\s+([-+\d.eE]+)\s*')
 
 def pressure_cases(source, bound, scope, pier, story, panels, *, allow_unloaded=False):
     tables, cases, graph = native_graph(source)
+    pressure_scale = deck_pressure_scale_to_kn_m2(bound["deck"])
     assigned = {**scope["native_static"], **scope["native_seismic"]}
     required(not scope["other"] and assigned, "WALL_ASSIGNMENT_OPERATOR_UNRESOLVED")
     labels = {p["wall"] for p in panels}
@@ -44,7 +45,7 @@ def pressure_cases(source, bound, scope, pier, story, panels, *, allow_unloaded=
         required(kind == "UNIFF" and normal is not None, "UNSUPPORTED_PANEL_LOAD_COMPONENT")
         pattern, value = normal[1], float(normal[2])
         required(pattern not in patterns[label] and isfinite(value), "AMBIGUOUS_PANEL_NORMAL_PRESSURE")
-        patterns[label][pattern] = value
+        patterns[label][pattern] = value * pressure_scale
     required(allow_unloaded or all(patterns.values()), "NORMAL_PRESSURE_ASSIGNMENT_REQUIRED_ON_EVERY_WEB")
     applied = {key for terms in patterns.values() for key in terms}
     # Include captured static pressure design combinations even if they were not assigned to Wall.

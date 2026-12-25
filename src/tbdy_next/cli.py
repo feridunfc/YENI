@@ -233,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--strict-preflight", action="store_true", help="Stop with exit 2/3 when pre-flight audit does not qualify")
     proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
     proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
+    proj_cmd.add_argument("--column-selection", type=Path, help="Optional JSON column rebar selection policy")
+    proj_cmd.add_argument("--beam-selection", type=Path, help="Optional JSON beam rebar selection policy")
     proj_cmd.add_argument("--r08-r", type=float)
     proj_cmd.add_argument("--r08-d", type=float)
     proj_cmd.add_argument("--r08-ch", type=float)
@@ -335,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
                 strict_preflight=args.strict_preflight,
                 pier_forces_path=args.pier_forces,
                 analysis_archive_path=args.analysis_archive,
+                column_selection_path=args.column_selection,
+                beam_selection_path=args.beam_selection,
                 project_parameters=proj_params or None,
                 report_metadata=rep_meta or None,
                 docx_template=args.docx_template,
