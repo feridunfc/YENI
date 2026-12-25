@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-25",
-  "inspected_base": "6d3daf3c900114cb70d2b99c43f3022c8e63274c",
+  "inspected_base": "988d0605c25769738d584a90b75c2921a42b317f",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ3-4-RELEASE-GATE-SIGNOFF-AND-DOSSIER-20261225",
+  "evidence_id": "EV-FAZ4-1-TDV-G1FIX-RUN-PROJECT-AND-RELEASE-GATE-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6d3daf3c900114cb70d2b99c43f3022c8e63274c",
+    "inspected_base_commit": "988d0605c25769738d584a90b75c2921a42b317f",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ3-4-RELEASE-GATE-SIGNOFF-AND-DOSSIER-20261225",
+    "evidence_id": "EV-FAZ4-1-TDV-G1FIX-RUN-PROJECT-AND-RELEASE-GATE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23943,6 +23943,38 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
       "tests_passed": "2339/2339 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
       "log_path_private": ".receipts/faz3_4_wheel_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-1-TDV-G1FIX-RUN-PROJECT-AND-RELEASE-GATE-20261225",
+      "date": "2026-12-25",
+      "commit": "988d0605c25769738d584a90b75c2921a42b317f",
+      "branch": "work/faz4-preflight-remediation-and-e2e-run",
+      "kind": "faz4_1_safe_copy_g1_fix_archive_auto_bind_torsion_unlock_and_live_tdv_release_gate",
+      "work_commits": [
+        "988d0605c25769738d584a90b75c2921a42b317f"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "8f629d0a8726bbb49be0807859a50a1bffdc7e8607fba2ca4b69acf8a3d0ace3",
+      "diff_sha256": "ffd5a96a601cbeeb3d34f37951684ec2f40fcb96d14c0d059ee27accedcd93fb",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/analysis_archive.py",
+        "src/tbdy_next/engineering/design_scenario.py",
+        "src/tbdy_next/etabs_model_actions.py",
+        "src/tbdy_next/project_runner.py",
+        "tests/test_faz4_preflight_remediation_and_archive_binding.py"
+      ],
+      "summary": "Faz 4.1 live safe-copy G1 remediation & end-to-end release-gate run on TDV_RV17.EDB (0/17 G2 files touched, zero project literals): added general remediate_preflight_on_copy / fix-preflight-copy CLI in etabs_model_actions.py (safe-copy only, original SHA verified), analysis_archive auto-binding in design_scenario.py/project_runner.py/cli.py, basis_probe analysis_setup derivation in project_runner._resolve_offline_preflight, and strict fail-closed staged-construction ~TORSION* helper support in analysis_archive.py (triggered when EccenRatio=0.05 is enabled). Live ETABS PID 29364: C:\\tmp\\TDV_RV17.EDB SHA unchanged (0e4c25d4...efcd), copy C:\\tmp\\TDV_RV17_G1FIX.EDB fixed P40 [0.5,0.5,0.5,0.25,0.25,0.25,1,1,1,1] & 4 spectra EccenRatio=0.05 -> audit-model upper & lower 7/7 PASS (QUALIFIED_FOR_CALCULATION). Full run-project (RUN-9c76089c, --strict-preflight --whole-building --scope all, S8 tpl SHA unchanged 18889fbb...6b0e): C40/50 & C35 wall materials captured, archived_analysis_order=ARCHIVED_SOLVER_FIRST_ORDER_MATCHED, G1-G4 PASS (10 stories, B2 20/20 SOURCE_NUMERICAL, drift=40, R08=20/20), wall_capacity_shear unlocked 0/0 (473 hold) -> 64/64 SATISFIED (177 hold; axial 64/64 0 exc, joints 32/32, pmm 44/64), beam qualification unlocked 0/307 -> 120/307 (157 ULS exc: 11 long/145 stirrup/1 web), G5 FIRST_ORDER_ASSIGNED_CASE_GENERATION_UNBOUND 44 -> 0 (47 failed: 24 connected-beam, 12 Ve>Vr, 11 transverse/crosstie; 0 axial exc, 0 SCWB<1.0 min=3.549), rapor.docx 8/8 tables (29 cells). Draft engineer_signoff.draft.json verified fail-closed NOT_READY (software_self_certification=False). Full solo offline suite: 2,350/2,350 Python (345.016 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli fix-preflight-copy --etabs-pid 29364 --profile auto --scope upper --save-as C:\\tmp\\TDV_RV17_G1FIX.EDB --out .receipts/faz4_tdv_g1fix_20261225/g1fix_receipt.json",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli evaluate-release-gate --run-id RUN-9c76089cb0644a45be4d1b391a787394 --out .receipts/faz4_tdv_g1fix_20261225/run_project_v2 --json .receipts/faz4_tdv_g1fix_20261225/release_gate_v2.json",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, ETABS v23.2.0 live safe-copy + offline",
+      "tests_passed": "2350/2350 Python (skipped=2) + 12/12 CJS + 44 Golden",
+      "log_path_private": ".receipts/faz4_tdv_g1fix_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
