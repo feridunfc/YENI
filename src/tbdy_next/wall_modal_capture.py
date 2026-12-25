@@ -52,7 +52,7 @@ def _is_vertical_planar_wall(
     return (c[0] - d[0]) * ux + (c[1] - d[1]) * uy > 1e-9
 
 
-def wall_cut_plan(source):
+def wall_cut_plan(source, *, allow_nonvertical_exclusions: bool = False):
     """Select lower edges of shells above each storey base using the physical source."""
     geom = source["vs06_b1_geometry_source"]["table_reads"]
     cuts = source["column_axial"]["r10_source"]["table_reads"]
@@ -63,12 +63,20 @@ def wall_cut_plan(source):
     levels, _ = read_story_levels(source["vs04_basis_probe"])
     bases = {r.story: float(r.elevation_m - r.height_m) for r in levels}
     spans = {}
+    seen_uids = set()
     for r in walls:
         uid, story = r["UniqueName"], r["Story"]
+        if uid in seen_uids:
+            raise ValueError("VERTICAL_RECTANGULAR_WALL_AT_IDENTIFIED_CUT_REQUIRED")
+        seen_uids.add(uid)
         a, b, c, d = (xyz[r["UniquePt" + str(i)]] for i in range(1, 5))
-        if not _is_vertical_planar_wall(a, b, c, d) or uid in spans:
+        if not _is_vertical_planar_wall(a, b, c, d):
+            if allow_nonvertical_exclusions:
+                continue
             raise ValueError("VERTICAL_RECTANGULAR_WALL_AT_IDENTIFIED_CUT_REQUIRED")
         if story not in bases or a[2] < bases[story] - 1e-7:
+            if allow_nonvertical_exclusions:
+                continue
             raise ValueError("WALL_LOWER_END_OUTSIDE_NATIVE_STOREY:" + uid)
         spans[uid] = (story, a, b)
     joints = {

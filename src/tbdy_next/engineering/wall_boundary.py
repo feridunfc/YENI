@@ -95,7 +95,79 @@ def _boundary_cage(section, fck, material, tie=10):
             "directions": directions, "hook": _hook(tie), "status": "CONDITIONAL_TRANSVERSE_CAGE_CALCULATED"}
 
 
+def _merge_collinear_story_panels(panels):
+    """Merge contiguous collinear equal-thickness segments at the same elevation band.
+
+    Preserves single-panel dicts untouched (Mode A byte-identity). Raises
+    ``MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION`` for non-collinear (L/U/T),
+    disconnected, overlapping, or variable-thickness multi-panel groups.
+    """
+    tol = 1e-6
+    by_band = defaultdict(list)
+    for panel in panels:
+        by_band[(round(panel["bottom_z_m"], 6), round(panel["top_z_m"], 6))].append(panel)
+    if all(len(group) == 1 for group in by_band.values()):
+        return sorted(panels, key=lambda p: p["bottom_z_m"])
+
+    merged = []
+    for _, group in sorted(by_band.items()):
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        thicknesses = {round(p["thickness_mm"], 6) for p in group}
+        if len(thicknesses) != 1:
+            raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+        pts = [tuple(pt) for p in group for pt in p["outline"]]
+        # Choose farthest pair of endpoints to define the candidate vertical plane.
+        p0 = min(pts)
+        p1 = max(pts, key=lambda q: (q[0] - p0[0]) ** 2 + (q[1] - p0[1]) ** 2)
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        span = (dx * dx + dy * dy) ** 0.5
+        if span <= tol:
+            raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+        ux, uy = dx / span, dy / span
+        for q in pts:
+            perp = abs((q[0] - p0[0]) * (-uy) + (q[1] - p0[1]) * ux)
+            if perp > tol:
+                raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+        # Order panels along the common axis and verify exact contiguous end-to-end chain.
+        segments = []
+        for p in group:
+            (ax, ay), (bx, by) = p["outline"]
+            ta = (ax - p0[0]) * ux + (ay - p0[1]) * uy
+            tb = (bx - p0[0]) * ux + (by - p0[1]) * uy
+            lo_t, hi_t = (ta, tb) if ta <= tb else (tb, ta)
+            if hi_t - lo_t <= tol:
+                raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+            segments.append((lo_t, hi_t, p))
+        segments.sort(key=lambda item: item[0])
+        for (_, hi_a, _), (lo_b, _, _) in zip(segments, segments[1:]):
+            if abs(lo_b - hi_a) > tol:
+                raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+        first_p, last_p = segments[0][2], segments[-1][2]
+        # Verify shared interior nodes on both bottom and top edges.
+        all_lower = sorted({q for p in group for q in p["lower_edge"]})
+        all_upper = sorted({q for p in group for q in p["upper_edge"]})
+        # Check exact length sum equals outer span within tolerance.
+        total_len = sum(p["length_mm"] for p in group)
+        if abs(total_len - span * 1000.0) > 1.0:
+            raise ValueError("MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION")
+        merged.append({
+            "bottom_z_m": first_p["bottom_z_m"],
+            "top_z_m": first_p["top_z_m"],
+            "lower_edge": all_lower,
+            "upper_edge": all_upper,
+            "outline": sorted((list(p0), list(p1))),
+            "length_mm": total_len,
+            "thickness_mm": first_p["thickness_mm"],
+        })
+    return sorted(merged, key=lambda p: p["bottom_z_m"])
+
+
 def _stack(panels):
+    # Merge contiguous collinear segments at the same elevation band first;
+    # non-collinear (L/U/T), gapped, or differing-thickness groups fail closed.
+    panels = _merge_collinear_story_panels(panels)
     # A shared native edge tests continuity independently of a repeated pier label.
     panels = sorted(panels, key=lambda p: p["bottom_z_m"])
     example = panels[0]

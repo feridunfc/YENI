@@ -301,7 +301,7 @@ class _Floor:
         lengths = (uu.sqrt(), vv.sqrt())
         aspect = max(lengths) / min(lengths)
         result.update(axis_short_m=float(min(lengths)), axis_long_m=float(max(lengths)), aspect=float(aspect))
-        if not self._centred_slab(assignment) or shell["ModelType"] not in ("Shell-Thin", "Shell-Thick"):
+        if not self._centred_slab(assignment) or shell["ModelType"] not in ("Shell-Thin", "Shell-Thick", "Membrane"):
             raise ValueError("Requires a horizontal flexural slab with an unshifted top face")
         if any(_in_square([local(p) for p in hole]) for hole in self.openings.values()):
             raise ValueError("An explicit opening intersects the panel")
@@ -353,6 +353,8 @@ class _Floor:
                           perimeter_m=float(support_length), continuity=float(continuous / support_length),
                           required_mm=float(required), neighbors=neighbors, load_patterns=sorted(set(gravity)),
                           status="Meets minimum" if thickness >= required else "Below minimum")
+            if shell["ModelType"] == "Membrane":
+                result["model_type"] = "Membrane"
             return
         continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local)
         perimeter = 2 * sum(lengths)
@@ -363,6 +365,8 @@ class _Floor:
                       continuity=float(continuous / perimeter), required_mm=float(required),
                       neighbors=neighbors, load_patterns=sorted(set(gravity)),
                       status="Meets minimum" if thickness >= required else "Below minimum")
+        if shell["ModelType"] == "Membrane":
+            result["model_type"] = "Membrane"
 
     def _continuous_edges(self, label, nodes, released, shell, local, edges=(0, 1, 2, 3)):
         """Identify opposite slabs on the same physical edge, preserving moment releases."""

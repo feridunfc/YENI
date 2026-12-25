@@ -147,11 +147,19 @@ def review_physical_story_scope(source: Mapping[str, Any] | None) -> dict[str, A
         if set(frames) != names["Frame"] or set(areas) != names["Area"]:
             raise ValueError("PHYSICAL_ASSIGNMENT_CENSUS_MISMATCH")
         wall_names = {name for name, row in areas.items() if row["PropType"] == "Wall"}
+        wall_object_names = set(wall_names)
+        slab_section_wall_names: set[str] = set()
         wall_table = probe["table_reads"].get("Wall Object Connectivity", {})
         if wall_names or wall_table.get("rows"):
             walls = _index(read_source_table(tables, "Wall Object Connectivity", ("UniqueName",), {}), "UniqueName")
-            if set(walls) != wall_names:
+            wall_conn_set = set(walls)
+            extra_wall_objs = wall_conn_set - wall_names
+            if (not (wall_names <= wall_conn_set)
+                    or not (wall_conn_set <= names["Area"])
+                    or any(areas[uid]["PropType"] != "Slab" for uid in extra_wall_objs)):
                 raise ValueError("PHYSICAL_WALL_CENSUS_MISMATCH")
+            wall_object_names = wall_conn_set
+            slab_section_wall_names = extra_wall_objs
         spans = {"Frame": [], "Area": []}
         for kind in spans:
             objects = _index(probe["objects"][kind], "name")
@@ -191,13 +199,16 @@ def review_physical_story_scope(source: Mapping[str, Any] | None) -> dict[str, A
         topology = {
             kind: _digest(sorted((r["name"], sorted(r["point_names"]))
                                  for r in probe["objects"][family] if r["name"] in ids))
-            for kind, family, ids in (("Column", "Frame", column_names), ("Wall", "Area", wall_names))
+            for kind, family, ids in (("Column", "Frame", column_names), ("Wall", "Area", wall_object_names))
         }
+        obj_counts = {**{k: len(v) for k, v in names.items()}, "Wall": len(wall_names)}
+        if slab_section_wall_names:
+            obj_counts["WallWithSlabSection"] = len(slab_section_wall_names)
         scope.update(status="PHYSICAL_SOURCE_CENSUS_COMPLETE", source_inventory_complete=True,
                      stories=rows, excluded_stories=excluded, physical_story_count=len(levels) - len(excluded),
                      object_identity_sha256={k: _digest(sorted(v)) for k, v in names.items()},
                      resistance_topology_sha256=topology,
-                     object_counts={**{k: len(v) for k, v in names.items()}, "Wall": len(wall_names)})
+                     object_counts=obj_counts)
     except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as exc:
         scope["reason_codes"] = [str(exc)]
     return {**scope, "scope_sha256": _digest(scope)}
