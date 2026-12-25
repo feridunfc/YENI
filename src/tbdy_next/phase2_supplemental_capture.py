@@ -289,18 +289,24 @@ def capture_phase2_supplemental_bundle(
         if parent_payload.get("case_roles") is not None
         else prof["case_roles"]
     )
-    eq_x = prof["equivalent_static_cases"]["X"]
-    eq_y = prof["equivalent_static_cases"]["Y"]
     sls_name = roles["gravity_service_combination"]
     uls_name = roles["gravity_ultimate_combination"]
-    eq_allowed = (eq_x, eq_y, roles["spectrum_case_x"], roles["spectrum_case_y"])
+    eq_cfg = prof.get("equivalent_static_cases")
+    if isinstance(eq_cfg, MappingABC):
+        eq_x = eq_cfg["X"]
+        eq_y = eq_cfg["Y"]
+        eq_allowed = (eq_x, eq_y, roles["spectrum_case_x"], roles["spectrum_case_y"])
+        eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
+        if eq_x not in eq_cases or eq_y not in eq_cases:
+            raise SourceError("EQUIVALENT_STATIC_CASES_MISSING")
+    else:
+        eq_allowed = (roles["spectrum_case_x"], roles["spectrum_case_y"])
+        eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
+        if not eq_cases:
+            raise SourceError("SPECTRUM_CASES_MISSING")
     sls_allowed = (sls_name, *prof["dead_load_patterns"], roles["live_load_pattern"])
     shell_allowed = (sls_name, uls_name)
     shell_case_allowed = (*prof["dead_load_patterns"], roles["live_load_pattern"])
-
-    eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
-    if eq_x not in eq_cases or eq_y not in eq_cases:
-        raise SourceError("EQUIVALENT_STATIC_CASES_MISSING")
 
     sls_combos = tuple(c for c in defined_combos if c in sls_allowed)
     sls_cases = tuple(c for c in defined_cases if c in sls_allowed)

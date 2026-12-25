@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-25",
-  "inspected_base": "02bf19798ebc49194452afe9e542efb909cccdd6",
+  "inspected_base": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ4-3-MESA-G1FIX-LIVE-RUN-AND-TDV-AUDIT-20261225",
+  "evidence_id": "EV-FAZ4-4-MODE-B-SLS-SHELL-MESA-LIVE-AND-WHEEL-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
