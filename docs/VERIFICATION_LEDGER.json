@@ -24,7 +24,7 @@
     "integration_base_branch": "baseline/local_import",
     "inspected_base_commit": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224",
+    "evidence_id": "EV-FAZ2-PART2-TDV-RV17-FULL-BUILDING-ORACLE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23699,6 +23699,37 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/faz2b_mesa_unlocked_20261224/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ2-PART2-TDV-RV17-FULL-BUILDING-ORACLE-20261225",
+      "date": "2026-12-25",
+      "commit": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
+      "branch": "work/faz2-part2-tdv-rv17-full-building-oracle",
+      "kind": "faz2_part2_live_two_stage_tdv_full_building_oracle_docs_only",
+      "work_commits": [],
+      "code_changes": false,
+      "dirty_worktree": false,
+      "summary": "Live read-only full-building capture and pipeline run on two-stage TDV_RV17.EDB (10 stories, N-MM-C DatabaseUnits=9) with zero code edits over 84b3a27. Capture RUN-404af21d78c6477dad9afcfd4c8f5710 (--profile auto, --no-wall-modes, .EDB SHA unchanged 0e4c25d4...efcd): auto-detected ETEX_TBDY2018_TWO_STAGE_V2, confirmed kN·m·°C units (ElmSta in m, P in kN), 129 columns, 89 combos, 28,718 pier rows, 83 section rows, 10 pier labels. Full-building RUN-5c29a4ee395e439fa87da20a13896996 (719.21 s, EXIT=0, BKS=3/DTS=2/BYS=5, S8 docx tpl unchanged 18889fbb...6b0e): archived_analysis_order=ARCHIVED_SOLVER_FIRST_ORDER_MATCHED (FIRST_ORDER, Modal_Bodrum->NSC_Bodrum 50, Modal_ÜstYapı->NSC_ÜstYapı 50), column_axial 129/129 matched vs TDV_HESAP_RAPORU_R3.docx TBL 11 (DSG2 n=129 median |dN|=3.915 kN / 0.3896%, max |dratio|=0.010; seismic EU/EUH n=103 median |dN|=3.736 kN / 0.3401%; 26 story-100 basement cols use ENVE_EA-EAH in R3), column_pmm 129/129 evaluated (115 complete, 1,155/1,218 stations, 1 exc), r10_joints=258, r14 0 closed / 90 partial / 39 fail (27 transverse/crosstie, 12 capacity shear, 1 beam 393), beam_r10 307/307 (271 calculated / 88.3%, 26 BEAM_DESIGN_MESSAGE_NOT_CLEAR, 9 sloped LOCAL2_UP, 1 default blocked), wall_batch 83/83 pier-storeys (375/473 walls with pier, 2,158/2,158 native assigned faces, 1,638 net-area axial 0 exc, 1,638 friction 0 inc., 1,638 web-shear 3 over limit, 166 directional moments), basement_piers 348 physical panels, R08 substructure_gravity_kn=20,848.22 vs base_mass_weight_kn=20,894.10, S8 docx 5/6 tables / 27 cells / 4 tokens / 20 unfilled. Honest boundaries: wall_modes=False, slab_thickness 0/1,071 (missing_input=None; single sloped panels F30/F3/F6 block 1,069 panels, 2 non-rectangular), audit-model 6/7 (P40 f11=1.0, m12=1.0 + EccenRatio=0).",
+      "commands": [
+        "tools/capture_phase2_full_building.py --etabs-pid <PID> --case Modal_ÜstYapı --profile auto --r08-r 6 --r08-d 2.5 --r08-ch 0.5 --out .receipts/faz2_tdv_full_20261225/capture",
+        "tbdy_next.cli run-pipeline --source <RUN-404af21d input.source> --case Modal_ÜstYapı --whole-building --design-scenario <tdv_design_scenario.json> --out .receipts/faz2_tdv_full_20261225/full_run_v2"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (DatabaseUnits=9 N-mm-C, forced SetPresentUnits(6) kN·m·°C)",
+        "tdv_model_sha256": "0e4c25d417a32777ce21c7bba5664a2b9e4188a78e50b413176ebf5b07adefcd",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e",
+        "capture_run_id": "RUN-404af21d78c6477dad9afcfd4c8f5710",
+        "pipeline_run_id": "RUN-5c29a4ee395e439fa87da20a13896996"
+      },
+      "tests_passed": {
+        "note": "docs-only live verification over code commit 84b3a27 (full offline 2,303/2,303 PASS already recorded in EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224)",
+        "offline_suite": "NOT_RUN"
+      },
+      "log_path_private": ".receipts/faz2_tdv_full_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

@@ -6,7 +6,7 @@
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ2B-ARCHIVE-NMM-STAGED-MESA-SLABS-WALLS-20261224",
+  "evidence_id": "EV-FAZ2-PART2-TDV-RV17-FULL-BUILDING-ORACLE-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
