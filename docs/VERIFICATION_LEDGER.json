@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "048cd5415dd4251e235a79f9a3d1712423541673",
+    "inspected_base_commit": "6d3daf3c900114cb70d2b99c43f3022c8e63274c",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225",
+    "evidence_id": "EV-FAZ3-4-RELEASE-GATE-SIGNOFF-AND-DOSSIER-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23913,6 +23913,36 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
       "tests_passed": "2333/2333 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel + G2 frame replay EXIT=0",
       "log_path_private": ".receipts/faz3_3_g2_replay_20261225/g2_frame_replay.json",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ3-4-RELEASE-GATE-SIGNOFF-AND-DOSSIER-20261225",
+      "date": "2026-12-25",
+      "commit": "6d3daf3c900114cb70d2b99c43f3022c8e63274c",
+      "branch": "work/faz3-4-release-gate-signoff-and-dossier",
+      "kind": "faz3_4_release_gate_engineer_signoff_and_5_model_validation_dossier",
+      "work_commits": [
+        "6d3daf3c900114cb70d2b99c43f3022c8e63274c"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "2624953b5e5ccedf197886007ef4cbfb65def24ecd19cc73952852cdadc0fa95",
+      "diff_sha256": "4975a8ca2c8c78c46efe51fe4596bed39060f0b563e3d958db6a09e81a6ac963",
+      "tested_files": [
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/project_runner.py",
+        "tests/test_faz3_4_release_gate_and_signoff.py",
+        "docs/engineering/FAZ3_CROSS_MODEL_VALIDATION_DOSSIER_20261225.md"
+      ],
+      "summary": "Faz 3.4 formal release-gate protocol & 5-model cross-validation dossier (G2 17 files untouched, g2_contract.py untouched, zero project literals): added fail-closed src/tbdy_next/engineering/release_gate.py (G1-G7 technical gates + hash-bound tbdy.next.engineer-signoff.v1 validator reusing tbdy_next.canonical.digest; software_self_certification=False), wired cli.py evaluate-release-gate (exit 0/2/3) & run-project --signoff manifest integration, and authored docs/engineering/FAZ3_CROSS_MODEL_VALIDATION_DOSSIER_20261225.md (5-model matrix, Faz 3.1-3.4 evidence, Stage 1-4 status, 6 PARTIAL GAP closure matrix). Live sealed evaluations: MESA RUN-b1c07341 -> NOT_READY (pass G2/G4, hold G3*/G6/G7, fail G1/G5, sha=8a70ab6c...9f1b); TDV RUN-63d0e6e7 -> NOT_READY (pass G2/G4, hold G3*/G6/G7, fail G1/G5, sha=6be0f103...d0d2). Installed-wheel: 634/634 PASS (131.635 s, exact method_fingerprint match). Full offline suite: 2,339/2,339 Python (337.275 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/faz3_4_wheel_20261225"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
+      "tests_passed": "2339/2339 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
+      "log_path_private": ".receipts/faz3_4_wheel_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
