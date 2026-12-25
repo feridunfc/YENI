@@ -207,7 +207,94 @@ def main(argv: list[str] | None = None) -> int:
     live_suite.add_argument("--summary-json", type=Path, help="Optional engineer_summary.json output path")
     live_suite.add_argument("--docx-template", type=Path, help="Optional immutable S8 Word template path")
     live_suite.add_argument("--docx-out", type=Path, help="Optional output .docx projection path")
+    proj_cmd = actions.add_parser(
+        "run-project",
+        help="Unified one-command workflow: detect profile -> audit -> capture/load -> pipeline -> HTML/JSON/DOCX")
+    proj_src = proj_cmd.add_mutually_exclusive_group(required=True)
+    proj_src.add_argument("--source", type=Path, help="Archived offline input.source file")
+    proj_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
+    proj_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory")
+    proj_cmd.add_argument("--case", default="Modal", help="Exact modal load case name")
+    proj_cmd.add_argument("--profile", default="auto", help="Model profile ID, 'auto', or path to .json file")
+    proj_cmd.add_argument("--scope", choices=("upper", "lower", "all"), default="upper")
+    proj_cmd.add_argument("--whole-building", action="store_true", help="Run full-building pipeline")
+    proj_cmd.add_argument("--no-wall-modes", action="store_true", help="Disable wall modal capture on sloped/multi-story walls")
+    proj_cmd.add_argument("--include-soil-gravity", action="store_true", help="Include soil gravity combos (e.g. DSG3/DSG4) in column gravity group")
+    proj_cmd.add_argument("--strict-preflight", action="store_true", help="Stop with exit 2/3 when pre-flight audit does not qualify")
+    proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
+    proj_cmd.add_argument("--r08-r", type=float)
+    proj_cmd.add_argument("--r08-d", type=float)
+    proj_cmd.add_argument("--r08-ch", type=float)
+    proj_cmd.add_argument("--project-parameters", type=Path, help="Optional JSON object of project seismic parameters")
+    proj_cmd.add_argument("--project-i", type=float)
+    proj_cmd.add_argument("--project-hn", type=float)
+    proj_cmd.add_argument("--project-sds", type=float)
+    proj_cmd.add_argument("--project-site-class", type=str)
+    proj_cmd.add_argument("--report-metadata", type=Path, help="Optional JSON object of explicit Word report metadata")
+    proj_cmd.add_argument("--lat", type=float)
+    proj_cmd.add_argument("--lon", type=float)
+    proj_cmd.add_argument("--soil-bearing", type=float, help="Explicit soil bearing capacity (t/m2) for Word projection")
+    proj_cmd.add_argument("--subgrade-k", type=float, help="Explicit subgrade modulus (t/m3) for Word projection")
+    proj_cmd.add_argument("--story-breakdown", type=str, help="Explicit 'B,N,C' story breakdown counts for Word projection")
+    proj_cmd.add_argument("--html", type=Path, dest="html_path", help="Optional report.html output path")
+    proj_cmd.add_argument("--summary-html", type=Path, help="Optional engineer_summary.html output path")
+    proj_cmd.add_argument("--summary-json", type=Path, help="Optional engineer_summary.json output path")
+    proj_cmd.add_argument("--docx-template", type=Path, help="Optional immutable S8 Word template path")
+    proj_cmd.add_argument("--docx-out", type=Path, help="Optional output .docx projection path")
     args = parser.parse_args(argv)
+    if args.action == "run-project":
+        from .engineering.design_assignments import ComboBookProfileError
+        from .etabs_modal import ModalCaptureError
+        from .model_profile import ModelProfileError
+        from .project_runner import merge_project_parameters, merge_report_metadata, run_project
+        from .reporting import ReportUnavailable
+        try:
+            proj_params, r08_params = merge_project_parameters(
+                project_parameters_path=args.project_parameters,
+                project_i=args.project_i,
+                project_hn=args.project_hn,
+                project_sds=args.project_sds,
+                project_site_class=args.project_site_class,
+                r08_r=args.r08_r,
+                r08_d=args.r08_d,
+                r08_ch=args.r08_ch,
+            )
+            rep_meta = merge_report_metadata(
+                report_metadata_path=args.report_metadata,
+                lat=args.lat,
+                lon=args.lon,
+                soil_bearing=args.soil_bearing,
+                subgrade_k=args.subgrade_k,
+                story_breakdown=args.story_breakdown,
+            )
+            code, summary = run_project(
+                out_dir=args.out,
+                source_path=args.source,
+                etabs_pid=args.etabs_pid,
+                case=args.case,
+                profile=args.profile,
+                scope=args.scope,
+                whole_building=args.whole_building,
+                wall_modes=not args.no_wall_modes,
+                include_soil_gravity=args.include_soil_gravity,
+                strict_preflight=args.strict_preflight,
+                pier_forces_path=args.pier_forces,
+                project_parameters=proj_params or None,
+                report_metadata=rep_meta or None,
+                docx_template=args.docx_template,
+                docx_out=args.docx_out,
+                html_path=args.html_path,
+                summary_html_path=args.summary_html,
+                summary_json_path=args.summary_json,
+                r08_parameters=r08_params,
+            )
+        except (ModalCaptureError, SourceError, ModelProfileError, ComboBookProfileError,
+                ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return code
     if args.action == "detect-profile":
         from .model_profile import ModelProfileError, detect_model_profile
         from .engineering.design_assignments import ComboBookProfileError

@@ -57,6 +57,8 @@ def read_story_levels(source: Mapping[str, Any]) -> tuple[list[StoryLevel], dict
         points = read_source_table(source, "Point Object Connectivity",
                        ("UniqueName", "Story", "Z"), {"Z": "m"})
         bounds = {s.story: (s.elevation_m - s.height_m, s.elevation_m) for s in levels}
+        top_story = levels[-1].story if levels else None
+        above_top_story_points = 0
         tolerance = Decimal("0.000001")
         for row in points:
             if row["Story"] in bounds:
@@ -65,7 +67,15 @@ def read_story_levels(source: Mapping[str, Any]) -> tuple[list[StoryLevel], dict
                 # A point assigned to a story may lie inside its vertical span.
                 # Only points at its upper plane corroborate the story elevation;
                 # neither interior points nor lower-boundary points move a level.
-                if point_z < lower - tolerance or point_z > upper + tolerance:
+                if point_z < lower - tolerance:
+                    raise ValueError("B2_STORY_ORDER_POINT_ELEVATION_CONFLICT:" + row["Story"])
+                if point_z > upper + tolerance:
+                    if row["Story"] == top_story:
+                        # Roof projections, parapets, and penthouse nodes sit above
+                        # the nominal top story elevation; they never corroborate
+                        # the top-story plane and require >=1 at-level point below.
+                        above_top_story_points += 1
+                        continue
                     raise ValueError("B2_STORY_ORDER_POINT_ELEVATION_CONFLICT:" + row["Story"])
                 counts = point_counts[row["Story"]]
                 if abs(point_z - upper) <= tolerance:
@@ -75,7 +85,11 @@ def read_story_levels(source: Mapping[str, Any]) -> tuple[list[StoryLevel], dict
                     counts["lower_boundary_points"] += 1
                 else:
                     counts["intermediate_points"] += 1
-    return levels, {
+        if above_top_story_points > 0 and point_counts[top_story]["at_level_points"] == 0:
+            raise ValueError("B2_STORY_ORDER_POINT_ELEVATION_CONFLICT:" + top_story)
+    else:
+        above_top_story_points = 0
+    meta = {
         "basis": "OBSERVED_TOP_TO_BOTTOM_TABLE_ORDER_PLUS_BASE_AND_HEIGHTS",
         "base_story": base["BSName"], "base_elevation_m": base["BSElev"],
         "point_elevation_confirmed_stories": sorted(point_levels),
@@ -87,3 +101,6 @@ def read_story_levels(source: Mapping[str, Any]) -> tuple[list[StoryLevel], dict
         "lower_boundary_point_count": sum(r["lower_boundary_points"] for r in point_counts.values()),
         "full_physical_census_proven": False,
     }
+    if above_top_story_points > 0:
+        meta["above_top_story_point_count"] = above_top_story_points
+    return levels, meta
