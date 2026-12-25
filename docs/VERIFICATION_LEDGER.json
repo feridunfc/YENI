@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "02bf19798ebc49194452afe9e542efb909cccdd6",
+    "inspected_base_commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-3-MESA-G1FIX-LIVE-RUN-AND-TDV-AUDIT-20261225",
+    "evidence_id": "EV-FAZ4-4-MODE-B-SLS-SHELL-MESA-LIVE-AND-WHEEL-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24030,6 +24030,37 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), ETABS v23.2.0 live safe-copy + offline docs-only",
       "tests_passed": "NOT_RUN (docs-only over EV-FAZ4-2 2357/2357); governance 5/5 PASS",
       "log_path_private": ".receipts/faz4_3_mesa_g1fix_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-4-MODE-B-SLS-SHELL-MESA-LIVE-AND-WHEEL-20261225",
+      "date": "2026-12-25",
+      "commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
+      "branch": "work/faz4-4-mode-b-sls-shell-and-wheel-gate",
+      "kind": "faz4_4_mode_b_supplemental_sls_shell_capture_mesa_live_and_wheel_gate",
+      "work_commits": [
+        "dc4283ee954d23fd9eb1f0d6859caa057167da5d"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "d5f936614ba4a68cfa15c872821b842cd4792ba73c7c90f8870b585c8ff55285",
+      "diff_sha256": "b44399dd4e1a1ca40484c24d8f4c2ee140765538aa4e79ef21d94273d8eb1739",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/phase2_capture.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "tests/test_faz4_4_mode_b_sls_shell_capture_and_runner.py"
+      ],
+      "summary": "Faz 4.4 Mode B supplemental SLS/shell capture, run-project wiring & clean installed-wheel gate (0/17 G2 files touched, zero project literals): made phase2_supplemental_capture.py profile-aware for profiles with equivalent_static_cases=None (using spectrum_case_x/y; Template V1 still fails closed on missing LC_EQX/Y), auto-bound phase2_sls_shell_inputs.json via bind_phase2_sls_shell_inputs in phase2_capture.py, and wired --with-supplemental / --sls-shell-source into project_runner.py & cli.py run-project. Live MESA_OTOPARK_DL1_R12_G1FIX.EDB (PID 29364, orig SHA unchanged c7c652f6...5277, S8 tpl SHA unchanged 18889fbb...6b0e): captured 175,938 Area Shell force rows, 3,000 JointDispl, 18,852 JointReact. Replay RUN-dc19ba18 (52.4 s, held_gates=[]): V27 slab_flexure 0->131/131 (126 OK, 5 exc), V28 slab_deflection 0->110/131 (89 OK, 21 exc), V31 slab_crack 0->110/131 (41 OK, 69 exc), V29 beam_deflection 0->39/39 (38 OK, 1 exc: 61/B12 B40/90 10.50 m 53.69/43.75 mm ratio 1.227), V30 beam_crack 0->39/39 (0 exc); G1-G4 PASS, G5/G6/G7 FAIL honestly surfaced (NOT_READY). Clean wheel (sha256=62aeb880...917): 634/634 PASS (110.505 s). Full solo offline suite: 2,362/2,362 Python (370.767 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --no-build-isolation --wheel-dir .receipts/faz4_4_wheel_20261225 .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/faz4_4_wheel_20261225"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, ETABS v23.2.0 live + offline + isolated wheel",
+      "tests_passed": "2362/2362 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
+      "log_path_private": ".receipts/faz4_4_mesa_sls_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
