@@ -181,6 +181,8 @@ class _Floor:
             raise ValueError("Native and export area rosters differ on this storey")
         releases = defaultdict(set)
         self.unresolved_releases = {}
+        self.unresolved_geometry = {}
+        self.unresolved_polys = {}
         for tag in deck["AREA ASSIGNS"]:
             if tag[2] == story and tag[0] == "AREAEDGERELEASE":
                 if len(tag) != 5 or tag[4] != "MOMENT":
@@ -209,6 +211,10 @@ class _Floor:
             if native["PropType"] not in ("Slab", "Opening"):
                 raise ValueError(f"Unresolved area role at {label}")
             if any(v != "0" for v in shape[4 + n:]) or any(self.z[k] for k in nodes):
+                if native["PropType"] == "Slab":
+                    self.unresolved_geometry[label] = f"Sloped or vertically offset panel geometry at {label}"
+                    self.unresolved_polys[label] = ring
+                    continue
                 raise ValueError(f"Sloped or vertically offset panel geometry at {label}")
             if native["PropType"] == "Opening":
                 if _value(assigned, "OPENING") != "Yes":
@@ -273,6 +279,8 @@ class _Floor:
     def evaluate(self, label, shell, result):
         if label in self.unresolved_releases:
             raise ValueError(self.unresolved_releases[label])
+        if label in self.unresolved_geometry:
+            raise ValueError(self.unresolved_geometry[label])
         nodes, ring, released, assignment = self.panels[label]
         if len(nodes) != 4 or len(set(nodes)) != 4:
             raise ValueError("Requires one rectangular physical bay")
@@ -292,6 +300,9 @@ class _Floor:
             raise ValueError("Requires a horizontal flexural slab with an unshifted top face")
         if any(_in_square([local(p) for p in hole]) for hole in self.openings.values()):
             raise ValueError("An explicit opening intersects the panel")
+        for other, poly in self.unresolved_polys.items():
+            if _positive_area(_in_square([local(p) for p in poly])):
+                raise ValueError(f"Overlapping sloped or vertically offset panel {other}")
         if any(_inside_segment([local(a), local(b)]) for a, b in self.supports):
             raise ValueError("An interior support or frame divides this panel")
         if any(all(0 < x < 1 for x in local(p)) for p in self.loaded_points):
@@ -381,6 +392,16 @@ class _Floor:
                         first, last = last, first
                     intervals[edge].append((low, high, first, last))
                     neighbors[edge].append(other)
+        for other, poly in self.unresolved_polys.items():
+            mapped = [local(p) for p in poly]
+            for j, (a, b) in enumerate(pairs(mapped)):
+                for edge, (axis, level) in enumerate(sides):
+                    if edge not in edges or a[axis] != level or b[axis] != level:
+                        continue
+                    low, high = sorted((a[1 - axis], b[1 - axis]))
+                    if min(1, high) <= max(0, low) or edge in released:
+                        continue
+                    raise ValueError(f"Sloped or vertically offset neighbor {other} needs qualification")
         return [_coverage(parts) for parts in intervals], neighbors
 
     def _edge_beams(self, start, end, mesh_at_beams):

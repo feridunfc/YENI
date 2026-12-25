@@ -361,8 +361,23 @@ def _append_engine_summary_section(document: Any, summary: Mapping[str, Any]) ->
             rows.append(("Maks. 2. Mertebe İndeksi θII (X / Y)", (f"{max(tx):.6f}" if tx else "—") + " / " + (f"{max(ty):.6f}" if ty else "—")))
     if cols and cols.get("expected_count"):
         rows.append(("Kolon Durum Dağılımı", str(cols.get("status_counts") or {})))
+    col_axial = _m(_m(cols.get("column_engineering")).get("axial"))
+    if col_axial and col_axial.get("total") is not None:
+        max_pct = col_axial.get("max_use_pct")
+        pct_txt = f", maks. oran %{max_pct}" if max_pct is not None else ""
+        rows.append(("Kolon Eksenel Özeti", f"{col_axial.get('total')} kolon, {col_axial.get('exceedances', 0)} aşım{pct_txt}"))
     if beams and beams.get("beam_count"):
-        rows.append(("Kiriş ULS Özeti", f"{beams.get('qualified_beam_count')}/{beams.get('beam_count')} nitelikli"))
+        b_counts = _m(beams.get("status_counts"))
+        b_suffix = f" ({dict(b_counts)})" if b_counts else ""
+        rows.append(("Kiriş ULS Özeti", f"{beams.get('qualified_beam_count')}/{beams.get('beam_count')} nitelikli{b_suffix}"))
+    sm_params = {}
+    for entry in _seq(_m(summary.get("seismic_and_modal")).get("seismic_params")):
+        if isinstance(entry, Mapping) and entry.get("key") and entry.get("value") is not None:
+            sm_params[str(entry["key"])] = entry["value"]
+    wanted_keys = ("BKS", "DTS", "BYS", "Rx", "Dx", "I", "SDS", "SiteClass", "HN")
+    parts = [f"{k}={sm_params[k]}" for k in wanted_keys if k in sm_params]
+    if parts:
+        rows.append(("Sismik Profil Özeti", ", ".join(parts)))
     if walls and walls.get("wall_capacity_shear_status"):
         rows.append(("Perde Özeti", str(walls.get("wall_capacity_shear_status"))))
     if slabs and slabs.get("slab_thickness_status"):
