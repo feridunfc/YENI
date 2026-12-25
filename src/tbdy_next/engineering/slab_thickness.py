@@ -215,6 +215,11 @@ class _Floor:
                     self.unresolved_geometry[label] = f"Sloped or vertically offset panel geometry at {label}"
                     self.unresolved_polys[label] = ring
                     continue
+                if native["PropType"] == "Opening":
+                    if _value(assigned, "OPENING") != "Yes":
+                        raise ValueError(f"Opening assignment differs at {label}")
+                    self.openings[label] = ring
+                    continue
                 raise ValueError(f"Sloped or vertically offset panel geometry at {label}")
             if native["PropType"] == "Opening":
                 if _value(assigned, "OPENING") != "Yes":
