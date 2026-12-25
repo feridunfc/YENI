@@ -10,6 +10,7 @@ the forces or relaxing their tolerance. Angular refinement follows Column.
 This is a numerical scenario kernel, not an engineering approval/selection.
 """
 from bisect import bisect_left
+from collections import OrderedDict
 from dataclasses import dataclass
 from functools import lru_cache
 import math
@@ -66,13 +67,13 @@ class Material:
     def __post_init__(self):
         for key in ("fck", "fcd", "fyd", "es", "ecu"):
             number(getattr(self, key), key, positive=True)
-        k1_factor(self.fck)
+        object.__setattr__(self, "_k1", k1_factor(self.fck))
         if self.fcd > self.fck or self.fyd / self.es >= .1:
             raise ValueError("PMM_MATERIAL_OUTSIDE_KERNEL_SCOPE")
 
     @property
     def k1(self):
-        return k1_factor(self.fck)
+        return self._k1
 
 
 @dataclass(frozen=True)
@@ -162,50 +163,78 @@ class _Curve:
         self.extreme = max(self.q)
         self.depths = tuple(self.extreme-b.x2*self.nx-b.x3*self.ny for b in section.bars)
         self.radii = tuple(math.sqrt(b.area/math.pi) for b in section.bars)
+        mat = section.material
+        self._k1 = mat.k1
+        self._ecu = mat.ecu
+        self._fyd = mat.fyd
+        self._es = mat.es
+        self._stress = .85 * mat.fcd
+        self._bar_data = tuple((b.x2, b.x3, b.area, d, r, r * r)
+                               for b, d, r in zip(section.bars, self.depths, self.radii))
         self.samples = None
 
     def evaluate(self, c):
-        s, mat = self.section, self.section.material
-        level = self.extreme-mat.k1*c
+        k1_c = self._k1 * c
+        ecu = self._ecu
+        fyd = self._fyd
+        neg_fyd = -fyd
+        es = self._es
+        stress = self._stress
+        nx = self.nx
+        ny = self.ny
+        acos = math.acos
+        sqrt = math.sqrt
+        level = self.extreme - k1_c
+        poly = self.polygon
+        qs = self.q
         clipped = []
-        previous, qp = self.polygon[-1], self.q[-1]-level
-        for current, raw_q in zip(self.polygon, self.q):
-            qc = raw_q-level
+        previous, qp = poly[-1], qs[-1] - level
+        for current, raw_q in zip(poly, qs):
+            qc = raw_q - level
             if (qc >= 0) != (qp >= 0):
-                f = qp/(qp-qc)
-                clipped.append((previous[0]+f*(current[0]-previous[0]), previous[1]+f*(current[1]-previous[1])))
-            if qc >= 0: clipped.append(current)
+                f = qp / (qp - qc)
+                clipped.append((previous[0] + f * (current[0] - previous[0]),
+                                previous[1] + f * (current[1] - previous[1])))
+            if qc >= 0:
+                clipped.append(current)
             previous, qp = current, qc
         area2 = first2 = first3 = 0.0
         if clipped:
             previous = clipped[-1]
             for current in clipped:
-                cross = previous[0]*current[1]-current[0]*previous[1]
+                cross = previous[0] * current[1] - current[0] * previous[1]
                 area2 += cross
-                first2 += (previous[0]+current[0])*cross
-                first3 += (previous[1]+current[1])*cross
+                first2 += (previous[0] + current[0]) * cross
+                first3 += (previous[1] + current[1]) * cross
                 previous = current
-        stress = .85*mat.fcd
-        force = stress*area2/2
-        m2, m3 = stress*first3/6, stress*first2/6
+        force = stress * area2 / 2
+        m2, m3 = stress * first3 / 6, stress * first2 / 6
         tension_strain = 0.0
-        for bar, depth, radius in zip(s.bars, self.depths, self.radii):
-            strain = mat.ecu*(1-depth/c)
-            tension_strain = max(tension_strain, -strain)
-            steel = max(-mat.fyd, min(mat.fyd, mat.es*strain))*bar.area
-            force += steel; m2 += steel*bar.x3; m3 += steel*bar.x2
-            d = mat.k1*c-depth
-            if d <= -radius: continue
+        for x2, x3, bar_area, depth, radius, radius_sq in self._bar_data:
+            strain = ecu * (1 - depth / c)
+            neg_strain = -strain
+            if neg_strain > tension_strain:
+                tension_strain = neg_strain
+            es_strain = es * strain
+            steel = (fyd if es_strain > fyd else (neg_fyd if es_strain < neg_fyd else es_strain)) * bar_area
+            force += steel
+            m2 += steel * x3
+            m3 += steel * x2
+            d = k1_c - depth
+            if d <= -radius:
+                continue
             if d >= radius:
-                area, first = bar.area, 0.0
+                area, first = bar_area, 0.0
             else:
-                radicand = max(0.0,radius*radius-d*d)
-                root = math.sqrt(radicand)
-                area = radius*radius*math.acos(-d/radius)+d*root
-                first = 2*radicand*root/3
-            force -= stress*area
-            m2 -= stress*(area*bar.x3+first*self.ny)
-            m3 -= stress*(area*bar.x2+first*self.nx)
+                radicand = radius_sq - d * d
+                if radicand < 0.0:
+                    radicand = 0.0
+                root = sqrt(radicand)
+                area = radius_sq * acos(-d / radius) + d * root
+                first = 2 * radicand * root / 3
+            force -= stress * area
+            m2 -= stress * (area * x3 + first * ny)
+            m3 -= stress * (area * x2 + first * nx)
         return {"n_n": force, "m2_nmm": m2, "m3_nmm": m3,
             "c_mm": c, "theta_deg": self.angle, "maximum_tensile_strain": tension_strain}
 
@@ -388,6 +417,8 @@ class RadialSolver:
             raise ValueError("PMM_RADIAL_REQUIRES_TWO_AXIS_SYMMETRY")
         self.section = section
         self.curves = {}
+        self._axial_slices = OrderedDict()
+        self._max_axial_slices = 128
         steel_area = sum(b.area for b in section.bars)
         m = section.material
         self.tension = -steel_area*m.fyd
@@ -406,7 +437,15 @@ class RadialSolver:
             return {**base, "status": "AXIAL_ONLY_SCENARIO", "axial_utilization": n/self.compression if n>=0 else n/self.tension}
         if min(n-self.tension,self.compression-n) <= FORCE_TOL_N:
             return {**base, "reason": "AXIAL_ENDPOINT_WITH_MOMENT"}
-        points_by_angle = {}
+        cached = self._axial_slices.get(n)
+        if cached is not None:
+            self._axial_slices.move_to_end(n)
+            points_by_angle = cached
+        else:
+            points_by_angle = {}
+            self._axial_slices[n] = points_by_angle
+            if len(self._axial_slices) > self._max_axial_slices:
+                self._axial_slices.popitem(last=False)
         max_residual = 0.0
         u2,u3 = abs(m2)/magnitude,abs(m3)/magnitude
         counts, history = ANGLE_COUNTS, []
@@ -414,13 +453,16 @@ class RadialSolver:
             points = []
             for i in range(counts[-1]//4+1):
                 angle = 360*i/counts[-1]
-                if angle not in points_by_angle:
+                point = points_by_angle.get(angle)
+                if point is None:
                     if angle not in self.curves: self.curves[angle] = _Curve(self.section,angle)
                     point,reason = self.curves[angle].solve(n)
                     if reason: return {**base,"reason":reason,"unresolved_angle_deg":angle}
                     points_by_angle[angle] = point
-                    max_residual = max(max_residual,abs(point["n_n"]-n))
-                points.append(points_by_angle[angle])
+                residual = abs(point["n_n"]-n)
+                if residual > max_residual:
+                    max_residual = residual
+                points.append(point)
             # Ordered strain-compatible points; never a convex hull. Each
             # point solves this exact N. Only angles are discretized.
             if any(p["m2_nmm"] < -MOMENT_ABS_TOL_NMM or p["m3_nmm"] < -MOMENT_ABS_TOL_NMM for p in points):
@@ -478,7 +520,7 @@ class RadialSolver:
             "utilization":ratio,"radial_capacity_kNm":capacity/1e6,"refinement":evidence}
 
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=256)
 def solver(section):
     """Bounded numeric-only cache; key contains full cage/material geometry."""
     return RadialSolver(section)

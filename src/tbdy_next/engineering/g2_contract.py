@@ -197,11 +197,12 @@ FRAME_REFERENCE_SHA256="80a75a9d6b1dd6a9d9efdbf4ba7aedd4c98442c5a3518ae60757e3f8
 #      independent-method fingerprints may differ; method files must hash to the packet).
 #   2. Replace this constant with _digest({**frozen_doc, "implementation_sha256": current}).
 #   3. Record the replay command, packet digest and evidence ID in VERIFICATION_LEDGER.json.
-# Attested 2026-12-20 (EV-S1D-G2-SINGLE-DIGEST-20261220): replay exit 0 in 321 s; the only
-# packet difference vs the frozen doc is tests/g2_section_oracle.py's fingerprint, revised
-# at 6230e8f (four inset C29 corners) after the e01063d freeze; every numerical field matched.
-# The 18 retired whitelist constants are preserved in git history (ba6e620 and ancestors).
-FRAME_REPLAY_SHA256="0497d9602fd6ae86356f169ab2dc693a6407874e7792789602121ec4798389e9"
+# Attested 2026-12-25 (EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225): replay exit 0
+# in 45.03 s (7.1x speedup vs prior 321 s after bit-exact section_capacity.py caching);
+# the only packet diffs vs frozen doc are implementation_sha256 and tests/g2_section_oracle.py's
+# fingerprint (every numerical field matched bit-for-bit). Retired 0497d960...89e9 and the 18
+# older whitelist constants are preserved in git history and VERIFICATION_LEDGER.json.
+FRAME_REPLAY_SHA256="92c1f7023b85b35d64934c72e8e3d26c5354ea7cb7e24827d1b532056bd11988"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"

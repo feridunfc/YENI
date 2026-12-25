@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "da5d2556a9053ad8fef3d9571c3873aec49b363f",
+    "inspected_base_commit": "048cd5415dd4251e235a79f9a3d1712423541673",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ3-2-REAL-WORLD-WALL-SLAB-BEAM-COVERAGE-20261225",
+    "evidence_id": "EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23881,6 +23881,38 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline",
       "tests_passed": "2330/2330 Python (skipped=2) + 12/12 CJS + 44 Golden",
       "log_path_private": ".receipts/faz3_2_verify_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225",
+      "date": "2026-12-25",
+      "commit": "048cd5415dd4251e235a79f9a3d1712423541673",
+      "branch": "work/faz3-3-g2-pmm-performance-replay",
+      "kind": "faz3_3_controlled_g2_replay_bit_exact_pmm_speedup",
+      "work_commits": [
+        "048cd5415dd4251e235a79f9a3d1712423541673"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "4392fa797738a2ebf0aa1ee33fcfae065ce1f97df66b49dbd0cef2df2b0d329d",
+      "diff_sha256": "6249225dcb0d2f414762b120f925037cb72a6b0fcbd33ca58effa96f200bb9e8",
+      "tested_files": [
+        "src/tbdy_next/column_engine/section_capacity.py",
+        "src/tbdy_next/engineering/g2_contract.py",
+        "tests/test_faz3_3_section_capacity_performance.py"
+      ],
+      "retired_frame_replay_sha256": "0497d9602fd6ae86356f169ab2dc693a6407874e7792789602121ec4798389e9",
+      "frame_replay_sha256": "92c1f7023b85b35d64934c72e8e3d26c5354ea7cb7e24827d1b532056bd11988",
+      "replay_packet_sha256": "a9124e59d7040900ac200c75a90e4d4c9aa44688f6846babb0974f5b34567fa2",
+      "summary": "Faz 3.3 controlled single-file G2 optimization (section_capacity.py only; 16 other G2 calc files untouched): cached Material._k1 (eliminating 44.9M redundant k1_factor calls), pre-unpacked _Curve bar constants & removed max/min overhead in evaluate(), bumped solver LRU cache 12->256, and added bounded 128-slice exact-N cache inside RadialSolver (bit-exact max_residual recomputed per call). Controlled G2 replay tools/verify_g2_frame.py: EXIT=0 in 45.03 s (7.1x vs prior 321 s), ZERO numerical diffs vs frozen g2_frame_examples.json (only implementation_sha256 & tests/g2_section_oracle.py fingerprint differed); replaced single AUD-02 FRAME_REPLAY_SHA256 0497d960...89e9 -> 92c1f702...1988. Real sealed building bit-exact benchmarks: MESA 79.5 s -> 34.27 s (2.3x; PMM/R08 SHA exact, r14 match), TDV_RV17 759.8 s -> 251.57 s (3.02x; PMM/R08 SHA exact, r14 match). Installed-wheel: 634/634 PASS (129.431 s, -39% vs 212.5 s). Full offline suite: 2,333/2,333 Python (364.826 s, -39% vs 597.4 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B tools/verify_g2_frame.py --output .receipts/faz3_3_g2_replay_20261225/g2_frame_replay.json",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/faz3_3_wheel_20261225"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline + isolated wheel",
+      "tests_passed": "2333/2333 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel + G2 frame replay EXIT=0",
+      "log_path_private": ".receipts/faz3_3_g2_replay_20261225/g2_frame_replay.json",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
