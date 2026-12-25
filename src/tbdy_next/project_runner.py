@@ -278,9 +278,11 @@ def run_project(
     whole_building: bool = False,
     wall_modes: bool = True,
     include_soil_gravity: bool = False,
+    with_supplemental: bool = False,
     strict_preflight: bool = False,
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
+    sls_shell_source_path: Path | None = None,
     column_selection_path: Path | None = None,
     beam_selection_path: Path | None = None,
     project_parameters: Mapping[str, Any] | None = None,
@@ -307,6 +309,7 @@ def run_project(
     effective_source = source_path
     effective_pier_path = pier_forces_path
     effective_archive_path = analysis_archive_path
+    effective_sls_path = sls_shell_source_path
     live_mode = etabs_pid is not None
     profile_id: str | None = None if (isinstance(profile, str) and profile.strip().casefold() == "auto") else profile
 
@@ -317,6 +320,7 @@ def run_project(
             out_dir=out_dir / "_capture",
             modal_case=case,
             wall_modes=wall_modes,
+            with_supplemental=with_supplemental,
             model_profile=profile,
             r08_parameters=r08_parameters,
             design_scope=scope,
@@ -327,6 +331,8 @@ def run_project(
         effective_pier_path = cap_dir / "pier_forces.json"
         if (cap_dir / "analysis_archive.json").is_file():
             effective_archive_path = cap_dir / "analysis_archive.json"
+        if with_supplemental and (cap_dir / "supplemental" / "phase2_sls_shell_inputs.json").is_file():
+            effective_sls_path = cap_dir / "supplemental" / "phase2_sls_shell_inputs.json"
         profile_id = cap.get("model_profile") or profile_id
 
     if effective_source is not None:
@@ -390,6 +396,14 @@ def run_project(
         run = ReceiptRun(out_dir)
         run.archive_input(raw, expected_sha256=input_sha)
         prepared.archive_parent(run.root)
+        if effective_sls_path is not None:
+            from .engineering.supplemental_sources import normalize_supplemental_inputs
+            sls_doc = _read_json_file_safe(effective_sls_path)
+            run.supplemental_inputs = normalize_supplemental_inputs(
+                {"phase2_sls_shell_inputs": sls_doc},
+                input_sha=input_sha,
+                source=payload,
+            )
         suite = "geometry_capture" in payload or "analysis_sources" in payload
         stages = EnginePipelineRunner().run(payload, case=case, run=run, input_sha=input_sha, suite=suite)
         mode = "LIVE_WHOLE_BUILDING" if (live_mode and whole_building) else (

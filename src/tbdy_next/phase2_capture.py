@@ -311,12 +311,23 @@ def run_phase2_supplemental_capture(
     save_new(out_dir / "phase2_beam_sls_forces.json", bundle["beam_sls_forces"])
     save_new(out_dir / "phase2_shell_diaphragm_raft.json", bundle["shell_diaphragm_raft"])
     save_new(out_dir / "phase2_supplemental_manifest.json", bundle["manifest"])
+    from .engineering.phase2_supplemental_binder import bind_phase2_sls_shell_inputs
+    sls_inputs = bind_phase2_sls_shell_inputs(
+        parent_payload,
+        parent_sha,
+        bundle["beam_sls_forces"],
+        bundle["shell_diaphragm_raft"],
+        equivalent_static_capture=bundle["equivalent_static_tables"],
+    )
+    save_new(out_dir / "phase2_sls_shell_inputs.json", sls_inputs)
     return {
         "mode": "SUPPLEMENTAL_ONLY",
         "parent_run_dir": str(parent_run_dir.resolve()),
         "out_dir": str(out_dir.resolve()),
         "parent_input_sha256": parent_sha,
         "manifest_sha256": bundle["manifest"]["payload_sha256"],
+        "sls_shell_inputs_sha256": sls_inputs.get("payload_sha256"),
+        "sls_shell_summary": sls_inputs.get("summary"),
         "table_summary": bundle["manifest"]["table_summary"],
         "table_queries_not_found": bundle["manifest"]["table_queries_not_found"],
         "engineering_release": "NOT_READY",

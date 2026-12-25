@@ -230,9 +230,11 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--whole-building", action="store_true", help="Run full-building pipeline")
     proj_cmd.add_argument("--no-wall-modes", action="store_true", help="Disable wall modal capture on sloped/multi-story walls")
     proj_cmd.add_argument("--include-soil-gravity", action="store_true", help="Include soil gravity combos (e.g. DSG3/DSG4) in column gravity group")
+    proj_cmd.add_argument("--with-supplemental", action="store_true", help="Capture Phase 2 supplemental beam SLS and shell/diaphragm tables in the same live ETABS session")
     proj_cmd.add_argument("--strict-preflight", action="store_true", help="Stop with exit 2/3 when pre-flight audit does not qualify")
     proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
     proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
+    proj_cmd.add_argument("--sls-shell-source", type=Path, help="Optional sealed phase2_sls_shell_inputs.json for offline whole-building SLS/shell replay")
     proj_cmd.add_argument("--column-selection", type=Path, help="Optional JSON column rebar selection policy")
     proj_cmd.add_argument("--beam-selection", type=Path, help="Optional JSON beam rebar selection policy")
     proj_cmd.add_argument("--r08-r", type=float)
@@ -334,9 +336,11 @@ def main(argv: list[str] | None = None) -> int:
                 whole_building=args.whole_building,
                 wall_modes=not args.no_wall_modes,
                 include_soil_gravity=args.include_soil_gravity,
+                with_supplemental=args.with_supplemental,
                 strict_preflight=args.strict_preflight,
                 pier_forces_path=args.pier_forces,
                 analysis_archive_path=args.analysis_archive,
+                sls_shell_source_path=args.sls_shell_source,
                 column_selection_path=args.column_selection,
                 beam_selection_path=args.beam_selection,
                 project_parameters=proj_params or None,
