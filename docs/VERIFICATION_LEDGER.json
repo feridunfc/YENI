@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "988d0605c25769738d584a90b75c2921a42b317f",
+    "inspected_base_commit": "02bf19798ebc49194452afe9e542efb909cccdd6",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-1-TDV-G1FIX-RUN-PROJECT-AND-RELEASE-GATE-20261225",
+    "evidence_id": "EV-FAZ4-2-NMM-BASEMENT-PIERS-AND-TDV-REBAR-REPLAY-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23975,6 +23975,38 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, ETABS v23.2.0 live safe-copy + offline",
       "tests_passed": "2350/2350 Python (skipped=2) + 12/12 CJS + 44 Golden",
       "log_path_private": ".receipts/faz4_tdv_g1fix_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-2-NMM-BASEMENT-PIERS-AND-TDV-REBAR-REPLAY-20261225",
+      "date": "2026-12-25",
+      "commit": "02bf19798ebc49194452afe9e542efb909cccdd6",
+      "branch": "work/faz4-2-nmm-basement-piers-and-rebar-cli",
+      "kind": "faz4_2_nmm_basement_pier_units_and_tdv_controlled_rebar_replay",
+      "work_commits": [
+        "02bf19798ebc49194452afe9e542efb909cccdd6"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "a5acbc7fd288f917fb3b939fc988dadbb95b4ee2abcd017a4b6b250b8f6e9211",
+      "diff_sha256": "663ef2b8087865674b34a2b1175ebe46ad21bf8a131635032a4259614d4e3e5a",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/basement_pier_geometry.py",
+        "src/tbdy_next/engineering/basement_wall_pressure.py",
+        "src/tbdy_next/engineering/wall_opening_anchorage.py",
+        "src/tbdy_next/project_runner.py",
+        "tests/test_faz4_2_nmm_basement_piers_and_selection_cli.py"
+      ],
+      "summary": "Faz 4.2 N-MM-C basement pier pressure units & run-project rebar selection CLI (0/17 G2 files touched, zero project literals): added deck_pressure_scale_to_kn_m2 in basement_pier_geometry.py (KN-M-C=1.0, N-MM-C=1000.0 exact; missing/mixed/unsupported fail closed), applied pressure_scale in basement_wall_pressure.py and unit-aware fc divisor in wall_opening_anchorage.py; wired --column-selection / --beam-selection in project_runner.py & cli.py run-project. Verified MESA & TDV_G1FIX .$et pressure_scale=1000.0. Controlled TDV_G1FIX rebar-policy replay (RUN-b7557971, 308.68 s, S8 tpl SHA unchanged 18889fbb...6b0e): beams CONDITIONAL_DESIGN_CALCULATED 0/307 -> 269/307 (NUMERICAL_EXCEEDANCE 298 -> 3), stirrup exc 145 -> 0, qualified 120/307 -> 237/307 (BEAM_ULS_EXCEEDANCES 157 -> 11); connected-beam column failures 74 -> 1, failed columns 47 -> 39 (27 transverse/crosstie, 12 Ve>Vr), SCWB <1.0 honestly surfaced 0 -> 14 (min=0.141 with stronger 2Phi16 beams); basement_piers ARCHIVED_DECK_UNITS_REQUIRED 56 -> 0 (now SINGLE_BASEMENT_ENDING_AT_PROJECT_ZERO_REQUIRED); wall_capacity_shear 64/64 SATISFIED preserved. Full solo offline suite: 2,357/2,357 Python (381.489 s, skipped=2) + 12/12 CJS + Golden (44) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project --source ... --column-selection tdv_column_selection.json --beam-selection tdv_beam_selection.json --whole-building --profile auto --scope all --case Modal_ÜstYapı --no-wall-modes --strict-preflight --out .receipts/faz4_2_tdv_rebar_20261225/run_rebar",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli evaluate-release-gate --run-id RUN-b75579718a4e4ca999317ec02045340e --out .receipts/faz4_2_tdv_rebar_20261225/run_rebar --json .receipts/faz4_2_tdv_rebar_20261225/release_gate_rebar.json",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, offline",
+      "tests_passed": "2357/2357 Python (skipped=2) + 12/12 CJS + 44 Golden",
+      "log_path_private": ".receipts/faz4_2_tdv_rebar_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

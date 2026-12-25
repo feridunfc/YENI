@@ -305,11 +305,19 @@ def _foundation_hook(source, deck, panel, xy, lower, material):
                  "OPENING_HOOK_RECTANGULAR_MAT_REQUIRED")
         _require_mat_top(native, uid, nodes)
         matches.append((uid,prop))
-    required(len(matches)==1 and re.search(r'^\s*UNITS\s+"KN"\s+"M"\s+"C"\s*$',deck,re.M),
+    unit_matches = re.findall(r'^\s*UNITS\s+"([^"]+)"\s+"([^"]+)"\s+"([^"]+)"\s*$', deck, re.M)
+    units_set = {(f.upper(), ln.upper(), t.upper()) for f, ln, t in unit_matches}
+    if units_set == {("KN", "M", "C")}:
+        fc_divisor = 1000.0
+    elif units_set == {("N", "MM", "C")}:
+        fc_divisor = 1.0
+    else:
+        fc_divisor = 0.0
+    required(len(matches)==1 and fc_divisor > 0.0,
              "OPENING_MAT_IDENTITY_OR_UNITS")
     uid,prop = matches[0]
     fc = re.findall(r'^\s*MATERIAL\s+"'+re.escape(prop["Material"])+r'"\s+FC\s+([.\deE+-]+)\s*$',deck,re.M)
-    required(len(fc)==1 and isclose(float(fc[0])/1000,material.fck,abs_tol=1e-7),
+    required(len(fc)==1 and isclose(float(fc[0])/fc_divisor,material.fck,abs_tol=1e-7),
              "OPENING_MAT_CONCRETE_BOND_REQUIRED")
     dev = tension_development(dia,material.fyd,material.fck,material.fcd,
                               reserve,x1-x0-dia)["position_ii_mm"]

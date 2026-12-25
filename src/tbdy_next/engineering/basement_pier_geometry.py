@@ -13,6 +13,17 @@ def required(ok, reason):
         raise ValueError(reason)
 
 
+def deck_pressure_scale_to_kn_m2(deck: str) -> float:
+    """Return multiplier converting archived deck surface pressure FVAL to kN/m2."""
+    matches = re.findall(r'^\s*UNITS\s+"([^"]+)"\s+"([^"]+)"\s+"([^"]+)"\s*$', deck, re.M)
+    units_set = {(f.upper(), ln.upper(), t.upper()) for f, ln, t in matches}
+    if units_set == {("KN", "M", "C")}:
+        return 1.0
+    if units_set == {("N", "MM", "C")}:
+        return 1000.0
+    raise ValueError("ARCHIVED_DECK_UNITS_REQUIRED")
+
+
 def close(a, b, tol=1e-7):
     return isclose(a, b, rel_tol=0, abs_tol=tol)
 
@@ -276,7 +287,7 @@ def folded_section(source, bound, name, story, member_ids):
     context = _context(source)
     xyz, walls, assignments, props, shape, frames, angles, _, _, _, sf, shell_insert = context
     native = pier_membership(bound, name, story, member_ids)
-    required(bool(re.search(r'^\s*UNITS\s+"KN"\s+"M"\s+"C"\s*$', bound["deck"], re.M)), "ARCHIVED_DECK_UNITS_REQUIRED")
+    deck_pressure_scale_to_kn_m2(bound["deck"])
     footprints, supports = _column_footprints(context, story)
     levels = {(xyz[walls[uid]["UniquePt1"]][2], xyz[walls[uid]["UniquePt4"]][2]) for uid in member_ids}
     stepped = len(levels) > 1
