@@ -106,15 +106,33 @@ def build_profile_design_assignment(
     basis_probe: dict[str, Any],
     *,
     model_profile: Mapping[str, Any],
+    scope: str = "upper",
 ) -> tuple[dict[str, Any], tuple[str, ...]]:
+    if scope not in ("upper", "lower", "all"):
+        raise ValueError(f"UNSUPPORTED_DESIGN_SCOPE:{scope}")
     combo_book_profile = model_profile["combo_book_profile"]
     if combo_book_profile == "YENI_DESIGN_GROUPS_V1":
+        if scope != "upper":
+            raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
         return deepcopy(DEFAULT_DESIGN_ASSIGNMENT), DEFAULT_REFERENCE_STATIC_CASES
     setup = audit_model_analysis_setup(basis_probe)
     assigned = design_assignments(setup, profile=combo_book_profile)
-    upper = (assigned.get("defaults") or {}).get("upper") or {}
-    ductile = sorted(upper.get("ductile") or upper.get("ductile_upper") or ())
-    gravity = sorted(upper.get("gravity") or ())
+    defaults = assigned.get("defaults") or {}
+    upper = defaults.get("upper") or {}
+    lower = defaults.get("lower") or {}
+    upper_ductile = sorted(upper.get("ductile") or upper.get("ductile_upper") or ())
+    lower_ductile = sorted(lower.get("ductile") or lower.get("ductile_lower") or ())
+    upper_gravity = sorted(upper.get("gravity") or ())
+    lower_gravity = sorted(lower.get("gravity") or upper_gravity)
+    if scope == "upper":
+        ductile, gravity = upper_ductile, upper_gravity
+    elif scope == "lower":
+        ductile, gravity = lower_ductile, lower_gravity
+    else:
+        if not lower_ductile or not upper_ductile:
+            raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
+        ductile = sorted(set(upper_ductile) | set(lower_ductile))
+        gravity = sorted(set(upper_gravity) | set(lower_gravity))
     if not ductile or not gravity:
         raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
     eq_cases = (model_profile.get("case_roles") or {}).get("equivalent_static_cases")
@@ -122,7 +140,7 @@ def build_profile_design_assignment(
     return (
         {
             "profile": combo_book_profile,
-            "scope": "upper",
+            "scope": scope,
             "groups": {"ductile": ductile, "gravity": gravity},
         },
         ref_static_cases,
@@ -304,6 +322,7 @@ def run_phase2_capture(
     reference_static_cases: tuple[str, ...] = DEFAULT_REFERENCE_STATIC_CASES,
     model_profile: str | None = None,
     r08_parameters: Mapping[str, Any] | None = None,
+    design_scope: str = "upper",
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     is_auto = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
@@ -338,6 +357,7 @@ def run_phase2_capture(
         design_assignment, reference_static_cases = build_profile_design_assignment(
             pre["basis_probe"],
             model_profile=prof,
+            scope=design_scope,
         )
 
     request = build_column_axial_request(
@@ -429,6 +449,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--parent-run-dir", type=Path, default=None)
     parser.add_argument("--sidecar-dir", type=Path, default=None)
     parser.add_argument("--profile", dest="model_profile", type=str, default=None)
+    parser.add_argument("--scope", dest="design_scope", choices=("upper", "lower", "all"), default="upper")
     parser.add_argument("--r08-r", type=float, default=None)
     parser.add_argument("--r08-d", type=float, default=None)
     parser.add_argument("--r08-ch", type=float, default=None)
@@ -461,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
                 sidecar_dir=args.sidecar_dir,
                 model_profile=args.model_profile,
                 r08_parameters=r08_params,
+                design_scope=args.design_scope,
             )
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
         return 0

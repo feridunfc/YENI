@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "84b3a277adc0fc0294f0e7af6dfee8cca73988b5",
+    "inspected_base_commit": "af5a48107558aa2591bb9e188a240c2bfce1bcb2",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ2-PART2-TDV-RV17-FULL-BUILDING-ORACLE-20261225",
+    "evidence_id": "EV-FAZ2CD-SLAB-ISOLATION-DOCX-TWO-STAGE-SCOPE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23730,6 +23730,47 @@
         "offline_suite": "NOT_RUN"
       },
       "log_path_private": ".receipts/faz2_tdv_full_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ2CD-SLAB-ISOLATION-DOCX-TWO-STAGE-SCOPE-20261225",
+      "date": "2026-12-25",
+      "commit": "af5a48107558aa2591bb9e188a240c2bfce1bcb2",
+      "branch": "work/faz2cd-slab-isolation-docx-two-stage-scope",
+      "kind": "faz2cd_slab_isolation_docx_summary_and_two_stage_scope",
+      "work_commits": [
+        "af5a48107558aa2591bb9e188a240c2bfce1bcb2"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "7da8ce53afb16020e26e6338eac71beaf8e991e7054dc648670efe5984aa78fe",
+      "diff_sha256": "b4c70bb4cdadcdb0cf6f68a27b2f24ae55dd4b396bcc0b9f52fffbf5681ecfd5",
+      "tested_files": [
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_faz2cd_slab_isolation_docx_and_two_stage_scope.py",
+        "tools/capture_phase2_full_building.py"
+      ],
+      "summary": "Added per-panel sloped/offset Slab isolation with fail-closed overlap and un-released neighbor guards in slab_thickness.py (Opening remains fail-closed), enriched S8 Word appended executive summary table in reporting_docx.py with verbatim seismic profile, column axial summary, and beam status breakdown (template SHA unchanged 18889fbb...6b0e), and added --scope {upper,lower,all} (fail-closed on single-stage profiles) in tools/capture_phase2_full_building.py (G2 17 files untouched, zero project literals). Offline MESA replay (RUN-b1c07341, 79.49 s) exposed per-panel slab reasons (38 non-rectangular, 24 skewed, 69 sloped/offset) and enriched MESA_faz2cd.docx (15 executive rows). TDV_RV17 check exposed per-panel slab reasons (103 non-rectangular, 48 shifted/membrane, 848 blocked by sloped Opening A200, remaining sloped panels), enriched TDV_faz2cd.docx (15 executive rows), verified --scope lower (8+2) and all (16+2), and profiled 719 s runtime (non-G2 mixed_demands=1.26 s, demand_sources=0.26 s; >98% inside untouched G2).",
+      "commands": [
+        "tbdy_next.cli run-pipeline --source <MESA RUN-99e6690c input.source> --case Modal_ÜstYapı --whole-building --design-scenario <mesa_design_scenario_kn_m.json> --out .receipts/faz2cd_20261225/mesa_full_run",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "mesa_replay_run_id": "RUN-b1c07341033b4ff38f83d695abf7b6a7",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
+      },
+      "tests_passed": {
+        "python_unittest": 2308,
+        "python_skipped": 2,
+        "python_duration_s": 391.786,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/faz2cd_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
