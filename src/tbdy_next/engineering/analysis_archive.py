@@ -139,7 +139,8 @@ def reconcile_archived_order(source, analysis_setup):
         sections = re.split(f"({STATIC}|{MODAL}|{SPECTRAL}|{NONLINEAR_STATIC})", run.split(COMPLETE, 1)[0])
         for offset in range(1, len(sections), 2):
             header, section = sections[offset:offset + 2]
-            listed = [names[_case_key(case)] for case in re.findall(_CASE, section) if not case.startswith("~")]
+            raw_cases = re.findall(_CASE, section)
+            listed = [names[_case_key(case)] for case in raw_cases if not case.startswith("~")]
             if header == NONLINEAR_STATIC:
                 unique = list(dict.fromkeys(listed))
                 if len(unique) != 1 or unique[0] not in staged_cases:
@@ -181,7 +182,20 @@ def reconcile_archived_order(source, analysis_setup):
                 mode_counts[case] = int(count)
             else:
                 if ZERO not in section:
-                    raise ValueError("SOLVER_ARCHIVE_CASE_ZERO_STIFFNESS_UNPROVEN")
+                    used_end = re.findall(
+                        r"(?m)^\s*USING STIFFNESS AT THE END OF CASE:\s*([^\r\n]+?)\s*$",
+                        section,
+                    )
+                    solved_staged_keys = {_case_key(sc) for sc in staged_solved}
+                    torsion_helper_ok = (
+                        bool(raw_cases)
+                        and not listed
+                        and all(_case_key(c).startswith("~TORSION") for c in raw_cases)
+                        and len(used_end) == 1
+                        and _case_key(used_end[0]) in solved_staged_keys
+                    )
+                    if not torsion_helper_ok:
+                        raise ValueError("SOLVER_ARCHIVE_CASE_ZERO_STIFFNESS_UNPROVEN")
                 if any(case not in settings for case in listed):
                     raise ValueError("SOLVER_ARCHIVE_LINEAR_CASE_MISMATCH")
             solved.update(listed)
