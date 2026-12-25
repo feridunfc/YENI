@@ -221,6 +221,66 @@ class TestFaz2cdSlabIsolationDocxAndTwoStageScope(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "UNSUPPORTED_DESIGN_SCOPE"):
             build_profile_design_assignment(one_probe, model_profile=one_prof, scope="roof")
 
+    def test_offset_opening_blocks_only_intersecting_slab(self) -> None:
+        def _with_opening(op_nodes):
+            src, order = _slab_with_extra(op_nodes, (0, 0, 0, 0))
+            raw = base64.b64decode(src["analysis_archive"]["model_export_base64"]).decode()
+            raw = raw.replace("AREA S FLOOR", "AREA S AREA")
+            raw = raw.replace("AREAASSIGN S Level SECTION Plate CARDINALPOINT TOP", "AREAASSIGN S Level OPENING Yes")
+            raw_b = raw.encode()
+            src["analysis_archive"]["model_export_base64"] = base64.b64encode(raw_b).decode()
+            src["vs06_b1_geometry_source"]["table_reads"]["Area Assignments - Section Properties"]["rows"][1]["PropType"] = "Opening"
+            order["model_export_sha256"] = sha256(raw_b).hexdigest()
+            return src, order
+
+        # Disjoint offset opening -> flat slab P still evaluates!
+        s_far, o_far = _with_opening({"E": (10, 0, -1.7), "F": (12, 0, -1.7), "G": (12, 2, -1.7), "H": (10, 2, -1.7)})
+        d_far = slab_thickness(s_far, o_far)
+        self.assertEqual(d_far["evaluated"], 1)
+        self.assertEqual(d_far["rows"][0]["status"], "Meets minimum")
+
+        # Intersecting offset opening -> slab P still fails closed!
+        s_hit, o_hit = _with_opening({"E": (1, 1, -1.7), "F": (3, 1, -1.7), "G": (3, 3, -1.7), "H": (1, 3, -1.7)})
+        d_hit = slab_thickness(s_hit, o_hit)
+        self.assertEqual(d_hit["evaluated"], 0)
+        self.assertIn("An explicit opening intersects the panel", d_hit["rows"][0]["reason"])
+
+    def test_project_role_catalog_supports_scope_all(self) -> None:
+        from tbdy_next.engineering.analysis_setup import audit_model_analysis_setup
+        from tbdy_next.engineering.design_assignments import project_role_catalog
+        from test_stage3_two_stage_preflight import _synthetic_two_stage_combo_rows
+
+        two_cases = ("DL", "SDL", "WDL", "DL_Temel", "DLALT", "SDLALT", "WDLALT", "LL", "LLALT", "Snow", "Ho", "Hd", "T", "SPECUSTX", "SPECUSTY", "SPECALTX", "SPECALTY")
+        probe = {
+            "table_reads": {
+                "Load Case Definitions - Summary": _table([
+                    {"Name": nm, "Type": "Response Spectrum" if "SPEC" in nm else "Linear Static", "GUID": f"c{i}"}
+                    for i, nm in enumerate(two_cases)
+                ], key="Load Case Definitions - Summary"),
+                "Load Combination Definitions": _table([
+                    {**r, "GUID": f"g{i}" if r["Type"] != "None" else "None"}
+                    for i, r in enumerate(_synthetic_two_stage_combo_rows())
+                ], key="Load Combination Definitions"),
+                "Concrete Frame Design Load Combination Data": {
+                    "table_key": "Concrete Frame Design Load Combination Data",
+                    "status": "CAPTURED", "fields": ["ComboName", "ComboType"],
+                    "field_metadata": {"status": "OK", "field_keys": ["ComboName", "ComboType"], "units_by_field": {}},
+                    "row_count": 0, "rows": [],
+                },
+                "Load Case Definitions - Linear Static": _table([
+                    {"Name": nm, "StiffType": "Zero Initial Conditions"}
+                    for nm in two_cases if "SPEC" not in nm
+                ], key="Load Case Definitions - Linear Static"),
+            }
+        }
+        setup = audit_model_analysis_setup(probe)
+        cat = project_role_catalog(setup, scope="all", profile="ETEX_TBDY2018_TWO_STAGE_V2")
+        self.assertEqual(cat["scope"], "all")
+        self.assertIn("ductile_upper", cat["available_groups"])
+        self.assertIn("ductile_lower", cat["available_groups"])
+        self.assertIn("ductile_upper", cat["active_families"])
+        self.assertIn("ductile_lower", cat["active_families"])
+
 
 if __name__ == "__main__":
     unittest.main()

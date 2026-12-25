@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "af5a48107558aa2591bb9e188a240c2bfce1bcb2",
+    "inspected_base_commit": "6d6da83a5b335f7effe6dc32d1dfaf13010e12ac",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ2CD-SLAB-ISOLATION-DOCX-TWO-STAGE-SCOPE-20261225",
+    "evidence_id": "EV-FAZ2E-OPENING-ISOLATION-TDV-SCOPE-ALL-ORACLE-20261225",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -23771,6 +23771,49 @@
         "golden_numerical_match": 36
       },
       "log_path_private": ".receipts/faz2cd_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ2E-OPENING-ISOLATION-TDV-SCOPE-ALL-ORACLE-20261225",
+      "date": "2026-12-25",
+      "commit": "6d6da83a5b335f7effe6dc32d1dfaf13010e12ac",
+      "branch": "work/faz2e-opening-isolation-and-tdv-scope-all",
+      "kind": "faz2e_offset_opening_isolation_and_live_tdv_scope_all_oracle",
+      "work_commits": [
+        "6d6da83a5b335f7effe6dc32d1dfaf13010e12ac"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "c9d2517427ffa206208ab4434e89ae65d80f88203089c53285c955ba1dab95af",
+      "diff_sha256": "14c2edd513a7ff28364cc2b3307ef2fdf5f5086022cd35a58d0f0349c940c96c",
+      "tested_files": [
+        "src/tbdy_next/engineering/design_assignments.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "tests/test_faz2cd_slab_isolation_docx_and_two_stage_scope.py"
+      ],
+      "summary": "Isolated vertically offset Opening areas in slab_thickness.py (intersecting slabs still fail closed) and extended design_assignments.project_role_catalog to support scope='all' (G2 17 files untouched, zero project literals). Live read-only TDV_RV17.EDB --scope all capture (RUN-764b087f, 84 s, .EDB SHA unchanged 0e4c25d4...efcd, tpl unchanged 18889fbb...6b0e) and full-building run (RUN-63d0e6e7, 759.76 s, EXIT=0): column_axial 129/129 (2,322/2,322 member-combos, 0 exc) vs R3.docx TBL 11: DSG2 (129) median 3.915 kN (0.39%, max |dratio|=0.010), Upper EU/EUH (103) median 3.736 kN (0.34%), Basement EA/EAH (26) median 2.068 kN (1.03%, max 3.75%); slab_thickness eliminated all 848 Opening A200 aborts (remaining 1,071: 103 non-rect, 54 shifted/membrane, rest sloped/offset); PMM 129/129 (115 complete, 1,155/1,218 stations, 1 exc), r10_joints=258, r14 90 partial/39 fail, S8 docx 5/6 tables/27 cells/4 tokens.",
+      "commands": [
+        "tools/capture_phase2_full_building.py --etabs-pid <PID> --case Modal_ÜstYapı --profile auto --scope all --no-wall-modes --r08-r 6 --r08-d 2.5 --r08-ch 0.5 --out .receipts/faz2e_tdv_scope_all_20261225/capture",
+        "tbdy_next.cli run-pipeline --source <RUN-764b087f input.source> --case Modal_ÜstYapı --whole-building --design-scenario <tdv_scope_all_scenario.json> --out .receipts/faz2e_tdv_scope_all_20261225/full_run",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "environment": {
+        "python": "3.12.10",
+        "os": "windows",
+        "etabs": "v23.2.0 read-only COM (units=6 kN·m·°C)",
+        "tdv_model_sha256": "0e4c25d417a32777ce21c7bba5664a2b9e4188a78e50b413176ebf5b07adefcd",
+        "docx_template_sha256": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e",
+        "capture_run_id": "RUN-764b087f14724bfdbfee547969a04c14",
+        "pipeline_run_id": "RUN-63d0e6e701064294aa309beafb7bb00a"
+      },
+      "tests_passed": {
+        "python_unittest": 2310,
+        "python_skipped": 2,
+        "cjs_suites": 12,
+        "golden_records": 44,
+        "golden_numerical_match": 36
+      },
+      "log_path_private": ".receipts/faz2e_tdv_scope_all_20261225/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

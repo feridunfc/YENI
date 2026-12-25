@@ -202,8 +202,12 @@ def project_role_catalog(setup, *, scope, profile: Any = None):
     """Resolve the configured project roles against complete native families."""
     selected_profile = profile if profile is not None else setup.get("combo_book_profile")
     prof = resolve_combo_book_profile(selected_profile)
-    defaults = design_assignments(setup, profile=prof)["defaults"].get(scope, {})
-    active = [group for group in prof["groups"] if group["checks"] and scope in group["scopes"]]
+    scopes = ("upper", "lower") if scope == "all" else (scope,)
+    all_defaults = design_assignments(setup, profile=prof)["defaults"]
+    defaults = {}
+    for s in scopes:
+        defaults.update(all_defaults.get(s, {}))
+    active = [group for group in prof["groups"] if group["checks"] and any(s in group["scopes"] for s in scopes)]
     complete = {}
     for group in active:
         name = group["id"]
