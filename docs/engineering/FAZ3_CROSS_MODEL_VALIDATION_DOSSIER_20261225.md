@@ -68,6 +68,7 @@ Executed via `src/tbdy_next/engineering/release_gate.py` against pre-Faz-3.2 sea
 | **`MESA` (`RUN-b1c07341`)** | **`NOT_READY`** | `G2`, `G4` | `G3*`, `G6` (`0/39`), `G7` (`71` wall holds) | `G1` (`Slab1`), `G5` (`8` col fail, `39` hold) | `8a70ab6c549f39bfba6ed087c5e84563a0cfc6b8c24a0d2827ddfa6039059f1b` |
 | **`TDV` (`RUN-63d0e6e7`)** | **`NOT_READY`** | `G2`, `G4` | `G3*`, `G6` (`0/307`), `G7` (`181` wall holds) | `G1` (`P40`), `G5` (`39` col fail, `14` SCWB `<1.0`, `90` hold) | `6be0f1032a5b49050f51d5b537f9e30077affe510e9e0f6d2ca146731043d0d2` |
 | **`TDV_G1FIX` (`RUN-9c76089c`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`10`), `G4`** | `G7` (`64/64` pier shear OK, `177` wall holds, `0/1071` slab) | `G5` (`47` col fail, `0` axial, `0` SCWB `<1.0`, `0` unbound), `G6` (`120/307` qual, `157` ULS exc) | `a22de1fd9c8fbacda6ec2139a70a71f2b3151d25331e3bf657fa01d5919014e8` |
+| **`TDV_G1FIX-Rebar` (`RUN-b7557971`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`10`), `G4`** | `G7` (`64/64` pier shear OK, `177` wall holds, `0/56` unit blocks) | `G5` (`39` col fail, `14` SCWB `<1.0`), `G6` (`237/307` qual, `11` ULS exc, `0` stirrup exc) | `1ab0dd4d80390f78ae8e621d8a7808b4fdeeccb1e09b897bfa65f90a0a9a3059` |
 
 *\*Note: `G3_PHYSICAL_STORY_SCOPE` was `HOLD` on these pre-Faz-3.2 sealed JSON snapshots; post-Faz-3.2 `review_physical_story_scope` reports `PHYSICAL_SOURCE_CENSUS_COMPLETE` on both `MESA` (`3` stories) and `TDV` (`10` stories).*
 

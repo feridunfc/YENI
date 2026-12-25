@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-25",
-  "inspected_base": "988d0605c25769738d584a90b75c2921a42b317f",
+  "inspected_base": "02bf19798ebc49194452afe9e542efb909cccdd6",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ4-1-TDV-G1FIX-RUN-PROJECT-AND-RELEASE-GATE-20261225",
+  "evidence_id": "EV-FAZ4-2-NMM-BASEMENT-PIERS-AND-TDV-REBAR-REPLAY-20261225",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
