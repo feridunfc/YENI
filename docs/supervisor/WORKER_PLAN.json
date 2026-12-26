@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "cd9c6b4c346af08ea3acbaf29188926d8097088d",
+  "inspected_base": "c6ef7edde6076530e7bbef5951d34abed70f0bab",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-VS3-GAP009-STORY-SWAY-INDEX-WIRING-20261226",
+  "evidence_id": "EV-VS4-GAP006-CUT-CENSUS-ULP-AND-RECT-FACES-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
