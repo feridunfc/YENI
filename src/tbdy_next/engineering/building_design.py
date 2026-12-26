@@ -277,7 +277,9 @@ def building_results(source, stages, evidence):
         add(name, population, 0, reason)
     add("Mat contact and reinforced concrete design", areas["mat"], mat_eval_count, mat_reason)
     add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
+    from .column_shear_audit import evaluate_rotated_column_shear_holds
     from .frame_storey_design import wall_compression_scope
+    column_shear_audit = evaluate_rotated_column_shear_holds(source, stages)
     wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
     story_sway = evaluate_building_story_sway_index(source, stages, evidence, wall_sections=pier_design)
     spectral_policy = evaluate_spectral_demand_policy(
@@ -287,6 +289,7 @@ def building_results(source, stages, evidence):
         column_rows=column_rows,
     )
     return {"schema": "tbdy.next.building-results.v1", "checks": checks, "column_count": column_count,
+            "column_shear_audit": column_shear_audit,
             "frame_wall_compression_scope": wall_scope,
             "story_sway_index": story_sway,
             "spectral_demand_policy": spectral_policy,

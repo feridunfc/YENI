@@ -319,6 +319,69 @@ def evaluate_axial_caps(
     }
 
 
+def assess_section_with_core_protections(
+    section: Section,
+    *,
+    nd_kn: float,
+    m2_knm: float,
+    m3_knm: float,
+    dims: LocalSectionDims,
+    is_seismic_combo: bool = False,
+    local_axis_angle_deg: float | None = None,
+    capacity_solver: Any = None,
+) -> dict[str, Any]:
+    """Unified F-06 core assessment enforcing e_min and axial caps inside the PMM call."""
+    nd = finite(nd_kn, "nd_kn")
+    m2 = finite(m2_knm, "m2_knm")
+    m3 = finite(m3_knm, "m3_knm")
+    demand = apply_minimum_eccentricity(
+        nd_kn=nd,
+        m2_knm=m2,
+        m3_knm=m3,
+        dims=dims,
+        local_axis_angle_deg=0.0 if local_axis_angle_deg is None else local_axis_angle_deg,
+    )
+    m2_design = demand["m2_design_knm"]
+    m3_design = demand["m3_design_knm"]
+    active_solver = capacity_solver if capacity_solver is not None else solver(section)
+    assessment = active_solver.assess(nd * 1000.0, m2_design * 1e6, m3_design * 1e6)
+    raw_status = str(assessment.get("status") or "")
+    raw_util = (
+        assessment.get("axial_utilization")
+        if raw_status == "AXIAL_ONLY_SCENARIO"
+        else assessment.get("utilization")
+    )
+    axial_gate = evaluate_axial_caps(
+        nd_kn=nd,
+        fck_mpa=section.material.fck,
+        fcd_mpa=section.material.fcd,
+        fyd_mpa=section.material.fyd,
+        ac_mm2=section.t2 * section.t3,
+        ast_mm2=sum(b.area for b in section.bars),
+        is_seismic_combo=is_seismic_combo,
+        pmm_utilization=raw_util,
+    )
+    axial_exceeded = axial_gate["status"] == "FAIL"
+    eff_status = "AXIAL_CAP_EXCEEDED" if axial_exceeded else raw_status
+    eff_reason = (
+        ",".join(axial_gate["reason_codes"])
+        if axial_exceeded
+        else assessment.get("reason")
+    )
+    return {
+        "m2_design_knm": m2_design,
+        "m3_design_knm": m3_design,
+        "minimum_eccentricity_mm": [demand["e_min_m2_mm"], demand["e_min_m3_mm"]],
+        "raw_pmm_status": raw_status,
+        "status": eff_status,
+        "reason": eff_reason,
+        "utilization": raw_util,
+        "axial_cap_exceeded": axial_exceeded,
+        "axial_cap_gate": axial_gate,
+        "capacity": assessment,
+    }
+
+
 # ---------------------------------------------------------------------------
 # F03: Reinforcement State Classification (TEMPLATE vs PROPOSED vs SELECTED)
 # ---------------------------------------------------------------------------

@@ -62,6 +62,53 @@ def _is_allowed_local_origin(headers: Mapping[str, Any], bound_port: int) -> boo
     return True
 
 
+def _resolve_run_preflight_audit(report: Mapping[str, Any]) -> dict[str, Any]:
+    """Resolve sealed pre-flight audit + Blood Panel diagnostic rows without mutating source."""
+    from .engineering.model_audit_gate import audit_tbdy_model_by_coefficients
+    from .engineering.preflight_diagnostics import build_diagnostic_panel
+
+    raw = report.get("preflight_model_audit")
+    if not isinstance(raw, Mapping):
+        recon = report.get("analysis_setup_reconciliation")
+        if isinstance(recon, Mapping):
+            raw = recon.get("preflight_model_audit")
+    if isinstance(raw, Mapping) and raw.get("checks"):
+        panel = raw.get("diagnostic_panel")
+        if not isinstance(panel, list) or not panel:
+            panel = build_diagnostic_panel(raw)
+        return {
+            **dict(raw),
+            "diagnostic_panel": panel,
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+    snap = report.get("source_snapshot")
+    if isinstance(snap, Mapping):
+        return audit_tbdy_model_by_coefficients(snap)
+    fallback_checks = [
+        {
+            "id": "lock_units_generation",
+            "status": "HOLD",
+            "reasons": ["CAPTURE_METADATA_MISSING"],
+            "details": {},
+        }
+    ]
+    return {
+        "schema": "tbdy.next.preflight-model-audit.v1",
+        "profile_id": "UNAVAILABLE",
+        "mode": "READ_ONLY_FALLBACK",
+        "scope": "upper",
+        "check_count": len(fallback_checks),
+        "status_counts": {"HOLD": 1},
+        "checks": fallback_checks,
+        "diagnostic_panel": build_diagnostic_panel(fallback_checks),
+        "gate_decision": "HOLD_MISSING_INPUT",
+        "eligible_for_calculation": False,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
 def _parse_rebar_selection_spec(raw_value: Any, kind: str) -> dict[str, Any] | None:
     from .engineering.design_scenario import normalize_selection_overrides
 
@@ -550,6 +597,37 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+            elif url.path in ("/api/preflight-audit", "/report/preflight"):
+                ids = parse_qs(url.query).get("run_id", [])
+                if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                try:
+                    from .reporting import render_preflight_audit_html
+                    report = build_complete_report(output_root, ids[0])
+                    audit = _resolve_run_preflight_audit(report)
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                if url.path == "/api/preflight-audit":
+                    data = (json.dumps(audit, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+                    mime = "application/json; charset=utf-8"
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_preflight_audit.json"'
+                else:
+                    data = render_preflight_audit_html(audit, model_name=report.get("model_name") or report.get("model")).encode("utf-8")
+                    mime = "text/html; charset=utf-8"
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_preflight_audit.html"'
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Disposition", disposition)
+                self.send_header("X-Frame-Options", "DENY")
+                if url.path == "/report/preflight":
+                    self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             elif url.path in ("/api/release-gate", "/api/signoff-draft"):
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
@@ -741,9 +819,122 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
             self.end_headers()
             self.wfile.write(data)
 
+        def _drain_rejected_body(self, max_bytes: int = 1_048_576) -> None:
+            # Windows (WinError 10053): drain a declared, bounded body before sending 403.
+            try:
+                rejected_length = int(self.headers.get("Content-Length", "-1"))
+            except ValueError:
+                rejected_length = -1
+            if (0 <= rejected_length <= max_bytes
+                    and not self.headers.get("Transfer-Encoding")):
+                previous_timeout = self.connection.gettimeout()
+                try:
+                    self.connection.settimeout(2.0)
+                    remaining = rejected_length
+                    while remaining:
+                        chunk = self.rfile.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                except OSError:
+                    pass
+                finally:
+                    self.connection.settimeout(previous_timeout)
+
         def do_POST(self) -> None:
             url = urlsplit(self.path)
+            if url.path == "/api/audit-model":
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
+                    self._drain_rejected_body()
+                    self.reply(403, {"error": "CROSS_ORIGIN_DENIED"})
+                    return
+                if self.headers.get("Transfer-Encoding"):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except ValueError:
+                    length = -1
+                if not (0 <= length <= 1_048_576):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except (UnicodeError, ValueError):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                if not isinstance(body, dict):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                from .engineering.model_audit_gate import (
+                    audit_tbdy_model_by_coefficients,
+                    audit_tbdy_model_preflight,
+                )
+                from .model_profile import ModelProfileError
+                from .reporting import render_preflight_audit_html
+                mode = str(body.get("mode") or "coefficient").strip().casefold()
+                if mode not in ("coefficient", "profile", "auto"):
+                    self.reply(400, {"error": "INVALID_AUDIT_MODE"})
+                    return
+                snap = body.get("snapshot")
+                model_name = None
+                if snap is None:
+                    run_id = body.get("run_id")
+                    if not isinstance(run_id, str) or _RUN_ID_PATTERN.fullmatch(run_id) is None:
+                        self.reply(400, {"error": "RUN_ID_OR_SNAPSHOT_REQUIRED"})
+                        return
+                    try:
+                        report = build_complete_report(output_root, run_id)
+                        snap = report.get("source_snapshot")
+                        model_name = report.get("model_name") or report.get("model")
+                    except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                        self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                        return
+                    if not isinstance(snap, Mapping):
+                        audit = _resolve_run_preflight_audit(report)
+                        self.reply(200, {
+                            "audit": audit,
+                            "diagnostic_panel": audit.get("diagnostic_panel", []),
+                            "html": render_preflight_audit_html(audit, model_name=model_name),
+                            "formal_compliance": "NOT_PROVEN",
+                            "engineering_release": "NOT_READY",
+                        })
+                        return
+                if not isinstance(snap, Mapping):
+                    self.reply(400, {"error": "SNAPSHOT_MUST_BE_OBJECT"})
+                    return
+                try:
+                    if mode == "profile":
+                        audit = audit_tbdy_model_preflight(snap, profile=body.get("profile"), scope=str(body.get("scope") or "upper"))
+                    else:
+                        def _opt_num(k: str) -> float | None:
+                            v = body.get(k)
+                            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+                        audit = audit_tbdy_model_by_coefficients(
+                            snap,
+                            sds=_opt_num("sds"),
+                            sd1=_opt_num("sd1"),
+                            declared_d=_opt_num("declared_d"),
+                            occupancy_min_n=_opt_num("occupancy_min_n") if _opt_num("occupancy_min_n") is not None else 0.3,
+                            scope=str(body.get("scope") or "upper"),
+                        )
+                except (ModelProfileError, ValueError, TypeError, KeyError) as exc:
+                    self.reply(422, {"error": str(exc), "engineering_release": "NOT_READY"})
+                    return
+                self.reply(200, {
+                    "audit": audit,
+                    "diagnostic_panel": audit.get("diagnostic_panel", []),
+                    "html": render_preflight_audit_html(audit, model_name=model_name),
+                    "formal_compliance": "NOT_PROVEN",
+                    "engineering_release": "NOT_READY",
+                })
+                return
             if url.path == "/api/release-gate":
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
+                    self._drain_rejected_body()
+                    self.reply(403, {"error": "CROSS_ORIGIN_DENIED"})
+                    return
                 if self.headers.get("Transfer-Encoding"):
                     self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
                     return

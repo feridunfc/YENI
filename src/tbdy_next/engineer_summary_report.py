@@ -17,6 +17,7 @@ import math
 from typing import Any, Mapping, Sequence
 
 from .case_roles import resolve_case_roles
+from .engineering.preflight_diagnostics import build_diagnostic_panel
 from .engineer_summary_global import (
     extract_beta_scaling as _extract_beta_scaling,
     extract_spectral_demand_policy as _extract_spectral_demand_policy,
@@ -471,6 +472,7 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
             "tcr_ignore_knm": _num(beam.get("tcr_ignore_knm")),
             "axial_over_0_10_ac_fck": _num(beam.get("axial_over_0_10_ac_fck")),
             "diagonal_reinforcement_required": beam.get("diagonal_reinforcement_required"),
+            "diagonal_reinforcement": dict(_m(beam.get("diagonal_reinforcement"))) if isinstance(beam.get("diagonal_reinforcement"), Mapping) else None,
             "failures": [_text(f) for f in _seq(beam.get("failures")) if _text(f)],
             "status": status,
         })
@@ -716,6 +718,7 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         "coverage_pct": _coverage_pct(_int(sf_raw.get("evaluated")), _int(sf_raw.get("expected"))),
         "satisfied_count": sf_ok,
         "exceedance_count": sf_exc,
+        "method": _text(sf_raw.get("method")) or "WOOD_ARMER_TWO_FACE",
     }
     sf_excl = _int(sf_raw.get("excluded_wall_with_slab_section_count"))
     if sf_excl > 0:
@@ -792,6 +795,8 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             "bearing_limit_source": _text(mf_cp.get("bearing_limit_source")),
             "bearing_utilization": _num(mf_cp.get("bearing_utilization")),
             "bearing_status": _text(mf_cp.get("bearing_status")),
+            "compression_only_linear_uplift_detected": bool(mf_cp.get("compression_only_linear_uplift_detected")),
+            "compression_only_linear_uplift_panel_count": _int(mf_cp.get("compression_only_linear_uplift_panel_count")),
             "elastic_displacement_crosscheck": {
                 "status": _text(mf_xc.get("status")),
                 "checked_nodes": _int(mf_xc.get("checked_nodes")),
@@ -853,6 +858,9 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     global_behavior["drifts_periods_diaphragm"] = build_drifts_periods_diaphragm(source)
     columns_sec = _build_columns(source)
     columns_sec["column_engineering"] = build_column_engineering(source)
+    col_shear_audit = _m(_m(source.get("building_design")).get("column_shear_audit"))
+    if col_shear_audit:
+        columns_sec["column_shear_audit"] = dict(col_shear_audit)
     beams_sec = _build_beams(source)
     beams_sec["beam_engineering"] = build_beam_engineering(source)
     walls_sec = _build_walls_and_joints(source)
@@ -863,6 +871,9 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     ).get("preflight_model_audit")
     preflight_summary = None
     if isinstance(raw_preflight, Mapping) and raw_preflight.get("checks"):
+        panel = raw_preflight.get("diagnostic_panel")
+        if not isinstance(panel, list) or not panel:
+            panel = build_diagnostic_panel(raw_preflight)
         preflight_summary = {
             "profile_id": _text(raw_preflight.get("profile_id")),
             "mode": _text(raw_preflight.get("mode")),
@@ -871,6 +882,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
             "eligible_for_calculation": bool(raw_preflight.get("eligible_for_calculation")),
             "status_counts": dict(_m(raw_preflight.get("status_counts"))),
             "checks": list(raw_preflight.get("checks") or ()),
+            "diagnostic_panel": panel,
             "result_sha256": _text(raw_preflight.get("result_sha256")),
         }
     seismic_and_modal = build_seismic_and_modal(source)
@@ -1011,18 +1023,29 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
     if isinstance(pf, Mapping) and pf.get("checks"):
         counts = _m(pf.get("status_counts"))
         counts_txt = " / ".join(f"{k}:{v}" for k, v in sorted(counts.items()))
-        rows_html = "".join(
-            f'<tr><td>{_esc(c.get("id"))}</td><td>{_esc(c.get("status"))}</td>'
-            f'<td>{_esc(", ".join(c.get("reasons") or ()) or "—")}</td></tr>'
-            for c in pf["checks"]
-            if isinstance(c, Mapping)
-        )
+        panel = pf.get("diagnostic_panel")
+        if not isinstance(panel, list) or not panel:
+            panel = build_diagnostic_panel(pf)
+        bp_rows = [
+            [
+                _m(p).get("biomarker") or _m(p).get("check_id"),
+                _m(p).get("tbdy_clause") or "TBDY 2018",
+                _m(p).get("measured_value") or "—",
+                _m(p).get("reference_range") or "—",
+                _m(p).get("status"),
+                _m(p).get("remediation_hint") or (", ".join(_seq(_m(p).get("reasons"))) or "—"),
+            ]
+            for p in panel
+        ]
         pf_html = (
             '<div class="preflight-box">'
             f'<strong>Pre-Flight Audit Gate:</strong> {_esc(pf.get("gate_decision"))} '
             f'({_esc(pf.get("profile_id"))} · {_esc(counts_txt)})'
-            '<table><thead><tr><th>Check</th><th>Status</th><th>Reasons</th></tr></thead>'
-            f'<tbody>{rows_html}</tbody></table></div>'
+            + _table(
+                ["Biomarker", "TBDY Clause", "Measured Value", "Reference Range", "Status", "Remediation / Notes"],
+                bp_rows,
+            )
+            + '</div>'
         )
     return (
         '<div class="banner">'
@@ -1032,6 +1055,37 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
         "Delivered checks are shown in Part A; missing ETABS inputs are isolated in Part B.</p>"
         "</div>"
         + pf_html
+    )
+
+
+def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
+    from .engineering.release_gate import evaluate_release_gate
+
+    gate = evaluate_release_gate(summary)
+    rows = [
+        [
+            _m(g).get("id"),
+            _m(g).get("title"),
+            _m(g).get("status"),
+            ", ".join(_seq(_m(g).get("reasons"))) or "—",
+        ]
+        for g in _seq(gate.get("gates"))
+    ]
+    sp = _m(gate.get("spectral_demand_policy_summary"))
+    sp_txt = (
+        f" · Spectral bound review items: {_int(sp.get('total_bound_review_items'))}"
+        if sp
+        else ""
+    )
+    return _section(
+        "Formal Release Gate (G1–G7 · Fail-Closed)",
+        [
+            _kv([
+                ("Decision", gate.get("decision")),
+                ("Passed / Held / Failed", f"{len(_seq(gate.get('passed_gates')))} / {len(_seq(gate.get('held_gates')))} / {len(_seq(gate.get('failed_gates')))}{sp_txt}"),
+            ]),
+            _table(["Gate", "Title", "Status", "Reasons"], rows),
+        ],
     )
 
 
@@ -1188,12 +1242,34 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         ["Birleşik Aşım Olan Tekil Kolon (Union)", len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
     ]
 
+    rot_audit = _m(columns.get("column_shear_audit"))
+    rot_holds = _seq(rot_audit.get("rotated_holds"))
+    rot_block: list[str] = []
+    if rot_holds:
+        mp_basis = _m(rot_audit.get("mp_overstrength_basis"))
+        rot_block = [
+            f"<h3>Rotated Column Capacity Shear Holds (TBDY §7.3.7 — P1-3 · {len(rot_holds)} holds)</h3>",
+            _table(
+                ["Member", "Label", "Storey", "Angle (°)", "Status", "Reason"],
+                [[
+                    _m(h).get("member_id"),
+                    _m(h).get("label"),
+                    _m(h).get("story"),
+                    _fmt(_m(h).get("local_axis_angle_deg"), 2),
+                    _m(h).get("status"),
+                    _m(h).get("reason"),
+                ] for h in rot_holds],
+            ),
+            f'<p class="muted">Basis note: {_esc(mp_basis.get("formula") or "Mp = 1.4 * Mr")} ({_esc(mp_basis.get("tbdy_clause") or "TBDY 2018 §7.3.7.2")}). {_esc(mp_basis.get("scwb_basis_distinct") or "")}</p>',
+        ]
+
     body = [
         _kv([
             ("Expected columns", columns.get("expected_count")),
             ("Scheduled rows", columns.get("total_schedule_rows")),
         ]),
         *render_column_engineering_html(col_eng),
+        *rot_block,
         "<h3>Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)</h3>",
         _table(["Kontrol Ailesi", "Aşım Sayısı", "Etkilenen Kolon ID'leri"], unified_rows),
         "<h3>Column Gate / PMM Status Counts (building_design)</h3>",
@@ -1257,24 +1333,40 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         item.get("torsion_classification"),
     ] for item in gov]
 
-    coupling_rows = [[
-        _m(item).get("member_id"),
-        _m(item).get("label"),
-        _m(item).get("story"),
-        _m(item).get("section") or "—",
-        _fmt(_m(item).get("ln_over_h"), 2) or "—",
-        _fmt(_m(item).get("ve_physical_kn"), 1) or "—",
-        _fmt(_m(item).get("tbdy_7_6_8_1_shear_ratio"), 3) or "—",
-        _fmt(_m(item).get("ve_over_vr_confinement"), 3) or "—",
-        (
-            f"{_fmt(_m(item).get('max_torsion_knm'), 1)} / {_fmt(_m(item).get('tcr_ignore_knm'), 1)}"
-            if _m(item).get("max_torsion_knm") is not None and _m(item).get("tcr_ignore_knm") is not None
-            else "—"
-        ),
-        ("ZORUNLU" if _m(item).get("diagonal_reinforcement_required") is True else ("Hayır" if _m(item).get("diagonal_reinforcement_required") is False else "—")),
-        _m(item).get("status"),
-        ", ".join(_seq(_m(item).get("failures"))) or "—",
-    ] for item in _seq(coupling.get("beams"))]
+    coupling_rows = []
+    for item in _seq(coupling.get("beams")):
+        it = _m(item)
+        diag = _m(it.get("diagonal_reinforcement"))
+        if it.get("diagonal_reinforcement_required") is True:
+            asd_v = _num(diag.get("required_asd_per_bundle_mm2"))
+            gam_v = _num(diag.get("inclination_angle_deg"))
+            bnd_v = _text(diag.get("candidate_bundle"))
+            if asd_v is not None and gam_v is not None:
+                diag_txt = f"ZORUNLU (Asd={asd_v:.0f} mm², γ={gam_v:.1f}°{f', {bnd_v}' if bnd_v else ''})"
+            else:
+                diag_txt = "ZORUNLU"
+        elif it.get("diagonal_reinforcement_required") is False:
+            diag_txt = "Hayır"
+        else:
+            diag_txt = "—"
+        coupling_rows.append([
+            it.get("member_id"),
+            it.get("label"),
+            it.get("story"),
+            it.get("section") or "—",
+            _fmt(it.get("ln_over_h"), 2) or "—",
+            _fmt(it.get("ve_physical_kn"), 1) or "—",
+            _fmt(it.get("tbdy_7_6_8_1_shear_ratio"), 3) or "—",
+            _fmt(it.get("ve_over_vr_confinement"), 3) or "—",
+            (
+                f"{_fmt(it.get('max_torsion_knm'), 1)} / {_fmt(it.get('tcr_ignore_knm'), 1)}"
+                if it.get("max_torsion_knm") is not None and it.get("tcr_ignore_knm") is not None
+                else "—"
+            ),
+            diag_txt,
+            it.get("status"),
+            ", ".join(_seq(it.get("failures"))) or "—",
+        ])
 
     body = [
         _kv([
@@ -1498,8 +1590,18 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         hold_reasons = _m(mf_pu.get("hold_reason_counts"))
         if hold_reasons:
             mat_kv.append(("Punching Hold Breakdown", " · ".join(f"{k}:{v}" for k, v in sorted(hold_reasons.items()))))
+        uplift_banner = (
+            [
+                '<div class="banner"><strong>MAT_COMPRESSION_ONLY_LINEAR_UPLIFT:</strong> '
+                f'Linear analysis tension/uplift detected on {_int(mf_cp.get("compression_only_linear_uplift_panel_count"))} '
+                'Compression Only mat panel(s). Replace with nonlinear static uplift verification before release.</div>'
+            ]
+            if mf_cp.get("compression_only_linear_uplift_detected") is True
+            else []
+        )
         mat_block = [
             "<h3>6.5 · Mat Foundation Contact Pressure &amp; Punching (V34 / V35 / V36 · TS 500)</h3>",
+            *uplift_banner,
             _kv(mat_kv),
             _table(
                 ["Mat / ID", "Storey", "Section", "h (m)", "Area (m²)", "q_serv min/max (kPa)", "q_ult max (kPa)", "Tension"],
@@ -1595,6 +1697,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any]) -> str:
         f"<style>{_CSS}</style>\n</head>\n<body>\n"
         f"{_render_header(summary)}\n"
         f"{_render_banner(summary)}\n"
+        f"{_render_release_gate_card(summary)}\n"
         f"{_render_kpi(summary)}\n"
         '<h2 class="part">Part A — Delivered Engineering Scope &amp; Calculations</h2>\n'
         f"{render_seismic_and_modal_html(_m(summary.get('seismic_and_modal')))}\n"

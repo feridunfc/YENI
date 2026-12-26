@@ -15,7 +15,7 @@ from .column_pmm_section import build_pmm_section
 
 STAGE = "column-pmm"
 COLUMN_PMM_ID = "4.4"
-_EXCEEDED = {"EXCEEDS_SCENARIO_SURFACE", "OUTSIDE_SCENARIO_AXIAL_RANGE"}
+_EXCEEDED = {"EXCEEDS_SCENARIO_SURFACE", "OUTSIDE_SCENARIO_AXIAL_RANGE", "AXIAL_CAP_EXCEEDED"}
 _RESOLVED = _EXCEEDED | {"WITHIN_SCENARIO_SURFACE", "AXIAL_ONLY_SCENARIO"}
 
 
@@ -412,7 +412,7 @@ def _object_station_count(rows) -> int:
     return len(distinct)
 
 
-def _station_result(native, dims, capacity) -> dict:
+def _station_result(native, dims, capacity, *, section=None, is_seismic_combo: bool = False) -> dict:
     _, station, element, element_station, name, step, step_number, p, _, _, _, m2, m3 = native
     nd = -p
     item = {
@@ -429,15 +429,37 @@ def _station_result(native, dims, capacity) -> dict:
     except (ValueError, ArithmeticError) as exc:
         return {**item, "m2_design_knm": None, "m3_design_knm": None, "utilization": None,
                 "status": "NUMERIC_UNRESOLVED", "reason": str(exc)}
-    return {
+    raw_util = (assessment["axial_utilization"] if assessment["status"] == "AXIAL_ONLY_SCENARIO"
+                else assessment["utilization"])
+    eff_status = assessment["status"]
+    eff_reason = assessment["reason"]
+    axial_gate = None
+    if section is not None:
+        from .column_gates import evaluate_axial_caps
+        axial_gate = evaluate_axial_caps(
+            nd_kn=nd,
+            fck_mpa=section.material.fck,
+            fcd_mpa=section.material.fcd,
+            fyd_mpa=section.material.fyd,
+            ac_mm2=section.t2 * section.t3,
+            ast_mm2=sum(b.area for b in section.bars),
+            is_seismic_combo=is_seismic_combo,
+            pmm_utilization=raw_util,
+        )
+        if axial_gate["status"] == "FAIL":
+            eff_status = "AXIAL_CAP_EXCEEDED"
+            eff_reason = ",".join(axial_gate["reason_codes"])
+    out = {
         **item,
         "m2_design_knm": m2_design, "m3_design_knm": m3_design,
-        "utilization": (assessment["axial_utilization"] if assessment["status"] == "AXIAL_ONLY_SCENARIO"
-                        else assessment["utilization"]),
-        "status": assessment["status"], "reason": assessment["reason"],
+        "utilization": raw_util,
+        "status": eff_status, "reason": eff_reason,
         "minimum_eccentricity_mm": [demand["e_min_m2_mm"], demand["e_min_m3_mm"]],
         "capacity": assessment,
     }
+    if axial_gate is not None:
+        out["axial_cap_gate"] = axial_gate
+    return out
 
 
 def _evaluate_single_column_pmm(uid: str, snapshot: dict, geometry: dict, axial: dict,
@@ -463,6 +485,7 @@ def _evaluate_single_column_pmm(uid: str, snapshot: dict, geometry: dict, axial:
         "analysis_order": "UNVERIFIED", "formal_compliance": "NOT_PROVEN", "engineering_release": "NOT_READY",
     }
     reason = None
+    section = None
     capacity = None
     if plan["blockers"]:
         reason = plan["blockers"][0]
@@ -482,6 +505,12 @@ def _evaluate_single_column_pmm(uid: str, snapshot: dict, geometry: dict, axial:
             result["section_evidence"] = evidence
         except (ValueError, KeyError, TypeError, ArithmeticError) as exc:
             reason = str(exc) or "PMM_SECTION_INPUTS_UNVERIFIED"
+
+    ductile_group = set(((plan.get("design_assignment") or {}).get("groups") or {}).get("ductile") or ())
+    seismic_combo_names = ductile_group | {
+        c["name"] for c in plan.get("combinations", ())
+        if c.get("force_semantics") == "SCALAR_COMPONENT_ENVELOPE"
+    }
 
     for combo in plan["combinations"]:
         name, semantics = combo["name"], combo.get("force_semantics")
@@ -522,7 +551,14 @@ def _evaluate_single_column_pmm(uid: str, snapshot: dict, geometry: dict, axial:
             if capacity is None or axial_check.get("status") not in {"WITHIN_LIMIT", "OUTSIDE_LIMIT"}:
                 item["reason"] = reason or axial_check.get("reason") or "SIGNED_STATION_COVERAGE_UNVERIFIED"
                 continue
-            rows = [_station_result(row, dims, capacity) for row in sorted(by_combo[name], key=lambda x: x[:4])]
+            rows = [
+                _station_result(
+                    row, dims, capacity,
+                    section=section,
+                    is_seismic_combo=(name in seismic_combo_names),
+                )
+                for row in sorted(by_combo[name], key=lambda x: x[:4])
+            ]
             result["rows"].extend(rows)
             count = sum(row["status"] in _RESOLVED for row in rows)
             if count == len(cuts):

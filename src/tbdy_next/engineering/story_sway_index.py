@@ -499,11 +499,14 @@ def evaluate_building_story_sway_index(
     if not isinstance(pma, Mapping):
         pma = {}
     pma_checks = {
-        c.get("check_id"): c
+        (c.get("id") or c.get("check_id")): c
         for c in (pma.get("checks") or ())
-        if isinstance(c, Mapping) and isinstance(c.get("check_id"), str)
+        if isinstance(c, Mapping) and isinstance(c.get("id") or c.get("check_id"), str)
     }
-    gen_from_pma = (pma_checks.get("analysis_generation") or {}).get("status") == "PASS"
+    gen_from_pma = any(
+        (pma_checks.get(k) or {}).get("status") == "PASS"
+        for k in ("lock_units_generation", "analysis_generation")
+    )
     gen_from_sources = (
         (source.get("vs05_delta_source") or {}).get("analysis_generation_proven") is True
         and (source.get("vs06_b1_geometry_source") or {}).get("analysis_generation_proven") is True
@@ -600,10 +603,34 @@ def evaluate_building_story_sway_index(
             "table_4_2_modifiers": mods,
         }
 
-    return evaluate_story_sway_index(
+    sway_result = evaluate_story_sway_index(
         story_rows,
         model_id=model_id,
         analysis_generation_proven=analysis_generation_proven,
         wall_qualification_summary=wall_qual,
         stiffness_reconciliation=stiffness_reconciliation,
     )
+    by_story = sway_result.get("by_story") or []
+    lowest = by_story[0] if by_story else {}
+    lowest_story = lowest.get("story")
+    lowest_phi_vals = [
+        v
+        for row in by_story
+        if isinstance(row, Mapping) and row.get("story") == lowest_story
+        for v in (
+            _parse_number(row.get("phi_q_max")),
+            _parse_number(row.get("max_phi_q")),
+            _parse_number(row.get("phi_q_x")),
+            _parse_number(row.get("phi_q_y")),
+        )
+        if v is not None
+    ]
+    lowest_phi_max = max(lowest_phi_vals) if lowest_phi_vals else None
+    sway_result["basement_sway_policy_audit"] = {
+        "story": lowest_story,
+        "phi_q_max": lowest_phi_max,
+        "below_0_05": (lowest_phi_max <= 0.05) if lowest_phi_max is not None else None,
+        "motor_sway_policy_changed": False,
+        "physical_restraint_audit_required": True,
+    }
+    return sway_result

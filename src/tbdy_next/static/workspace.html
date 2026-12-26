@@ -183,6 +183,8 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
           <button class="desk-button primary" id="deskQuickResult" type="button" disabled>Replay saved run</button>
           <button class="desk-button" id="deskExcel" type="button" disabled>Export Excel</button>
           <a class="desk-button" id="deskReport" hidden>Engineering report</a>
+          <a class="desk-button" id="deskPreflightQuickLink" hidden>Blood Panel</a>
+          <a class="desk-button" id="deskSummaryQuickLink" hidden>Engineer Summary</a>
           <a class="desk-button" id="deskJson" hidden>Source JSON</a>
         </div>
         <p id="deskColumnForceStatus" class="desk-inline-status" role="status" hidden></p>
@@ -218,6 +220,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
           <button id="settingsGeneralTab" type="button" role="tab" aria-controls="deskGeneralSettings" aria-selected="true" data-settings-section="general">General model checks</button>
           <button id="settingsCombosTab" type="button" role="tab" aria-controls="deskComboSettings" aria-selected="false" data-settings-section="combos">Combination assignments</button>
           <button id="settingsRebarTab" type="button" role="tab" aria-controls="deskRebarSettings" aria-selected="false" data-settings-section="rebar">Rebar &amp; stirrup selection</button>
+          <button id="settingsGatesTab" type="button" role="tab" aria-controls="deskGatesSettings" aria-selected="false" data-settings-section="gates">Blood Panel &amp; Release Gate</button>
         </div>
         <section id="deskGeneralSettings" role="tabpanel" aria-labelledby="settingsGeneralTab">
           <header class="desk-settings-heading"><div><h2>Model setup and evidence</h2><p>Inspect the captured geometry, materials, assignments, stiffness and analysis settings.</p></div><button class="desk-button" type="button" id="deskGeneralCheck">Refresh model evidence</button></header>
@@ -326,6 +329,35 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
             <p class="desk-result-note" id="deskRebarSummaryNote">
               TBDY spacing constraints (e.g., beam 8·Φ12 = 96 mm vs 100 mm, column 6·Φ14 = 84 mm vs 100 mm, or Φ25 longitudinal requiring ≥Φ10 ties) are flagged explicitly; formal compliance stays NOT_PROVEN.
             </p>
+          </section>
+        </section>
+        <section id="deskGatesSettings" role="tabpanel" aria-labelledby="settingsGatesTab" hidden>
+          <header class="desk-settings-heading">
+            <div>
+              <h2>Pre-Flight Blood Panel &amp; Formal Release Gate</h2>
+              <p>Read-only diagnostic view of TBDY-2018 biomarkers (Faz 10C / Faz 11) and fail-closed release gates G1–G7 (Faz 8 / Faz 10A / Faz 12).</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="desk-button" type="button" id="deskRefreshPreflight">Refresh Blood Panel</button>
+              <a class="desk-button" id="deskPreflightHtml" target="_blank" rel="noopener" hidden>Blood Panel HTML</a>
+              <a class="desk-button" id="deskSummaryHtml" target="_blank" rel="noopener" hidden>Engineer Summary HTML</a>
+            </div>
+          </header>
+          <section class="desk-card">
+            <header class="desk-card-heading"><h2>TBDY-2018 Blood Panel Diagnostics</h2><span class="desk-label" id="deskPreflightDecision"></span></header>
+            <p id="deskPreflightStatus" class="desk-inline-status" role="status">Select a run to inspect its pre-flight biomarkers.</p>
+            <div id="deskPreflightTable" class="desk-table-wrap"></div>
+          </section>
+          <section class="desk-card" style="margin-top:12px">
+            <header class="desk-card-heading">
+              <h2>Formal Release Gate (G1–G7) &amp; Sign-Off Draft</h2>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="desk-button" type="button" id="deskRefreshGate">Refresh Release Gate</button>
+                <a class="desk-button" id="deskSignoffDraft" hidden>Download Sign-Off Draft</a>
+              </div>
+            </header>
+            <p id="deskReleaseGateStatus" class="desk-inline-status" role="status">Select a run to evaluate G1–G7 release gates.</p>
+            <div id="deskReleaseGateTable" class="desk-table-wrap"></div>
           </section>
         </section>
       </section>
