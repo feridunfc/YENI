@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-25",
+  "updated_on": "2026-12-26",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -24,7 +24,7 @@
     "integration_base_branch": "baseline/local_import",
     "inspected_base_commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-4-MODE-B-SLS-SHELL-MESA-LIVE-AND-WHEEL-20261225",
+    "evidence_id": "EV-FAZ4-5-TDV-G1FIX-LIVE-SLS-SHELL-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24061,6 +24061,27 @@
       "environment": "Windows PowerShell 5.1, Python 3.12 (.venv), Node v26.13.1, ETABS v23.2.0 live + offline + isolated wheel",
       "tests_passed": "2362/2362 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
       "log_path_private": ".receipts/faz4_4_mesa_sls_20261225/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-5-TDV-G1FIX-LIVE-SLS-SHELL-20261226",
+      "date": "2026-12-26",
+      "commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
+      "branch": "work/faz4-5-tdv-live-sls-shell",
+      "kind": "faz4_5_tdv_g1fix_live_supplemental_sls_shell_e2e_and_release_gate",
+      "work_commits": [],
+      "dirty_worktree": false,
+      "docs_only_over_impl_commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
+      "summary": "Faz 4.5 docs-only live end-to-end verification over dc4283e (zero code edits, 0/17 G2 files touched): single unified run-project --with-supplemental --scope all on C:\\tmp\\TDV_RV17_G1FIX.EDB (ETABS PID 29364, kN-m-C, locked; orig TDV_RV17.EDB SHA unchanged 0e4c25d417a32777ce21c7bba5664a2b9e4188a78e50b413176ebf5b07adefcd; safe-copy SHA unchanged 3dae3de6e64d90a36f856b65dd7a78ddacd16b803bb08019b1486be7fb51bc9b; S8 docx template SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e). Supplemental capture RUN-068507bfd23e4c6faa47cdb490cf705c recorded 558,144 Area Shell force rows, 17,742 JointDispl, 10,218 JointReact, 307/307 beam SLS (skipped_error_beams=[]), 1,071 slab flexure panels and 1,011 slab serviceability panels. Full run RUN-bb6f4ff1463a47f09bf27de84144fb70 (649.08 s, EXIT=0, input_sha256=6cb5bf03d7cd2a85d4ddd326a0a787e8030f3f0c82dd6774d51070d447ae6b29, results_sha256=2ad50cd94a47f7c72162773aec04408cef0319c87226e0e81489fbacf25803f7, held_gates=[], rapor.docx 8/8 tables / 29 cells / 4 tokens): G1-G4 PASS (7/7 preflight, 10 stories, B2 20/20, drift=40, R08=20/20); V27 slab_flexure 1,071/1,071 (1,035 OK / 36 exc); V28 slab_deflection 1,011/1,071 (969 OK / 42 exc); V31 slab_crack 1,011/1,071 (874 OK / 137 exc); V29 beam_deflection 307/307 (302 OK / 5 exc: 58/B32 1.153, 65/B39 1.139, 54/B28 1.135, 395/B75 1.050, 35/B9 1.003); V30 beam_crack 307/307 (0 exc); G5 FAIL (39 failed, 14 SCWB <1.0, 90 hold, 0 axial exc), G6 FAIL (237/307 qual, 11 ULS exc, 5 SLS exc), G7 FAIL (179 slab SLS exc, 64/64 pier shear OK, 177 wall holds). evaluate-release-gate result_sha256=f900d68dbd49d5dd9b140011a0e1e0a052bbea4a251865512daf080fdf6d0e33; blank human-review draft engineer_signoff.draft.json (signoff_sha256=9fe079840414ef5c8367b2da6c432bc504b260de7c3709c570326f2c87ccb100) verified fail-closed NOT_READY (result_sha256=88e19ce01284c14c31ad764c5ec375be2efee00601be454a8024fb05d844bc3c, zero hash mismatch).",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project --etabs-pid 29364 --whole-building --with-supplemental --profile auto --scope all --case Modal_ÜstYapı --no-wall-modes --strict-preflight --column-selection .receipts\\faz4_2_tdv_rebar_20261225\\tdv_column_selection.json --beam-selection .receipts\\faz4_2_tdv_rebar_20261225\\tdv_beam_selection.json --r08-r 6 --r08-d 2.5 --project-i 1.0 --project-hn 27.3 --project-sds 0.528 --project-site-class ZD --docx-template \"G:\\Drive'ım\\TBDY_ENGINE\\Yapisal_Tasarim_Raporu_v2_Kapsamli.docx\" --out .receipts\\faz4_5_tdv_sls_20261226\\run_live_sls",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli evaluate-release-gate --run-id RUN-bb6f4ff1463a47f09bf27de84144fb70 --out .receipts\\faz4_5_tdv_sls_20261226\\run_live_sls --json .receipts\\faz4_5_tdv_sls_20261226\\release_gate_sls.json",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), ETABS UltimateC v23.2.0 live PID 29364",
+      "tests_passed": "docs-only live E2E over dc4283e; governance reconciliation 5/5 (offline/wheel unchanged from EV-FAZ4-4: 2,362/2,362 + 634/634)",
+      "log_path_private": ".receipts/faz4_5_tdv_sls_20261226/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
