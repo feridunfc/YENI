@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "cf08ccce4588fb3d5a48c6de13a4283fcb86f86a",
+    "inspected_base_commit": "6f7074b7c78cfe3a0bd410229a80fa641a2d2ecd",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ9-MODEL-INDEPENDENT-MAT-CONTACT-PUNCHING-20261226",
+    "evidence_id": "EV-FAZ10A-P0-GATES-AND-HARDENING-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24568,6 +24568,53 @@
         "mesa_punching_interfaces_held": 31,
         "tdv_mat_foundation_status": "NOT_APPLICABLE_NO_MAT_SLABS",
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ10A-P0-GATES-AND-HARDENING-20261226",
+      "date": "2026-12-26",
+      "commit": "6f7074b7c78cfe3a0bd410229a80fa641a2d2ecd",
+      "branch": "work/faz10a-p0-gate-hardening",
+      "kind": "faz10a_p0_security_and_gate_hardening",
+      "work_commits": [
+        "6f7074b7c78cfe3a0bd410229a80fa641a2d2ecd"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "0d88e07de88f055a39c7d593f6d59d97f72fb2a80f247e267d2d464b061b4e7d",
+      "diff_sha256": "af2ee85415915a33d80692ba9fd20c31048fdaeef7950bfb7c6af5f5d4cff0ee",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/mat_foundation_eval.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/etabs_geometry.py",
+        "src/tbdy_next/etabs_model_actions.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/web.py",
+        "tests/test_faz10a_p0_gates_and_hardening.py",
+        "tests/test_faz1_r08_radye_autodetect_and_params.py",
+        "tests/test_faz3_1_productization_cli_docx_scope.py",
+        "tests/test_model_audit_gate.py",
+        "tests/test_s6_mode_b_e2e_pipeline.py",
+        "tests/test_stage3_two_stage_preflight.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Faz 10A (0/17 G2 files touched, zero project literals, engineering_release=NOT_READY): hardened release_gate.py (F-01 fail-closed G1-G7 invariants, allowlist enums replacing hold-token denylist, exact G2 check IDs, full G4 theta row validation, G5/G6/G7 coverage & missing-count holds, G7 compression-only linear uplift hold) and engineer_summary_report.py (removed circular column expected fallback, exposed evaluated_count); updated validate_engineer_signoff docstring (F-07 self-attestation); hardened model_audit_gate.py (P0-1 PASS+reasons forbidden, ecc<5% and missing beta scaling FAIL; P0-2 area modifiers required unless pure_frame_no_area_elements=True, basement walls strict Table 4.2 0.50/0.25 unless documented exception with consistent in-plane modifier); defaulted strict_preflight=True in project_runner.py and cli.py with --allow-unqualified-preflight opt-out (P0-3); added HOLD_COMPRESSION_ONLY_LINEAR_UPLIFT detection on Compression Only springs with linear tension in mat_foundation_eval.py (P0-C); patched sys.platform=win32 in test_read_quick_suite_mode_b_stub (F-05); centralized loopback Host/Origin allowlist in web.py (F-08); replaced silent except-pass with logged warnings/error field in etabs_geometry.py and etabs_model_actions.py (F-09). Added tests/test_faz10a_p0_gates_and_hardening.py (WHEEL_TESTS). Offline: 2,425/2,425 Python (326.617 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=eae750bb...831b4): 685/685 PASS (skipped=3, 111.787 s).",
+      "results": {
+        "offline_python": "2425/2425 PASS (326.617 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "eae750bb652cd574998b9de4fe5f87b10fbacb7f20357c4e6946ad6fa07831b4",
+        "wheel_tests": "685/685 PASS (skipped=3, 111.787 s)",
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"
       }
     }

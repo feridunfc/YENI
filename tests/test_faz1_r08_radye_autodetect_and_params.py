@@ -164,7 +164,7 @@ class TestFaz1R08RadyeAutodetectAndParams(unittest.TestCase):
 
     def test_spectrum_eccentricity_diagnostic_check(self) -> None:
         prof = load_model_profile("ETEX_TBDY2018_SINGLE_STAGE_V2")
-        # EccenRatio = 0 -> warning surfaced while preserving PASS when axes match
+        # EccenRatio = 0 and missing beta scaling -> FAIL closed
         snap_zero = {
             "preflight_inputs": {
                 "spectrum_definitions": {
@@ -174,32 +174,35 @@ class TestFaz1R08RadyeAutodetectAndParams(unittest.TestCase):
             }
         }
         res_zero = _check_spectrum_axis_and_scaling(snap_zero, prof)
-        self.assertEqual(res_zero["status"], "PASS")
+        self.assertEqual(res_zero["status"], "FAIL")
         self.assertFalse(res_zero["details"]["all_eccentricity_ge_5_pct"])
         self.assertEqual(res_zero["details"]["eccentricity_below_5_pct"], ["SPECUSTX", "SPECUSTY"])
         self.assertTrue(any("TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT" in r for r in res_zero["reasons"]))
+        self.assertIn("BETA_SCALING_PENDING_V08", res_zero["reasons"])
 
-        # EccenRatio = 0.05 -> clean PASS without warning
+        # EccenRatio = 0.05 + recorded beta scaling -> clean PASS without reasons
         snap_ok = {
             "preflight_inputs": {
                 "spectrum_definitions": {
                     "SPECUSTX": {"axis": "U1", "eccen_ratio": 0.05},
                     "SPECUSTY": {"axis": "U2", "eccen_ratio": 0.05},
-                }
+                },
+                "base_shear_scaling": {"beta_x": 1.0, "beta_y": 1.0},
             }
         }
         res_ok = _check_spectrum_axis_and_scaling(snap_ok, prof)
         self.assertEqual(res_ok["status"], "PASS")
         self.assertTrue(res_ok["details"]["all_eccentricity_ge_5_pct"])
-        self.assertFalse(any("ECCENTRICITY_BELOW_5_PCT" in r for r in res_ok["reasons"]))
+        self.assertEqual(res_ok["reasons"], [])
 
-        # Omitted eccen_ratio -> legacy shape preserved
+        # Omitted eccen_ratio with recorded beta scaling -> legacy shape preserved
         snap_legacy = {
             "preflight_inputs": {
                 "spectrum_definitions": {
                     "SPECUSTX": {"axis": "U1"},
                     "SPECUSTY": {"axis": "U2"},
-                }
+                },
+                "base_shear_scaling": {"beta_x": 1.0, "beta_y": 1.0},
             }
         }
         res_legacy = _check_spectrum_axis_and_scaling(snap_legacy, prof)

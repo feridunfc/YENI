@@ -279,7 +279,7 @@ def run_project(
     wall_modes: bool = True,
     include_soil_gravity: bool = False,
     with_supplemental: bool = False,
-    strict_preflight: bool = False,
+    strict_preflight: bool = True,
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
     sls_shell_source_path: Path | None = None,

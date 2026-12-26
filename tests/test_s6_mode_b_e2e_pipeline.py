@@ -411,7 +411,8 @@ class ModeBLiveSuiteAndCliTests(unittest.TestCase):
                 seen["r08_cfg"] = configuration
                 return {"schema": "tbdy.next.r08.story-pdelta-capture.v1", "status": "CAPTURED"}
 
-            with patch("tbdy_next.live_etabs._capture_on_connected_model", side_effect=lambda _pid, fn, **kw: fn(sap)), \
+            with patch("tbdy_next.live_etabs.sys.platform", "win32"), \
+                 patch("tbdy_next.live_etabs._capture_on_connected_model", side_effect=lambda _pid, fn, **kw: fn(sap)), \
                  patch("tbdy_next.live_etabs.capture_modal", return_value=modal_payload), \
                  patch("tbdy_next.etabs_geometry.capture_geometry", return_value={"stage": "QUICK_GEOMETRY_SCREENING"}), \
                  patch("tbdy_next.next_capture.capture_next_facts", side_effect=_fake_next), \

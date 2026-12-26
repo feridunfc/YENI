@@ -5,8 +5,11 @@ There are no setters, analysis runs, model writes, or unit changes.
 """
 from __future__ import annotations
 
+import logging
 from math import isfinite
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 TABLES = {
     "FRAME_ASSIGNMENTS": "Frame Assignments - Summary",
@@ -160,6 +163,7 @@ def capture_geometry(sap: Any, *, include_wall_materials: bool = False) -> dict:
         record["field_metadata"] = _metadata(db, name)
         tables[logical] = record
     extra_materials: set[str] = set()
+    wall_material_capture_error: str | None = None
     if include_wall_materials:
         try:
             wall_props = _read_one(db, "Wall Property Definitions - Specified")
@@ -168,12 +172,16 @@ def capture_geometry(sap: Any, *, include_wall_materials: bool = False) -> dict:
                     mat = str(row.get("Material", "")).strip()
                     if mat:
                         extra_materials.add(mat)
-        except Exception:
-            pass
+        except Exception as exc:
+            wall_material_capture_error = f"{type(exc).__name__}: {exc}"[:300]
+            _LOGGER.warning("Wall material capture failed: %s", wall_material_capture_error)
     material_types = _capture_used_material_types(sap, tables, extra_material_names=extra_materials)
     after = sap.GetPresentUnits()
-    return {"schema": "tbdy.next.geometry.capture.v2",
-            "present_units": before if type(before) is int else None,
-            "present_units_after": after if type(after) is int else None,
-            "unit_state_unchanged": type(before) is int and before == after,
-            "tables": tables, "material_types": material_types}
+    result = {"schema": "tbdy.next.geometry.capture.v2",
+              "present_units": before if type(before) is int else None,
+              "present_units_after": after if type(after) is int else None,
+              "unit_state_unchanged": type(before) is int and before == after,
+              "tables": tables, "material_types": material_types}
+    if wall_material_capture_error is not None:
+        result["wall_material_capture_error"] = wall_material_capture_error
+    return result

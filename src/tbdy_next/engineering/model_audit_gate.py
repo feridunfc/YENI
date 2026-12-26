@@ -22,6 +22,8 @@ MODAL_MASS_THRESHOLD = 0.95
 
 
 def _check(check_id: str, status: str, reasons: list[str], details: dict[str, Any] | None = None) -> dict[str, Any]:
+    if status == "PASS" and reasons:
+        raise ValueError("INVALID_AUDIT_CHECK_PASS_WITH_REASONS")
     return {
         "id": check_id,
         "status": status,
@@ -177,13 +179,28 @@ _AREA_MOD_KEYS = ("f11", "f22", "f12", "m11", "m22", "m12")
 _VALID_AREA_ROLES = frozenset(("wall", "basement_wall", "slab"))
 
 
-def _audit_area_modifiers(area_mods: Any, prof: Mapping[str, Any]) -> tuple[str, list[str], dict[str, Any]]:
+def _audit_area_modifiers(
+    area_mods: Any,
+    prof: Mapping[str, Any],
+    *,
+    pre: Mapping[str, Any] | None = None,
+) -> tuple[str, list[str], dict[str, Any]]:
     if not isinstance(area_mods, Sequence) or isinstance(area_mods, (str, bytes)) or not area_mods:
         return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {
             "wall_slab_modifiers_audited": False,
         }
     t42 = prof["table_4_2_modifiers"]
-    bsmnt = prof.get("basement_wall_modifiers") or {"in_plane": 0.8, "out_of_plane": 0.5}
+    exc = (pre or {}).get("basement_wall_modifier_exception")
+    has_exc = isinstance(exc, Mapping) and isinstance(exc.get("justification"), str) and bool(exc["justification"].strip())
+    prof_bsmnt = prof.get("basement_wall_modifiers")
+    if has_exc and isinstance(prof_bsmnt, Mapping):
+        bsmnt_in = float(prof_bsmnt["in_plane"])
+        bsmnt_out = float(prof_bsmnt["out_of_plane"])
+        bsmnt_basis = "DOCUMENTED_EXCEPTION"
+    else:
+        bsmnt_in = float(t42["wall_in_plane"])
+        bsmnt_out = float(t42["wall_out_of_plane"])
+        bsmnt_basis = "TBDY_TABLE_4_2"
     targets_by_role: dict[str, dict[str, float]] = {
         "wall": {
             "f11": float(t42["wall_in_plane"]),
@@ -194,12 +211,12 @@ def _audit_area_modifiers(area_mods: Any, prof: Mapping[str, Any]) -> tuple[str,
             "m12": float(t42["wall_out_of_plane"]),
         },
         "basement_wall": {
-            "f11": float(bsmnt["in_plane"]),
-            "f22": float(bsmnt["in_plane"]),
-            "f12": float(t42["wall_in_plane"]),
-            "m11": float(bsmnt["out_of_plane"]),
-            "m22": float(bsmnt["out_of_plane"]),
-            "m12": float(bsmnt["out_of_plane"]),
+            "f11": bsmnt_in,
+            "f22": bsmnt_in,
+            "f12": bsmnt_in,
+            "m11": bsmnt_out,
+            "m22": bsmnt_out,
+            "m12": bsmnt_out,
         },
         "slab": {
             "f11": float(t42["slab"]),
@@ -237,12 +254,14 @@ def _audit_area_modifiers(area_mods: Any, prof: Mapping[str, Any]) -> tuple[str,
     if mismatched:
         return "FAIL", ["AREA_TABLE_4_2_MODIFIERS_MISMATCHED"], {
             "wall_slab_modifiers_audited": True,
+            "basement_wall_modifier_basis": bsmnt_basis,
             "area_properties_checked": len(area_mods),
             "all_area_properties_match_table_4_2": False,
             "mismatched_area_properties": mismatched,
         }
     return "PASS", [], {
         "wall_slab_modifiers_audited": True,
+        "basement_wall_modifier_basis": bsmnt_basis,
         "area_properties_checked": len(area_mods),
         "all_area_properties_match_table_4_2": True,
     }
@@ -262,7 +281,7 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         reasons = [st]
         status = "HOLD"
         if area_mods is not None:
-            a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+            a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
             details.update(a_details)
             reasons.extend(a_reasons)
             if a_st == "FAIL":
@@ -279,8 +298,10 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
             "wall_slab_modifiers_audited": False,
         }
         if area_mods is None:
-            return _check("cracked_section_modifiers", "PASS", [], details)
-        a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+            if pre.get("pure_frame_no_area_elements") is True:
+                return _check("cracked_section_modifiers", "PASS", [], details)
+            return _check("cracked_section_modifiers", "FAIL", ["AREA_MODIFIERS_MISSING"], details)
+        a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
         details.update(a_details)
         return _check("cracked_section_modifiers", a_st, a_reasons, details)
 
@@ -294,7 +315,7 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
     }
     reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")]
     if area_mods is not None:
-        _, a_reasons, a_details = _audit_area_modifiers(area_mods, prof)
+        _, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
         details.update(a_details)
         reasons.extend(a_reasons)
     return _check("cracked_section_modifiers", "FAIL", reasons, details)
@@ -366,15 +387,14 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         details["eccen_ratio_by_case"] = eccen_by_case
         details["eccentricity_below_5_pct"] = eccen_below_5
         details["all_eccentricity_ge_5_pct"] = not eccen_below_5
+    if eccen_below_5:
+        reasons.append(
+            "TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT:"
+            + ",".join(f"{c}={eccen_by_case[c]:g}" for c in eccen_below_5)
+        )
+    if not isinstance(scaling, Mapping):
+        reasons.append("BETA_SCALING_PENDING_V08")
     status = "FAIL" if reasons else "PASS"
-    if status == "PASS":
-        if eccen_below_5:
-            reasons.append(
-                "TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT:"
-                + ",".join(f"{c}={eccen_by_case[c]:g}" for c in eccen_below_5)
-            )
-        if not isinstance(scaling, Mapping):
-            reasons.append("BETA_SCALING_PENDING_V08")
     return _check("spectrum_axis_and_scaling", status, reasons, details)
 
 

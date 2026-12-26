@@ -339,13 +339,12 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         else:
             bucket["conditional"] += 1
 
+    evaluated_count = sum(status_counts.values())
     expected = _int(schedule.get("expected_column_count"))
     if not expected:
         expected = _int(schedule.get("bound_column_count"))
     if not expected:
         expected = _int(design.get("column_count"))
-    if not expected:
-        expected = sum(status_counts.values())
 
     scored: list[tuple[float, int, Mapping[str, Any]]] = []
     for index, item in enumerate(schedule_rows):
@@ -375,6 +374,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
 
     return {
         "expected_count": expected,
+        "evaluated_count": evaluated_count,
         "status_counts": status_counts,
         "by_storey": by_storey,
         "hold_reason_counts": dict(sorted(hold_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),

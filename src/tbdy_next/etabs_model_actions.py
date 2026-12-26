@@ -10,11 +10,14 @@ first). All TBDY 4.8.3.1 beta calculations delegate to the single-authority
 from __future__ import annotations
 
 from hashlib import sha256
+import logging
 import math
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+_LOGGER = logging.getLogger(__name__)
 
 from .etabs_source_gateway_windows import SourceError, capture, model_file, return_code
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES
@@ -42,8 +45,8 @@ def _ordered_cases(sap: Any, cases: Sequence[str]) -> tuple[str, ...]:
                 if c not in ordered:
                     ordered.append(c)
             return tuple(ordered)
-    except Exception:
-        pass
+    except Exception as exc:
+        _LOGGER.warning("GetCaseStatus ordering failed, falling back to input order: %s", exc)
     return wanted
 
 
@@ -867,8 +870,8 @@ def _unpack_apply_edited(result: Any) -> tuple[int, str, int]:
             if len(result) >= 1:
                 ret = result[-1]
                 return int(ret), "", int(ret)
-        except Exception:
-            pass
+        except (TypeError, ValueError, IndexError) as exc:
+            _LOGGER.warning("ApplyEditedTables tuple unpack failed, falling back to return_code: %s", exc)
 
     ret = _rc(result, "ApplyEditedTables")
     return ret, "", ret
