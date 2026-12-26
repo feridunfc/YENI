@@ -86,7 +86,198 @@ def _context(source):
     return xyz, walls, assignments, props, shape, frames, angles, columns, offset, insert, shell_fields, wall_inserts
 
 
-def _column_footprints(context, story):
+def _is_aabb(shape):
+    return isinstance(shape, tuple) and len(shape) == 4 and isinstance(shape[0], (int, float))
+
+
+def _rect_as_poly(rect):
+    x0, x1, y0, y1 = rect
+    return ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+
+
+def _oriented_rect_poly(cx, cy, wx, wy, angle_deg):
+    """4-vertex CCW rotated rectangle using CSI vertical-frame convention (t3 along local 2)."""
+    rad = radians(float(angle_deg))
+    ux, uy = cos(rad), sin(rad)
+    vx, vy = -uy, ux
+    hx, hy = 0.5 * wx, 0.5 * wy
+    return (
+        (cx - hx * ux - hy * vx, cy - hx * uy - hy * vy),
+        (cx + hx * ux - hy * vx, cy + hx * uy - hy * vy),
+        (cx + hx * ux + hy * vx, cy + hx * uy + hy * vy),
+        (cx - hx * ux + hy * vx, cy - hx * uy + hy * vy),
+    )
+
+
+def _strip_poly(a, b, thickness):
+    """4-vertex CCW oriented wall strip polygon along segment a -> b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    span = hypot(dx, dy)
+    required(span > 1e-7, "ORTHOGONAL_FULL_HEIGHT_WEB_REQUIRED")
+    nx, ny = -dy / span * (0.5 * thickness), dx / span * (0.5 * thickness)
+    return (
+        (a[0] - nx, a[1] - ny),
+        (b[0] - nx, b[1] - ny),
+        (b[0] + nx, b[1] + ny),
+        (a[0] + nx, a[1] + ny),
+    )
+
+
+def _poly_area(poly):
+    if len(poly) < 3:
+        return 0.0
+    n = len(poly)
+    return 0.5 * abs(fsum(
+        poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1]
+        for i in range(n)
+    ))
+
+
+def _poly_aabb(poly):
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return (min(xs), max(xs), min(ys), max(ys))
+
+
+def _clip_convex(subject, clipper):
+    """Sutherland-Hodgman clipping of two CCW convex polygons."""
+    output = list(subject)
+    n_clip = len(clipper)
+    for i in range(n_clip):
+        if not output:
+            return ()
+        a = clipper[i]
+        b = clipper[(i + 1) % n_clip]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        input_list = output
+        output = []
+        s = input_list[-1]
+        s_side = ex * (s[1] - a[1]) - ey * (s[0] - a[0])
+        for e in input_list:
+            e_side = ex * (e[1] - a[1]) - ey * (e[0] - a[0])
+            if e_side >= -1e-12:
+                if s_side < -1e-12:
+                    denom = s_side - e_side
+                    if abs(denom) > 1e-15:
+                        t = s_side / denom
+                        output.append((s[0] + t * (e[0] - s[0]), s[1] + t * (e[1] - s[1])))
+                output.append(e)
+            elif s_side >= -1e-12:
+                denom = s_side - e_side
+                if abs(denom) > 1e-15:
+                    t = s_side / denom
+                    output.append((s[0] + t * (e[0] - s[0]), s[1] + t * (e[1] - s[1])))
+            s = e
+            s_side = e_side
+    if len(output) < 3 or _poly_area(output) <= 1e-12:
+        return ()
+    return tuple(output)
+
+
+def _segment_intersection_x(p1, p2, q1, q2):
+    r_x, r_y = p2[0] - p1[0], p2[1] - p1[1]
+    s_x, s_y = q2[0] - q1[0], q2[1] - q1[1]
+    denom = r_x * s_y - r_y * s_x
+    if abs(denom) <= 1e-15:
+        return None
+    qp_x, qp_y = q1[0] - p1[0], q1[1] - p1[1]
+    t = (qp_x * s_y - qp_y * s_x) / denom
+    u = (qp_x * r_y - qp_y * r_x) / denom
+    if 1e-12 < t < 1.0 - 1e-12 and 1e-12 < u < 1.0 - 1e-12:
+        return p1[0] + t * r_x
+    return None
+
+
+def _poly_y_interval_at_x(poly, x):
+    xs = [p[0] for p in poly]
+    if not (min(xs) < x < max(xs)):
+        return None
+    ys = []
+    n = len(poly)
+    for i in range(n):
+        p1, p2 = poly[i], poly[(i + 1) % n]
+        x1, y1 = p1
+        x2, y2 = p2
+        if abs(x2 - x1) <= 1e-15:
+            continue
+        if (x1 <= x <= x2) or (x2 <= x <= x1):
+            t = (x - x1) / (x2 - x1)
+            ys.append(y1 + t * (y2 - y1))
+    if len(ys) < 2:
+        return None
+    lo, hi = min(ys), max(ys)
+    return (lo, hi) if hi > lo else None
+
+
+def _poly_union_area(polys):
+    """Exact vertical-slab sweep-line union area of convex 2D polygons."""
+    if not polys:
+        return 0.0
+    if len(polys) == 1:
+        return _poly_area(polys[0])
+    aabbs = [_poly_aabb(p) for p in polys]
+    x_coords = {p[0] for poly in polys for p in poly}
+    n_polys = len(polys)
+    for i in range(n_polys):
+        ai = aabbs[i]
+        pi = polys[i]
+        ni = len(pi)
+        for j in range(i + 1, n_polys):
+            aj = aabbs[j]
+            if ai[1] <= aj[0] or aj[1] <= ai[0] or ai[3] <= aj[2] or aj[3] <= ai[2]:
+                continue
+            pj = polys[j]
+            nj = len(pj)
+            for ei in range(ni):
+                p1, p2 = pi[ei], pi[(ei + 1) % ni]
+                for ej in range(nj):
+                    q1, q2 = pj[ej], pj[(ej + 1) % nj]
+                    ix = _segment_intersection_x(p1, p2, q1, q2)
+                    if ix is not None:
+                        x_coords.add(ix)
+    xs = sorted(x_coords)
+    slabs = []
+    for x0, x1 in pairwise(xs):
+        dx = x1 - x0
+        if dx <= 1e-14:
+            continue
+        xm = 0.5 * (x0 + x1)
+        intervals = []
+        for idx, poly in enumerate(polys):
+            ab = aabbs[idx]
+            if ab[1] <= xm or ab[0] >= xm:
+                continue
+            iv = _poly_y_interval_at_x(poly, xm)
+            if iv is not None:
+                intervals.append(iv)
+        if not intervals:
+            continue
+        intervals.sort()
+        last = -float("inf")
+        covered = 0.0
+        for lo, hi in intervals:
+            if hi > last:
+                covered += hi - max(last, lo)
+                last = hi
+        slabs.append(dx * covered)
+    return fsum(slabs)
+
+
+def _poly_overlap_area(strip_polys, obstacle_polys):
+    clips = []
+    obs_aabbs = [_poly_aabb(o) for o in obstacle_polys]
+    for s in strip_polys:
+        sa = _poly_aabb(s)
+        for o, oa in zip(obstacle_polys, obs_aabbs):
+            if sa[1] <= oa[0] or oa[1] <= sa[0] or sa[3] <= oa[2] or oa[3] <= sa[2]:
+                continue
+            c = _clip_convex(s, o)
+            if c:
+                clips.append(c)
+    return _poly_union_area(clips)
+
+
+def _column_footprints(context, story, *, allow_oblique: bool = False):
     xyz, _, _, _, shape, frames, angles, columns, offsets, insert, _, _ = context
     footprints, supports = {}, defaultdict(list)
     for col in columns:
@@ -99,14 +290,18 @@ def _column_footprints(context, story):
         required(a[:2] == b[:2] and a[2] < b[2] and placement["CardinalPt"] in {"10 (Centroid)", "5 (Middle Center)"}
                  and _no_translation(placement, offsets), "VERTICAL_CENTRED_COLUMN_FOOTPRINT_REQUIRED")
         rotation = 0. if angle in ("None", None, "") else float(angle)
-        required(isfinite(rotation) and close(rotation/90, round(rotation/90)), "ORTHOGONAL_COLUMN_FOOTPRINT_REQUIRED")
+        is_ortho = isfinite(rotation) and close(rotation / 90, round(rotation / 90))
+        required(isfinite(rotation) and (allow_oblique or is_ortho), "ORTHOGONAL_COLUMN_FOOTPRINT_REQUIRED")
         sec = shape[frames[uid]["SectProp"]]
         # A vertical CSI frame at zero rotation has local 2 along global X; native t3 lies along local 2.
         wx, wy = float(sec["t3"]), float(sec["t2"])
-        if round(rotation/90) % 2:
-            wx, wy = wy, wx
         required(all(isfinite(n) and n > 0 for n in (wx, wy)), "POSITIVE_COLUMN_DIMENSIONS_REQUIRED")
-        footprints[uid] = (a[0]-wx/2, a[0]+wx/2, a[1]-wy/2, a[1]+wy/2)
+        if is_ortho:
+            if round(rotation / 90) % 2:
+                wx, wy = wy, wx
+            footprints[uid] = (a[0] - wx / 2, a[0] + wx / 2, a[1] - wy / 2, a[1] + wy / 2)
+        else:
+            footprints[uid] = _oriented_rect_poly(a[0], a[1], wx, wy, rotation)
         supports[a[:2]].append((uid, col["UniquePtI"], col["UniquePtJ"]))
     return footprints, supports
 
@@ -128,53 +323,150 @@ def _overlap_area(strips, obstacles):
                    for s in strips for r in obstacles if _intersection(s,r) > 0])
 
 
-def cut_web_area(context, columns, native, member_ids, face):
+def cut_web_area(context, columns, native, member_ids, face, *, material_strengths=None, allow_oblique=False):
     """One-sided horizontal shell footprint with overlapping columns reserved once."""
     z = float(native["CGBotZ" if face == "Bottom" else "CGTopZ"])
-    return web_area_at(context, columns, member_ids, z, face, native["Material"])
+    axis_angle = (
+        float(native["AxisAngle"])
+        if allow_oblique and native.get("AxisAngle") not in (None, "")
+        else None
+    )
+    return web_area_at(
+        context, columns, member_ids, z, face, native["Material"],
+        material_strengths=material_strengths,
+        allow_oblique=allow_oblique,
+        axis_angle_deg=axis_angle,
+    )
 
 
-def web_area_at(context, columns, member_ids, z, face, material):
+def _material_conservatively_covers(panel_mat, gov_mat, material_strengths):
+    if panel_mat == gov_mat:
+        return True
+    if not isinstance(material_strengths, dict):
+        return False
+    p_val = material_strengths.get(panel_mat)
+    g_val = material_strengths.get(gov_mat)
+    if p_val is None or g_val is None:
+        return False
+    try:
+        p_fck, g_fck = float(p_val), float(g_val)
+    except (TypeError, ValueError):
+        return False
+    return isfinite(p_fck) and isfinite(g_fck) and p_fck > 0.0 and g_fck > 0.0 and p_fck >= g_fck - 1e-9
+
+
+def web_area_at(context, columns, member_ids, z, face, material, *, material_strengths=None, allow_oblique=False, axis_angle_deg=None):
     xyz, walls, assignments, props, _, _, _, _, _, _, fields, inserts = context
-    oriented, thicknesses = defaultdict(list), defaultdict(list)
-    strips, contributing = [], []
+    panels_info = []
+    contributing = []
+    observed_materials = set()
+    all_panels_ortho = True
     for uid in member_ids:
         row = walls[uid]
-        a, b, high_b, high_a = [xyz[row["UniquePt"+str(i)]] for i in (1,2,3,4)]
+        a, b, high_b, high_a = [xyz[row["UniquePt" + str(i)]] for i in (1, 2, 3, 4)]
         prop = props[assignments[uid]["SectProp"]]
         required(a[:2] == high_a[:2] and b[:2] == high_b[:2] and a[2] == b[2] < high_a[2] == high_b[2],
                  "VERTICAL_RECTANGULAR_WALL_REQUIRED")
-        if not (a[2]-1e-7 <= z < high_a[2]-1e-7 if face == "Bottom" else a[2]+1e-7 < z <= high_a[2]+1e-7):
+        if not (a[2] - 1e-7 <= z < high_a[2] - 1e-7 if face == "Bottom" else a[2] + 1e-7 < z <= high_a[2] + 1e-7):
             continue
         thick = float(prop["Thickness"])
-        required(isfinite(thick) and thick > 0 and prop["Material"] == material and inserts[uid]
+        p_mat = prop["Material"]
+        required(isfinite(thick) and thick > 0
+                 and _material_conservatively_covers(p_mat, material, material_strengths)
+                 and inserts[uid]
                  and all(r["CardinalPt"] == "Middle" and no_shell_translation(r, fields) for r in inserts[uid]),
                  "WALL_MATERIAL_THICKNESS_OR_INSERTION_UNQUALIFIED")
-        strips.append(_bounds(a[:2], b[:2], thick))
-        axis = "X" if close(a[1], b[1]) else "Y"
-        oriented[axis].append(strips[-1])
-        thicknesses[axis].append(thick)
+        observed_materials.add(p_mat)
+        is_panel_ortho = (close(a[0], b[0]) and not close(a[1], b[1])) or (close(a[1], b[1]) and not close(a[0], b[0]))
+        all_panels_ortho = all_panels_ortho and is_panel_ortho
+        panels_info.append((a[:2], b[:2], thick))
         contributing.append(uid)
     reserved = []
+    all_cols_aabb = True
     for uid, rect in columns.items():
         col = next(r for r in context[7] if r["UniqueName"] == uid)
-        low, high = (xyz[col[k]][2] for k in ("UniquePtI","UniquePtJ"))
-        if not (low-1e-7 <= z < high-1e-7 if face == "Bottom" else low+1e-7 < z <= high+1e-7):
+        low, high = (xyz[col[k]][2] for k in ("UniquePtI", "UniquePtJ"))
+        if not (low - 1e-7 <= z < high - 1e-7 if face == "Bottom" else low + 1e-7 < z <= high + 1e-7):
             continue
         reserved.append(rect)
-    gross, overlap = _union(strips), _overlap_area(strips, reserved)
-    required(gross > overlap, "POSITIVE_NET_WALL_CUT_AREA_REQUIRED")
-    webs = {}
-    for axis, other in (("X","Y"),("Y","X")):
-        if oriented[axis]:
-            net = _union(oriented[axis]) - _overlap_area(oriented[axis], reserved+oriented[other])
-            if net > 0:
-                webs[axis] = {"net_m2": net, "maximum_thickness_m": max(thicknesses[axis])}
-    return {"z_m": z, "members": contributing, "shell_union_m2": gross, "column_overlap_m2": overlap,
-            "net_m2": gross-overlap, "directional_webs": webs}
+        all_cols_aabb = all_cols_aabb and _is_aabb(rect)
+
+    if all_panels_ortho and all_cols_aabb:
+        oriented, thicknesses = defaultdict(list), defaultdict(list)
+        strips = []
+        for a2, b2, thick in panels_info:
+            strips.append(_bounds(a2, b2, thick))
+            axis = "X" if close(a2[1], b2[1]) else "Y"
+            oriented[axis].append(strips[-1])
+            thicknesses[axis].append(thick)
+        gross, overlap = _union(strips), _overlap_area(strips, reserved)
+        required(gross > overlap, "POSITIVE_NET_WALL_CUT_AREA_REQUIRED")
+        webs = {}
+        for axis, other in (("X", "Y"), ("Y", "X")):
+            if oriented[axis]:
+                net = _union(oriented[axis]) - _overlap_area(oriented[axis], reserved + oriented[other])
+                if net > 0:
+                    webs[axis] = {"net_m2": net, "maximum_thickness_m": max(thicknesses[axis])}
+        out = {"z_m": z, "members": contributing, "shell_union_m2": gross, "column_overlap_m2": overlap,
+               "net_m2": gross - overlap, "directional_webs": webs}
+    else:
+        if not allow_oblique:
+            if not all_panels_ortho:
+                raise ValueError("ORTHOGONAL_FULL_HEIGHT_WEB_REQUIRED")
+            raise ValueError("ORTHOGONAL_COLUMN_FOOTPRINT_REQUIRED")
+        strip_polys = [_strip_poly(a2, b2, thick) for a2, b2, thick in panels_info]
+        reserved_polys = [_rect_as_poly(r) if _is_aabb(r) else r for r in reserved]
+        gross = _poly_union_area(strip_polys)
+        overlap = _poly_overlap_area(strip_polys, reserved_polys)
+        required(gross > overlap, "POSITIVE_NET_WALL_CUT_AREA_REQUIRED")
+        webs = {}
+        if axis_angle_deg is not None and isfinite(axis_angle_deg):
+            if isclose(axis_angle_deg / 90, round(axis_angle_deg / 90), abs_tol=1e-7, rel_tol=0):
+                oriented_p, thicknesses = defaultdict(list), defaultdict(list)
+                for (a2, b2, thick), sp in zip(panels_info, strip_polys):
+                    dx, dy = b2[0] - a2[0], b2[1] - a2[1]
+                    span = hypot(dx, dy)
+                    if span > 1e-7:
+                        if abs(dx / span) >= 1.0 - 1e-5:
+                            oriented_p["X"].append(sp)
+                            thicknesses["X"].append(thick)
+                        elif abs(dy / span) >= 1.0 - 1e-5:
+                            oriented_p["Y"].append(sp)
+                            thicknesses["Y"].append(thick)
+                for axis, other in (("X", "Y"), ("Y", "X")):
+                    if oriented_p[axis]:
+                        net = _poly_union_area(oriented_p[axis]) - _poly_overlap_area(oriented_p[axis], reserved_polys + oriented_p[other])
+                        if net > 0:
+                            webs[axis] = {"net_m2": net, "maximum_thickness_m": max(thicknesses[axis])}
+            else:
+                rad = radians(axis_angle_deg)
+                ux, uy = cos(rad), sin(rad)
+                aligned, aligned_thicknesses, other_p = [], [], []
+                for (a2, b2, thick), sp in zip(panels_info, strip_polys):
+                    dx, dy = b2[0] - a2[0], b2[1] - a2[1]
+                    span = hypot(dx, dy)
+                    if span > 1e-7 and abs((dx / span) * ux + (dy / span) * uy) >= 1.0 - 1e-5:
+                        aligned.append(sp)
+                        aligned_thicknesses.append(thick)
+                    else:
+                        other_p.append(sp)
+                if aligned:
+                    net_aligned = _poly_union_area(aligned) - _poly_overlap_area(aligned, reserved_polys + other_p)
+                    if net_aligned > 0:
+                        webs["LOCAL_2"] = {
+                            "net_m2": net_aligned,
+                            "maximum_thickness_m": max(aligned_thicknesses),
+                            "axis_angle_deg": float(axis_angle_deg),
+                        }
+        out = {"z_m": z, "members": contributing, "shell_union_m2": gross, "column_overlap_m2": overlap,
+               "net_m2": gross - overlap, "directional_webs": webs, "geometry_basis": "ORIENTED_2D_POLYGON"}
+    if len(observed_materials) > 1:
+        out["material_grades_observed"] = sorted(observed_materials)
+        out["conservative_governing_material"] = material
+    return out
 
 
-def panel_profile(context, columns, member_ids):
+def panel_profile(context, columns, member_ids, *, material_strengths=None, allow_oblique=False):
     """Separate the assigned shell property from the panels present at each elevation."""
     xyz, walls, assignments, props = context[:4]
     ends = defaultdict(set)
@@ -193,10 +485,21 @@ def panel_profile(context, columns, member_ids):
                        "j_edge_wall_ids":sorted(ends[frozenset((j,k))]-{uid})})
     levels = sorted({z for p in panels for z in (p["bottom_m"],p["top_m"])})
     materials = {p["material"] for p in panels}
-    required(len(materials)==1,"SINGLE_WEB_MATERIAL_REQUIRED")
+    if len(materials) == 1:
+        gov_mat = next(iter(materials))
+    elif isinstance(material_strengths, dict) and all(
+        m in material_strengths and isfinite(float(material_strengths[m])) and float(material_strengths[m]) > 0.0
+        for m in materials
+    ):
+        gov_mat = min(sorted(materials), key=lambda m: (float(material_strengths[m]), m))
+    else:
+        required(False, "SINGLE_WEB_MATERIAL_REQUIRED")
     bands = []
     for lo,hi in pairwise(levels):
-        cut = web_area_at(context,columns,member_ids,lo,"Bottom",next(iter(materials)))
+        cut = web_area_at(
+            context, columns, member_ids, lo, "Bottom", gov_mat,
+            material_strengths=material_strengths, allow_oblique=allow_oblique,
+        )
         bands.append({"bottom_m":lo,"top_m":hi,"members":cut["members"],"net_area_m2":cut["net_m2"],
                       "shell_area_m2":cut["shell_union_m2"]})
     return {"panels":panels,"bands":bands}

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "a90a6aee6e7ee182b4be4900bd90944249a00920",
+    "inspected_base_commit": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS1-GAP012-BEAM-FCK-NATIVE-END-FALLBACK-SLS-20261226",
+    "evidence_id": "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24212,6 +24212,39 @@
         "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226",
+      "date": "2026-12-26",
+      "commit": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
+      "branch": "work/vs2-gap015-oblique-pier-web-and-multigrade-concrete",
+      "kind": "vs2_gap015_oblique_pier_2d_polygons_local2_shear_and_multigrade_concrete",
+      "work_commits": [
+        "ac616a99c1eb826dc7361d23adfdbbbf8912f75c"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "977a8f030b528707420f18ea6ef714850fbab8188f3d94e6bf61b6c78293ed8e",
+      "diff_sha256": "fd3217cd5c1de00783229163bbed1d37ab98c8b54b91606afcfc8534716817b6",
+      "tested_files": [
+        "src/tbdy_next/engineering/basement_pier_geometry.py",
+        "src/tbdy_next/engineering/wall_batch.py",
+        "tests/test_vs2_gap015_oblique_pier_web_and_multigrade_concrete.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #2 (GAP-015, 0/17 G2 files touched, GAP-015 remains PARTIAL): added exact pure-Python 2D convex-polygon union/overlap helpers, opt-in allow_oblique=True column/wall net-web geometry with LOCAL_2 pier-aligned web shear, and conservative multi-grade concrete core pier acceptance (panel fck >= governing fck) across basement_pier_geometry.py and wall_batch.py (Mode A orthogonal single-material path bit-identical). Offline replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 .docx tables, tpl SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): MESA_G1FIX (RUN-d3ae86365365415f98b303be7d1ecea6, result_sha256=f5940350fbf97fd7ca584b2f7a88d87b63c1329d863cfb24d5f5766b1043eac8) unlocked 0/1,320 -> 1,120/1,320 net-area axial, reference friction & web shear faces (0 exc, 0 inconc; 31/31 single-panel oblique piers match ETABS WidthBot*ThickBot with max |diff|=0.0000 m2); TDV_RV17_G1FIX (RUN-48815bb44ce5468eb7973e44bed9838e, result_sha256=682242df33b465d2c900754b42fa72eb74ff81b5aa9a63b83b69ad0d96f78c45) unlocked 1,638/2,158 -> 2,106/2,158 (+468 faces across 18 P01/P02 mixed C35+C40/50 core pier-storeys governed by C35; 0 axial exc, 0 friction inconc; newly exposed real reference web shear exceedances on P02/100=1.1873, P02/200=1.3839, P02/300=1.0569 alongside KP05/100=1.0655, total 3 -> 23 face combos). Focused tests: 16/16 PASS (0.007 s). Full solo offline suite: 2,384/2,384 Python (363.434 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs2_gap015_oblique_pier_web_and_multigrade_concrete tests.test_wall_batch tests.test_wall_trapezoid_and_reporting_split2 -v",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project ... (MESA_G1FIX & TDV_RV17_G1FIX offline replays with --docx-template)",
+        ".\\.venv\\Scripts\\python.exe -B tools\\test_offline.py"
+      ],
+      "results": {
+        "focused_python": "16/16 PASS (0.007 s)",
+        "offline_python": "2,384/2,384 PASS (363.434 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -24236,7 +24269,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T08:06:00+00:00",
+  "updated_at_utc": "2026-12-26T09:36:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "a90a6aee6e7ee182b4be4900bd90944249a00920",
+  "inspected_base": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-VS1-GAP012-BEAM-FCK-NATIVE-END-FALLBACK-SLS-20261226",
+  "evidence_id": "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

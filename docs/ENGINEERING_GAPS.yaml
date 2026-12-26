@@ -1,9 +1,9 @@
 {
   "schema": "yeni.project-memory.engineering-gaps.v2",
   "serialization": "JSON syntax, valid YAML 1.2 subset; parse with a strict JSON parser without an added dependency.",
-  "updated_at_utc": "2026-12-26T08:06:00+00:00",
+  "updated_at_utc": "2026-12-26T09:36:00+00:00",
   "repository": "feridunfc/YENI",
-  "baseline_implementation_commit": "a90a6aee6e7ee182b4be4900bd90944249a00920",
+  "baseline_implementation_commit": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
   "local_reconciled": true,
   "scope_note": "Synced on 2026-12-18 at baseline/local_import ba6e620 (EV-PHASE2-G2-CI-GREEN-AND-WORKER-PLAN-SYNC-20261218). Re-ran tools/verify_g2_frame.py end-to-end (bit-for-bit numerical reproduction of both two-storey physical frame examples after 2cec86e pinned-steel SCWB separation), registered PHASE2_STEEL_SCWB_FRAME_REPLAY_SHA256 in g2_contract.py/test_bridge_g2.py to fix CI #624/#625 (2,050/2,050 Python tests + all JS/CJS + Golden PASS), and updated WORKER_PLAN.json PHASE2-FULL-BUILDING-ACQUISITION.partial_local_progress to RUN-8a7cb91b / RUN-0c81a238 with Stage 1-4 product acceptance criteria. 12 GAPs CLOSED, 6 PARTIAL. Engineering release NOT_READY. 2026-12-20: S0 audit triage + sprint plan (3bf3f90) and S1-A/B code-integrity milestone (c16f09d, 5f96e12) integrated: AUD-01/AUD-09 fail-closed repair and AUD-10 atomic receipt/blob publication with negative tests; 2,055/2,055 offline PASS (EV-S1-FAIL-CLOSED-AND-ATOMIC-RECEIPTS-20261220). GAP statuses unchanged. 2026-12-21: S6-early slice 3 (1573ce4) wired the capture-side R08 owner and the VS04/VS06 receipt chain (story_second_order, spectrum_reconstruction, diaphragm_linkage, base_shear_screening, r05_story_irregularity, effective_drift_readiness, story_delta, story_slot_ledger, story_physical_source, soft_story_b2) through the case-role resolver; Mode A byte-identical (10 frozen digests), Mode B second model identical arithmetic, fail-closed declarations; 2,110/2,110 offline PASS (EV-S6E3-CAPTURE-ROLE-CHAIN-20261221). GAP statuses unchanged. 2026-12-21: S6-early slice 4 (b22eff5) centralized the original-building C29 reference-fixture identities (stack 225/142/64, joints 934/40/6/25, connected-beam IDs, hoop offsets) and the g2_contract embedded EDB/reference seals into the single declaration site tbdy_next/c29_calibration.py; c29_joint_detail and g2_contract read it (Mode A byte-identical, sealed G2/C29 digests preserved); drift gate forbids bare C29/EDB literals in both kernels; 2,114/2,114 offline PASS (EV-S6E4-C29-CALIBRATION-20261221). GAP statuses unchanged. 2026-12-21: S6-early slice 5a (cedfd53) wired 7 capture/report-side files (live_etabs, engineering/live_column, phase2_supplemental_capture, engineering/phase2_supplemental_binder, drift_site, archived_source_bridge, engineer_summary_report) through the case-role resolver / template constant; Mode A byte-identical, Mode B report projection + fail-closed; drift gate extended; 2,120/2,120 offline PASS (EV-S6E5A-CAPTURE-REPORT-ROLES-20261221). 2026-12-22: S6-early slice 5b (d8c3a49) wired 8 deep validators and threaded kernels (earthquake_combinations, engineering/column_mat_support, engineering/transition_design_trace, engineering/wall_interface_transfer, live_source_pipeline, r04_offline_evidence, vs05_d4_source_authority, vs06_drift_scenario) through case-role resolution with drift gate and behavioral tests (EV-S6E5B-VALIDATORS-AND-THREADED-ROLES-20261222). S2 normative sources (8058ce0, 4b6c963) added TS500 rule cards (TS500_7_1_K1, TS500_11_2_2_ONE_WAY_THICKNESS, TS500_13_3_CRACK_AND_SLS), clause excerpts (docs/supervisor/S2_NORMATIVE_SOURCES_20261221.md), independent reference tests, and synced golden manifest SHA-256 (34e068e4...) across SOURCE_MANIFEST.json, golden_gate.py, test_golden_scalar_adapters.py and static/column.js; 2,150/2,150 offline Python + 12/12 CJS + Golden PASS (EV-S2-NORMATIVE-SOURCES-20261222). S2 consumer binding (8f127e4) added leaf verification/rule_cards.py loader and fail-closed additive bindings across slab_thickness, serviceability_checks, column_pmm_quality and raft_punching (no G2 17-file edits, no status-string changes); 2,159/2,159 offline Python + 12/12 CJS + Golden PASS (EV-S2-CONSUMER-BINDING-20261222). S2 complete. S6 combo-book profiles (1713ea7) added config/combo_books/etex_tbdy2018_v1.json (ETEX_TBDY2018_V1, 72 Linear Add + 10 Envelope roles, concurrent_vector_allowed=false), Mode A/B fail-closed validator/resolver in design_assignments.py and propagation in analysis_setup.py; verified 82/82 against private Drive combos.xlsx (0 unassigned, 6/6 upper, 5/5 lower, 10/10 envelopes, 3/3 primitives) and 2,165/2,165 offline Python + 12/12 CJS + Golden PASS (EV-S6-COMBO-BOOK-PROFILES-20261222). S4 SLS root-cause memo (2e45875, EV-S4-SLS-ROOT-CAUSE-MEMO-20261222) documented beam total_span_divisor 480-vs-240 mismatch (238/297) and simply-supported peak-hogging/shell-joint binder artifacts on RUN-8a7cb91b (denominator preserved; no production arithmetic changed). S3 sway capture & Q owner (3598a10, EV-S3-SWAY-CAPTURE-AND-Q-OWNER-20261222) added .EDB/.$et safe-copy stem matching in story_second_order/story_second_order_capture, optional r08_configuration in live_etabs, and non-G2 engineering/story_sway_index.py calling ts500_column.sway_phi_reference read-only (always HOLD pending S2 rule card + S5 wall qualification); 2,170/2,170 offline Python + 12/12 CJS + Golden PASS. S6 Durak 1 (e92cca3, EV-S6-PREFLIGHT-MODEL-AUDIT-GATE-20261222) added config/model_profiles/{yeni_template_v1,etex_tbdy2018_v1}.json, leaf model_profile.py, 7-check fail-closed engineering/model_audit_gate.py (strict int units, single base story, modal <=1.0, malformed-snapshot guards), and removed remaining hardcoded literals in story_second_order, phase2_supplemental_binder, phase2_supplemental_capture and engineer_summary_superstructure (no G2 17-file edits); 2,179/2,179 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged. S6 Durak 2b (99416be, EV-S6-PREFLIGHT-LIVE-MODE-B-20261222) added ETEX_TBDY2018_SINGLE_STAGE_V1, PropArea Table 4.2 auditing in model_audit_gate.py (wall/basement_wall/slab), set-based gateway case-selection checks and read-only preflight_capture.py (no G2 17-file edits); live read-only A-BLOK_E226_R1 qualified 6 PASS + 1 HOLD (ANALYSIS_GENERATION_UNPROVEN) + 0 FAIL (9/9 area mods), Mode B story_pdelta numeric reference + A1/base-shear cross-check matched private oracles; 2,185/2,185 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged. S6 Durak 2c (f51502e, EV-S6-DURAK2C-BBLOK-STEEL-MODIFIERS-20261222) added fail-closed steel-section exclusion in analysis_setup._audit_cracked_section_modifiers / model_audit_gate (Shape starting with 'Steel ' checked at 1.0/1.0 uncracked; unknown Shape stays RC; G2 untouched); live read-only B-BLOK_E226_R1 qualified 6 PASS + 1 HOLD (ANALYSIS_GENERATION_UNPROVEN) + 0 FAIL (3 RC col, 13 RC beam, 1 steel HE160A, 9/9 area mods), beta-scaled Vx/Vy (2291.31/2187.89 tonf) & G+0.3Q (16674.29 tonf) exact match vs private oracles; 2,186/2,186 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged. S4-A/B (4af9156, EV-S4-SLS-TS500-AND-BINDER-20261222) added TS 500 Table 13.3/13.1 resolvers, updated beam default total limit L/480 -> L/240 (GE-CHK-138 preserved with explicit 480.0), added SIGNED_END_MIDSPAN_MOMENT_AREA deflection and optional real-rebar/rho_prime binder support (no G2 17-file edits); read-only RUN-8a7cb91b replay reduced RC beam deflection exceedances 297 -> 59 (238 cleared, 598 within limit, 0 crack exc); 2,189/2,189 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged. S5 P1-C (aa1e310, EV-S5-P1C-GENERATION-HN-WALL-GATE-20261222) added single-session generation_proof.py (wired into preflight_capture & model_audit_gate), evaluate_period_cap_tbdy_4_7_3, exact Fraction audit_seismic_100_30_combinations, and summarize_wall_qualification_gaps (no G2 17-file edits); live read-only B-BLOK_E226_R1 achieved 7/7 PASS QUALIFIED_FOR_CALCULATION (8/8 Finished=4, TpA=0.6533s/1.4TpA=0.9146s, 32/32 EU* exact 100/30); 2,197/2,197 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged. S6-Next (3775279, EV-S6-PREFLIGHT-PIPELINE-REPORT-20261222) wired pre-flight audit gate into analysis_setup reconciliation, reporting.py (report.html + standalone render_preflight_audit_html), engineer_summary_report.py (pure projection), and cli.py audit-model (exit 0/2/3; G2 pipeline.py untouched); live read-only B-BLOK_E226_R1 CLI returned exit 0 (7/7 PASS, QUALIFIED_FOR_CALCULATION); 2,202/2,202 offline Python + 12/12 CJS + Golden PASS. GAP statuses unchanged.",
   "status_policy": {
@@ -1479,7 +1479,8 @@
         "EV-OPENING-W23-920-MAT-CORNERS-20261201",
         "EV-OPENING-W22-SOIL-LOCAL-BODY-20261202",
         "EV-REPORT-V25-WALL-SHEAR-20261209",
-        "EV-DEC17-STATE-RECONCILIATION-20261217"
+        "EV-DEC17-STATE-RECONCILIATION-20261217",
+        "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226"
       ],
       "closure_evidence_refs": [],
       "local_update_needed": false,
@@ -1740,6 +1741,45 @@
         "status_confirmed": "PARTIAL",
         "new_verified_subscope": "Dec 9 V25 (EV-REPORT-V25-WALL-SHEAR-20261209) closed 192/192 rectangular pier capacity-shear cuts (P2-P5) on kompakt_b. B-BLOK_Revised RUN-bbc1506 evaluated 320/320 rectangular pier axial-moment (V23) and capacity-shear (V25) cuts across 6 pier schedules (V24).",
         "remaining_blocker": "Multi-panel basement piers (xP1/xP2/yP1), W21-W23 opening panels, overturning enclosure decision, and as-built verification remain open."
+      },
+      "vs2_20261226": {
+        "as_of": "2026-12-26",
+        "status_confirmed": "PARTIAL",
+        "implementation_commit": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
+        "evidence_ref": "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226",
+        "changes": [
+          "Pure-Python exact 2D convex-polygon union & Sutherland-Hodgman overlap helpers in basement_pier_geometry.py (zero external deps; Mode A orthogonal single-material path bit-identical).",
+          "Opt-in allow_oblique=True in _column_footprints, cut_web_area, web_area_at, panel_profile producing LOCAL_2 pier-aligned web area (default allow_oblique=False preserves fail-closed orthogonal callers).",
+          "Conservative multi-grade concrete core pier acceptance (panel fck >= governing fck; weaker/unresolved fails closed) with additive material_grades_observed / conservative_governing_material metadata.",
+          "wall_batch._reference_web supports pier-aligned LOCAL_2 web shear when present and preserves fail-closed rejection when absent."
+        ],
+        "replays": {
+          "MESA_G1FIX": {
+            "run_id": "RUN-d3ae86365365415f98b303be7d1ecea6",
+            "result_sha256": "f5940350fbf97fd7ca584b2f7a88d87b63c1329d863cfb24d5f5766b1043eac8",
+            "net_area_axial_faces": "1120/1320 (was 0/1320; 0 exceedances)",
+            "reference_friction_faces": "1120/1320 (was 0/1320; 0 inconclusive)",
+            "reference_web_shear_faces": "1120/1320 (was 0/1320; 0 over limit)",
+            "single_panel_gross_vs_etabs_max_diff_m2": 0.0,
+            "single_panel_checked": 31,
+            "remaining_held": "9 non-vertical sloped/ramp piers + 1 membership mismatch"
+          },
+          "TDV_RV17_G1FIX": {
+            "run_id": "RUN-48815bb44ce5468eb7973e44bed9838e",
+            "result_sha256": "682242df33b465d2c900754b42fa72eb74ff81b5aa9a63b83b69ad0d96f78c45",
+            "net_area_axial_faces": "2106/2158 (was 1638/2158; +468; 0 exceedances)",
+            "reference_friction_faces": "2106/2158 (was 1638/2158; +468; 0 inconclusive)",
+            "reference_web_shear_faces": "2106/2158 (was 1638/2158; +468; 23 over limit, was 3)",
+            "multigrade_piers_unlocked": 18,
+            "newly_exposed_shear_exceedances": [
+              "P02/100: 1.1873 (EUH4)",
+              "P02/200: 1.3839 (EUH4)",
+              "P02/300: 1.0569 (EUH2)"
+            ],
+            "remaining_held": "2 non-vertical pier-storeys (52 face checks)"
+          }
+        },
+        "remaining_blocker": "W22 lower enclosure decision, xP2 opening panels (W21-W23), newly exposed TDV P02/KP05 reference web shear exceedances, oblique overturning projection, non-vertical sloped wall piers, as-built verification, and engineer sign-off."
       }
     },
     {
