@@ -59,6 +59,12 @@ WHEEL_TESTS = (
     "test_whole_building_packet_replay",
     "test_axial_idealization",
     "test_variable_axial_vertical_slice",
+    "test_vs1_gap012_beam_fck_native_fallback_and_sls",
+    "test_vs2_gap015_oblique_pier_web_and_multigrade_concrete",
+    "test_vs3_gap009_story_sway_index_wiring",
+    "test_vs4_gap006_display_ulp_cut_census_and_rect_faces",
+    "test_vs5_gap011_detailing_anchorage_and_foundation_continuation",
+    "test_vs6_gap018_spectral_demand_policy",
 )
 
 

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "ae60bef6c3340ebaf6fa2c031a1a148eba1dbae4",
+    "inspected_base_commit": "a8685c890f261da386394feb14a8afa888afc3e4",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS6-GAP018-SPECTRAL-DEMAND-POLICY-20261226",
+    "evidence_id": "EV-FAZ6-WHEEL-CLOSURE-ARCH-MODULARIZATION-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24394,6 +24394,47 @@
         "mesa_release_gate_sha256": "7305b99347ab21c3fe96a0249d1b540e0f6ccb3d56865955ac3508dc3ba057aa",
         "tdv_run_id": "RUN-a7eefc432a1c4068815df1a45f31bfb5",
         "tdv_release_gate_sha256": "b18a4d61d3fc8760afe87cbd85b9f0ba727673f8350d330347163daa540f7b05",
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ6-WHEEL-CLOSURE-ARCH-MODULARIZATION-20261226",
+      "date": "2026-12-26",
+      "commit": "a8685c890f261da386394feb14a8afa888afc3e4",
+      "branch": "work/faz6-wheel-closure-arch-modularization",
+      "kind": "faz6_wheel_gate_rebar_only_closures_arch_modularization_and_live_audit",
+      "work_commits": [
+        "a8685c890f261da386394feb14a8afa888afc3e4"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "c7ded6186898874317a894c1960e234ab7cb423669b4f3fb79e8e96d340ab3f4",
+      "diff_sha256": "31941419183fdc010ccc7d1e42c7959fc97382fc01dce486fe0f589c3cbfb37a",
+      "tested_files": [
+        "tools/test_installed_wheel.py",
+        "src/tbdy_next/engineer_summary_global.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "tests/test_vs5_gap011_detailing_anchorage_and_foundation_continuation.py",
+        "tests/test_vs6_gap018_spectral_demand_policy.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Faz 6 (1+2+3, 0/17 G2 files touched): (1) Added VS1-VS6 tests to tools/test_installed_wheel.py and guarded optional python-docx imports in VS5/VS6 tests; final wheel (sha256=6845fe7841b89315eaa90048d5be3d5ccdee296e6c74a4ef775eca821fe732fe) passes 662/662 (skipped=2 optional python-docx, 112.569 s) with exact method_fingerprint match. (2) Controlled rebar-only closures (zero section enlargements, S8 tpl SHA unchanged 18889fbb...6b0e): MESA_G1FIX (RUN-a74cfcda) col fail 27->11, beams 18/39->29/39 (stir 15->2), GAP-018 review 4->1; TDV_RV17_G1FIX (RUN-005091ff, +tdv_slab_selection) V27 slab flexure exc 36->12 (-67%), V31 crack exc 144->79 (-45%), V28 defl 63->60, FE-spike 52->48. Draft A/B sign-off E2E verified fail-closed on both (Draft A missing spectral_demand_policy_accepted rejected; Draft B ack=True still NOT_READY due to SIGNOFF_CANNOT_OVERRIDE_TECHNICAL_FAILURE). (3) Extracted engineer_summary_global.py (engineer_summary_report.py 1,792->1,485 lines, 33/33 focused tests PASS); live read-only audit-model on TDV_RV17_G1FIX (ETABS PID 29364) passed 7/7 (QUALIFIED_FOR_CALCULATION, analysis_generation_proven=True, sha256=99b8a134...31ef). Offline: 2,402/2,402 Python (311.274 s, skipped=2) + 12/12 CJS + Golden 44 PASS.",
+      "results": {
+        "wheel_final_sha256": "6845fe7841b89315eaa90048d5be3d5ccdee296e6c74a4ef775eca821fe732fe",
+        "wheel_final_tests": "662/662 PASS (skipped=2, 112.569 s)",
+        "offline_python": "2402/2402 PASS (311.274 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "mesa_closure_run_id": "RUN-a74cfcda42b04d2d92eee04597cdf5e0",
+        "mesa_closure_release_gate_sha256": "30624b75b44292fc1c0a00c2b1c0f86c1591cf5e5be15279064075468492a0a0",
+        "tdv_closure_run_id": "RUN-005091ffa29a4a18980d4b4193d78522",
+        "tdv_closure_release_gate_sha256": "f4e96ab781dde07f475b4fa06be156539af63878fb8a5e92ebdebb89ce1db34f",
+        "tdv_live_audit_sha256": "99b8a134fda4e74884bf9ce33d75752df6cc7920c1ef1494915a0723b8b031ef",
+        "tdv_live_analysis_generation_proven": true,
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
         "engineering_release": "NOT_READY"
       }

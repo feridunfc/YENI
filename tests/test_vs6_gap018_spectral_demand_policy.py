@@ -251,7 +251,10 @@ class TestVs6Gap018SpectralDemandPolicy(unittest.TestCase):
         self.assertIn("Column 8-corner PMM", html)
         self.assertIn("NOT alone a proven physical failure", html)
 
-        from docx import Document
+        try:
+            from docx import Document
+        except ModuleNotFoundError:
+            self.skipTest("optional python-docx extra not installed")
 
         with tempfile.TemporaryDirectory() as tmp:
             tpl = Path(tmp) / "tpl.docx"
