@@ -267,7 +267,38 @@ def main(argv: list[str] | None = None) -> int:
     gate_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
     gate_cmd.add_argument("--signoff", type=Path, help="Optional hash-bound engineer sign-off JSON")
     gate_cmd.add_argument("--json", type=Path, dest="json_path", help="Optional output path for release-gate JSON receipt")
+    init_sig_cmd = actions.add_parser(
+        "init-signoff",
+        help="Generate a fail-closed hash-bound engineer sign-off JSON draft from a sealed summary or run ID")
+    init_sig_src = init_sig_cmd.add_mutually_exclusive_group(required=True)
+    init_sig_src.add_argument("--summary-json", type=Path, help="Sealed engineer_summary.json path")
+    init_sig_src.add_argument("--run-id", help="Sealed RUN-* identifier (requires --out)")
+    init_sig_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
+    init_sig_cmd.add_argument("--out-signoff", type=Path, help="Optional output path for the sign-off draft JSON")
     args = parser.parse_args(argv)
+    if args.action == "init-signoff":
+        from .engineer_summary_report import build_engineer_summary
+        from .engineering.release_gate import build_engineer_signoff_draft
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            if args.summary_json is not None:
+                summary_doc = read_json(args.summary_json)
+            else:
+                if args.out is None:
+                    raise ValueError("OUT_REQUIRED_WITH_RUN_ID")
+                summary_doc = build_engineer_summary(build_complete_report(args.out, args.run_id))
+            if not isinstance(summary_doc, dict):
+                raise ValueError("SUMMARY_JSON_MUST_BE_OBJECT")
+            draft = build_engineer_signoff_draft(summary_doc)
+        except (SourceError, ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        if args.out_signoff is not None:
+            args.out_signoff.parent.mkdir(parents=True, exist_ok=True)
+            args.out_signoff.write_text(json.dumps(draft, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(draft, ensure_ascii=False, indent=2))
+        return 0
     if args.action == "evaluate-release-gate":
         from .engineer_summary_report import build_engineer_summary
         from .engineering.release_gate import (

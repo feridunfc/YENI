@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "a8685c890f261da386394feb14a8afa888afc3e4",
+    "inspected_base_commit": "e3a502cda1aa70b8aa34903050b8d7d066b3115d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ6-WHEEL-CLOSURE-ARCH-MODULARIZATION-20261226",
+    "evidence_id": "EV-FAZ7-STOREY-CUT-ULP-INIT-SIGNOFF-AND-REBAR65-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24435,6 +24435,46 @@
         "tdv_closure_release_gate_sha256": "f4e96ab781dde07f475b4fa06be156539af63878fb8a5e92ebdebb89ce1db34f",
         "tdv_live_audit_sha256": "99b8a134fda4e74884bf9ce33d75752df6cc7920c1ef1494915a0723b8b031ef",
         "tdv_live_analysis_generation_proven": true,
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ7-STOREY-CUT-ULP-INIT-SIGNOFF-AND-REBAR65-20261226",
+      "date": "2026-12-26",
+      "commit": "e3a502cda1aa70b8aa34903050b8d7d066b3115d",
+      "branch": "work/faz7-storey-cut-ulp-and-init-signoff",
+      "kind": "faz7_storey_cut_ulp_parity_init_signoff_cli_and_65mm_rebar_closures",
+      "work_commits": [
+        "e3a502cda1aa70b8aa34903050b8d7d066b3115d"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "21f1a359c6431e39d1f91e8354bc4483058cebe56fe8ff09d58dacbf6081c9db",
+      "diff_sha256": "990378f199f12d2263735b2b97b62446c449ecb0f57854904fb082e64b766a9f",
+      "tested_files": [
+        "src/tbdy_next/engineering/frame_storey_design.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/cli.py",
+        "tools/test_installed_wheel.py",
+        "tests/test_faz7_storey_cut_ulp_and_init_signoff.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Faz 7 (0/17 G2 files touched): reused column_pmm._display_half_ulp_m (strictly 4/5/6-dec tables only) in frame_storey_design.py::storey_compression to remove false cut mismatches (TDV col 410); added fail-closed build_engineer_signoff_draft in release_gate.py and init-signoff CLI subcommand in cli.py; added test_faz7_storey_cut_ulp_and_init_signoff to WHEEL_TESTS. 65 mm confinement spacing (s_c <= b_k/3) rebar-only closure replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 DOCX, tpl SHA unchanged 18889fbb...6b0e): MESA_G1FIX (RUN-cee7dec3) col fail 27->11->3 (0 transverse failures remaining; 3 connected-beam only); TDV_RV17_G1FIX (RUN-6762abd6) col fail 48->12 (-75%; 0 col-410 cut errors, 0 transverse failures incl. all 22 wall-coupled cols; 11 genuine Ve>Vr + 1 connected beam 393). CLI init-signoff EXIT=0 -> evaluate-release-gate EXIT=3 (NOT_READY, valid=False) on both. Offline: 2,405/2,405 Python (319.759 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=3417f6f1...3e96): 665/665 PASS (skipped=2, 112.971 s).",
+      "results": {
+        "offline_python": "2405/2405 PASS (319.759 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "3417f6f1c3d7d7de5ef7144a4566934768518af08929d74b86df20a5e7223e96",
+        "wheel_tests": "665/665 PASS (skipped=2, 112.971 s)",
+        "mesa_65mm_run_id": "RUN-cee7dec3971d4d6ea623a3a4bb2e22e4",
+        "mesa_65mm_col_failed": 3,
+        "tdv_65mm_run_id": "RUN-6762abd6532b4eabb5b18feae714b8fa",
+        "tdv_65mm_col_failed": 12,
+        "tdv_col_410_cut_errors": 0,
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
         "engineering_release": "NOT_READY"
       }
