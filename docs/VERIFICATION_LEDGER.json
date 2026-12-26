@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "d95c845b3092b7a7412cc92b9800ffbab2047527",
+    "inspected_base_commit": "68c6dd432ca21c9920872d1d784f7d1c1266d44c",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ10B-ENGINEERING-CORRECTNESS-20261226",
+    "evidence_id": "EV-FAZ10C-COEFFICIENT-AUDIT-REDTEAM-WALL-ORACLE-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24665,6 +24665,64 @@
         },
         "wheel_sha256": "1d3c3843be7c4088ddd45e0dec8338bf2d2667765b89db9e187b3bb1d953c88a",
         "wheel_tests": "694/694 PASS (skipped=3, 117.200 s)",
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ10C-COEFFICIENT-AUDIT-REDTEAM-WALL-ORACLE-20261226",
+      "date": "2026-12-26",
+      "commit": "68c6dd432ca21c9920872d1d784f7d1c1266d44c",
+      "branch": "work/faz10c-coeff-audit-and-wall-oracle",
+      "kind": "faz10c_coefficient_audit_redteam_and_wall_oracle",
+      "work_commits": [
+        "68c6dd432ca21c9920872d1d784f7d1c1266d44c"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "18aeb603e7f5795770befb99c4b93a10c0732ae546364ddb446534b697f36379",
+      "diff_sha256": "ef04b8a37b66dfae2660c27e2a3aeaad453964c71838b222f2e91fb4bd66449b",
+      "tested_files": [
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/wall_oracle_reconciliation.py",
+        "src/tbdy_next/preflight_capture.py",
+        "tests/test_faz10c_coefficient_audit_and_wall_oracle.py",
+        "tests/test_model_audit_gate.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 10C (0/17 G2 files touched, zero project literals, engineering_release=NOT_READY): upgraded audit_seismic_100_30_combinations in analysis_setup.py with optional major-scale (1.0 or declared D), 4-sign envelope (++, +-, -+, --), and Ez=(2/3)*SDS (1% tolerance) checks while keeping defaults backwards-compatible; persisted minimal combination_rows in preflight_capture.py; added spectrum curve shape checks, always-fail non-100/30 hook in _check_combination_book, MAT_COMPRESSION_ONLY_LINEAR_UPLIFT fail in _check_lock_units_generation, and model-independent audit_tbdy_model_by_coefficients (GENERIC_TBDY2018_COEFFICIENT_V1 / MODE_C_COEFFICIENT_INDEPENDENT) in model_audit_gate.py (P0-6); added stdlib-only wall_oracle_reconciliation.py (zipfile+xml.etree.ElementTree) and ran read-only local oracle reconciliations against two external reference buildings (both ORACLE_DISCREPANCY_DOCUMENTED: constant 21.47% Vr delta traced to Ø12/200 vs Ø10/200 web horizontal steel; systematic Ve beta_v=1.5 vs 1.0 & Mp/Md vs raw Vd; axial gravity diffs median 8.68%/3.09%, max 34.42%/11.63%; zero private data committed); updated stale synthetic combo fixture in test_model_audit_gate.py to include 0.3 orthogonal component; added tests/test_faz10c_coefficient_audit_and_wall_oracle.py (5 red-team attacks RT-1..RT-5, office-named 7/7 pass, boundary counterexamples, synthetic xlsx tests) to WHEEL_TESTS. Offline: 2,445/2,445 Python (302.428 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=03fb454d...930b1): 705/705 PASS (skipped=3, 110.560 s).",
+      "results": {
+        "offline_python": "2445/2445 PASS (302.428 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "03fb454d763938288b8a4915fa538fbcf8480e2f5a182d933de6deae0ab930b1",
+        "wheel_tests": "705/705 PASS (skipped=3, 110.560 s)",
+        "red_team_attacks_rejected": "5/5 (RT-1..RT-5)",
+        "wall_oracle_reconciliation_aggregate": {
+          "building_1": {
+            "status": "ORACLE_DISCREPANCY_DOCUMENTED",
+            "shear_matched": "36/47 (30 compared)",
+            "ve_median_rel_diff": 0.2317,
+            "ve_max_rel_diff": 0.607,
+            "vr_constant_rel_diff": 0.2147,
+            "axial_within_5pct": "8/30 (median 8.68%, max 34.42%)"
+          },
+          "building_2": {
+            "status": "ORACLE_DISCREPANCY_DOCUMENTED",
+            "shear_matched": "23/32 (17 compared)",
+            "ve_median_rel_diff": 1.0573,
+            "ve_max_rel_diff": 2.9228,
+            "vr_constant_rel_diff": 0.2147,
+            "axial_within_5pct": "13/17 (median 3.09%, max 11.63%)"
+          }
+        },
         "g2_files_touched": 0,
         "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"

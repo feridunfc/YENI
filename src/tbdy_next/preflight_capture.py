@@ -261,6 +261,17 @@ def build_preflight_snapshot_from_tables(
         preflight_inputs["base_shear_scaling"] = dict(base_shear_scaling)
     if area_mods is not None:
         preflight_inputs["area_property_modifiers"] = area_mods
+    if combo_rows:
+        preflight_inputs["combination_rows"] = [
+            {
+                "Name": r.get("Name"),
+                "Type": r.get("Type"),
+                "LoadName": r.get("LoadName"),
+                "SF": r.get("SF"),
+            }
+            for r in combo_rows
+            if isinstance(r, Mapping)
+        ]
 
     def _tbl(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         as_list = list(rows)

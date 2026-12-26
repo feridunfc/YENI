@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from copy import deepcopy
 from hashlib import sha256
+import math
 import re
 from typing import Any, Mapping
 
@@ -609,8 +610,14 @@ def audit_seismic_100_30_combinations(
     *,
     spectrum_x: str,
     spectrum_y: str,
+    declared_overstrength_d: float | None = None,
+    require_unit_or_d_major: bool = False,
+    require_four_signs: bool = False,
+    vertical_case: str | None = None,
+    sds: float | None = None,
+    dead_patterns: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Verify exact 100/30 orthogonal ratios across Linear Add seismic combinations."""
+    """Verify exact 100/30 orthogonal ratios, major scales, 4-sign coverage, and Ez."""
     from fractions import Fraction
     from ..earthquake_combinations import coefficient_subcondition
     from ..source_control_bundle import MET
@@ -634,13 +641,18 @@ def audit_seismic_100_30_combinations(
                 continue
             combo_terms.setdefault(nm, []).append((str(ref), fac))
 
+    target_cases = {spectrum_x, spectrum_y}
+    if vertical_case:
+        target_cases.add(vertical_case)
+    target_cases.update(str(p) for p in dead_patterns if p)
+
     def _flatten(name: str, seen: frozenset[str]) -> dict[str, Fraction]:
         if name in seen or combo_op.get(name) != "Linear Add":
             return {}
         out: dict[str, Fraction] = {}
         nxt = seen | {name}
         for ref, fac in combo_terms.get(name, ()):
-            if ref in (spectrum_x, spectrum_y):
+            if ref in target_cases:
                 out[ref] = out.get(ref, Fraction(0)) + fac
             elif ref in combo_terms and combo_op.get(ref) == "Linear Add":
                 sub = _flatten(ref, nxt)
@@ -648,19 +660,55 @@ def audit_seismic_100_30_combinations(
                     out[k] = out.get(k, Fraction(0)) + fac * v
         return out
 
+    allowed_majors = [1.0]
+    if declared_overstrength_d is not None and math.isfinite(float(declared_overstrength_d)) and float(declared_overstrength_d) > 1.0:
+        allowed_majors.append(float(declared_overstrength_d))
+
+    required_signs = frozenset(("++", "+-", "-+", "--"))
+    observed_signs: dict[str, set[str]] = {"X": set(), "Y": set()}
+
     evaluated = 0
     exact_ok = 0
     mismatched: list[dict[str, Any]] = []
+    scale_mismatches: list[dict[str, Any]] = []
+    ez_mismatches: list[dict[str, Any]] = []
+    ez_checked = 0
+    expected_ez = (2.0 / 3.0) * float(sds) if (sds is not None and math.isfinite(float(sds)) and float(sds) > 0.0) else None
+
     for nm in sorted(combo_terms):
         if combo_op.get(nm) != "Linear Add":
             continue
         coeffs = _flatten(nm, frozenset())
         fx = coeffs.get(spectrum_x, Fraction(0))
         fy = coeffs.get(spectrum_y, Fraction(0))
+        if vertical_case and expected_ez is not None:
+            fz = coeffs.get(vertical_case, Fraction(0))
+            if fz != 0:
+                ez_checked += 1
+                obs_ez = abs(float(fz))
+                rel_err = abs(obs_ez - expected_ez) / expected_ez
+                if rel_err > 0.01:
+                    ez_mismatches.append({
+                        "combination": nm,
+                        "vertical_case": vertical_case,
+                        "observed_abs_sf": obs_ez,
+                        "expected_ez": expected_ez,
+                        "relative_error": rel_err,
+                    })
         if fx == 0 and fy == 0:
             continue
         evaluated += 1
         sub = coefficient_subcondition(fx, fy)
+        major_val = max(abs(float(fx)), abs(float(fy)))
+        if not any(abs(major_val - m) <= 1e-6 for m in allowed_majors):
+            scale_mismatches.append({
+                "combination": nm,
+                "major_coefficient": major_val,
+                "allowed_majors": allowed_majors,
+            })
+        dom = sub["dominant_direction"]
+        if dom in ("X", "Y"):
+            observed_signs[dom].add(sub["sign_pattern"])
         if sub["status"] == MET:
             exact_ok += 1
         else:
@@ -671,12 +719,32 @@ def audit_seismic_100_30_combinations(
                 "minor_major_ratio": sub["minor_major_ratio"],
             })
 
+    if vertical_case and expected_ez is not None and ez_checked == 0:
+        ez_mismatches.append({
+            "combination": None,
+            "vertical_case": vertical_case,
+            "reason": "VERTICAL_CASE_NOT_REFERENCED",
+            "expected_ez": expected_ez,
+        })
+
+    missing_sign_patterns = {
+        "X": sorted(required_signs - observed_signs["X"]),
+        "Y": sorted(required_signs - observed_signs["Y"]),
+    }
+
     if evaluated == 0:
         status = "NO_ORTHOGONAL_SEISMIC_COMBOS"
     elif mismatched:
         status = "ORTHOGONAL_RATIO_MISMATCH"
+    elif require_unit_or_d_major and scale_mismatches:
+        status = "MAJOR_COEFFICIENT_INVALID"
+    elif require_four_signs and (missing_sign_patterns["X"] or missing_sign_patterns["Y"]):
+        status = "INCOMPLETE_FOUR_SIGN_ENVELOPE"
+    elif ez_mismatches:
+        status = "EZ_COEFFICIENT_MISMATCH"
     else:
         status = "EXACT_100_30_VERIFIED"
+
     return {
         "schema": "tbdy.next.r03-seismic-100-30-audit.v1",
         "code_ref": "TBDY 2018 §4.4.2.1 / Eq. 4.9",
@@ -686,5 +754,10 @@ def audit_seismic_100_30_combinations(
         "evaluated_seismic_combos": evaluated,
         "exact_100_30_count": exact_ok,
         "non_100_30_combos": mismatched,
-        "all_match_100_30": evaluated > 0 and not mismatched,
+        "scale_mismatches": scale_mismatches,
+        "observed_sign_patterns": {k: sorted(v) for k, v in observed_signs.items()},
+        "missing_sign_patterns": missing_sign_patterns,
+        "ez_checked_combos": ez_checked,
+        "ez_mismatches": ez_mismatches,
+        "all_match_100_30": status == "EXACT_100_30_VERIFIED",
     }

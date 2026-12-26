@@ -336,6 +336,7 @@ class PreflightCaptureAndGatewayTests(unittest.TestCase):
                 combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": "G", "SF": "1"})
                 if fam["spectrum"]:
                     combo_rows.append({"Name": nm, "Type": "None", "LoadName": "SPECX_UST", "SF": "1"})
+                    combo_rows.append({"Name": nm, "Type": "None", "LoadName": "SPECY_UST", "SF": "0.3"})
         for role in combo_prof["envelope_roles"].values():
             if role["scope"] == "upper":
                 combo_rows.append({"Name": role["name"], "Type": "Envelope", "LoadName": "G", "SF": "1"})
