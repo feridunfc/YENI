@@ -302,7 +302,7 @@ def evaluate_diaphragm_transfer_cut(
     *,
     v_lower_kn: float,
     v_upper_kn: float,
-    d_overstrength: float = 1.0,
+    d_overstrength: float | None = None,
     already_d_amplified: bool = False,
     asa_each_mm2: float,
     asb_mm2: float,
@@ -325,16 +325,23 @@ def evaluate_diaphragm_transfer_cut(
     """
     v_lower = float(v_lower_kn)
     v_upper = float(v_upper_kn)
-    d_factor = float(d_overstrength)
+    d_amplified = bool(already_d_amplified)
+    if d_amplified:
+        d_factor = 1.0 if d_overstrength is None else float(d_overstrength)
+        if not d_factor > 0.0:
+            raise ValueError("d_overstrength must be > 0")
+    else:
+        if d_overstrength is None:
+            raise ValueError("DIAPHRAGM_D_OVERSTRENGTH_REQUIRED_GT_1")
+        d_factor = float(d_overstrength)
+        if not d_factor > 1.0:
+            raise ValueError("DIAPHRAGM_D_OVERSTRENGTH_REQUIRED_GT_1")
     asa_each = float(asa_each_mm2)
     asb = float(asb_mm2)
     fyd = float(fyd_mpa)
     friction_coeff = float(mu)
-    d_amplified = bool(already_d_amplified)
     consumed = bool(asb_consumed_by_flexure)
 
-    if not d_factor > 0.0:
-        raise ValueError("d_overstrength must be > 0")
     if not asa_each >= 0.0:
         raise ValueError("asa_each_mm2 must be >= 0")
     if not asb >= 0.0:
@@ -477,31 +484,48 @@ def evaluate_building_diaphragm_transfer(
         }
 
         if isinstance(packet, Mapping):
-            calc = evaluate_diaphragm_transfer_cut(
-                v_lower_kn=packet.get("v_lower_kn"),
-                v_upper_kn=packet.get("v_upper_kn"),
-                d_overstrength=packet.get("d_overstrength", 1.0),
-                already_d_amplified=packet.get("already_d_amplified", False),
-                asa_each_mm2=packet.get("asa_each_mm2"),
-                asb_mm2=packet.get("asb_mm2"),
-                fyd_mpa=packet.get("fyd_mpa"),
-                mu=packet.get("mu", 1.0),
-                asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
-            )
-            row.update(
-                {
-                    "interface_id": packet.get("interface_id"),
-                    "direction": packet.get("direction"),
-                    "load_state_id": packet.get("load_state_id"),
-                    "status": "Within capacity" if calc["satisfied"] else "Exceeds capacity",
-                    "reason": None,
-                    "transfer_demand_kn": calc["transfer_demand_kn"],
-                    "two_asa_resistance_kn": calc["two_asa_resistance_kn"],
-                    "friction_asb_resistance_kn": calc["friction_asb_resistance_kn"],
-                    "transfer_capacity_kn": calc["transfer_capacity_kn"],
-                    "utilization": calc["utilization"],
-                }
-            )
+            try:
+                calc = evaluate_diaphragm_transfer_cut(
+                    v_lower_kn=packet.get("v_lower_kn"),
+                    v_upper_kn=packet.get("v_upper_kn"),
+                    d_overstrength=packet.get("d_overstrength"),
+                    already_d_amplified=packet.get("already_d_amplified", False),
+                    asa_each_mm2=packet.get("asa_each_mm2"),
+                    asb_mm2=packet.get("asb_mm2"),
+                    fyd_mpa=packet.get("fyd_mpa"),
+                    mu=packet.get("mu", 1.0),
+                    asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
+                )
+            except (TypeError, ValueError) as exc:
+                row.update(
+                    {
+                        "interface_id": packet.get("interface_id"),
+                        "direction": packet.get("direction"),
+                        "load_state_id": packet.get("load_state_id"),
+                        "status": "Missing input",
+                        "reason": str(exc),
+                        "transfer_demand_kn": None,
+                        "two_asa_resistance_kn": None,
+                        "friction_asb_resistance_kn": None,
+                        "transfer_capacity_kn": None,
+                        "utilization": None,
+                    }
+                )
+            else:
+                row.update(
+                    {
+                        "interface_id": packet.get("interface_id"),
+                        "direction": packet.get("direction"),
+                        "load_state_id": packet.get("load_state_id"),
+                        "status": "Within capacity" if calc["satisfied"] else "Exceeds capacity",
+                        "reason": None,
+                        "transfer_demand_kn": calc["transfer_demand_kn"],
+                        "two_asa_resistance_kn": calc["two_asa_resistance_kn"],
+                        "friction_asb_resistance_kn": calc["friction_asb_resistance_kn"],
+                        "transfer_capacity_kn": calc["transfer_capacity_kn"],
+                        "utilization": calc["utilization"],
+                    }
+                )
         else:
             row.update(
                 {

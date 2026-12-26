@@ -14,6 +14,7 @@ from ..etabs_source_gateway_windows import SourceError, seal, verify
 from .analysis_archive import _archive_bytes
 from .column_clear_length import _floor_at_joint, _group, _index, _records
 from .floor_openings import _declared_openings, _edges
+from .slab_flexure import wood_armer_moments
 from ..case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
 from ..model_profile import load_model_profile, resolve_model_profile
 
@@ -426,6 +427,7 @@ def bind_phase2_sls_shell_inputs(
             slab_section_by_uid[str(uid)] = str(prop_name).strip()
 
     uls_governing: dict[str, tuple[float, Mapping[str, Any]]] = {}
+    uls_wa_env: dict[str, dict[str, float]] = {}
     max_m_ser: dict[str, float] = {}
     ser_m_samples: dict[str, list[float]] = defaultdict(list)
     max_m_q: dict[str, float] = {}
@@ -459,7 +461,15 @@ def bind_phase2_sls_shell_inputs(
         if m11 is None or m22 is None or m12 is None:
             continue
         if output_case == uls_combo:
-            score = max(abs(m11), abs(m22), abs(m12))
+            wa = wood_armer_moments(m11, m22, m12)
+            prev_wa = uls_wa_env.get(uid)
+            if prev_wa is None:
+                uls_wa_env[uid] = dict(wa)
+            else:
+                for wk, wv in wa.items():
+                    if wv > prev_wa[wk]:
+                        prev_wa[wk] = wv
+            score = max(wa["mx_bot_knm_m"], wa["my_bot_knm_m"], wa["mx_top_knm_m"], wa["my_top_knm_m"])
             previous = uls_governing.get(uid)
             if previous is None or score > previous[0]:
                 uls_governing[uid] = (score, row)
@@ -536,6 +546,12 @@ def bind_phase2_sls_shell_inputs(
                 "s_1_mm": s,
                 "phi_2_mm": phi,
                 "s_2_mm": s,
+                "phi_1_top_mm": phi,
+                "s_1_top_mm": s,
+                "phi_2_top_mm": phi,
+                "s_2_top_mm": s,
+                "top_steel_provided": True,
+                "wood_armer_envelope": uls_wa_env[uid],
                 "cage_revision": slab_rebar_basis,
             }
 
@@ -1055,6 +1071,11 @@ def rebind_slab_rebar_on_sls_packet(
             fp["s_1_mm"] = s
             fp["phi_2_mm"] = phi
             fp["s_2_mm"] = s
+            if "phi_1_top_mm" in fp or "top_steel_provided" in fp:
+                fp["phi_1_top_mm"] = phi
+                fp["s_1_top_mm"] = s
+                fp["phi_2_top_mm"] = phi
+                fp["s_2_top_mm"] = s
             fp["cage_revision"] = "DESIGN_SLAB_MESH"
 
         if uid in new_svc:

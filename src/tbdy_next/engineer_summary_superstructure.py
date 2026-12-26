@@ -1018,14 +1018,26 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     r = _m(report)
     jt = _m(r.get("joint_shear_table"))
     jrows = _seq(jt.get("rows"))
+    jheaders = [_text(h).strip().lower() for h in _seq(jt.get("headers"))]
+    pct_idx: int | None = None
+    dec_idx: int | None = None
+    if jheaders:
+        for idx, h in enumerate(jheaders):
+            if pct_idx is None and ("ve / vmax" in h or "ve/vmax" in h):
+                pct_idx = idx
+            if dec_idx is None and "decision" in h:
+                dec_idx = idx
+    else:
+        pct_idx = 11
+        dec_idx = 12
     j_exceed = 0
     j_max: float | None = None
     j_cats = {"proven_vkol": 0, "screening_vkol_zero": 0, "wall_coupled_hold": 0, "unverified_face_offsets": 0, "other": 0}
     ranked: list[tuple[float, list[Any]]] = []
     for row in jrows:
         rs = _seq(row)
-        pct = _num(rs[11] if len(rs) > 11 else None)
-        dec = _text(rs[12] if len(rs) > 12 else "").lower()
+        pct = _num(rs[pct_idx] if (pct_idx is not None and len(rs) > pct_idx) else None)
+        dec = _text(rs[dec_idx] if (dec_idx is not None and len(rs) > dec_idx) else "").lower()
         if "face offsets unverified" in dec:
             j_cats["unverified_face_offsets"] += 1
         elif "wall panel at joint" in dec:
@@ -1043,7 +1055,25 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
                 j_max = pct
         ranked.append((pct if pct is not None else -1e18, rs))
     ranked.sort(key=lambda x: x[0], reverse=True)
-    j_idx = (0, 1, 2, 4, 5, 9, 10, 11, 12)
+    if jheaders:
+        def _hdr_idx(needle: str, fallback: int) -> int:
+            for i, h in enumerate(jheaders):
+                if needle in h:
+                    return i
+            return fallback
+        j_idx = (
+            _hdr_idx("storey", 0),
+            _hdr_idx("column", 1),
+            _hdr_idx("joint", 2),
+            _hdr_idx("enclosure", 4),
+            _hdr_idx("bj", 5),
+            _hdr_idx("governing ve", 9),
+            _hdr_idx("vmax (kn)", 10),
+            pct_idx if pct_idx is not None else 11,
+            dec_idx if dec_idx is not None else 12,
+        )
+    else:
+        j_idx = (0, 1, 2, 4, 5, 9, 10, 11, 12)
     j_top = [[rs[i] if i < len(rs) else "" for i in j_idx] for _, rs in ranked[:20]]
 
     scwb_joints = _seq(_get(r, "r10_live", "scwb_joints"))
@@ -1149,6 +1179,8 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "category_counts": j_cats,
             "status": _text(jt.get("status")),
             "note": _text(jt.get("note")),
+            "slab_steel_participation_included": False,
+            "rebar_basis": "ENGINEER_SELECTED_CANDIDATE_CAGE",
             "top_rows": j_top,
         },
         "scwb": {
@@ -1159,6 +1191,8 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "below_1_0_count": below_count,
             "boundary_review_count": boundary_count,
             "min_ratio_non_exempt": min_ratio,
+            "slab_steel_participation_included": False,
+            "rebar_basis": "ENGINEER_SELECTED_CANDIDATE_CAGE",
             "bottom_rows": recs[:20],
         },
     }
@@ -1184,6 +1218,7 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
             ["Kat", "Kolon / Uç", "Düğüm·Eksen", "Kuşatma (γj)", "bj × h (mm)", "Ve (kN)", "Vmax (kN)", "Ve/Vmax (%)", "Karar"],
             _seq(js.get("top_rows")),
         ))
+        parts.append('<p class="muted">Not: Birleşim kesmesi Ve hesabı seçilen/aday kiriş donatı kafesine dayanır; efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN.</p>')
 
     if _seq(sc.get("bottom_rows")):
         raw_n = sc.get("raw_entry_count") or sc.get("total", 0)
@@ -1221,4 +1256,5 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
             ["Düğüm", "Kolonlar", "Kirişler", "Yön", "Yönetici Durum", "ΣMr_kol (kNm)", "ΣMr_kir (kNm)", "ΣMrc / 1.2ΣMrb", "Muafiyet", "Durum"],
             s_rows,
         ))
+        parts.append('<p class="muted">Not: SCWB hesabı TBDY 2018 §7.3.5 gereği kolon ve kirişlerde tasarım Mr (fcd, fyd) ve aday/seçilmiş kafes kullanır; efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN.</p>')
     return _section("7. Kolon-Kiriş Birleşim Kesme Güvenliği (TBDY 7.5.2) ve Güçlü Kolon–Zayıf Kiriş (SCWB)", parts)

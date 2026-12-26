@@ -102,6 +102,12 @@ def _parse_e2k_material_fck_and_gamma_c(export_text: str) -> tuple[dict[str, flo
                         if gc is not None and gc > 0.0:
                             ts500_gamma_c = gc
     if ts500_gamma_c is not None:
+        if ts500_gamma_c < _TS500_DEFAULT_GAMMA_C:
+            return (
+                fck_by_mat,
+                _TS500_DEFAULT_GAMMA_C,
+                f"STATUTORY_TS500_TABLE_6_1_FLOOR(model_gamma_c={ts500_gamma_c})",
+            )
         return fck_by_mat, ts500_gamma_c, "MODEL_TS500_2000"
     if has_any_slab_code:
         return fck_by_mat, _TS500_DEFAULT_GAMMA_C, f"ADOPTED_TS500_TABLE_6_1(model_code={slab_code_label})"

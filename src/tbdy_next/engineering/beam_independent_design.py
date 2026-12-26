@@ -165,6 +165,34 @@ def _beam_fck_by_uid(
     return resolved
 
 
+def _resolve_beam_fck(
+    uid: str,
+    b: Mapping[str, Any],
+    fck_by_uid: Mapping[str, float],
+) -> float | None:
+    """Resolve beam fck (MPa) from native tables or beam record; never invent 35 MPa."""
+    candidates: list[Any] = [
+        fck_by_uid.get(uid),
+        b.get("fck_mpa"),
+    ]
+    ends = b.get("ends")
+    if isinstance(ends, Mapping):
+        for side in ("I", "J"):
+            cap = ((ends.get(side) or {}).get("engineer_selection") or {}).get("capacity")
+            if isinstance(cap, Mapping) and isinstance(cap.get("material"), Mapping):
+                candidates.append(cap["material"].get("fck"))
+    for raw in candidates:
+        if isinstance(raw, bool) or raw is None:
+            continue
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(val) and val > 0.0:
+            return val
+    return None
+
+
 def _select_missing_beam_end_from_native_forces(
     *,
     b: Mapping[str, Any],
@@ -530,7 +558,12 @@ def evaluate_beam_independent_design(
         )
         if base_ok and not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars") for side in ("I", "J")):
             if coverage["complete"] and b.get("end_offsets_mm"):
-                fck_b = fck_by_uid.get(uid, 35.0)
+                fck_b = _resolve_beam_fck(uid, b, fck_by_uid)
+                if fck_b is None:
+                    coverage["issues"].append("BEAM_CONCRETE_FCK_UNRESOLVED")
+                    coverage["complete"] = False
+                    coverage["missing"] = coverage["expected"]
+                    continue
                 ends_clone = dict(b.get("ends") or {})
                 fb_sides: list[str] = []
                 for side in ("I", "J"):
@@ -622,7 +655,20 @@ def evaluate_beam_independent_design(
 
     for uid in sorted(beam_map):
         b = beam_map[uid]
-        fck = fck_by_uid.get(uid, 35.0)
+        fck = _resolve_beam_fck(uid, b, fck_by_uid)
+        if fck is None:
+            beam_rows.append({
+                "member_id": uid,
+                "label": b.get("label"),
+                "story": b.get("story"),
+                "section_name": b.get("section_name"),
+                "fck_mpa": None,
+                "demand_coverage": coverage_by_id[uid],
+                "uls_status": "HOLD_MISSING_CONCRETE_FCK",
+                "qualified": False,
+                "reason": "BEAM_CONCRETE_FCK_UNRESOLVED",
+            })
+            continue
         fcd = fck / 1.5
         fctd = 0.35 * math.sqrt(fck) / 1.5
         k1 = _ts500_k1(fck)
@@ -918,8 +964,12 @@ def evaluate_beam_independent_design(
                                 [[uid, sorted((*k, n) for k, n in g.items())] for uid, g in sorted(grids.items())])},
         "native_force_vectors_checked": totals["consumed"],
         "e2k_modifiers_and_releases": e2k_audit,
-        "tbdy_7_4_1_2_axial_qualified_beams": sum(b["demand_coverage"]["complete"] and
-            b.get("axial_over_0_10_ac_fck", math.inf) <= 1.0 + 1e-9 for b in beam_rows),
+        "tbdy_7_4_1_2_axial_qualified_beams": sum(
+            b["demand_coverage"]["complete"]
+            and b.get("axial_over_0_10_ac_fck") is not None
+            and b["axial_over_0_10_ac_fck"] <= 1.0 + 1e-9
+            for b in beam_rows
+        ),
         "max_axial_over_0_10_ac_fck": max_axial_ratio if totals["consumed"] else None,
         "max_n0_m3_utilization": max_n0_util if totals["consumed"] else None,
         "max_axial_interval_box_utilization": max_box_util if totals["consumed"] else None,

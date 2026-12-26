@@ -159,6 +159,196 @@ def db212_support_steel_check(
 # --------------------------------------------------------------------------- #
 # CHK-150 principal strip benchmark
 # --------------------------------------------------------------------------- #
+def wood_armer_moments(
+    m11_knm_m: float,
+    m22_knm_m: float,
+    m12_knm_m: float,
+) -> dict[str, float]:
+    """Compute exact Wood-Armer bottom (+) and top (-) orthogonal design moments.
+
+    All returned magnitudes are ``>= 0.0``. ``mx_top`` / ``my_top`` are positive
+    magnitudes of required hogging (top-face tension) design moments.
+    """
+    m11 = float(m11_knm_m)
+    m22 = float(m22_knm_m)
+    m12 = float(m12_knm_m)
+    abs_m12 = abs(m12)
+
+    # Bottom face (positive bending moments)
+    mx_b = m11 + abs_m12
+    my_b = m22 + abs_m12
+    if mx_b < 0.0:
+        mx_b = 0.0
+        my_b = max(0.0, m22 + (m12 * m12) / abs(m11)) if m11 < 0.0 else max(0.0, my_b)
+    elif my_b < 0.0:
+        my_b = 0.0
+        mx_b = max(0.0, m11 + (m12 * m12) / abs(m22)) if m22 < 0.0 else max(0.0, mx_b)
+
+    # Top face (negative/hogging bending moments as positive magnitudes)
+    mx_t = -m11 + abs_m12
+    my_t = -m22 + abs_m12
+    if mx_t < 0.0:
+        mx_t = 0.0
+        my_t = max(0.0, -m22 + (m12 * m12) / abs(m11)) if m11 > 0.0 else max(0.0, my_t)
+    elif my_t < 0.0:
+        my_t = 0.0
+        mx_t = max(0.0, -m11 + (m12 * m12) / abs(m22)) if m22 > 0.0 else max(0.0, mx_t)
+
+    return {
+        "mx_bot_knm_m": mx_b,
+        "my_bot_knm_m": my_b,
+        "mx_top_knm_m": mx_t,
+        "my_top_knm_m": my_t,
+    }
+
+
+def _solve_rect_strip(
+    m_knm_m: float,
+    *,
+    b_mm: float,
+    d_mm: float,
+    fcd_mpa: float,
+    fyd_mpa: float,
+) -> tuple[float, float]:
+    m_abs = abs(float(m_knm_m))
+    if m_abs == 0.0:
+        return 0.0, 0.0
+    m_nmm = m_abs * 1e6
+    disc = (d_mm ** 2) - 2.0 * m_nmm / (0.85 * fcd_mpa * b_mm)
+    if disc < 0.0:
+        raise ValueError("SECTION_COMPRESSION_LIMIT_EXCEEDED")
+    a_req_mm = d_mm - math.sqrt(disc)
+    as_req_mm2_m = 0.85 * fcd_mpa * b_mm * a_req_mm / fyd_mpa
+    return a_req_mm, as_req_mm2_m
+
+
+def _check_strip_mesh(
+    phi_mm: float | None,
+    s_mm: float | None,
+    m_demand_knm_m: float,
+    as_req_mm2_m: float,
+    *,
+    b_mm: float,
+    d_mm: float,
+    fcd_mpa: float,
+    fyd_mpa: float,
+) -> dict | None:
+    if phi_mm is None or s_mm is None:
+        return None
+    if not phi_mm > 0 or not s_mm > 0:
+        raise ValueError("INVALID_REINFORCEMENT")
+    m_abs = abs(float(m_demand_knm_m))
+    as_prov_mm2_m = _bar_area_mm2(phi_mm) * (1000.0 / s_mm)
+    a_prov_mm = as_prov_mm2_m * fyd_mpa / (0.85 * fcd_mpa * b_mm)
+    if a_prov_mm >= 2.0 * d_mm:
+        raise ValueError("INVALID_COMPRESSION_DEPTH")
+    mr_knm_m = as_prov_mm2_m * fyd_mpa * (d_mm - 0.5 * a_prov_mm) / 1e6
+    return {
+        "phi_mm": phi_mm,
+        "s_mm": s_mm,
+        "as_provided_mm2_m": as_prov_mm2_m,
+        "a_provided_mm": a_prov_mm,
+        "mr_knm_m": mr_knm_m,
+        "satisfied": (
+            mr_knm_m >= m_abs - 1e-9
+            and as_prov_mm2_m >= as_req_mm2_m - 1e-9
+        ),
+    }
+
+
+def wood_armer_slab_flexure(
+    *,
+    mx_bot_knm_m: float,
+    my_bot_knm_m: float,
+    mx_top_knm_m: float,
+    my_top_knm_m: float,
+    b_mm: float = 1000.0,
+    d_mm: float,
+    fcd_mpa: float,
+    fyd_mpa: float,
+    phi_1_mm: float | None = None,
+    s_1_mm: float | None = None,
+    phi_2_mm: float | None = None,
+    s_2_mm: float | None = None,
+    phi_1_top_mm: float | None = None,
+    s_1_top_mm: float | None = None,
+    phi_2_top_mm: float | None = None,
+    s_2_top_mm: float | None = None,
+    assume_symmetric_top_mesh: bool = False,
+) -> dict:
+    """Size and check both bottom and top orthogonal slab faces using Wood-Armer demands."""
+    for name, value in (
+        ("b_mm", b_mm),
+        ("d_mm", d_mm),
+        ("fcd_mpa", fcd_mpa),
+        ("fyd_mpa", fyd_mpa),
+    ):
+        if not value > 0:
+            raise ValueError(f"{name.upper()}_MUST_BE_POSITIVE")
+    demands = {
+        "mx_bot_knm_m": max(0.0, float(mx_bot_knm_m)),
+        "my_bot_knm_m": max(0.0, float(my_bot_knm_m)),
+        "mx_top_knm_m": max(0.0, float(mx_top_knm_m)),
+        "my_top_knm_m": max(0.0, float(my_top_knm_m)),
+    }
+    ax_b, asx_b = _solve_rect_strip(demands["mx_bot_knm_m"], b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    ay_b, asy_b = _solve_rect_strip(demands["my_bot_knm_m"], b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    ax_t, asx_t = _solve_rect_strip(demands["mx_top_knm_m"], b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    ay_t, asy_t = _solve_rect_strip(demands["my_top_knm_m"], b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+
+    if assume_symmetric_top_mesh:
+        phi_1_top_mm = phi_1_mm if phi_1_top_mm is None else phi_1_top_mm
+        s_1_top_mm = s_1_mm if s_1_top_mm is None else s_1_top_mm
+        phi_2_top_mm = phi_2_mm if phi_2_top_mm is None else phi_2_top_mm
+        s_2_top_mm = s_2_mm if s_2_top_mm is None else s_2_top_mm
+
+    cx_b = _check_strip_mesh(phi_1_mm, s_1_mm, demands["mx_bot_knm_m"], asx_b, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    cy_b = _check_strip_mesh(phi_2_mm, s_2_mm, demands["my_bot_knm_m"], asy_b, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    cx_t = _check_strip_mesh(phi_1_top_mm, s_1_top_mm, demands["mx_top_knm_m"], asx_t, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+    cy_t = _check_strip_mesh(phi_2_top_mm, s_2_top_mm, demands["my_top_knm_m"], asy_t, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa)
+
+    has_bot_demand = demands["mx_bot_knm_m"] > 0.0 or demands["my_bot_knm_m"] > 0.0
+    has_top_demand = demands["mx_top_knm_m"] > 0.0 or demands["my_top_knm_m"] > 0.0
+    bot_sat: bool | None
+    if cx_b is None or cy_b is None:
+        bot_sat = False if (has_bot_demand and (phi_1_mm is None or s_1_mm is None)) else None
+    else:
+        bot_sat = bool(cx_b["satisfied"] and cy_b["satisfied"])
+
+    top_sat: bool | None
+    if not has_top_demand:
+        top_sat = True if (cx_t is not None and cy_t is not None) or (cx_b is not None and cy_b is not None) else None
+    elif cx_t is None or cy_t is None:
+        top_sat = False
+    else:
+        top_sat = bool(cx_t["satisfied"] and cy_t["satisfied"])
+
+    if bot_sat is None or top_sat is None:
+        satisfied: bool | None = None
+    else:
+        satisfied = bool(bot_sat and top_sat)
+
+    return {
+        **demands,
+        "ax_bot_required_mm": ax_b,
+        "asx_bot_required_mm2_m": asx_b,
+        "ay_bot_required_mm": ay_b,
+        "asy_bot_required_mm2_m": asy_b,
+        "ax_top_required_mm": ax_t,
+        "asx_top_required_mm2_m": asx_t,
+        "ay_top_required_mm": ay_t,
+        "asy_top_required_mm2_m": asy_t,
+        "bottom_x_selected": cx_b,
+        "bottom_y_selected": cy_b,
+        "top_x_selected": cx_t,
+        "top_y_selected": cy_t,
+        "bottom_satisfied": bot_sat,
+        "top_satisfied": top_sat,
+        "satisfied": satisfied,
+        "reason": "TOP_FACE_REINFORCEMENT_NOT_PROVIDED" if (has_top_demand and (cx_t is None or cy_t is None)) else None,
+    }
+
+
 def principal_strip_flexure(
     *,
     m11_knm_m: float,
@@ -172,14 +362,16 @@ def principal_strip_flexure(
     s_1_mm: float | None = None,
     phi_2_mm: float | None = None,
     s_2_mm: float | None = None,
+    top_steel_provided: bool = True,
 ) -> dict:
     """Diagonalise a planar shell moment tensor and size/check principal strips.
 
     Principal moments follow the standard 2x2 symmetric eigen solution; the
     principal angle is measured from the local 1-axis.  Each principal demand is
-    solved with a rectangular compression block (``0.85 * fcd``) on a strip of
-    width ``b_mm`` and effective depth ``d_mm``.  Optional cages per principal
-    direction are checked for both moment resistance and area sufficiency.
+    solved by magnitude with a rectangular compression block (``0.85 * fcd``) on
+    a strip of width ``b_mm`` and effective depth ``d_mm`` so negative (hogging)
+    demands never silently collapse to zero steel. Wood-Armer two-face moments
+    are also computed and returned alongside the principal result.
     """
     for name, value in (
         ("b_mm", b_mm),
@@ -198,49 +390,30 @@ def principal_strip_flexure(
         math.atan2(2.0 * m12_knm_m, m11_knm_m - m22_knm_m)
     )
 
-    def _solve_strip(m_knm_m: float) -> tuple[float, float]:
-        if m_knm_m <= 0:
-            return 0.0, 0.0
-        m_nmm = m_knm_m * 1e6
-        disc = (d_mm ** 2) - 2.0 * m_nmm / (0.85 * fcd_mpa * b_mm)
-        if disc < 0:
-            raise ValueError("SECTION_COMPRESSION_LIMIT_EXCEEDED")
-        a_req_mm = d_mm - math.sqrt(disc)
-        as_req_mm2_m = 0.85 * fcd_mpa * b_mm * a_req_mm / fyd_mpa
-        return a_req_mm, as_req_mm2_m
+    a1_required_mm, as1_required_mm2_m = _solve_rect_strip(
+        m1_knm_m, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa
+    )
+    a2_required_mm, as2_required_mm2_m = _solve_rect_strip(
+        m2_knm_m, b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa
+    )
 
-    def _resistance(
-        phi_mm: float | None,
-        s_mm: float | None,
-        m_demand_knm_m: float,
-        as_req_mm2_m: float,
-    ) -> dict | None:
-        if phi_mm is None or s_mm is None:
-            return None
-        if not phi_mm > 0 or not s_mm > 0:
-            raise ValueError("INVALID_REINFORCEMENT")
-        as_prov_mm2_m = _bar_area_mm2(phi_mm) * (1000.0 / s_mm)
-        a_prov_mm = as_prov_mm2_m * fyd_mpa / (0.85 * fcd_mpa * b_mm)
-        if a_prov_mm >= 2.0 * d_mm:
-            raise ValueError("INVALID_COMPRESSION_DEPTH")
-        mr_knm_m = as_prov_mm2_m * fyd_mpa * (d_mm - 0.5 * a_prov_mm) / 1e6
-        return {
-            "phi_mm": phi_mm,
-            "s_mm": s_mm,
-            "as_provided_mm2_m": as_prov_mm2_m,
-            "a_provided_mm": a_prov_mm,
-            "mr_knm_m": mr_knm_m,
-            "satisfied": (
-                mr_knm_m >= m_demand_knm_m - 1e-9
-                and as_prov_mm2_m >= as_req_mm2_m - 1e-9
-            ),
-        }
+    d1 = _check_strip_mesh(
+        phi_1_mm, s_1_mm, m1_knm_m, as1_required_mm2_m,
+        b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa,
+    )
+    d2 = _check_strip_mesh(
+        phi_2_mm, s_2_mm, m2_knm_m, as2_required_mm2_m,
+        b_mm=b_mm, d_mm=d_mm, fcd_mpa=fcd_mpa, fyd_mpa=fyd_mpa,
+    )
 
-    a1_required_mm, as1_required_mm2_m = _solve_strip(m1_knm_m)
-    a2_required_mm, as2_required_mm2_m = _solve_strip(m2_knm_m)
-
-    d1 = _resistance(phi_1_mm, s_1_mm, m1_knm_m, as1_required_mm2_m)
-    d2 = _resistance(phi_2_mm, s_2_mm, m2_knm_m, as2_required_mm2_m)
+    reason: str | None = None
+    if top_steel_provided is False:
+        if m1_knm_m < 0.0 and d1 is not None:
+            d1["satisfied"] = False
+            reason = "TOP_FACE_REINFORCEMENT_NOT_PROVIDED"
+        if m2_knm_m < 0.0 and d2 is not None:
+            d2["satisfied"] = False
+            reason = "TOP_FACE_REINFORCEMENT_NOT_PROVIDED"
 
     mr1_selected_knm_m = None if d1 is None else d1["mr_knm_m"]
     mr2_selected_knm_m = None if d2 is None else d2["mr_knm_m"]
@@ -256,6 +429,8 @@ def principal_strip_flexure(
         "principal_m1_knm_m": m1_knm_m,
         "principal_m2_knm_m": m2_knm_m,
         "principal_angle_deg": theta_deg,
+        "m1_tension_face": "Top" if m1_knm_m < 0.0 else "Bottom",
+        "m2_tension_face": "Top" if m2_knm_m < 0.0 else "Bottom",
         "a1_required_mm": a1_required_mm,
         "as1_required_mm2_m": as1_required_mm2_m,
         "a2_required_mm": a2_required_mm,
@@ -264,7 +439,9 @@ def principal_strip_flexure(
         "direction_2_selected": d2,
         "mr1_selected_knm_m": mr1_selected_knm_m,
         "mr2_selected_knm_m": mr2_selected_knm_m,
+        "wood_armer": wood_armer_moments(m11_knm_m, m22_knm_m, m12_knm_m),
         "satisfied": satisfied,
+        "reason": reason,
     }
 
 
@@ -466,6 +643,11 @@ def evaluate_slab_flexure(
             rows.append(_missing_strip_row(base))
             continue
 
+        top_provided = packet.get("top_steel_provided", True)
+        if not isinstance(top_provided, bool):
+            top_provided = True
+        wa_env_raw = packet.get("wood_armer_envelope")
+        wa_calc: dict | None = None
         try:
             calc = principal_strip_flexure(
                 m11_knm_m=m11,
@@ -478,7 +660,39 @@ def evaluate_slab_flexure(
                 s_1_mm=s_1,
                 phi_2_mm=phi_2,
                 s_2_mm=s_2,
+                top_steel_provided=top_provided,
             )
+            if isinstance(wa_env_raw, Mapping):
+                mx_b = _coerce_float(wa_env_raw.get("mx_bot_knm_m"))
+                my_b = _coerce_float(wa_env_raw.get("my_bot_knm_m"))
+                mx_t = _coerce_float(wa_env_raw.get("mx_top_knm_m"))
+                my_t = _coerce_float(wa_env_raw.get("my_top_knm_m"))
+                if None not in (mx_b, my_b, mx_t, my_t):
+                    phi_1t = _positive_float(packet.get("phi_1_top_mm"))
+                    s_1t = _positive_float(packet.get("s_1_top_mm"))
+                    phi_2t = _positive_float(packet.get("phi_2_top_mm"))
+                    s_2t = _positive_float(packet.get("s_2_top_mm"))
+                    if top_provided and None in (phi_1t, s_1t, phi_2t, s_2t):
+                        phi_1t, s_1t, phi_2t, s_2t = phi_1, s_1, phi_2, s_2
+                    elif not top_provided:
+                        phi_1t = s_1t = phi_2t = s_2t = None
+                    wa_calc = wood_armer_slab_flexure(
+                        mx_bot_knm_m=mx_b,
+                        my_bot_knm_m=my_b,
+                        mx_top_knm_m=mx_t,
+                        my_top_knm_m=my_t,
+                        d_mm=d_mm,
+                        fcd_mpa=fcd,
+                        fyd_mpa=fyd,
+                        phi_1_mm=phi_1,
+                        s_1_mm=s_1,
+                        phi_2_mm=phi_2,
+                        s_2_mm=s_2,
+                        phi_1_top_mm=phi_1t,
+                        s_1_top_mm=s_1t,
+                        phi_2_top_mm=phi_2t,
+                        s_2_top_mm=s_2t,
+                    )
         except ValueError as exc:
             row = _missing_strip_row(base)
             row.update(
@@ -500,6 +714,15 @@ def evaluate_slab_flexure(
         d1 = calc["direction_1_selected"] or {}
         d2 = calc["direction_2_selected"] or {}
         satisfied = calc["satisfied"]
+        reason = calc.get("reason")
+        if wa_calc is not None:
+            wa_sat = wa_calc["satisfied"]
+            if satisfied is None or wa_sat is None:
+                satisfied = None
+            else:
+                satisfied = bool(satisfied and wa_sat)
+            if wa_calc.get("reason") and reason is None:
+                reason = wa_calc["reason"]
         if satisfied:
             status = "Satisfies strip demand"
         elif satisfied is False:
@@ -520,6 +743,8 @@ def evaluate_slab_flexure(
                 "principal_m1_knm_m": calc["principal_m1_knm_m"],
                 "principal_m2_knm_m": calc["principal_m2_knm_m"],
                 "principal_angle_deg": calc["principal_angle_deg"],
+                "m1_tension_face": calc["m1_tension_face"],
+                "m2_tension_face": calc["m2_tension_face"],
                 "a1_required_mm": calc["a1_required_mm"],
                 "a2_required_mm": calc["a2_required_mm"],
                 "as1_required_mm2_m": calc["as1_required_mm2_m"],
@@ -530,9 +755,11 @@ def evaluate_slab_flexure(
                 "mr2_selected_knm_m": calc["mr2_selected_knm_m"],
                 "direction_1_selected": calc["direction_1_selected"],
                 "direction_2_selected": calc["direction_2_selected"],
+                "wood_armer": calc["wood_armer"],
+                **({"wood_armer_envelope": wa_calc} if wa_calc is not None else {}),
                 "satisfied": satisfied,
                 "status": status,
-                "reason": None,
+                "reason": reason,
             }
         )
         rows.append(row)

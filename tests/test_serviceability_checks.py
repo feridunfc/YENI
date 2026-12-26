@@ -124,7 +124,7 @@ class BeamServiceabilityTests(unittest.TestCase):
         self.assertAlmostEqual(row["total_limit_mm"], 7200.0 / 240.0, places=10)
         self.assertEqual(ts500_deflection_divisors("roof_no_nonstructural"), (180.0, 240.0))
         self.assertEqual(ts500_deflection_divisors("floor_no_partition"), (360.0, 240.0))
-        self.assertEqual(ts500_deflection_divisors("floor_with_partition"), (480.0, 240.0))
+        self.assertEqual(ts500_deflection_divisors("floor_with_partition"), (360.0, 480.0))
         self.assertEqual(ts500_deflection_divisors("strict_480_total_benchmark"), (360.0, 480.0))
         with self.assertRaisesRegex(ValueError, "UNKNOWN_PARTITION_CONDITION"):
             ts500_deflection_divisors("other")

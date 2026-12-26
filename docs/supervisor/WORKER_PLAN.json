@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "6f7074b7c78cfe3a0bd410229a80fa641a2d2ecd",
+  "inspected_base": "d95c845b3092b7a7412cc92b9800ffbab2047527",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ10A-P0-GATES-AND-HARDENING-20261226",
+  "evidence_id": "EV-FAZ10B-ENGINEERING-CORRECTNESS-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

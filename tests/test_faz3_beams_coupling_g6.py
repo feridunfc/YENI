@@ -261,8 +261,20 @@ def _synthetic_wall_beam_fixture(*, length_m: float = 3.4, v2_kn: float = 120.0,
 
 
 class Faz3BeamsCouplingG6Tests(unittest.TestCase):
+    @staticmethod
+    def _with_c35(src: dict, stg: dict) -> tuple[dict, dict]:
+        for row in src["geometry_capture"]["tables"]["RECTANGULAR_SECTIONS"]["rows"]:
+            row["Material"] = "C35"
+        stg["extra"] = {
+            "checks": [{
+                "check_id": "concrete_fck_25",
+                "items": [{"material_name": "C35", "fck_mpa": "35.0"}],
+            }]
+        }
+        return src, stg
+
     def test_coupling_beam_qualifies_7_6_8_1_and_rejects_short_or_high_shear_spandrel(self):
-        src, stg = _synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0)
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0))
         res = evaluate_coupling_beams(src, stg)
         self.assertEqual(res["role_review_count"], 1)
         self.assertEqual(res["satisfied_count"], 1)
@@ -273,7 +285,7 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertGreater(b767["ln_over_h_physical"], 4.28)
 
         # Counterexample 1: short coupling beam (L = 1.6 m -> ln_phys = 1.2 m, ln/h = 1.714 <= 2.0) requires diagonal cage
-        src_short, stg_short = _synthetic_wall_beam_fixture(length_m=1.6, v2_kn=120.0)
+        src_short, stg_short = self._with_c35(*_synthetic_wall_beam_fixture(length_m=1.6, v2_kn=120.0))
         res_short = evaluate_coupling_beams(src_short, stg_short)
         self.assertEqual(res_short["failed_count"], 1)
         b_short = next(r for r in res_short["beams"] if r["member_id"] == "767")
@@ -281,38 +293,38 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_short["failures"])
 
         # Counterexample 2: shear Vd > 1.5 * bw * d * fctd (~795 kN) rejects frame-beam rule
-        src_shear, stg_shear = _synthetic_wall_beam_fixture(length_m=3.4, v2_kn=850.0)
+        src_shear, stg_shear = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=850.0))
         res_shear = evaluate_coupling_beams(src_shear, stg_shear)
         self.assertEqual(res_shear["failed_count"], 1)
         b_shear = next(r for r in res_shear["beams"] if r["member_id"] == "767")
         self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_shear["failures"])
 
     def test_beam_independent_design_catches_axial_torsion_crushing_and_e2k_release(self):
-        src, stg = _synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0, p_kn=100.0, t_knm=10.0)
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0, p_kn=100.0, t_knm=10.0))
         ok = evaluate_beam_independent_design(src, stg)
         self.assertEqual(ok["uls_axial_flexure_torsion_status"], "ALL_3_BEAMS_ULS_QUALIFIED")
         self.assertLess(ok["max_axial_interval_box_utilization"], 1.0)
 
         # Counterexample 1: axial force |P| > 0.10 * Ac * fck (0.10 * 600 * 700 * 35 / 1000 = 1470 kN)
-        src_ax, stg_ax = _synthetic_wall_beam_fixture(p_kn=1600.0)
+        src_ax, stg_ax = self._with_c35(*_synthetic_wall_beam_fixture(p_kn=1600.0))
         bad_ax = evaluate_beam_independent_design(src_ax, stg_ax)
         self.assertEqual(bad_ax["uls_axial_flexure_torsion_status"], "EXCEEDANCE_DETECTED")
         self.assertLess(bad_ax["tbdy_7_4_1_2_axial_qualified_beams"], 3)
 
         # Counterexample 2: TS 500 Eq. 8.23 combined shear + torsion web crushing > 0.22 * fcd
-        src_t, stg_t = _synthetic_wall_beam_fixture(v2_kn=900.0, t_knm=350.0)
+        src_t, stg_t = self._with_c35(*_synthetic_wall_beam_fixture(v2_kn=900.0, t_knm=350.0))
         bad_t = evaluate_beam_independent_design(src_t, stg_t)
         self.assertEqual(bad_t["uls_axial_flexure_torsion_status"], "EXCEEDANCE_DETECTED")
         self.assertGreater(bad_t["combined_web_crushing_exceedances"], 0)
 
         # Counterexample 3: frame release in E2K invalidates zero-release audit
-        src_rel, stg_rel = _synthetic_wall_beam_fixture(add_release=True)
+        src_rel, stg_rel = self._with_c35(*_synthetic_wall_beam_fixture(add_release=True))
         bad_rel = evaluate_beam_independent_design(src_rel, stg_rel)
         self.assertFalse(bad_rel["e2k_modifiers_and_releases"]["verified"])
         self.assertEqual(bad_rel["uls_axial_flexure_torsion_status"], "MODEL_ASSUMPTIONS_UNVERIFIED")
 
     def test_assigned_population_is_independent_of_force_success(self):
-        src, stg = _synthetic_wall_beam_fixture()
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture())
         for mode in ("control", "mixed", "unassigned", "empty", "truncated", "absent_case", "cut", "missing_member"):
             with self.subTest(mode=mode):
                 changed, stages = deepcopy(src), deepcopy(stg)
@@ -516,7 +528,7 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
     def test_stiffness_defaults_mixed_missing_and_archive_identity(self):
         for mode in ("default","explicit","quarter","missing","mixed","object","stale_export","wrong_source"):
             with self.subTest(mode=mode):
-                src, stages = _synthetic_wall_beam_fixture()
+                src, stages = self._with_c35(*_synthetic_wall_beam_fixture())
                 arc = src["analysis_archive"]
                 deck = base64.b64decode(arc["model_export_base64"]).decode()
                 if mode in ("explicit","quarter","stale_export"):
@@ -555,7 +567,7 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
                               (1.99999,"SPAN"),(2.0,"J"),(2.00001,"J")):
             for asw, pitch in ((314.159265,90),(314.159265,200),(400,200)):
                 with self.subTest(station=station, pitch=pitch, area=asw):
-                    src, stg = _synthetic_wall_beam_fixture(v2_kn=20.0, t_knm=0.0)
+                    src, stg = self._with_c35(*_synthetic_wall_beam_fixture(v2_kn=20.0, t_knm=0.0))
                     r10 = src["column_axial"]["r10_source"]
                     row = r10["beam_force_source"]["rowsets"]["767"]
                     for i, sta in enumerate(row["ObjSta"]):
