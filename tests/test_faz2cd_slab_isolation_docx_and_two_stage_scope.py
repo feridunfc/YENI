@@ -168,7 +168,7 @@ class TestFaz2cdSlabIsolationDocxAndTwoStageScope(unittest.TestCase):
             self.assertEqual(tpl.read_bytes(), before)
             self.assertEqual(rep["unfilled"], {"[LAT]": 1})
             out_doc = docx.Document(str(out))
-            table_text = "\n".join(c.text for r in out_doc.tables[-1].rows for c in r.cells)
+            table_text = "\n".join(c.text for r in out_doc.tables[0].rows for c in r.cells)
             self.assertIn("BKS=3, DTS=2, BYS=5", table_text)
             self.assertIn("10 kolon, 0 aşım, maks. oran %81.2", table_text)
             self.assertIn("CONDITIONAL_DESIGN_CALCULATED", table_text)

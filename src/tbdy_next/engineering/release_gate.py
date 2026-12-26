@@ -262,10 +262,14 @@ def _eval_beams(summary: Mapping[str, Any]) -> dict[str, Any]:
     crk_exc = _nonneg_int(sls.get("crack_exceedances")) or 0
     fails: list[str] = []
     holds: list[str] = []
+    sls_expected = _nonneg_int(sls.get("expected")) or 0
+    sls_eval = _nonneg_int(sls.get("evaluated_deflection")) or 0
     if long_exc or stir_exc or web_exc:
         fails.append(f"BEAM_ULS_EXCEEDANCES:{long_exc + stir_exc + web_exc}")
     if def_exc or crk_exc:
         fails.append(f"BEAM_SLS_EXCEEDANCES:{def_exc + crk_exc}")
+    if sls_expected > 0 and sls_eval == 0:
+        holds.append("BEAM_SLS_NOT_EVALUATED")
     if qualified < count:
         holds.append(f"BEAM_QUALIFICATION_PARTIAL:{qualified}/{count}")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
@@ -282,27 +286,36 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
     wj = _m(summary.get("walls_and_joints"))
     ws = _m(wj.get("wall_sections_summary"))
     ss = _m(summary.get("slabs_and_supports"))
+    sf = _m(ss.get("slab_flexure"))
     ssls = _m(ss.get("slab_serviceability"))
     failed_sup = _nonneg_int(ss.get("failed_support_count")) or 0
     held_sup = _nonneg_int(ss.get("held_support_count")) or 0
+    slab_flex_exc = _nonneg_int(sf.get("exceedance_count")) or 0
     slab_def_exc = _nonneg_int(ssls.get("deflection_exceedances")) or 0
     slab_crk_exc = _nonneg_int(ssls.get("crack_exceedances")) or 0
+    ssls_expected = _nonneg_int(ssls.get("expected")) or 0
+    ssls_eval = _nonneg_int(ssls.get("evaluated_deflection")) or 0
     wall_axial_exc = _nonneg_int(ws.get("axial_limit_exceedances")) or 0
     wall_st = str(wj.get("wall_capacity_shear_status") or "").strip().upper()
     slab_st = str(ss.get("slab_thickness_status") or "").strip().upper()
+    hold_tokens = ("HOLD", "BLOCK", "MISSING", "PARTIAL", "UNPROVEN", "UNKNOWN", "NOT_EVALUATED", "UNRESOLVED")
     fails: list[str] = []
     holds: list[str] = []
     if failed_sup > 0:
         fails.append(f"SUPPORT_FAILURES:{failed_sup}")
+    if slab_flex_exc > 0:
+        fails.append(f"SLAB_FLEXURE_EXCEEDANCES:{slab_flex_exc}")
     if slab_def_exc or slab_crk_exc:
         fails.append(f"SLAB_SLS_EXCEEDANCES:{slab_def_exc + slab_crk_exc}")
     if wall_axial_exc > 0:
         fails.append(f"WALL_AXIAL_EXCEEDANCES:{wall_axial_exc}")
     if held_sup > 0:
         holds.append(f"SUPPORT_HOLDS_OPEN:{held_sup}")
-    if not wall_st or any(tok in wall_st for tok in ("HOLD", "BLOCK", "MISSING", "PARTIAL", "UNPROVEN", "UNKNOWN", "NOT_EVALUATED")):
+    if ssls_expected > 0 and ssls_eval == 0:
+        holds.append("SLAB_SLS_NOT_EVALUATED")
+    if not wall_st or any(tok in wall_st for tok in hold_tokens):
         holds.append(f"WALL_STATUS_INCOMPLETE:{wall_st or 'ABSENT'}")
-    if not slab_st or any(tok in slab_st for tok in ("HOLD", "BLOCK", "MISSING", "PARTIAL", "UNPROVEN", "UNKNOWN", "NOT_EVALUATED")):
+    if not slab_st or any(tok in slab_st for tok in hold_tokens):
         holds.append(f"SLAB_STATUS_INCOMPLETE:{slab_st or 'ABSENT'}")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
     return _gate(
@@ -313,6 +326,7 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         {
             "failed_supports": failed_sup,
             "held_supports": held_sup,
+            "slab_flex_exc": slab_flex_exc,
             "slab_sls_exc": slab_def_exc + slab_crk_exc,
             "wall_axial_exc": wall_axial_exc,
             "wall_status": wall_st or "ABSENT",
