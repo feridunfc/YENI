@@ -531,6 +531,39 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+            elif url.path in ("/api/release-gate", "/api/signoff-draft"):
+                ids = parse_qs(url.query).get("run_id", [])
+                if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                try:
+                    from .engineer_summary_report import build_engineer_summary
+                    from .engineering.release_gate import build_engineer_signoff_draft, evaluate_release_gate
+                    report = build_complete_report(output_root, ids[0])
+                    summary = build_engineer_summary(report)
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                if url.path == "/api/release-gate":
+                    payload = evaluate_release_gate(summary)
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_release_gate.json"'
+                else:
+                    try:
+                        payload = build_engineer_signoff_draft(summary)
+                    except ValueError as exc:
+                        self.reply(422, {"error": str(exc)})
+                        return
+                    disposition = f'attachment; filename="TBDY_NEXT_{ids[0]}_signoff_draft.json"'
+                data = (json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Disposition", disposition)
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             elif url.path == "/api/modal-table":
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
@@ -691,6 +724,43 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
 
         def do_POST(self) -> None:
             url = urlsplit(self.path)
+            if url.path == "/api/release-gate":
+                if self.headers.get("Transfer-Encoding"):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except ValueError:
+                    length = -1
+                if not (0 <= length <= 1_048_576):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                if not isinstance(body, dict):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                run_id = body.get("run_id")
+                if not isinstance(run_id, str) or _RUN_ID_PATTERN.fullmatch(run_id) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                signoff = body.get("signoff")
+                if signoff is not None and not isinstance(signoff, dict):
+                    self.reply(400, {"error": "SIGNOFF_MUST_BE_OBJECT"})
+                    return
+                try:
+                    from .engineer_summary_report import build_engineer_summary
+                    from .engineering.release_gate import evaluate_release_gate
+                    summary = build_engineer_summary(build_complete_report(output_root, run_id))
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                self.reply(200, evaluate_release_gate(summary, signoff=signoff))
+                return
             if url.path == "/api/vs06-b1-preview":
                 # Read-only mathematical preview of two independently SHA-sealed
                 # ETABS captures. No COM call, no receipt mutation and no

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "e3a502cda1aa70b8aa34903050b8d7d066b3115d",
+    "inspected_base_commit": "fa247198a9b32a0faa43e0e968a3dc234142464f",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ7-STOREY-CUT-ULP-INIT-SIGNOFF-AND-REBAR65-20261226",
+    "evidence_id": "EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24475,6 +24475,42 @@
         "tdv_65mm_run_id": "RUN-6762abd6532b4eabb5b18feae714b8fa",
         "tdv_65mm_col_failed": 12,
         "tdv_col_410_cut_errors": 0,
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226",
+      "date": "2026-12-26",
+      "commit": "fa247198a9b32a0faa43e0e968a3dc234142464f",
+      "branch": "work/faz8-web-release-gate-and-bblok-crossval",
+      "kind": "faz8_web_release_gate_api_and_bblok_rev1_post_vs1_vs7_crossval",
+      "work_commits": [
+        "fa247198a9b32a0faa43e0e968a3dc234142464f"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "a49f5c8b1284ab7fb49c70208ef85bb8b08f21332f30f50a8c22d903c78aacfe",
+      "diff_sha256": "f690bbc014efa44f0b24bbe654d937c1086dd880afd89d5424cd2fbc160f363e",
+      "tested_files": [
+        "src/tbdy_next/web.py",
+        "tools/test_installed_wheel.py",
+        "tests/test_faz8_web_release_gate_and_signoff.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Faz 8 (0/17 G2 files touched): added pure-projection GET /api/release-gate, GET /api/signoff-draft, and POST /api/release-gate to web.py plus HTTP integration tests added to WHEEL_TESTS (21/21 focused PASS). Replayed 3rd project family B-BLOK_Revised_Rev1 (--whole-building, RUN-841d9eed32824e8a97a76ac0c80145bb, EXIT=0) confirming exact parity with RUN-8a7cb91b (43 cond / 212 hold / 5 fail, SCWB 0/484, 655/666 beams long/stir/web=0, SLS 59/657, V27 353/353, V28 21 / V31 4, 320/320 wall cuts, 696/696 wall batch faces) plus VS3 story_sway_index 8/8 (max phi_Q=0.01344 < 0.05), VS5 foundation_continuation 54/54 (min +100.0 mm) & special anchorage 48/1316, VS6 spectral_demand_policy total=1 (1 beam), S8 DOCX 11/11 tables (tpl SHA unchanged 18889fbb...6b0e), CLI init-signoff EXIT=0 -> gate EXIT=3, and live HTTP 200 on all 3 endpoints. Offline: 2,407/2,407 Python (313.445 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=614277fd...da2f): 667/667 PASS (skipped=2, 113.053 s).",
+      "results": {
+        "offline_python": "2407/2407 PASS (313.445 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "614277fd30f584b8119c775e56d706817c7a4be742b62cfd8f88092ff665da2f",
+        "wheel_tests": "667/667 PASS (skipped=2, 113.053 s)",
+        "bblok_crossval_run_id": "RUN-841d9eed32824e8a97a76ac0c80145bb",
+        "bblok_release_gate_sha256": "10ddbd660af6f9a99c097ad9a66dc16716362179215c39e161dd38a6d984cc2d",
+        "bblok_docx_tables": 11,
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
         "engineering_release": "NOT_READY"
       }
