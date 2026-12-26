@@ -394,6 +394,7 @@ class RunProjectCliTests(unittest.TestCase):
                         "--source", str(src),
                         "--out", str(out_dir),
                         "--docx-template", str(tpl),
+                        "--allow-unqualified-preflight",
                         "--lat", "41.0082",
                         "--lon", "28.9784",
                         "--story-breakdown", "1,3,0",

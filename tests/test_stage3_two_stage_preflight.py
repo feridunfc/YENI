@@ -255,7 +255,7 @@ class TestStage3TwoStagePreflight(unittest.TestCase):
             {"SectProp": "BASE_MAT_A"},
         ]
         clean_mods = {
-            "IP30": [0.8, 0.8, 0.5, 0.5, 0.5, 0.5],
+            "IP30": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25],
             "P30": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25],
             "P40": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25],
             "D20": [0.25, 0.25, 0.25, 0.25, 0.25, 0.25],
@@ -271,6 +271,7 @@ class TestStage3TwoStagePreflight(unittest.TestCase):
                 active_modal_case="Modal_ÜstYapı",
             )
         )
+        snap_ok["preflight_inputs"]["base_shear_scaling"] = {"beta_x": 1.0, "beta_y": 1.0}
         self.assertEqual(snap_ok["preflight_inputs"]["modal_participation"]["modal_case"], "Modal_ÜstYapı")
         self.assertAlmostEqual(snap_ok["preflight_inputs"]["modal_participation"]["ux_cumulative"], 0.9603)
         audit_ok = audit_tbdy_model_preflight(snap_ok, profile="ETEX_TBDY2018_TWO_STAGE_V2", scope="upper")
@@ -286,6 +287,7 @@ class TestStage3TwoStagePreflight(unittest.TestCase):
                 active_modal_case="Modal_DoesNotExist",
             )
         )
+        snap_missing_modal["preflight_inputs"]["base_shear_scaling"] = {"beta_x": 1.0, "beta_y": 1.0}
         self.assertIsNone(snap_missing_modal["preflight_inputs"]["modal_participation"])
         audit_hold = audit_tbdy_model_preflight(snap_missing_modal, profile="ETEX_TBDY2018_TWO_STAGE_V2", scope="upper")
         self.assertEqual(audit_hold["gate_decision"], "HOLD_MISSING_INPUT")
@@ -301,6 +303,7 @@ class TestStage3TwoStagePreflight(unittest.TestCase):
                 active_modal_case="Modal_ÜstYapı",
             )
         )
+        snap_bad["preflight_inputs"]["base_shear_scaling"] = {"beta_x": 1.0, "beta_y": 1.0}
         audit_bad = audit_tbdy_model_preflight(snap_bad, profile="ETEX_TBDY2018_TWO_STAGE_V2", scope="upper")
         self.assertEqual(audit_bad["gate_decision"], "REJECTED_MODEL_DEFECT")
         self.assertEqual(audit_bad["status_counts"], {"FAIL": 1, "PASS": 6})

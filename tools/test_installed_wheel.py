@@ -68,6 +68,7 @@ WHEEL_TESTS = (
     "test_faz7_storey_cut_ulp_and_init_signoff",
     "test_faz8_web_release_gate_and_signoff",
     "test_faz9_model_independent_raft_contact_punching",
+    "test_faz10a_p0_gates_and_hardening",
 )
 
 

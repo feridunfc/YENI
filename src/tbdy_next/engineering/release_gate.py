@@ -59,6 +59,22 @@ def _nonneg_int(value: Any) -> int | None:
     return value if value >= 0 else None
 
 
+_ALLOWED_GENERATION_CHECK_IDS = frozenset(("ANALYSIS_GENERATION", "LOCK_UNITS_GENERATION"))
+_ALLOWED_PASS_WALL_STATUSES = frozenset((
+    "DELIVERED_SCOPED_RESULT",
+    "WITHIN_LIMIT",
+    "SATISFIED",
+    "NOT_APPLICABLE",
+))
+_ALLOWED_PASS_SLAB_STATUSES = frozenset((
+    "DELIVERED_SCOPED_RESULT",
+    "WITHIN_LIMIT",
+    "SATISFIED",
+    "MEETS_MINIMUM",
+    "NOT_APPLICABLE",
+))
+
+
 def validate_engineer_signoff(
     signoff: Any,
     *,
@@ -67,7 +83,7 @@ def validate_engineer_signoff(
     input_sha256: str,
     require_spectral_policy_acceptance: bool = False,
 ) -> dict[str, Any]:
-    """Validate a cryptographically hash-bound responsible-engineer sign-off."""
+    """Validate a SHA-256 content-bound responsible-engineer self-attestation."""
     reasons: list[str] = []
     if not isinstance(signoff, Mapping):
         return {
@@ -148,71 +164,137 @@ def _eval_preflight(summary: Mapping[str, Any]) -> dict[str, Any]:
     if not pf:
         return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "HOLD", ["PREFLIGHT_AUDIT_ABSENT"])
     decision = str(pf.get("gate_decision") or "").strip()
-    if decision == "QUALIFIED_FOR_CALCULATION":
-        return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "PASS", [], {"gate_decision": decision})
     if decision == "HOLD_MISSING_INPUT":
         return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "HOLD", ["PREFLIGHT_HOLD_MISSING_INPUT"], {"gate_decision": decision})
-    return _gate(
-        "G1_PREFLIGHT_AUDIT",
-        "Pre-flight model audit gate",
-        "FAIL",
-        [f"PREFLIGHT_NOT_QUALIFIED:{decision or 'UNKNOWN'}"],
-        {"gate_decision": decision},
-    )
+    if decision != "QUALIFIED_FOR_CALCULATION":
+        return _gate(
+            "G1_PREFLIGHT_AUDIT",
+            "Pre-flight model audit gate",
+            "FAIL",
+            [f"PREFLIGHT_NOT_QUALIFIED:{decision or 'UNKNOWN'}"],
+            {"gate_decision": decision},
+        )
+    checks = _seq(pf.get("checks"))
+    fails: list[str] = []
+    holds: list[str] = []
+    for raw in checks:
+        chk = _m(raw)
+        cid = str(chk.get("check_id") or chk.get("id") or "UNKNOWN").strip()
+        st = str(chk.get("status") or "").strip().upper()
+        reasons = _seq(chk.get("reasons"))
+        if st == "FAIL":
+            fails.append(f"PREFLIGHT_CHECK_FAILED:{cid}")
+        elif st != "PASS":
+            holds.append(f"PREFLIGHT_CHECK_NOT_PASS:{cid}:{st or 'ABSENT'}")
+        elif reasons:
+            holds.append(f"PREFLIGHT_CHECK_PASS_WITH_REASONS:{cid}")
+    if fails:
+        return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "FAIL", fails + holds, {"gate_decision": decision})
+    if holds:
+        return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "HOLD", holds, {"gate_decision": decision})
+    return _gate("G1_PREFLIGHT_AUDIT", "Pre-flight model audit gate", "PASS", [], {"gate_decision": decision})
 
 
 def _eval_generation(summary: Mapping[str, Any]) -> dict[str, Any]:
     pf = _m(summary.get("preflight_model_audit"))
+    if pf.get("analysis_generation_proven") is False:
+        return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "FAIL", ["ANALYSIS_GENERATION_FAILED"])
     checks = _seq(pf.get("checks"))
     gen_checks = [
         _m(c) for c in checks
-        if "GENERATION" in str(_m(c).get("check_id") or _m(c).get("id") or "").upper()
+        if str(_m(c).get("check_id") or _m(c).get("id") or "").strip().upper() in _ALLOWED_GENERATION_CHECK_IDS
     ]
     if not gen_checks:
         return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "HOLD", ["ANALYSIS_GENERATION_UNPROVEN"])
-    statuses = [str(c.get("status") or "").strip().upper() for c in gen_checks]
-    if all(s == "PASS" for s in statuses):
-        return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "PASS", [], {"statuses": statuses})
-    if any(s == "FAIL" for s in statuses):
+    statuses: list[str] = []
+    details_unproven = False
+    details_failed = False
+    for chk in gen_checks:
+        st = str(chk.get("status") or "").strip().upper()
+        statuses.append(st)
+        det = _m(chk.get("details"))
+        if "analysis_generation_proven" in det:
+            if det.get("analysis_generation_proven") is False:
+                details_failed = True
+            elif det.get("analysis_generation_proven") is not True:
+                details_unproven = True
+    if any(s == "FAIL" for s in statuses) or details_failed:
         return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "FAIL", ["ANALYSIS_GENERATION_FAILED"], {"statuses": statuses})
+    if all(s == "PASS" for s in statuses) and not details_unproven:
+        return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "PASS", [], {"statuses": statuses})
     return _gate("G2_ANALYSIS_GENERATION", "Analysis generation proof", "HOLD", ["ANALYSIS_GENERATION_UNPROVEN"], {"statuses": statuses})
 
 
 def _eval_physical_scope(summary: Mapping[str, Any]) -> dict[str, Any]:
     sc = _m(summary.get("physical_scope"))
     count = _pos_int(sc.get("story_count"))
-    if count is not None:
-        return _gate("G3_PHYSICAL_STORY_SCOPE", "Physical story scope census", "PASS", [], {"story_count": count})
-    return _gate("G3_PHYSICAL_STORY_SCOPE", "Physical story scope census", "HOLD", ["PHYSICAL_STORY_SCOPE_INCOMPLETE"])
+    if count is None:
+        return _gate("G3_PHYSICAL_STORY_SCOPE", "Physical story scope census", "HOLD", ["PHYSICAL_STORY_SCOPE_INCOMPLETE"])
+    holds: list[str] = []
+    stories = _seq(sc.get("stories"))
+    if stories and len(stories) != count:
+        holds.append(f"PHYSICAL_STORY_SCOPE_MISMATCH:{len(stories)}/{count}")
+    pf = _m(summary.get("preflight_model_audit"))
+    for raw in _seq(pf.get("checks")):
+        chk = _m(raw)
+        cid = str(chk.get("check_id") or chk.get("id") or "").strip().lower()
+        if cid == "story_and_basement_topology":
+            pf_sc = _pos_int(_m(chk.get("details")).get("story_count"))
+            if pf_sc is not None and count < max(pf_sc - 1, 1):
+                holds.append(f"PHYSICAL_STORY_SCOPE_BELOW_PREFLIGHT:{count}<{max(pf_sc - 1, 1)}")
+    status = "HOLD" if holds else "PASS"
+    return _gate("G3_PHYSICAL_STORY_SCOPE", "Physical story scope census", status, holds, {"story_count": count})
 
 
 def _eval_global_stability(summary: Mapping[str, Any]) -> dict[str, Any]:
     gb = _m(summary.get("global_behavior"))
     drift_summary = _m(gb.get("drift_summary"))
     drift_eval = _nonneg_int(drift_summary.get("evaluated_count")) or 0
+    drift_expected = _pos_int(drift_summary.get("expected_count"))
     drift_rows = _seq(_m(gb.get("drifts_periods_diaphragm")).get("drift_rows"))
-    theta_rows = _seq(_m(gb.get("storey_theta")).get("rows"))
+    theta_obj = _m(gb.get("storey_theta"))
+    theta_rows = _seq(theta_obj.get("rows"))
+    theta_expected = _pos_int(theta_obj.get("expected_count"))
     fails: list[str] = []
     holds: list[str] = []
     if drift_eval <= 0:
         holds.append("STORY_DRIFT_NOT_EVALUATED")
+    elif not drift_rows:
+        holds.append("STORY_DRIFT_ROWS_MISSING")
+    if drift_expected is not None and drift_eval < drift_expected:
+        holds.append(f"STORY_DRIFT_COVERAGE_PARTIAL:{drift_eval}/{drift_expected}")
     if not theta_rows:
         holds.append("SECOND_ORDER_THETA_NOT_EVALUATED")
+    elif theta_expected is not None and len(theta_rows) < theta_expected:
+        holds.append(f"SECOND_ORDER_THETA_COVERAGE_PARTIAL:{len(theta_rows)}/{theta_expected}")
     drift_exc = 0
+    drift_missing_ratio = 0
     for row in drift_rows:
         r0008 = _num(_m(row).get("ratio_0008"))
-        if r0008 is not None and r0008 > 1.0:
+        if r0008 is None:
+            drift_missing_ratio += 1
+        elif r0008 > 1.0:
             drift_exc += 1
+    if drift_missing_ratio > 0:
+        holds.append(f"STORY_DRIFT_RATIO_MISSING:{drift_missing_ratio}")
     if drift_exc > 0:
         fails.append(f"STORY_DRIFT_EXCEEDANCE:{drift_exc}")
     theta_exc = 0
+    theta_malformed = 0
     for row in theta_rows:
         cols = _seq(row)
-        if len(cols) >= 8:
-            theta = _num(cols[6])
-            limit = _num(cols[7])
-            if theta is not None and limit is not None and theta > limit:
-                theta_exc += 1
+        if len(cols) < 8:
+            theta_malformed += 1
+            continue
+        theta = _num(cols[6])
+        limit = _num(cols[7])
+        if theta is None or limit is None:
+            theta_malformed += 1
+            continue
+        if theta > limit:
+            theta_exc += 1
+    if theta_malformed > 0:
+        holds.append(f"SECOND_ORDER_THETA_ROW_MALFORMED:{theta_malformed}")
     if theta_exc > 0:
         fails.append(f"SECOND_ORDER_THETA_EXCEEDANCE:{theta_exc}")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
@@ -221,72 +303,131 @@ def _eval_global_stability(summary: Mapping[str, Any]) -> dict[str, Any]:
         "Global drift and second-order stability",
         status,
         fails + holds,
-        {"drift_evaluated": drift_eval, "theta_rows": len(theta_rows), "drift_exceedances": drift_exc, "theta_exceedances": theta_exc},
+        {
+            "drift_evaluated": drift_eval,
+            "drift_rows": len(drift_rows),
+            "theta_rows": len(theta_rows),
+            "theta_malformed": theta_malformed,
+            "drift_exceedances": drift_exc,
+            "theta_exceedances": theta_exc,
+        },
     )
 
 
 def _eval_columns(summary: Mapping[str, Any]) -> dict[str, Any]:
     cols = _m(summary.get("columns"))
-    expected = _nonneg_int(cols.get("expected_count")) or 0
-    if expected <= 0:
+    expected = _nonneg_int(cols.get("expected_count"))
+    if expected is None or expected <= 0:
         return _gate("G5_COLUMNS_AND_SCWB", "Columns PMM, axial, and SCWB", "HOLD", ["COLUMN_POPULATION_ABSENT"])
     failed_list = _seq(cols.get("failed_columns"))
     counts = _m(cols.get("status_counts"))
+    evaluated_raw = _nonneg_int(cols.get("evaluated_count"))
+    if evaluated_raw is not None:
+        evaluated = evaluated_raw
+    else:
+        evaluated = sum(v for v in counts.values() if isinstance(v, int) and not isinstance(v, bool) and v >= 0)
+    unevaluated = max(expected - evaluated, 0)
     fail_count = sum(v for k, v in counts.items() if "fail" in str(k).lower() and isinstance(v, int) and not isinstance(v, bool) and v > 0)
     hold_count = sum(v for k, v in counts.items() if "hold" in str(k).lower() and isinstance(v, int) and not isinstance(v, bool) and v > 0)
-    axial_exc = _nonneg_int(_m(_m(cols.get("column_engineering")).get("axial")).get("exceedances")) or 0
-    scwb_below = _nonneg_int(_m(_m(summary.get("joints_and_scwb")).get("scwb")).get("below_1_0_count")) or 0
+    axial_exc_raw = _nonneg_int(_m(_m(cols.get("column_engineering")).get("axial")).get("exceedances"))
+    scwb_below_raw = _nonneg_int(_m(_m(summary.get("joints_and_scwb")).get("scwb")).get("below_1_0_count"))
     fails: list[str] = []
     holds: list[str] = []
     if failed_list or fail_count > 0:
         fails.append(f"COLUMN_GATE_FAILURES:{max(len(failed_list), fail_count)}")
-    if axial_exc > 0:
-        fails.append(f"COLUMN_AXIAL_EXCEEDANCES:{axial_exc}")
-    if scwb_below > 0:
-        fails.append(f"SCWB_BELOW_1_0:{scwb_below}")
+    if axial_exc_raw is None:
+        holds.append("COLUMN_AXIAL_EXCEEDANCE_MISSING")
+    elif axial_exc_raw > 0:
+        fails.append(f"COLUMN_AXIAL_EXCEEDANCES:{axial_exc_raw}")
+    if scwb_below_raw is None:
+        holds.append("SCWB_BELOW_COUNT_MISSING")
+    elif scwb_below_raw > 0:
+        fails.append(f"SCWB_BELOW_1_0:{scwb_below_raw}")
     if hold_count > 0:
         holds.append(f"COLUMN_HOLDS_OPEN:{hold_count}")
+    if evaluated < expected:
+        holds.append(f"COLUMN_COVERAGE_PARTIAL:{evaluated}/{expected}")
+    elif evaluated > expected:
+        holds.append(f"COLUMN_COUNT_INCONSISTENT:{evaluated}/{expected}")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
     return _gate(
         "G5_COLUMNS_AND_SCWB",
         "Columns PMM, axial, and SCWB",
         status,
         fails + holds,
-        {"expected": expected, "failed": max(len(failed_list), fail_count), "hold": hold_count, "axial_exc": axial_exc, "scwb_below_1_0": scwb_below},
+        {
+            "expected": expected,
+            "evaluated": evaluated,
+            "unevaluated": unevaluated,
+            "failed": max(len(failed_list), fail_count),
+            "hold": hold_count,
+            "axial_exc": axial_exc_raw,
+            "scwb_below_1_0": scwb_below_raw,
+        },
     )
 
 
 def _eval_beams(summary: Mapping[str, Any]) -> dict[str, Any]:
     beams = _m(summary.get("beams"))
-    count = _nonneg_int(beams.get("beam_count")) or 0
-    if count <= 0:
+    count = _nonneg_int(beams.get("beam_count"))
+    if count is None or count <= 0:
         return _gate("G6_BEAMS_ULS_AND_SLS", "Beams ULS and SLS", "HOLD", ["BEAM_POPULATION_ABSENT"])
-    qualified = _nonneg_int(beams.get("qualified_beam_count")) or 0
-    long_exc = _nonneg_int(beams.get("concurrent_longitudinal_exceedances")) or 0
-    stir_exc = _nonneg_int(beams.get("concurrent_stirrup_exceedances")) or 0
-    web_exc = _nonneg_int(beams.get("combined_web_crushing_exceedances")) or 0
+    qualified_raw = _nonneg_int(beams.get("qualified_beam_count"))
+    long_raw = _nonneg_int(beams.get("concurrent_longitudinal_exceedances"))
+    stir_raw = _nonneg_int(beams.get("concurrent_stirrup_exceedances"))
+    web_raw = _nonneg_int(beams.get("combined_web_crushing_exceedances"))
     sls = _m(beams.get("serviceability"))
-    def_exc = _nonneg_int(sls.get("deflection_exceedances")) or 0
-    crk_exc = _nonneg_int(sls.get("crack_exceedances")) or 0
+    def_raw = _nonneg_int(sls.get("deflection_exceedances"))
+    crk_raw = _nonneg_int(sls.get("crack_exceedances"))
     fails: list[str] = []
     holds: list[str] = []
+    if long_raw is None or stir_raw is None or web_raw is None:
+        holds.append("BEAM_ULS_EXCEEDANCE_COUNTS_MISSING")
+    else:
+        uls_exc = long_raw + stir_raw + web_raw
+        if uls_exc > 0:
+            fails.append(f"BEAM_ULS_EXCEEDANCES:{uls_exc}")
+    if def_raw is None or crk_raw is None:
+        holds.append("BEAM_SLS_EXCEEDANCE_COUNTS_MISSING")
+    else:
+        sls_exc = def_raw + crk_raw
+        if sls_exc > 0:
+            fails.append(f"BEAM_SLS_EXCEEDANCES:{sls_exc}")
     sls_expected = _nonneg_int(sls.get("expected")) or 0
-    sls_eval = _nonneg_int(sls.get("evaluated_deflection")) or 0
-    if long_exc or stir_exc or web_exc:
-        fails.append(f"BEAM_ULS_EXCEEDANCES:{long_exc + stir_exc + web_exc}")
-    if def_exc or crk_exc:
-        fails.append(f"BEAM_SLS_EXCEEDANCES:{def_exc + crk_exc}")
-    if sls_expected > 0 and sls_eval == 0:
-        holds.append("BEAM_SLS_NOT_EVALUATED")
-    if qualified < count:
-        holds.append(f"BEAM_QUALIFICATION_PARTIAL:{qualified}/{count}")
+    sls_eval_def = _nonneg_int(sls.get("evaluated_deflection")) or 0
+    sls_eval_crk = _nonneg_int(sls.get("evaluated_crack")) or 0
+    if sls_expected > 0:
+        if sls_eval_def == 0:
+            holds.append("BEAM_SLS_NOT_EVALUATED")
+        elif sls_eval_def < sls_expected:
+            holds.append(f"BEAM_SLS_DEFLECTION_COVERAGE_PARTIAL:{sls_eval_def}/{sls_expected}")
+        if sls_eval_crk < sls_expected:
+            holds.append(f"BEAM_SLS_CRACK_COVERAGE_PARTIAL:{sls_eval_crk}/{sls_expected}")
+    if qualified_raw is None:
+        holds.append("BEAM_QUALIFIED_COUNT_MISSING")
+        qualified = 0
+    else:
+        qualified = qualified_raw
+        if qualified < count:
+            holds.append(f"BEAM_QUALIFICATION_PARTIAL:{qualified}/{count}")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
+    uls_total = (long_raw + stir_raw + web_raw) if (long_raw is not None and stir_raw is not None and web_raw is not None) else None
+    sls_total = (def_raw + crk_raw) if (def_raw is not None and crk_raw is not None) else None
     return _gate(
         "G6_BEAMS_ULS_AND_SLS",
         "Beams ULS and SLS",
         status,
         fails + holds,
-        {"beam_count": count, "qualified": qualified, "uls_exc": long_exc + stir_exc + web_exc, "sls_exc": def_exc + crk_exc},
+        {
+            "beam_count": count,
+            "qualified": qualified,
+            "unevaluated": max(count - qualified, 0),
+            "uls_exc": uls_total,
+            "sls_exc": sls_total,
+            "sls_expected": sls_expected,
+            "sls_evaluated_deflection": sls_eval_def,
+            "sls_evaluated_crack": sls_eval_crk,
+        },
     )
 
 
@@ -296,34 +437,56 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
     ss = _m(summary.get("slabs_and_supports"))
     sf = _m(ss.get("slab_flexure"))
     ssls = _m(ss.get("slab_serviceability"))
-    failed_sup = _nonneg_int(ss.get("failed_support_count")) or 0
-    held_sup = _nonneg_int(ss.get("held_support_count")) or 0
-    slab_flex_exc = _nonneg_int(sf.get("exceedance_count")) or 0
-    slab_def_exc = _nonneg_int(ssls.get("deflection_exceedances")) or 0
-    slab_crk_exc = _nonneg_int(ssls.get("crack_exceedances")) or 0
+    failed_sup_raw = _nonneg_int(ss.get("failed_support_count"))
+    held_sup_raw = _nonneg_int(ss.get("held_support_count"))
+    slab_flex_exc_raw = _nonneg_int(sf.get("exceedance_count"))
+    slab_def_exc_raw = _nonneg_int(ssls.get("deflection_exceedances"))
+    slab_crk_exc_raw = _nonneg_int(ssls.get("crack_exceedances"))
+    sf_expected = _nonneg_int(sf.get("expected")) or 0
+    sf_eval = _nonneg_int(sf.get("evaluated")) or 0
     ssls_expected = _nonneg_int(ssls.get("expected")) or 0
-    ssls_eval = _nonneg_int(ssls.get("evaluated_deflection")) or 0
-    wall_axial_exc = _nonneg_int(ws.get("axial_limit_exceedances")) or 0
+    ssls_eval_def = _nonneg_int(ssls.get("evaluated_deflection")) or 0
+    ssls_eval_crk = _nonneg_int(ssls.get("evaluated_crack")) or 0
+    wall_axial_exc_raw = _nonneg_int(ws.get("axial_limit_exceedances"))
     wall_st = str(wj.get("wall_capacity_shear_status") or "").strip().upper()
     slab_st = str(ss.get("slab_thickness_status") or "").strip().upper()
-    hold_tokens = ("HOLD", "BLOCK", "MISSING", "PARTIAL", "UNPROVEN", "UNKNOWN", "NOT_EVALUATED", "UNRESOLVED")
     fails: list[str] = []
     holds: list[str] = []
-    if failed_sup > 0:
-        fails.append(f"SUPPORT_FAILURES:{failed_sup}")
-    if slab_flex_exc > 0:
-        fails.append(f"SLAB_FLEXURE_EXCEEDANCES:{slab_flex_exc}")
-    if slab_def_exc or slab_crk_exc:
-        fails.append(f"SLAB_SLS_EXCEEDANCES:{slab_def_exc + slab_crk_exc}")
-    if wall_axial_exc > 0:
-        fails.append(f"WALL_AXIAL_EXCEEDANCES:{wall_axial_exc}")
-    if held_sup > 0:
-        holds.append(f"SUPPORT_HOLDS_OPEN:{held_sup}")
-    if ssls_expected > 0 and ssls_eval == 0:
-        holds.append("SLAB_SLS_NOT_EVALUATED")
-    if not wall_st or any(tok in wall_st for tok in hold_tokens):
+    if failed_sup_raw is None:
+        holds.append("SUPPORT_FAILURE_COUNT_MISSING")
+    elif failed_sup_raw > 0:
+        fails.append(f"SUPPORT_FAILURES:{failed_sup_raw}")
+    if slab_flex_exc_raw is not None and slab_flex_exc_raw > 0:
+        fails.append(f"SLAB_FLEXURE_EXCEEDANCES:{slab_flex_exc_raw}")
+    elif sf_expected > 0 and slab_flex_exc_raw is None:
+        holds.append("SLAB_FLEXURE_EXCEEDANCE_COUNT_MISSING")
+    if sf_expected > 0:
+        if sf_eval == 0:
+            holds.append("SLAB_FLEXURE_NOT_EVALUATED")
+        elif sf_eval < sf_expected:
+            holds.append(f"SLAB_FLEXURE_COVERAGE_PARTIAL:{sf_eval}/{sf_expected}")
+    if slab_def_exc_raw is None or slab_crk_exc_raw is None:
+        holds.append("SLAB_SLS_EXCEEDANCE_COUNTS_MISSING")
+    elif slab_def_exc_raw or slab_crk_exc_raw:
+        fails.append(f"SLAB_SLS_EXCEEDANCES:{slab_def_exc_raw + slab_crk_exc_raw}")
+    if wall_axial_exc_raw is None:
+        holds.append("WALL_AXIAL_EXCEEDANCE_COUNT_MISSING")
+    elif wall_axial_exc_raw > 0:
+        fails.append(f"WALL_AXIAL_EXCEEDANCES:{wall_axial_exc_raw}")
+    if held_sup_raw is None:
+        holds.append("SUPPORT_HOLD_COUNT_MISSING")
+    elif held_sup_raw > 0:
+        holds.append(f"SUPPORT_HOLDS_OPEN:{held_sup_raw}")
+    if ssls_expected > 0:
+        if ssls_eval_def == 0:
+            holds.append("SLAB_SLS_NOT_EVALUATED")
+        elif ssls_eval_def < ssls_expected:
+            holds.append(f"SLAB_SLS_DEFLECTION_COVERAGE_PARTIAL:{ssls_eval_def}/{ssls_expected}")
+        if ssls_eval_crk < ssls_expected:
+            holds.append(f"SLAB_SLS_CRACK_COVERAGE_PARTIAL:{ssls_eval_crk}/{ssls_expected}")
+    if wall_st not in _ALLOWED_PASS_WALL_STATUSES:
         holds.append(f"WALL_STATUS_INCOMPLETE:{wall_st or 'ABSENT'}")
-    if not slab_st or any(tok in slab_st for tok in hold_tokens):
+    if slab_st not in _ALLOWED_PASS_SLAB_STATUSES:
         holds.append(f"SLAB_STATUS_INCOMPLETE:{slab_st or 'ABSENT'}")
     mf = _m(ss.get("mat_foundation"))
     if (_nonneg_int(mf.get("total_mat_panels")) or 0) > 0:
@@ -331,6 +494,7 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         mf_pu = _m(mf.get("punching"))
         mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
         bearing_st = str(mf_cp.get("bearing_status") or "").strip().upper()
+        cp_st = str(mf_cp.get("status") or "").strip().upper()
         punch_exc = _nonneg_int(mf_pu.get("exceedance_count")) or 0
         cp_eval = _nonneg_int(mf_cp.get("evaluated_panel_count")) or 0
         cp_held = _nonneg_int(mf_cp.get("held_panel_count")) or 0
@@ -340,6 +504,11 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
             fails.append(f"MAT_PUNCHING_EXCEEDANCES:{punch_exc}")
         if str(mf_xc.get("status") or "").strip().upper() == "DISCREPANCY_DETECTED":
             holds.append("MAT_SPRING_REACTION_DISAGREEMENT")
+        if (
+            mf_cp.get("compression_only_linear_uplift_detected") is True
+            or cp_st == "HOLD_COMPRESSION_ONLY_LINEAR_UPLIFT"
+        ):
+            holds.append("MAT_COMPRESSION_ONLY_LINEAR_UPLIFT")
         if cp_eval == 0:
             holds.append("MAT_CONTACT_NOT_EVALUATED")
         elif cp_held > 0:
@@ -347,17 +516,18 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         if bearing_st == "HOLD_BEARING_LIMIT_NOT_DECLARED":
             holds.append("MAT_BEARING_LIMIT_NOT_DECLARED")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
+    slab_sls_total = (slab_def_exc_raw + slab_crk_exc_raw) if (slab_def_exc_raw is not None and slab_crk_exc_raw is not None) else None
     return _gate(
         "G7_WALLS_SLABS_AND_SUPPORTS",
         "Walls, slabs, and foundation supports",
         status,
         fails + holds,
         {
-            "failed_supports": failed_sup,
-            "held_supports": held_sup,
-            "slab_flex_exc": slab_flex_exc,
-            "slab_sls_exc": slab_def_exc + slab_crk_exc,
-            "wall_axial_exc": wall_axial_exc,
+            "failed_supports": failed_sup_raw,
+            "held_supports": held_sup_raw,
+            "slab_flex_exc": slab_flex_exc_raw,
+            "slab_sls_exc": slab_sls_total,
+            "wall_axial_exc": wall_axial_exc_raw,
             "wall_status": wall_st or "ABSENT",
             "slab_status": slab_st or "ABSENT",
         },

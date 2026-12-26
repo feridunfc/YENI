@@ -43,6 +43,25 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 _RUN_ID_PATTERN = re.compile(r"RUN-[a-f0-9]{32}\Z")
 
 
+def _is_allowed_local_origin(headers: Mapping[str, Any], bound_port: int) -> bool:
+    """Allow only loopback Host/Origin pairs matching the bound server port."""
+    if headers.get("Sec-Fetch-Site") == "cross-site":
+        return False
+    host = str(headers.get("Host") or "").strip().casefold()
+    allowed_hosts = {
+        f"127.0.0.1:{bound_port}",
+        f"localhost:{bound_port}",
+        f"[::1]:{bound_port}",
+    }
+    if host and host not in allowed_hosts:
+        return False
+    origin = headers.get("Origin")
+    if origin:
+        if not host or str(origin).strip().casefold() != f"http://{host}":
+            return False
+    return True
+
+
 def _parse_rebar_selection_spec(raw_value: Any, kind: str) -> dict[str, Any] | None:
     from .engineering.design_scenario import normalize_selection_overrides
 
@@ -765,10 +784,7 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 # Read-only mathematical preview of two independently SHA-sealed
                 # ETABS captures. No COM call, no receipt mutation and no
                 # uploaded source echoed to an external service.
-                origin = self.headers.get("Origin")
-                host = self.headers.get("Host", "")
-                if (self.headers.get("Sec-Fetch-Site") == "cross-site"
-                        or (origin and origin != "http://" + host)):
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
                     # Windows (WinError 10053): closing an HTTP/1.0 socket
                     # while the client still has POST bytes in flight can
                     # generate a TCP reset before the 403 response is read.
@@ -828,10 +844,7 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                                      "formal_compliance": "NOT_PROVEN"})
                 return
             if url.path in ("/api/apply-rebar-selection", "/api/project-parameters"):
-                origin = self.headers.get("Origin")
-                host = self.headers.get("Host", "")
-                if (self.headers.get("Sec-Fetch-Site") == "cross-site"
-                        or (origin and origin not in ("http://" + host,))):
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
                     self.reply(403, {"status": "REJECTED", "reason": "CROSS_ORIGIN_DENIED"})
                     return
                 try:
@@ -937,10 +950,7 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
             if url.path in ("/api/live-modal", "/api/live-suite", "/api/live-vs04", "/api/etabs-session"):
                 # Browser can POST to loopback from a foreign page; reject any
                 # declared cross-site origin before touching the ETABS session.
-                origin = self.headers.get("Origin")
-                host = self.headers.get("Host", "")
-                if (self.headers.get("Sec-Fetch-Site") == "cross-site"
-                    or (origin and origin not in ("http://" + host,))):
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
                     self.reply(403, {"status": "REJECTED", "reason": "CROSS_ORIGIN_DENIED"})
                     return
                 try:

@@ -436,6 +436,8 @@ def evaluate_mat_foundation(
     total_ultimate_fz_kn = 0.0
     crosscheck_nodes: dict[str, float] = {}  # node_id -> vertical stiffness k_s (kN/m³)
     hold_panel_counts: Counter[str] = Counter()
+    panel_rows: list[dict[str, Any]] = []
+    compression_only_uplift_panels: list[str] = []
 
     for m in mats:
         uid = m["UniqueName"]
@@ -531,6 +533,11 @@ def evaluate_mat_foundation(
             if n in service_jd:
                 crosscheck_nodes[n] = k_s
 
+        nonlinear_u3 = str(spring_def.get("nonlinear_u3") or "").strip()
+        is_comp_only = nonlinear_u3.casefold() == "compression only"
+        panel_comp_only_uplift = bool(is_comp_only and (panel_serv_tension > 0 or panel_ult_tension > 0))
+        if panel_comp_only_uplift:
+            compression_only_uplift_panels.append(uid)
         evaluated_mat_uids.add(uid)
         total_evaluated_area_m2 += panel_area
         total_service_fz_kn += panel_serv_fz
@@ -544,6 +551,8 @@ def evaluate_mat_foundation(
             "thickness_m": thick_m,
             "spring_prop": spring_prop,
             "stiffness_kn_m3": k_s,
+            "nonlinear_u3": nonlinear_u3 or None,
+            "compression_only_linear_uplift": panel_comp_only_uplift,
             "area_m2": panel_area,
             "node_count": len(node_area_in_panel),
             "service_qmin_kpa": min(serv_vals)[0],
@@ -607,14 +616,19 @@ def evaluate_mat_foundation(
     evaluated_panels = [r for r in panel_rows if r["status"] == "EVALUATED"]
     top_contact_panels = sorted(evaluated_panels, key=lambda r: -(r["service_qmax_kpa"]))[:15]
     held_panel_count = len(panel_rows) - len(evaluated_panels)
+    comp_only_uplift_detected = bool(compression_only_uplift_panels)
     contact_status = (
         "EXCEEDANCE" if bearing_status == "EXCEEDANCE"
+        else "HOLD_COMPRESSION_ONLY_LINEAR_UPLIFT" if comp_only_uplift_detected
         else "EVALUATED_WITH_HOLDS" if (evaluated_panels and (held_panel_count > 0 or bearing_status != "WITHIN_LIMIT" or xc_status == "DISCREPANCY_DETECTED"))
         else "WITHIN_LIMIT" if (evaluated_panels and held_panel_count == 0 and bearing_status == "WITHIN_LIMIT" and xc_status != "DISCREPANCY_DETECTED")
         else "HOLD_MAT_CONTACT_NOT_EVALUATED"
     )
     contact_pressure = {
         "status": contact_status,
+        "compression_only_linear_uplift_detected": comp_only_uplift_detected,
+        "compression_only_linear_uplift_panel_count": len(compression_only_uplift_panels),
+        "compression_only_linear_uplift_panel_uids": compression_only_uplift_panels[:50],
         "source_units": f"{unit_scales['force_unit']},{unit_scales['length_unit']}",
         "service_case": service_case,
         "ultimate_case": ultimate_case,
@@ -975,7 +989,7 @@ def evaluate_mat_foundation(
         or xc_status == "DISCREPANCY_DETECTED"
     ):
         top_status = "EXCEEDANCE_DETECTED"
-    elif evaluated_panels and (held_panel_count > 0 or bearing_status != "WITHIN_LIMIT" or punch_held > 0):
+    elif evaluated_panels and (held_panel_count > 0 or bearing_status != "WITHIN_LIMIT" or punch_held > 0 or comp_only_uplift_detected):
         top_status = "EVALUATED_WITH_HOLDS"
     elif evaluated_panels and held_panel_count == 0 and bearing_status == "WITHIN_LIMIT" and punch_held == 0 and punch_exc == 0:
         top_status = "EVALUATED_WITHIN_LIMIT"

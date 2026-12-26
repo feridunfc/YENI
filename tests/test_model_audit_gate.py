@@ -114,6 +114,11 @@ def _valid_snapshot(profile_id: str, *, col_imod: float = 0.70, beam_imod: float
             "modal_participation": {"ux_cumulative": 0.96, "uy_cumulative": 0.955},
             "spectrum_definitions": spec_defs,
             "base_shear_scaling": {"beta_x": 1.0, "beta_y": 1.0},
+            "area_property_modifiers": [
+                {"name": "Wall_30cm", "role": "wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
+                {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
+                {"name": "Slab_d=20", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
+            ],
             "stories": stories,
         },
         "geometry_capture": {
@@ -195,7 +200,7 @@ class PreflightAuditGateTests(unittest.TestCase):
     def test_area_property_modifiers_pass_fail_and_malformed(self):
         valid_area = [
             {"name": "Wall_30cm", "role": "wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
-            {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.5, "m11": 0.5, "m22": 0.5, "m12": 0.5},
+            {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
             {"name": "Slab_d=20", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
         ]
         snap = _valid_snapshot("ETEX_TBDY2018_SINGLE_STAGE_V1")
@@ -206,6 +211,7 @@ class PreflightAuditGateTests(unittest.TestCase):
         self.assertTrue(mod_check["details"]["wall_slab_modifiers_audited"])
         self.assertTrue(mod_check["details"]["all_area_properties_match_table_4_2"])
         self.assertEqual(mod_check["details"]["area_properties_checked"], 3)
+        self.assertEqual(mod_check["details"]["basement_wall_modifier_basis"], "TBDY_TABLE_4_2")
 
         for bad_idx, bad_field, bad_val in ((0, "f11", 1.0), (1, "f12", 0.8), (2, "m11", 1.0)):
             s_bad = deepcopy(snap)
@@ -359,7 +365,7 @@ class PreflightCaptureAndGatewayTests(unittest.TestCase):
             slab_property_rows=[{"Name": "Slab_d=20"}],
             area_modifiers_by_name={
                 "Wall_30cm": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0],
-                "BsmntWall_40cm": [0.8, 0.8, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0],
+                "BsmntWall_40cm": [0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0],
                 "Slab_d=20": [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0],
             },
             modal_mass_rows=[{"SumUX": "0.99", "SumUY": "0.98"}],
@@ -368,6 +374,7 @@ class PreflightCaptureAndGatewayTests(unittest.TestCase):
             analysis_generation_proven=False,
             model_profile="ETEX_TBDY2018_SINGLE_STAGE_V1",
         )
+        snap["preflight_inputs"]["base_shear_scaling"] = {"beta_x": 1.0, "beta_y": 1.0}
         out_hold = audit_tbdy_model_preflight(snap, profile="ETEX_TBDY2018_SINGLE_STAGE_V1", scope="upper")
         self.assertEqual(out_hold["status_counts"], {"HOLD": 1, "PASS": 6}, msg=str(out_hold["checks"]))
         self.assertEqual(out_hold["gate_decision"], "HOLD_MISSING_INPUT")
