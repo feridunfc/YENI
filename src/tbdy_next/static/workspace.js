@@ -243,8 +243,11 @@
 
   function openSettings(section = 'general') {
     state.view = 'settings';
-    state.settingsSection = ['general', 'combos', 'rebar'].includes(section) ? section : 'general';
+    state.settingsSection = ['general', 'combos', 'rebar', 'gates'].includes(section) ? section : 'general';
     render();
+    if (state.settingsSection === 'gates' && state.bundle?.runId) {
+      loadGatesForRun(state.bundle.runId);
+    }
   }
 
   function inspector(panel) {
@@ -1433,9 +1436,13 @@
     byId('deskGeneralSettings').hidden = section !== 'general';
     byId('deskComboSettings').hidden = section !== 'combos';
     byId('deskRebarSettings').hidden = section !== 'rebar';
+    const gatesPanel = byId('deskGatesSettings');
+    if (gatesPanel) gatesPanel.hidden = section !== 'gates';
     byId('settingsGeneralTab').setAttribute('aria-selected', String(section === 'general'));
     byId('settingsCombosTab').setAttribute('aria-selected', String(section === 'combos'));
     byId('settingsRebarTab').setAttribute('aria-selected', String(section === 'rebar'));
+    const gatesTab = byId('settingsGatesTab');
+    if (gatesTab) gatesTab.setAttribute('aria-selected', String(section === 'gates'));
     byId('deskTitle').textContent = settings ? 'Settings' : current.id + ' · ' + current.title;
     byId('deskCheckState').textContent = settings ? '' : tableFor(current.id)?.status ??
       (state.bundle ? 'Evidence pending' : 'Source pending');
@@ -1484,6 +1491,23 @@
       link.hidden = !url;
       if (url) link.href = url;
       else link.removeAttribute('href');
+    }
+    const validRunId = typeof input?.runId === 'string' && /^RUN-[a-f0-9]{32}$/.test(input.runId) ? input.runId : null;
+    for (const [id, href] of [
+      ['deskPreflightQuickLink', validRunId ? '/report/preflight?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskSummaryQuickLink', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskPreflightHtml', validRunId ? '/report/preflight?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskSummaryHtml', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskSignoffDraft', validRunId ? '/api/signoff-draft?run_id=' + encodeURIComponent(validRunId) : null],
+    ]) {
+      const link = byId(id);
+      if (!link) continue;
+      link.hidden = !href;
+      if (href) link.href = href;
+      else link.removeAttribute('href');
+    }
+    if (validRunId && state.view === 'settings' && state.settingsSection === 'gates') {
+      loadGatesForRun(validRunId);
     }
     renderSection();
     render();
@@ -1734,6 +1758,87 @@
   byId('deskApplyRebar').addEventListener('click', () => runSelection(false));
   byId('deskRunBuilding').addEventListener('click', () => runSelection(true));
   byId('deskRunWalls').addEventListener('click', () => runSelection(true, true));
+
+  function renderPreflightPanel(audit) {
+    const statusEl = byId('deskPreflightStatus');
+    const decisionEl = byId('deskPreflightDecision');
+    const host = byId('deskPreflightTable');
+    if (!statusEl || !host) return;
+    if (!audit || !Array.isArray(audit.diagnostic_panel)) {
+      statusEl.textContent = 'Pre-flight diagnostic panel unavailable for this run.';
+      if (decisionEl) decisionEl.textContent = '';
+      host.replaceChildren();
+      return;
+    }
+    const counts = Object.entries(audit.status_counts || {}).sort().map(([k, v]) => k + ': ' + v).join(' · ');
+    if (decisionEl) decisionEl.textContent = String(audit.gate_decision || '');
+    statusEl.textContent = (audit.profile_id || '—') + ' (' + (audit.mode || '—') + ') · ' + (counts || '—') + ' · Formal compliance: NOT_PROVEN';
+    const headers = ['Biomarker', 'TBDY Clause', 'Measured Value', 'Reference Range', 'Status', 'Remediation / Notes'];
+    const rows = audit.diagnostic_panel.map(item => [
+      item.biomarker || item.check_id || '',
+      item.tbdy_clause || 'TBDY 2018',
+      item.measured_value || '—',
+      item.reference_range || '—',
+      item.status || 'HOLD',
+      item.remediation_hint || (Array.isArray(item.reasons) ? item.reasons.join(', ') : '') || '—',
+    ]);
+    drawTable(host, {headers, rows});
+  }
+
+  function renderReleaseGatePanel(gate) {
+    const statusEl = byId('deskReleaseGateStatus');
+    const host = byId('deskReleaseGateTable');
+    if (!statusEl || !host) return;
+    if (!gate || !Array.isArray(gate.gates)) {
+      statusEl.textContent = 'Release gate result unavailable for this run.';
+      host.replaceChildren();
+      return;
+    }
+    const sp = gate.spectral_demand_policy_summary;
+    const spNote = sp ? ' · Spectral bound review items: ' + String(sp.total_bound_review_items ?? 0) : '';
+    statusEl.textContent = 'Decision: ' + String(gate.decision || 'NOT_READY') +
+      ' · Passed: ' + String((gate.passed_gates || []).length) +
+      ' · Held: ' + String((gate.held_gates || []).length) +
+      ' · Failed: ' + String((gate.failed_gates || []).length) + spNote;
+    const headers = ['Gate', 'Title', 'Status', 'Reasons'];
+    const rows = gate.gates.map(g => [
+      g.id || '',
+      g.title || '',
+      g.status || 'HOLD',
+      Array.isArray(g.reasons) && g.reasons.length ? g.reasons.join(', ') : '—',
+    ]);
+    drawTable(host, {headers, rows});
+  }
+
+  async function loadGatesForRun(runId) {
+    if (!runId || typeof fetch !== 'function') return;
+    const pfStatus = byId('deskPreflightStatus');
+    const rgStatus = byId('deskReleaseGateStatus');
+    if (pfStatus) pfStatus.textContent = 'Loading Blood Panel…';
+    if (rgStatus) rgStatus.textContent = 'Evaluating G1–G7 release gates…';
+    const q = encodeURIComponent(runId);
+    try {
+      const pfRes = await fetch('/api/preflight-audit?run_id=' + q, {cache: 'no-store'});
+      if (pfRes.ok) renderPreflightPanel(await pfRes.json());
+      else if (pfStatus) pfStatus.textContent = 'Pre-flight audit unavailable (HTTP ' + pfRes.status + ').';
+    } catch (err) {
+      if (pfStatus) pfStatus.textContent = 'Could not load pre-flight audit: ' + err.message;
+    }
+    try {
+      const rgRes = await fetch('/api/release-gate?run_id=' + q, {cache: 'no-store'});
+      if (rgRes.ok) renderReleaseGatePanel(await rgRes.json());
+      else if (rgStatus) rgStatus.textContent = 'Release gate unavailable (HTTP ' + rgRes.status + ').';
+    } catch (err) {
+      if (rgStatus) rgStatus.textContent = 'Could not load release gate: ' + err.message;
+    }
+  }
+
+  byId('deskRefreshPreflight')?.addEventListener('click', () => {
+    if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
+  });
+  byId('deskRefreshGate')?.addEventListener('click', () => {
+    if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
+  });
 
   window.TBDYWorkspace = Object.freeze({
     setData,

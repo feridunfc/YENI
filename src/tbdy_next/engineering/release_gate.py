@@ -330,7 +330,13 @@ def _eval_columns(summary: Mapping[str, Any]) -> dict[str, Any]:
     fail_count = sum(v for k, v in counts.items() if "fail" in str(k).lower() and isinstance(v, int) and not isinstance(v, bool) and v > 0)
     hold_count = sum(v for k, v in counts.items() if "hold" in str(k).lower() and isinstance(v, int) and not isinstance(v, bool) and v > 0)
     axial_exc_raw = _nonneg_int(_m(_m(cols.get("column_engineering")).get("axial")).get("exceedances"))
-    scwb_below_raw = _nonneg_int(_m(_m(summary.get("joints_and_scwb")).get("scwb")).get("below_1_0_count"))
+    joints_scwb = _m(summary.get("joints_and_scwb"))
+    scwb_obj = _m(joints_scwb.get("scwb"))
+    js_obj = _m(joints_scwb.get("joint_shear"))
+    scwb_below_raw = _nonneg_int(scwb_obj.get("below_1_0_count"))
+    scwb_total = _nonneg_int(scwb_obj.get("total")) or 0
+    js_total = _nonneg_int(js_obj.get("total")) or 0
+    rot_holds = _nonneg_int(_m(cols.get("column_shear_audit")).get("rotated_hold_count"))
     fails: list[str] = []
     holds: list[str] = []
     if failed_list or fail_count > 0:
@@ -343,6 +349,12 @@ def _eval_columns(summary: Mapping[str, Any]) -> dict[str, Any]:
         holds.append("SCWB_BELOW_COUNT_MISSING")
     elif scwb_below_raw > 0:
         fails.append(f"SCWB_BELOW_1_0:{scwb_below_raw}")
+    if scwb_obj.get("slab_steel_participation_included") is False and scwb_total > 0:
+        holds.append("SCWB_SLAB_STEEL_PARTICIPATION_EXCLUDED")
+    if js_obj.get("slab_steel_participation_included") is False and js_total > 0:
+        holds.append("JOINT_SHEAR_SLAB_STEEL_PARTICIPATION_EXCLUDED")
+    if rot_holds is not None and rot_holds > 0:
+        holds.append(f"ROTATED_COLUMN_CAPACITY_SHEAR_HOLD:{rot_holds}")
     if hold_count > 0:
         holds.append(f"COLUMN_HOLDS_OPEN:{hold_count}")
     if evaluated < expected:

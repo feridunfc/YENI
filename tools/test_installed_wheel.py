@@ -72,6 +72,7 @@ WHEEL_TESTS = (
     "test_faz10b_engineering_correctness",
     "test_faz10c_coefficient_audit_and_wall_oracle",
     "test_faz11_blood_panel_capture_and_runner",
+    "test_faz12_superstructure_holds_and_ui",
 )
 
 

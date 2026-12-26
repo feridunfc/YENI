@@ -9,6 +9,82 @@ from .g4_population import _coupling_roles
 SCHEMA = "tbdy.next.coupling-beam-design.v1"
 
 
+_DIAGONAL_CANDIDATE_BUNDLES: tuple[tuple[int, int], ...] = (
+    (4, 14), (4, 16), (4, 18), (4, 20), (4, 22), (4, 25),
+    (6, 22), (6, 25), (8, 25), (8, 28),
+)
+
+
+def size_coupling_beam_diagonal_rebar(
+    *,
+    ve_kn: float,
+    ln_mm: float,
+    h_mm: float,
+    bw_mm: float,
+    fyd_mpa: float,
+    cover_mm: float = 40.0,
+) -> dict[str, Any]:
+    """Size TBDY 2018 §7.6.8.2 diagonal reinforcement bundles: Asd = Ve / (2 * fyd * sin(gamma))."""
+    z_diag_mm = float(h_mm) - 2.0 * float(cover_mm)
+    if (
+        not all(math.isfinite(float(v)) for v in (ve_kn, ln_mm, h_mm, bw_mm, fyd_mpa, cover_mm))
+        or float(ln_mm) <= 0.0
+        or z_diag_mm <= 0.0
+        or float(bw_mm) <= 0.0
+        or float(fyd_mpa) <= 0.0
+        or float(ve_kn) < 0.0
+    ):
+        return {
+            "required": True,
+            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+            "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
+            "status": "HOLD_INVALID_DIAGONAL_GEOMETRY",
+            "formal_compliance": "NOT_PROVEN",
+        }
+    gamma_rad = math.atan2(z_diag_mm, float(ln_mm))
+    sin_gamma = math.sin(gamma_rad)
+    req_asd = (float(ve_kn) * 1000.0) / (2.0 * float(fyd_mpa) * sin_gamma)
+    bundle_label = None
+    provided_asd = None
+    for n_bars, dia_mm in _DIAGONAL_CANDIDATE_BUNDLES:
+        area = n_bars * math.pi * (dia_mm ** 2) / 4.0
+        if area + 1e-9 >= req_asd:
+            bundle_label = f"{n_bars}Ø{dia_mm}"
+            provided_asd = area
+            break
+    if bundle_label is None:
+        return {
+            "required": True,
+            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+            "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
+            "ve_design_kn": float(ve_kn),
+            "ln_mm": float(ln_mm),
+            "z_diag_mm": z_diag_mm,
+            "inclination_angle_deg": math.degrees(gamma_rad),
+            "sin_gamma": sin_gamma,
+            "required_asd_per_bundle_mm2": req_asd,
+            "candidate_bundle": "CANDIDATE_EXCEEDS_STANDARD_BUNDLES",
+            "provided_asd_per_bundle_mm2": None,
+            "status": "HOLD_DEMAND_EXCEEDS_STANDARD_BUNDLES",
+            "formal_compliance": "NOT_PROVEN",
+        }
+    return {
+        "required": True,
+        "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+        "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
+        "ve_design_kn": float(ve_kn),
+        "ln_mm": float(ln_mm),
+        "z_diag_mm": z_diag_mm,
+        "inclination_angle_deg": math.degrees(gamma_rad),
+        "sin_gamma": sin_gamma,
+        "required_asd_per_bundle_mm2": req_asd,
+        "candidate_bundle": bundle_label,
+        "provided_asd_per_bundle_mm2": provided_asd,
+        "status": "DIAGONAL_SIZING_CALCULATED_NOT_PROVEN",
+        "formal_compliance": "NOT_PROVEN",
+    }
+
+
 def _ts500_bond_lengths_mm(diameter_mm: float, fyd_mpa: float, fctd_mpa: float) -> dict[str, float]:
     lb_pos1 = max(20.0 * diameter_mm, 0.12 * (fyd_mpa / fctd_mpa) * diameter_mm)
     lb_pos2 = 1.4 * lb_pos1
@@ -287,6 +363,17 @@ def evaluate_coupling_beams(
         tbdy_7_6_8_shear_limit_kn = 1.5 * bw * d_eff * fctd / 1000.0
         qualifies_7_4_beam_rules = (ln_over_h_phys > 2.0) and (max(vd_max, ve_phys) <= tbdy_7_6_8_shear_limit_kn)
         diagonal_bundle_required = not qualifies_7_4_beam_rules
+        diagonal_reinforcement = (
+            size_coupling_beam_diagonal_rebar(
+                ve_kn=max(vd_max, ve_phys),
+                ln_mm=ln_phys_mm,
+                h_mm=h,
+                bw_mm=bw,
+                fyd_mpa=fyd,
+            )
+            if diagonal_bundle_required
+            else {"required": False, "status": "NOT_REQUIRED_7_4_RULES_APPLY"}
+        )
 
         vr_conf = float(b["engineer_stirrups"]["confinement"]["vr_conservative_kn"])
         vr_span = float(b["engineer_stirrups"]["span"]["vr_conservative_kn"])
@@ -335,6 +422,7 @@ def evaluate_coupling_beams(
             "tbdy_7_6_8_1_shear_ratio": max(vd_max, ve_phys) / tbdy_7_6_8_shear_limit_kn,
             "qualifies_for_tbdy_7_4_ductile_beam": qualifies_7_4_beam_rules,
             "diagonal_reinforcement_required": diagonal_bundle_required,
+            "diagonal_reinforcement": diagonal_reinforcement,
             "vr_confinement_kn": vr_conf,
             "ve_over_vr_confinement": ve_phys / vr_conf,
             "max_axial_kn": p_max,

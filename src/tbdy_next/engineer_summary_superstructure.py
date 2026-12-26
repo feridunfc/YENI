@@ -1180,6 +1180,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "status": _text(jt.get("status")),
             "note": _text(jt.get("note")),
             "slab_steel_participation_included": False,
+            "qualification_status": "HOLD_SLAB_STEEL_EXCLUDED_CONDITIONAL",
             "rebar_basis": "ENGINEER_SELECTED_CANDIDATE_CAGE",
             "top_rows": j_top,
         },
@@ -1192,6 +1193,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "boundary_review_count": boundary_count,
             "min_ratio_non_exempt": min_ratio,
             "slab_steel_participation_included": False,
+            "qualification_status": "HOLD_SLAB_STEEL_EXCLUDED_CONDITIONAL",
             "rebar_basis": "ENGINEER_SELECTED_CANDIDATE_CAGE",
             "bottom_rows": recs[:20],
         },
@@ -1224,16 +1226,22 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
         raw_n = sc.get("raw_entry_count") or sc.get("total", 0)
         dedup_note = f" (ham kolon-ucu satırı: {raw_n}, mükerrer temizlendi)" if raw_n != sc.get("total", 0) else ""
         parts.append("<h3>7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)</h3>")
+        slab_excl = sc.get("slab_steel_participation_included") is False
+        sat_label = (
+            "koşullu sağlayan (HOLD — döşeme donatısı hariç)"
+            if slab_excl
+            else "sağlayan"
+        )
         parts.append(_kv([
             ("Tekil Birleşim·Yön Kontrolü", f"{sc.get('total', 0)}{dedup_note} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
-            ("Sağlayan / Aşım / Sınır İnceleme", f"{sc.get('satisfied_count', 0)} sağlayan · {sc.get('below_1_0_count', 0)} aşım (<1.0) · {sc.get('boundary_review_count', 0)} sınır inceleme (≈1.00)"),
+            ("Sağlayan / Aşım / Sınır İnceleme", f"{sc.get('satisfied_count', 0)} {sat_label} · {sc.get('below_1_0_count', 0)} aşım (<1.0) · {sc.get('boundary_review_count', 0)} sınır inceleme (≈1.00)"),
             ("Minimum Oran (Muaf Olmayan)", _fmt(sc.get("min_ratio_non_exempt"), 3)),
         ]))
         s_rows = []
         for r in _seq(sc.get("bottom_rows")):
             sat = r.get("satisfied")
             if sat is True:
-                st_label = "OK"
+                st_label = "OK" if r.get("exempt") or not slab_excl else "KOŞULLU (HOLD)"
             elif sat is False:
                 st_label = "FAIL"
             elif "BOUNDARY" in _text(r.get("case_status")).upper():
