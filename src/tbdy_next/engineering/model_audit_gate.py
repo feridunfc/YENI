@@ -9,16 +9,34 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from fractions import Fraction
 import math
 from typing import Any
 
 from ..canonical import digest
 from ..model_profile import resolve_model_profile
-from .analysis_setup import _audit_cracked_section_modifiers
+from .analysis_setup import _audit_cracked_section_modifiers, audit_seismic_100_30_combinations
 from .design_assignments import design_assignments, project_role_catalog
 
 SCHEMA = "tbdy.next.preflight-model-audit.v1"
+GENERIC_PROFILE_ID = "GENERIC_TBDY2018_COEFFICIENT_V1"
+GENERIC_MODE = "MODE_C_COEFFICIENT_INDEPENDENT"
 MODAL_MASS_THRESHOLD = 0.95
+_GENERIC_TABLE_4_2_PROFILE: dict[str, Any] = {
+    "id": GENERIC_PROFILE_ID,
+    "mode": GENERIC_MODE,
+    "table_4_2_modifiers": {
+        "column": 0.70,
+        "beam": 0.35,
+        "wall_in_plane": 0.50,
+        "wall_out_of_plane": 0.25,
+        "slab": 0.25,
+    },
+    "basement_wall_modifiers": {
+        "in_plane": 0.50,
+        "out_of_plane": 0.25,
+    },
+}
 
 
 def _check(check_id: str, status: str, reasons: list[str], details: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -73,6 +91,10 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             ):
                 reasons.append("ANALYSIS_GENERATION_PROOF_INVALID")
                 status = "HOLD"
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    if pre.get("mat_compression_only_linear_uplift") is True:
+        reasons.append("MAT_COMPRESSION_ONLY_LINEAR_UPLIFT")
+        status = "FAIL"
     safe_units = units if (type(units) is int or units is None) else str(type(units).__name__)
     return _check(
         "lock_units_generation",
@@ -172,6 +194,50 @@ def _check_combination_book(snapshot: Mapping[str, Any], prof: Mapping[str, Any]
             ["INCOMPLETE_COMBO_FAMILIES:" + ",".join(incomplete)],
             details,
         )
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    combo_rows = pre.get("combination_rows")
+    if combo_rows is None:
+        combo_rows = setup.get("combination_rows")
+    if isinstance(combo_rows, Sequence) and not isinstance(combo_rows, (str, bytes)) and combo_rows:
+        roles = prof["case_roles"]
+        enforce_coeff = pre.get("enforce_coefficient_audit") is True
+        sds_val = _finite(pre.get("sds"))
+        vert_cfg = prof.get("vertical_seismic_case")
+        vert_case = vert_cfg["name"] if (enforce_coeff and isinstance(vert_cfg, Mapping)) else None
+        ortho = audit_seismic_100_30_combinations(
+            combo_rows,
+            spectrum_x=roles["spectrum_case_x"],
+            spectrum_y=roles["spectrum_case_y"],
+            declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
+            require_unit_or_d_major=enforce_coeff,
+            require_four_signs=enforce_coeff,
+            vertical_case=vert_case,
+            sds=sds_val if enforce_coeff else None,
+            dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+        )
+        details["coefficient_100_30_audit"] = {
+            "status": ortho["status"],
+            "evaluated_seismic_combos": ortho["evaluated_seismic_combos"],
+            "exact_100_30_count": ortho["exact_100_30_count"],
+            "non_100_30_count": len(ortho["non_100_30_combos"]),
+            "scale_mismatch_count": len(ortho["scale_mismatches"]),
+            "missing_sign_patterns": ortho["missing_sign_patterns"],
+            "ez_mismatch_count": len(ortho["ez_mismatches"]),
+        }
+        if ortho["non_100_30_combos"]:
+            return _check(
+                "combination_book",
+                "FAIL",
+                [f"SEISMIC_100_30_{ortho['status']}"],
+                details,
+            )
+        if enforce_coeff and ortho["status"] != "EXACT_100_30_VERIFIED":
+            return _check(
+                "combination_book",
+                "FAIL",
+                [f"SEISMIC_COEFFICIENT_AUDIT_{ortho['status']}"],
+                details,
+            )
     return _check("combination_book", "PASS", [], details)
 
 
@@ -342,6 +408,79 @@ def _check_modal_mass_participation(snapshot: Mapping[str, Any]) -> dict[str, An
     )
 
 
+def _extract_curve_sa_values(points: Any) -> list[float] | None:
+    if not isinstance(points, Sequence) or isinstance(points, (str, bytes)):
+        return None
+    sa_vals: list[float] = []
+    for pt in points:
+        if isinstance(pt, Mapping):
+            t_val = _finite(pt.get("period") if "period" in pt else pt.get("T"))
+            sa = _finite(pt.get("sa") if "sa" in pt else pt.get("Sa") if "Sa" in pt else pt.get("value"))
+        elif isinstance(pt, Sequence) and not isinstance(pt, (str, bytes)) and len(pt) >= 2:
+            t_val = _finite(pt[0])
+            sa = _finite(pt[1])
+        else:
+            return None
+        if t_val is None or sa is None or t_val < 0.0 or sa < 0.0:
+            return None
+        sa_vals.append(sa)
+    return sa_vals
+
+
+def _audit_spectrum_curve_shape(
+    defs: Mapping[str, Any],
+    pre: Mapping[str, Any],
+    case_names: Sequence[str],
+    *,
+    sds: float | None = None,
+) -> tuple[list[str], dict[str, Any]]:
+    curve_map = pre.get("spectrum_curves") if isinstance(pre.get("spectrum_curves"), Mapping) else {}
+    reasons: list[str] = []
+    summaries: dict[str, dict[str, Any]] = {}
+    for case_name in sorted(set(case_names)):
+        entry = defs.get(case_name)
+        if not isinstance(entry, Mapping):
+            continue
+        raw_pts = entry.get("curve_points")
+        if raw_pts is None:
+            func_name = entry.get("function")
+            if isinstance(func_name, str) and func_name in curve_map:
+                raw_pts = curve_map[func_name]
+            elif case_name in curve_map:
+                raw_pts = curve_map[case_name]
+        if raw_pts is None:
+            continue
+        sa_vals = _extract_curve_sa_values(raw_pts)
+        if sa_vals is None:
+            reasons.append(f"SPECTRUM_CURVE_INVALID_VALUES:{case_name}")
+            summaries[case_name] = {"status": "INVALID"}
+            continue
+        if len(sa_vals) < 3:
+            reasons.append(f"SPECTRUM_CURVE_INSUFFICIENT_POINTS:{case_name}")
+            summaries[case_name] = {"status": "INSUFFICIENT_POINTS", "point_count": len(sa_vals)}
+            continue
+        sa_min = min(sa_vals)
+        sa_max = max(sa_vals)
+        sa_span = sa_max - sa_min
+        summaries[case_name] = {
+            "point_count": len(sa_vals),
+            "sa_min": sa_min,
+            "sa_max": sa_max,
+            "sa_span": sa_span,
+        }
+        if sa_max <= 0.05 or sa_span < 1e-3:
+            reasons.append(f"SPECTRUM_CURVE_DEGENERATE_FLAT:{case_name}")
+            summaries[case_name]["status"] = "DEGENERATE_FLAT"
+            continue
+        if sds is not None and sds > 0.0 and entry.get("curve_is_elastic", True) is not False:
+            if abs(sa_max - sds) / sds > 0.05:
+                reasons.append(f"SPECTRUM_CURVE_SDS_MISMATCH:{case_name}")
+                summaries[case_name]["status"] = "SDS_MISMATCH"
+                continue
+        summaries[case_name]["status"] = "OK"
+    return reasons, summaries
+
+
 def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[str, Any]) -> dict[str, Any]:
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     defs = pre.get("spectrum_definitions")
@@ -378,11 +517,17 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
                 eccen_by_case[case_name] = ecc
                 if ecc < 0.05 - 1e-6:
                     eccen_below_5.append(case_name)
+    curve_reasons, curve_details = _audit_spectrum_curve_shape(
+        defs, pre, list(expected_axes.keys()), sds=_finite(pre.get("sds")),
+    )
+    reasons.extend(curve_reasons)
     scaling = pre.get("base_shear_scaling")
     details: dict[str, Any] = {
         "expected_axes": expected_axes,
         "beta_scaling_recorded": isinstance(scaling, Mapping),
     }
+    if curve_details:
+        details["spectrum_curves"] = curve_details
     if eccen_by_case:
         details["eccen_ratio_by_case"] = eccen_by_case
         details["eccentricity_below_5_pct"] = eccen_below_5
@@ -474,6 +619,241 @@ def audit_tbdy_model_preflight(
         "schema": SCHEMA,
         "profile_id": prof["id"],
         "mode": prof["mode"],
+        "scope": scope,
+        "check_count": len(checks),
+        "status_counts": counts,
+        "checks": checks,
+        "gate_decision": decision,
+        "eligible_for_calculation": eligible,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    payload["result_sha256"] = digest(payload)
+    return payload
+
+
+def _discover_horizontal_spectrum_cases(defs: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    x_cases = sorted(str(k) for k, v in defs.items() if isinstance(v, Mapping) and v.get("axis") == "U1")
+    y_cases = sorted(str(k) for k, v in defs.items() if isinstance(v, Mapping) and v.get("axis") == "U2")
+    return (x_cases[0] if x_cases else None, y_cases[0] if y_cases else None)
+
+
+def _check_generic_spectrum(
+    snapshot: Mapping[str, Any],
+    *,
+    sds: float | None = None,
+    sd1: float | None = None,
+) -> tuple[dict[str, Any], str | None, str | None]:
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    defs = pre.get("spectrum_definitions")
+    if not isinstance(defs, Mapping) or not defs:
+        return _check("spectrum_axis_and_scaling", "HOLD", ["SPECTRUM_DEFINITIONS_MISSING"]), None, None
+    spec_x, spec_y = _discover_horizontal_spectrum_cases(defs)
+    reasons: list[str] = []
+    if spec_x is None:
+        reasons.append("SPECTRUM_U1_MISSING")
+    if spec_y is None:
+        reasons.append("SPECTRUM_U2_MISSING")
+    checked_cases = [c for c in (spec_x, spec_y) if c is not None]
+    eccen_by_case: dict[str, float] = {}
+    for case_name in checked_cases:
+        entry = defs[case_name]
+        ecc = _finite(entry.get("eccen_ratio"))
+        if ecc is None:
+            reasons.append(f"TBDY_4_5_10_2_ECCENTRICITY_MISSING:{case_name}")
+        else:
+            eccen_by_case[case_name] = ecc
+            if ecc < 0.05 - 1e-6:
+                reasons.append(f"TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT:{case_name}={ecc:g}")
+    eff_sds = _finite(sds) if sds is not None else _finite(pre.get("sds"))
+    curve_reasons, curve_details = _audit_spectrum_curve_shape(defs, pre, checked_cases, sds=eff_sds)
+    reasons.extend(curve_reasons)
+    if eff_sds is not None and checked_cases and not curve_details:
+        reasons.append("SPECTRUM_CURVE_POINTS_MISSING")
+    scaling = pre.get("base_shear_scaling")
+    if not isinstance(scaling, Mapping):
+        reasons.append("BETA_SCALING_PENDING_V08")
+    details: dict[str, Any] = {
+        "discovered_u1_case": spec_x,
+        "discovered_u2_case": spec_y,
+        "eccen_ratio_by_case": eccen_by_case,
+        "beta_scaling_recorded": isinstance(scaling, Mapping),
+        "sds": eff_sds,
+        "sd1": _finite(sd1) if sd1 is not None else _finite(pre.get("sd1")),
+    }
+    if curve_details:
+        details["spectrum_curves"] = curve_details
+    if reasons and all(r == "SPECTRUM_CURVE_POINTS_MISSING" for r in reasons):
+        status = "HOLD"
+    elif reasons:
+        status = "FAIL"
+    else:
+        status = "PASS"
+    return _check("spectrum_axis_and_scaling", status, reasons, details), spec_x, spec_y
+
+
+def _has_gravity_1_4g_1_6q(
+    combo_rows: Sequence[Mapping[str, Any]],
+    dead_patterns: Sequence[str],
+    live_patterns: Sequence[str],
+) -> bool:
+    if not dead_patterns or not live_patterns:
+        return False
+    dead_set = set(dead_patterns)
+    live_set = set(live_patterns)
+    combo_op: dict[str, str] = {}
+    combo_terms: dict[str, list[tuple[str, Fraction]]] = {}
+    for row in combo_rows:
+        nm = row.get("Name")
+        if not nm:
+            continue
+        name = str(nm)
+        op = row.get("Type")
+        if op and str(op) != "None":
+            combo_op[name] = str(op)
+        ref = row.get("LoadName")
+        sf = row.get("SF")
+        if ref and str(ref) != "None" and sf not in (None, "", "None"):
+            try:
+                fac = Fraction(str(sf))
+            except (ValueError, ZeroDivisionError):
+                continue
+            combo_terms.setdefault(name, []).append((str(ref), fac))
+    t_dead = Fraction(7, 5)
+    t_live = Fraction(8, 5)
+    for name, terms in combo_terms.items():
+        if combo_op.get(name) != "Linear Add":
+            continue
+        acc: dict[str, Fraction] = {}
+        for ref, fac in terms:
+            acc[ref] = acc.get(ref, Fraction(0)) + fac
+        dead_ok = all(acc.get(d) == t_dead for d in dead_set)
+        live_ok = all(acc.get(l) == t_live for l in live_set)
+        if dead_ok and live_ok:
+            return True
+    return False
+
+
+def _check_generic_combinations(
+    snapshot: Mapping[str, Any],
+    *,
+    spec_x: str | None,
+    spec_y: str | None,
+    sds: float | None = None,
+    declared_d: float | None = None,
+) -> dict[str, Any]:
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    setup = snapshot.get("analysis_setup") if isinstance(snapshot.get("analysis_setup"), Mapping) else {}
+    combo_rows = pre.get("combination_rows")
+    if combo_rows is None:
+        combo_rows = setup.get("combination_rows")
+    if not isinstance(combo_rows, Sequence) or isinstance(combo_rows, (str, bytes)) or not combo_rows:
+        return _check("combination_coefficients", "HOLD", ["COMBINATION_ROWS_MISSING"])
+    if spec_x is None or spec_y is None:
+        return _check("combination_coefficients", "FAIL", ["SPECTRUM_PAIR_MISSING_FOR_COMBINATION_AUDIT"])
+    dead_pats = tuple(str(x) for x in pre.get("dead_patterns", ()) if x)
+    live_pats = tuple(str(x) for x in pre.get("live_patterns", ()) if x)
+    vert_case = pre.get("vertical_seismic_case")
+    eff_sds = _finite(sds) if sds is not None else _finite(pre.get("sds"))
+    reasons: list[str] = []
+    gravity_ok = _has_gravity_1_4g_1_6q(combo_rows, dead_pats, live_pats)
+    if dead_pats and live_pats and not gravity_ok:
+        reasons.append("MISSING_GRAVITY_1_4G_1_6Q")
+    ortho = audit_seismic_100_30_combinations(
+        combo_rows,
+        spectrum_x=spec_x,
+        spectrum_y=spec_y,
+        declared_overstrength_d=declared_d if declared_d is not None else _finite(pre.get("declared_overstrength_d")),
+        require_unit_or_d_major=True,
+        require_four_signs=True,
+        vertical_case=str(vert_case) if isinstance(vert_case, str) and vert_case.strip() else None,
+        sds=eff_sds,
+        dead_patterns=dead_pats,
+    )
+    if ortho["status"] != "EXACT_100_30_VERIFIED":
+        reasons.append(f"SEISMIC_COEFFICIENT_AUDIT_{ortho['status']}")
+    details: dict[str, Any] = {
+        "spectrum_x": spec_x,
+        "spectrum_y": spec_y,
+        "gravity_1_4g_1_6q_present": gravity_ok,
+        "orthogonal_audit": ortho,
+    }
+    status = "FAIL" if reasons else "PASS"
+    return _check("combination_coefficients", status, reasons, details)
+
+
+def _check_generic_mass_source(
+    snapshot: Mapping[str, Any],
+    *,
+    occupancy_min_n: float = 0.3,
+) -> dict[str, Any]:
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    ms = pre.get("mass_source")
+    if not isinstance(ms, Mapping):
+        return _check("mass_source_and_weight", "HOLD", ["MASS_SOURCE_MISSING"])
+    dead_f = _finite(ms.get("dead_factor"))
+    live_f = _finite(ms.get("live_factor"))
+    reasons: list[str] = []
+    if dead_f is None:
+        reasons.append("MASS_SOURCE_DEAD_FACTOR_MISSING")
+    elif abs(dead_f - 1.0) > 1e-4:
+        reasons.append(f"MASS_SOURCE_DEAD_FACTOR_INVALID:{dead_f:g}")
+    if live_f is None:
+        reasons.append("MASS_SOURCE_LIVE_FACTOR_MISSING")
+    elif live_f < occupancy_min_n - 1e-6:
+        reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<{occupancy_min_n:g}")
+    if ms.get("weight_includes_live") is True or ms.get("live_only_weight_excluded") is False:
+        reasons.append("WEIGHT_MUST_EXCLUDE_LIVE")
+    status = "FAIL" if reasons else "PASS"
+    return _check(
+        "mass_source_and_weight",
+        status,
+        reasons,
+        {
+            "dead_factor": dead_f,
+            "live_factor": live_f,
+            "occupancy_min_n": occupancy_min_n,
+            "weight_includes_live": ms.get("weight_includes_live"),
+        },
+    )
+
+
+def audit_tbdy_model_by_coefficients(
+    snapshot: Mapping[str, Any],
+    *,
+    sds: float | None = None,
+    sd1: float | None = None,
+    declared_d: float | None = None,
+    occupancy_min_n: float = 0.3,
+    scope: str = "upper",
+) -> dict[str, Any]:
+    """Model-independent TBDY-2018 pre-flight audit using numerical coefficients only."""
+    if not isinstance(snapshot, Mapping):
+        raise TypeError("snapshot must be a mapping")
+    spec_check, spec_x, spec_y = _check_generic_spectrum(snapshot, sds=sds, sd1=sd1)
+    checks = [
+        _check_lock_units_generation(snapshot),
+        _check_cracked_section_modifiers(snapshot, _GENERIC_TABLE_4_2_PROFILE),
+        _check_modal_mass_participation(snapshot),
+        spec_check,
+        _check_generic_combinations(snapshot, spec_x=spec_x, spec_y=spec_y, sds=sds, declared_d=declared_d),
+        _check_generic_mass_source(snapshot, occupancy_min_n=occupancy_min_n),
+        _check_story_and_basement_topology(snapshot),
+    ]
+    counts = dict(sorted(Counter(c["status"] for c in checks).items()))
+    if counts.get("FAIL", 0) > 0:
+        decision = "REJECTED_MODEL_DEFECT"
+        eligible = False
+    elif counts.get("HOLD", 0) > 0:
+        decision = "HOLD_MISSING_INPUT"
+        eligible = False
+    else:
+        decision = "QUALIFIED_FOR_CALCULATION"
+        eligible = True
+    payload: dict[str, Any] = {
+        "schema": SCHEMA,
+        "profile_id": GENERIC_PROFILE_ID,
+        "mode": GENERIC_MODE,
         "scope": scope,
         "check_count": len(checks),
         "status_counts": counts,

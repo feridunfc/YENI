@@ -70,6 +70,7 @@ WHEEL_TESTS = (
     "test_faz9_model_independent_raft_contact_punching",
     "test_faz10a_p0_gates_and_hardening",
     "test_faz10b_engineering_correctness",
+    "test_faz10c_coefficient_audit_and_wall_oracle",
 )
 
 
