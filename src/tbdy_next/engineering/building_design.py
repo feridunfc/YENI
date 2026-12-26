@@ -12,6 +12,7 @@ from ..diaphragm_linkage import evaluate_building_diaphragm_transfer
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
 from .story_sway_index import evaluate_building_story_sway_index
+from .spectral_demand_policy import evaluate_spectral_demand_policy
 from .wall_boundary import wall_boundaries
 from .wall_section import wall_sections
 
@@ -262,9 +263,16 @@ def building_results(source, stages, evidence):
     from .frame_storey_design import wall_compression_scope
     wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
     story_sway = evaluate_building_story_sway_index(source, stages, evidence, wall_sections=pier_design)
+    spectral_policy = evaluate_spectral_demand_policy(
+        stages,
+        beam_independent=beam_independent,
+        wall_sections=pier_design,
+        column_rows=column_rows,
+    )
     return {"schema": "tbdy.next.building-results.v1", "checks": checks, "column_count": column_count,
             "frame_wall_compression_scope": wall_scope,
             "story_sway_index": story_sway,
+            "spectral_demand_policy": spectral_policy,
             "frame_sway_bounds": {s:r["frame_sway_bound"] for s,r in frames.get("storeys",{}).items() if "frame_sway_bound" in r},
             "column_status_counts": dict(states), "columns": column_rows, "storeys": storeys,
             "beam_count": beam_count, "beam_status_counts": dict(beam_counts), "governing_beam": governing,

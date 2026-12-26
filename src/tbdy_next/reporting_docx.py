@@ -458,6 +458,16 @@ def _append_engine_summary_section(document: Any, summary: Mapping[str, Any]) ->
         b2_exc = b2.get("threshold_exceeded_comparisons")
         exc_txt = f", {b2_exc} aşım (>2.0)" if b2_exc is not None else ""
         rows.append(("B2 Yumuşak Kat Özeti", f"{b2_eval} karşılaştırma{exc_txt}"))
+    sp = _m(_m(summary.get("global_behavior")).get("spectral_demand_policy"))
+    if sp and sp.get("status") and sp.get("status") != "SPECTRAL_BOUNDS_NOT_EVALUATED":
+        col_rev = _m(sp.get("columns_pmm_envelope")).get("bound_review_required", 0)
+        beam_rev = _m(sp.get("beams_uls_spectral_bounds")).get("bound_review_required", 0)
+        wall_rev = _m(sp.get("walls_pmm_boxes")).get("bound_review_required", 0)
+        rows.append((
+            "Spektral Eşzamanlılık Politikası (GAP-018)",
+            f"{sp['status']} (Kolon {col_rev} · Kiriş {beam_rev} · Perde {wall_rev} "
+            "muhafazakâr sınır incelemesi; tek başına fiziksel göçme değildir)",
+        ))
     if not rows:
         return False
     prov = _m(summary.get("provenance"))
