@@ -281,6 +281,7 @@ def run_phase2_supplemental_capture(
     parent_run_dir: Path,
     out_dir: Path,
     max_rows: int = 2_000_000,
+    slab_rebar_map: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Capture missing Phase 2 supplemental tables against an existing sealed capture."""
     parent_input_path = parent_run_dir / "input.source"
@@ -318,6 +319,7 @@ def run_phase2_supplemental_capture(
         bundle["beam_sls_forces"],
         bundle["shell_diaphragm_raft"],
         equivalent_static_capture=bundle["equivalent_static_tables"],
+        slab_rebar_map=slab_rebar_map,
     )
     save_new(out_dir / "phase2_sls_shell_inputs.json", sls_inputs)
     return {
@@ -348,6 +350,7 @@ def run_phase2_capture(
     r08_parameters: Mapping[str, Any] | None = None,
     design_scope: str = "upper",
     include_soil_gravity: bool = False,
+    slab_rebar_map: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     is_auto = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
@@ -445,6 +448,7 @@ def run_phase2_capture(
             etabs_pid=etabs_pid,
             parent_run_dir=run.root,
             out_dir=sup_dir,
+            slab_rebar_map=slab_rebar_map,
         )
 
     result_summary: dict[str, Any] = {

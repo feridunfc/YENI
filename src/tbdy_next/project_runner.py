@@ -285,6 +285,7 @@ def run_project(
     sls_shell_source_path: Path | None = None,
     column_selection_path: Path | None = None,
     beam_selection_path: Path | None = None,
+    slab_selection_path: Path | None = None,
     project_parameters: Mapping[str, Any] | None = None,
     report_metadata: Mapping[str, Any] | None = None,
     docx_template: Path | None = None,
@@ -304,6 +305,8 @@ def run_project(
         raise ValueError("DOCX_OUT_REQUIRES_DOCX_TEMPLATE")
 
     signoff_doc = _read_json_file_safe(signoff_path) if signoff_path is not None else None
+    slab_selection = _read_json_file_safe(slab_selection_path) if slab_selection_path is not None else None
+    slab_applied_live = False
     proj_params = dict(project_parameters or {})
     meta = dict(report_metadata or {})
     effective_source = source_path
@@ -325,7 +328,9 @@ def run_project(
             r08_parameters=r08_parameters,
             design_scope=scope,
             include_soil_gravity=include_soil_gravity,
+            slab_rebar_map=slab_selection if with_supplemental else None,
         )
+        slab_applied_live = bool(with_supplemental and slab_selection is not None)
         cap_dir = Path(cap["run_dir"])
         effective_source = cap_dir / "input.source"
         effective_pier_path = cap_dir / "pier_forces.json"
@@ -399,6 +404,9 @@ def run_project(
         if effective_sls_path is not None:
             from .engineering.supplemental_sources import normalize_supplemental_inputs
             sls_doc = _read_json_file_safe(effective_sls_path)
+            if slab_selection is not None and not slab_applied_live:
+                from .engineering.phase2_supplemental_binder import rebind_slab_rebar_on_sls_packet
+                sls_doc = rebind_slab_rebar_on_sls_packet(sls_doc, payload, slab_selection)
             run.supplemental_inputs = normalize_supplemental_inputs(
                 {"phase2_sls_shell_inputs": sls_doc},
                 input_sha=input_sha,

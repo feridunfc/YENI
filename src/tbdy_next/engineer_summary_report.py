@@ -1379,9 +1379,9 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             "<h3>6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen &amp; Tam Tasarım Ayrımı)</h3>",
             _kv([
                 ("Component Checks — Axial / Shear / Friction / PMM", f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}"),
-                ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls')) or 81} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls')) or 60}"),
+                ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}"),
             ]),
-            '<p class="muted">Not: 320/320 bileşen kontrolleri (atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/320) ayrı kabul seviyeleridir.</p>',
+            f'<p class="muted">Not: Bileşen kontrolleri ({_int(ws_sum.get("evaluated_capacity_shear"))} kesit; atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/{_int(ws_sum.get("evaluated_capacity_shear"))}) ayrı kabul seviyeleridir.</p>',
             _table(
                 ["Pier", "Web Rebar", "Boundary / Total", "rho_h (%)", "Vr (kN)", "Max Axial", "Max PMM", "Max V2/Vr", "Shear Friction"],
                 pier_rows,
@@ -1392,15 +1392,34 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
     ssls = _m(ss.get("slab_serviceability"))
     slab_block: list[str] = []
     if _int(sf.get("evaluated")) > 0 or _int(ssls.get("evaluated_deflection")) > 0:
+        slab_kv = [
+            ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
+            ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_deflection'))} evaluated"),
+            ("Slab Crack Width (V31)", f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated"),
+        ]
+        excl_walls = _int(ssls.get("excluded_wall_with_slab_section_count"))
+        if excl_walls > 0:
+            slab_kv.append(("Excluded Walls w/ Slab Section", str(excl_walls)))
+        if "fe_singularity_suspected_exceedances" in ssls or "ts500_min_rho_violated_exceedances" in ssls:
+            slab_kv.append((
+                "SLS Triage (Fail-Closed)",
+                f"{_int(ssls.get('fe_singularity_suspected_exceedances'))} FE peak singularity suspected (n>=16, peak/p95>2.0) · {_int(ssls.get('ts500_min_rho_violated_exceedances'))} TS 500 rho_min<0.002 (exceedances NOT clipped)",
+            ))
+
+        def _slab_diag(row: Mapping[str, Any]) -> str:
+            tags: list[str] = []
+            if row.get("fe_singularity_suspected") is True:
+                p_ratio = _num(row.get("m_ser_peak_to_p95_ratio"))
+                tags.append(f"FE-spike ({p_ratio:.1f}x)" if p_ratio is not None else "FE-spike")
+            if row.get("ts500_min_rho_violated") is True:
+                tags.append("rho<0.002")
+            return " · ".join(tags) if tags else "—"
+
         slab_block = [
             "<h3>6.4 · Slab Strip Flexure &amp; Serviceability (V27 / V28 / V31 · TS 500)</h3>",
-            _kv([
-                ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
-                ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_deflection'))} evaluated"),
-                ("Slab Crack Width (V31)", f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated"),
-            ]),
+            _kv(slab_kv),
             _table(
-                ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "δ_tot / Lim (mm)", "ω / Lim (mm)", "Defl.", "Crack"],
+                ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "δ_tot / Lim (mm)", "ω / Lim (mm)", "Defl.", "Crack", "Diag."],
                 [[
                     f"{_m(r).get('label')} / {_m(r).get('uid')}",
                     _m(r).get("story"),
@@ -1410,6 +1429,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
                     f"{_fmt(_m(r).get('crack_width_mm'), 4)} / {_fmt(_m(r).get('crack_limit_mm'), 2)}",
                     _m(r).get("deflection_status"),
                     _m(r).get("crack_status"),
+                    _slab_diag(_m(r)),
                 ] for r in _seq(ssls.get("top_exceedances"))],
                 "No slab SLS exceedances recorded.",
             ),

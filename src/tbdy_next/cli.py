@@ -237,6 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--sls-shell-source", type=Path, help="Optional sealed phase2_sls_shell_inputs.json for offline whole-building SLS/shell replay")
     proj_cmd.add_argument("--column-selection", type=Path, help="Optional JSON column rebar selection policy")
     proj_cmd.add_argument("--beam-selection", type=Path, help="Optional JSON beam rebar selection policy")
+    proj_cmd.add_argument("--slab-selection", type=Path, help="Optional JSON slab rebar selection policy (by_section / by_uid / default)")
     proj_cmd.add_argument("--r08-r", type=float)
     proj_cmd.add_argument("--r08-d", type=float)
     proj_cmd.add_argument("--r08-ch", type=float)
@@ -343,6 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                 sls_shell_source_path=args.sls_shell_source,
                 column_selection_path=args.column_selection,
                 beam_selection_path=args.beam_selection,
+                slab_selection_path=args.slab_selection,
                 project_parameters=proj_params or None,
                 report_metadata=rep_meta or None,
                 docx_template=args.docx_template,
