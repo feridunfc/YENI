@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "4ae672d31a449213fbeb1dda5b2acb2912f9c19e",
+    "inspected_base_commit": "512c1307e8821b1541ccf1f5c6395bbda7c4976c",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-7-SLAB-SELECTION-POLICY-HTML-TRIAGE-AND-WHEEL-20261226",
+    "evidence_id": "EV-FAZ5-1-RELEASE-GATE-HARDENING-DOCX-SLS-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24147,6 +24147,36 @@
       "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), Node v26.13.1, offline + isolated wheel",
       "tests_passed": "2370/2370 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
       "log_path_private": ".receipts/faz4_7_mesa_slab_rebar_20261226/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ5-1-RELEASE-GATE-HARDENING-DOCX-SLS-20261226",
+      "date": "2026-12-26",
+      "commit": "512c1307e8821b1541ccf1f5c6395bbda7c4976c",
+      "branch": "work/faz5-1-release-gate-hardening-docx-sls-and-archive",
+      "kind": "faz5_1_release_gate_hardening_docx_sls_tables_and_current_state_archive",
+      "work_commits": [
+        "512c1307e8821b1541ccf1f5c6395bbda7c4976c"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "6253041e84350e5bbcb28c64dae3bec19e05a95aeabe03bc55bfb2c071cc7648",
+      "diff_sha256": "a9ca0bb55671f398878afa420bc0875b82a295b81e82ce063f9244ba1b36c284",
+      "tested_files": [
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_faz2cd_slab_isolation_docx_and_two_stage_scope.py",
+        "tests/test_faz5_1_release_gate_hardening_and_docx_projection.py"
+      ],
+      "summary": "Faz 5.1 fail-closed release_gate hardening, complete S8 Word .docx projection (10/10 tables) & CURRENT_STATE archive hygiene (0/17 G2 files touched, zero project literals): hardened release_gate.py G6/G7 (SLAB_FLEXURE_EXCEEDANCES:<n>, UNRESOLVED hold token, BEAM_SLS_NOT_EVALUATED/SLAB_SLS_NOT_EVALUATED when expected>0 and evaluated_deflection==0); extended reporting_docx.py with pure-projection slabs_and_sls_summary (V27-V31 + triage) and release_gate_summary (G1-G7 + overall decision/hash); archived 2026-12-25 Faz 2-4.4 bullets verbatim to docs/archive/CURRENT_STATE_20261225.md. Read-only S8 .docx projections (tpl SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): MESA_G1FIX-SlabRebar (RUN-943c66cc, 10/10 tables, result_sha256=5ee473ec2d11c65e447baff3a7291229feb357c1fa58e761971b3cc64469a115, SLAB_FLEXURE_EXCEEDANCES:4 + SLAB_STATUS_INCOMPLETE) and TDV_G1FIX-SLS (RUN-c0675a11, 10/10 tables, result_sha256=87341c312a14ec56f346470db6e769885765ffbe6a1b430162774bf42f42fa8c, SLAB_FLEXURE_EXCEEDANCES:36 + SLAB_STATUS_INCOMPLETE). Focused tests: 28/28 PASS (1.047 s). Full solo offline suite: 2,374/2,374 Python (315.561 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_faz3_4_release_gate_and_signoff tests.test_reporting_docx tests.test_s8_docx_full_projection tests.test_faz3_1_productization_cli_docx_scope tests.test_faz5_1_release_gate_hardening_and_docx_projection",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), Node v26.13.1, offline sealed replay",
+      "tests_passed": "2374/2374 Python (skipped=2) + 12/12 CJS + 44 Golden",
+      "log_path_private": ".receipts/faz5_1_docx_20261226/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

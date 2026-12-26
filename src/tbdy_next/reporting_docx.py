@@ -613,6 +613,94 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
             table.cell(i, 1).text = v
         added.append("walls_and_joints_summary")
 
+    ss = _m(summary.get("slabs_and_supports"))
+    sf = _m(ss.get("slab_flexure"))
+    ssls = _m(ss.get("slab_serviceability"))
+    bsls = _m(_m(summary.get("beams")).get("serviceability"))
+    if (
+        (sf.get("evaluated") or 0) > 0
+        or (ssls.get("evaluated_deflection") or 0) > 0
+        or (bsls.get("evaluated_deflection") or 0) > 0
+    ):
+        sls_rows: list[tuple[str, str]] = []
+        if (sf.get("evaluated") or 0) > 0:
+            sls_rows.append((
+                "V27 Döşeme Eğilme",
+                f"{sf.get('evaluated', 0)} / {sf.get('expected', 0)} "
+                f"({sf.get('satisfied_count', 0)} OK, {sf.get('exceedance_count', 0)} aşım)",
+            ))
+        if (ssls.get("evaluated_deflection") or 0) > 0:
+            sls_rows.append((
+                "V28 Döşeme Sehim",
+                f"{ssls.get('deflection_within_limit', 0)} sınır içi, "
+                f"{ssls.get('deflection_exceedances', 0)} aşım / {ssls.get('evaluated_deflection', 0)}",
+            ))
+        if (ssls.get("evaluated_crack") or 0) > 0:
+            sls_rows.append((
+                "V31 Döşeme Çatlak",
+                f"{ssls.get('crack_within_limit', 0)} sınır içi, "
+                f"{ssls.get('crack_exceedances', 0)} aşım / {ssls.get('evaluated_crack', 0)}",
+            ))
+        if (ssls.get("excluded_wall_with_slab_section_count") or 0) > 0:
+            sls_rows.append((
+                "Ayrılan Slab-Kesitli Perde",
+                str(ssls["excluded_wall_with_slab_section_count"]),
+            ))
+        if "fe_singularity_suspected_exceedances" in ssls or "ts500_min_rho_violated_exceedances" in ssls:
+            sls_rows.append((
+                "Döşeme SLS Triyaj (Fail-Closed)",
+                f"{ssls.get('fe_singularity_suspected_exceedances', 0)} FE tekillik · "
+                f"{ssls.get('ts500_min_rho_violated_exceedances', 0)} TS 500 ρ_min<0.002",
+            ))
+        if (bsls.get("evaluated_deflection") or 0) > 0:
+            sls_rows.append((
+                "V29 Kiriş Sehim",
+                f"{bsls.get('deflection_within_limit', 0)} sınır içi, "
+                f"{bsls.get('deflection_exceedances', 0)} aşım / {bsls.get('evaluated_deflection', 0)}",
+            ))
+        if (bsls.get("evaluated_crack") or 0) > 0:
+            sls_rows.append((
+                "V30 Kiriş Çatlak",
+                f"{bsls.get('crack_within_limit', 0)} sınır içi, "
+                f"{bsls.get('crack_exceedances', 0)} aşım / {bsls.get('evaluated_crack', 0)}",
+            ))
+        document.add_heading("Döşeme ve Kiriş Kullanılabilirlik (V27–V31 · SLS) Özeti", level=2)
+        table = document.add_table(rows=1 + len(sls_rows), cols=2)
+        table.cell(0, 0).text = "Kalem"
+        table.cell(0, 1).text = "Mühürlü Değer"
+        for i, (k, v) in enumerate(sls_rows, start=1):
+            table.cell(i, 0).text = k
+            table.cell(i, 1).text = v
+        added.append("slabs_and_sls_summary")
+
+    if any(
+        summary.get(k)
+        for k in ("preflight_model_audit", "physical_scope", "columns", "beams", "walls_and_joints", "slabs_and_supports")
+    ):
+        from .engineering.release_gate import evaluate_release_gate
+        gate = evaluate_release_gate(summary)
+        document.add_heading("Resmi Yayın Kapısı Özeti (G1–G7)", level=2)
+        gates = list(gate.get("gates") or [])
+        table = document.add_table(rows=2 + len(gates), cols=3)
+        table.cell(0, 0).text = "Kapı"
+        table.cell(0, 1).text = "Durum"
+        table.cell(0, 2).text = "Gerekçe / Özet"
+        for i, g in enumerate(gates, start=1):
+            table.cell(i, 0).text = str(g.get("id") or "")
+            table.cell(i, 1).text = str(g.get("status") or "")
+            reasons = g.get("reasons") or []
+            table.cell(i, 2).text = "; ".join(str(r) for r in reasons) if reasons else "—"
+        last = 1 + len(gates)
+        table.cell(last, 0).text = "Genel Karar"
+        table.cell(last, 1).text = str(gate.get("decision") or "NOT_READY")
+        res_sha = str(gate.get("result_sha256") or "")[:16]
+        table.cell(last, 2).text = (
+            f"formal_compliance={gate.get('formal_compliance')}, "
+            f"engineering_release={gate.get('engineering_release')}, "
+            f"result_sha256={res_sha}..."
+        )
+        added.append("release_gate_summary")
+
     return added
 
 
