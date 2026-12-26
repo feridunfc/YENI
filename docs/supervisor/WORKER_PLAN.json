@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "ae60bef6c3340ebaf6fa2c031a1a148eba1dbae4",
+  "inspected_base": "a8685c890f261da386394feb14a8afa888afc3e4",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-VS6-GAP018-SPECTRAL-DEMAND-POLICY-20261226",
+  "evidence_id": "EV-FAZ6-WHEEL-CLOSURE-ARCH-MODULARIZATION-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
