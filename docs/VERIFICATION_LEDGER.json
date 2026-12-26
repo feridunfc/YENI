@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "68c6dd432ca21c9920872d1d784f7d1c1266d44c",
+    "inspected_base_commit": "2346240033f05c6b1a0a2219658928193a2db523",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ10C-COEFFICIENT-AUDIT-REDTEAM-WALL-ORACLE-20261226",
+    "evidence_id": "EV-FAZ11-BLOOD-PANEL-LIVE-GENERIC-RUNNER-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24723,6 +24723,50 @@
             "axial_within_5pct": "13/17 (median 3.09%, max 11.63%)"
           }
         },
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ11-BLOOD-PANEL-LIVE-GENERIC-RUNNER-20261226",
+      "date": "2026-12-26",
+      "commit": "2346240033f05c6b1a0a2219658928193a2db523",
+      "branch": "work/faz11-blood-panel-live-generic-runner",
+      "kind": "faz11_blood_panel_live_generic_runner",
+      "work_commits": [
+        "2346240033f05c6b1a0a2219658928193a2db523"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "9e0a4e5f933ad950ab966d46eb1e9d593145f43e3919466770d4d4a53b2d7559",
+      "diff_sha256": "1315dc5f5b580d679e621a2665bfd8bb96f6e29e42b1597ff28df22b596ba0ac",
+      "tested_files": [
+        "src/tbdy_next/base_shear_screening.py",
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/preflight_diagnostics.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_summary_sections.py",
+        "src/tbdy_next/spectrum_reconstruction.py",
+        "tests/test_faz11_blood_panel_capture_and_runner.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 11 (0/17 G2 files touched, zero project literals in added/changed src/tbdy_next lines, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN): added pure preflight_diagnostics.py (build_diagnostic_panel); added coupling-beam 0.15 role (explicit section/UID or wall-to-wall geometry, mixed-section fail-closed) and GENERIC_PROFILE_ID reconciliation in analysis_setup.py; added area assignment modifier override audit, MAT_COMPRESSION_ONLY_UPLIFT_UNVERIFIED HOLD, percent modal normalization (bare 1.05/0.96 stays HOLD), ambiguous default mass-source HOLD, and diagnostic_panel attachment in model_audit_gate.py; upgraded preflight_capture.py with live reads for all remaining biomarkers (Load Pattern Definitions, Mass Source Definition, spectrum curves, Area Assignments - Property Modifiers, area springs/uplift, modal units, wall/point geometry) plus mode=coefficient/auto fallback; wired audit-model --mode coefficient|auto and Blood Panel HTML table (cli.py, reporting_summary_sections.py, reporting.py); wired generic coefficient fallback into project_runner.py; removed F-11 non-calibration hardcoded function/modal/mass-source names in spectrum_reconstruction.py and base_shear_screening.py; added tests/test_faz11_blood_panel_capture_and_runner.py to WHEEL_TESTS. Offline: 2,458/2,458 Python (276.137 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=05202303...d0b6): 718/718 PASS (skipped=3, 111.388 s).",
+      "results": {
+        "offline_python": "2458/2458 PASS (276.137 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "05202303c6b6a3298a3c55e941807691ba9bdf519195a897bedb35b343eed0b6",
+        "wheel_tests": "718/718 PASS (skipped=3, 111.388 s)",
         "g2_files_touched": 0,
         "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "68c6dd432ca21c9920872d1d784f7d1c1266d44c",
+  "inspected_base": "2346240033f05c6b1a0a2219658928193a2db523",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ10C-COEFFICIENT-AUDIT-REDTEAM-WALL-ORACLE-20261226",
+  "evidence_id": "EV-FAZ11-BLOOD-PANEL-LIVE-GENERIC-RUNNER-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
