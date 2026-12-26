@@ -203,26 +203,6 @@ def building_results(source, stages, evidence):
         basement["assigned_pressure_end_combinations_evaluated"], (f"{basement['native_edge_combinations']} native edge actions. "
          f"{basement['balanced_interior_nodal_states']}/{basement['checked_interior_nodal_states']} signed interior nodal balances"
          if basement["native_edge_combinations"] else "Perpendicular dowels under assigned normal pressure"))
-    beam_independent = evaluate_beam_independent_design(source, stages)
-    covered_beams = {b["member_id"] for b in beam_independent["beams"] if b["demand_coverage"]["complete"]}
-    coupling_beams = evaluate_coupling_beams(source, stages, covered_beams=covered_beams)
-    c29_detail = evaluate_c29_joint_detail(source, stages, detailing, covered_beams=covered_beams)
-    supports = support_dispositions(evidence.get("raft_column_inventory"), detailing, c29_detail,
-                                    evidence.get("design_revisions"))
-    torsion_reason = (f"ULS {beam_independent['uls_axial_flexure_torsion_status']} "
-                      f"({beam_independent['qualified_beam_count']}/{beam_independent['beam_count']} beams, "
-                      f"{beam_independent['native_force_vectors_checked']} native rows consumed). "
-                      "SLS deflection and crack-width combinations not captured.")
-    for name, population, reason in (
-            ("Project-approved wall reinforcement", areas["wall"], "Project reinforcement approval and anchorage detailing"),
-            ("Diaphragm collectors and chords", areas["diaphragm"], "Force path and design resistance required"),
-            ("Slab flexure and punching", areas["slab"], "Slab design-strip and punching calculations required"),
-            ("Mat contact and reinforced concrete design", areas["mat"], "Soil contact and mat design required"),
-            ("Beam torsion and serviceability", beam_count, torsion_reason)):
-        add(name, population, 0, reason)
-    add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
-    from .frame_storey_design import wall_compression_scope
-    wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
     sls_bundle = (evidence or {}).get("sls_shell_inputs")
     if isinstance(sls_bundle, dict):
         sls_source = dict(source)
@@ -252,6 +232,34 @@ def building_results(source, stages, evidence):
                 sls_source["column_axial"] = col_ax
     else:
         sls_source = source
+    beam_sls = evaluate_beam_serviceability(sls_source, stages)
+    beam_independent = evaluate_beam_independent_design(source, stages, beam_serviceability=beam_sls)
+    covered_beams = {b["member_id"] for b in beam_independent["beams"] if b["demand_coverage"]["complete"]}
+    coupling_beams = evaluate_coupling_beams(source, stages, covered_beams=covered_beams)
+    c29_detail = evaluate_c29_joint_detail(source, stages, detailing, covered_beams=covered_beams)
+    supports = support_dispositions(evidence.get("raft_column_inventory"), detailing, c29_detail,
+                                    evidence.get("design_revisions"))
+    sls_status = beam_independent["serviceability_status"]
+    sls_note = (
+        "SLS deflection and crack-width combinations not captured."
+        if sls_status == "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED"
+        else f"SLS {sls_status} ({beam_sls.get('evaluated_deflection', 0)}/{beam_sls.get('expected', 0)} deflection, "
+             f"{beam_sls.get('evaluated_crack', 0)}/{beam_sls.get('expected', 0)} crack)."
+    )
+    torsion_reason = (f"ULS {beam_independent['uls_axial_flexure_torsion_status']} "
+                      f"({beam_independent['qualified_beam_count']}/{beam_independent['beam_count']} beams, "
+                      f"{beam_independent['native_force_vectors_checked']} native rows consumed). "
+                      f"{sls_note}")
+    for name, population, reason in (
+            ("Project-approved wall reinforcement", areas["wall"], "Project reinforcement approval and anchorage detailing"),
+            ("Diaphragm collectors and chords", areas["diaphragm"], "Force path and design resistance required"),
+            ("Slab flexure and punching", areas["slab"], "Slab design-strip and punching calculations required"),
+            ("Mat contact and reinforced concrete design", areas["mat"], "Soil contact and mat design required"),
+            ("Beam torsion and serviceability", beam_count, torsion_reason)):
+        add(name, population, 0, reason)
+    add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
+    from .frame_storey_design import wall_compression_scope
+    wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
     return {"schema": "tbdy.next.building-results.v1", "checks": checks, "column_count": column_count,
             "frame_wall_compression_scope": wall_scope,
             "frame_sway_bounds": {s:r["frame_sway_bound"] for s,r in frames.get("storeys",{}).items() if "frame_sway_bound" in r},
@@ -261,7 +269,7 @@ def building_results(source, stages, evidence):
             # Sprint 06 owners. Their G4 families stay BLOCKED until a source packet supplies demand.
             "slab_flexure": evaluate_slab_flexure(sls_source, stages),
             "slab_serviceability": evaluate_slab_serviceability(sls_source, stages),
-            "beam_serviceability": evaluate_beam_serviceability(sls_source, stages),
+            "beam_serviceability": beam_sls,
             "diaphragm_transfer": evaluate_building_diaphragm_transfer(sls_source, stages),
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
