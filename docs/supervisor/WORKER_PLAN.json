@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "4d626effb7870f7069727aa5fc5d6247ac1cb944",
+  "inspected_base": "f15c1419fe12c980de4806a8a458726002772a84",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ12-UI-PARITY-AND-SUPERSTRUCTURE-HARDENING-20261226",
+  "evidence_id": "EV-FAZ13-WALLS-FOUNDATIONS-AND-CLOSURE-UI-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

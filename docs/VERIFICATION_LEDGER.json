@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "4d626effb7870f7069727aa5fc5d6247ac1cb944",
+    "inspected_base_commit": "f15c1419fe12c980de4806a8a458726002772a84",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ12-UI-PARITY-AND-SUPERSTRUCTURE-HARDENING-20261226",
+    "evidence_id": "EV-FAZ13-WALLS-FOUNDATIONS-AND-CLOSURE-UI-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24817,6 +24817,50 @@
         "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"
       }
+    },
+    {
+      "id": "EV-FAZ13-WALLS-FOUNDATIONS-AND-CLOSURE-UI-20261226",
+      "date": "2026-12-26",
+      "commit": "f15c1419fe12c980de4806a8a458726002772a84",
+      "branch": "work/faz13-walls-foundations-and-closure-ui",
+      "kind": "faz13_walls_foundations_and_closure_ui",
+      "work_commits": [
+        "f15c1419fe12c980de4806a8a458726002772a84"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "524b9aa8e01157c412e0b6b2a121716fa0ee1449806e5ee040ed8ff81ed8fc7b",
+      "diff_sha256": "ac791403b89816d2f607517153a6e66cdd496dc164a72f497278fe5bfda2d565",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/mat_foundation_eval.py",
+        "src/tbdy_next/engineering/pier_joint_strength.py",
+        "src/tbdy_next/engineering/pier_seismic_shear.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/engineering/wall_boundary.py",
+        "src/tbdy_next/engineering/wall_section.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "src/tbdy_next/web.py",
+        "tests/test_faz13_walls_foundations_and_closure_ui.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 13 (0/15 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN, Mcr 2.5 and SCWB design Mr preserved): added classify_compound_pier_geometry() in wall_boundary.py (fail-closed UNSUPPORTED_COMPOUND_PIER_GEOMETRY for L/U/T piers, preserving MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION); extended pier_joint_strength.py::_beam_ends to support clear-face offset stations (station_basis=CLEAR_FACE_OFFSET_STATION|WALL_END_NODE) while rejecting mismatches; added audit_wall_capacity_shear_basis() (beta_v=1.5 vs 1.0 sensitivity, governing branches, strong-wall blockers, compound holds) in pier_seismic_shear.py and wired into wall_section.py; added _column_end_forces_at_end() (P1-E J-end column support forces), ts500_open_perimeter_punching() (TS 500 §8.3 edge/corner centroid-shift eccentricity), seismic_punching disclosure/evaluation, and evaluate_mat_flexure_wood_armer() (two-face Wood-Armer As with TS 500 §11.4.5 floor) in mat_foundation_eval.py; extended release_gate.py G7 (compound pier HOLD, foundation continuation FAIL, mat flexure FAIL/HOLD) and added build_closure_dashboard(); projected Ch. 6.1/6.5 HTML/JSON in engineer_summary_report.py, added GET /api/closure-status in web.py, and added deskClosureCard + XSS-safe renderClosurePanel in workspace.html/workspace.js. Added tests/test_faz13_walls_foundations_and_closure_ui.py to WHEEL_TESTS. Offline: 2,476/2,476 Python (340.445 s, skipped=2) + 12/12 CJS + Golden 44 (36/4/4) PASS. Wheel (sha256=b6aecaeb...882e): 736/736 PASS (skipped=3, 120.775 s).",
+      "results": {
+        "offline_python": "2476/2476 PASS (340.445 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "b6aecaeb45b75aa1b0ca3399e7e63b0a16f3dde4c46b63aceff79ae24755882e",
+        "wheel_tests": "736/736 PASS (skipped=3, 120.775 s)",
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
+        "engineering_release": "NOT_READY"
+      }
     }
   ],
   "new_record_template": {
@@ -24841,7 +24885,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T19:58:26+00:00",
+  "updated_at_utc": "2026-12-26T20:31:53+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
