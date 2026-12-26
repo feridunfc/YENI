@@ -95,6 +95,65 @@ def _boundary_cage(section, fck, material, tie=10):
             "directions": directions, "hook": _hook(tie), "status": "CONDITIONAL_TRANSVERSE_CAGE_CALCULATED"}
 
 
+def classify_compound_pier_geometry(panels):
+    """Classify non-collinear (L/U/T) multi-panel pier geometries fail-closed."""
+    tol = 1e-6
+    by_band = defaultdict(list)
+    for panel in panels:
+        by_band[(round(panel["bottom_z_m"], 6), round(panel["top_z_m"], 6))].append(panel)
+    band_panel_counts = {}
+    max_perp_all = 0.0
+    max_group_size = 0
+    shares_corner = False
+    for band, group in sorted(by_band.items()):
+        if len(group) < 2:
+            continue
+        pts = [tuple(pt) for p in group for pt in p["outline"]]
+        p0 = min(pts)
+        p1 = max(pts, key=lambda q: (q[0] - p0[0]) ** 2 + (q[1] - p0[1]) ** 2)
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        span = (dx * dx + dy * dy) ** 0.5
+        if span <= tol:
+            continue
+        ux, uy = dx / span, dy / span
+        max_perp = max(abs((q[0] - p0[0]) * (-uy) + (q[1] - p0[1]) * ux) for q in pts)
+        if max_perp > tol:
+            band_panel_counts[f"{band[0]}..{band[1]}"] = len(group)
+            max_perp_all = max(max_perp_all, max_perp)
+            max_group_size = max(max_group_size, len(group))
+            if len(group) == 2:
+                pts_a = [tuple(pt) for pt in group[0]["outline"]]
+                pts_b = [tuple(pt) for pt in group[1]["outline"]]
+                if any(
+                    abs(a[0] - b[0]) <= 1e-4 and abs(a[1] - b[1]) <= 1e-4
+                    for a in pts_a
+                    for b in pts_b
+                ):
+                    shares_corner = True
+    if not band_panel_counts:
+        return {
+            "is_compound": False,
+            "shape": "COLLINEAR_OR_SINGLE",
+            "disposition": None,
+            "band_panel_counts": {},
+            "max_perp_offset_m": 0.0,
+        }
+    shape = (
+        "T_OR_C_OR_U_BRANCHED"
+        if max_group_size >= 3
+        else "L_CORNER"
+        if shares_corner
+        else "MULTI_LEG_NON_COLLINEAR"
+    )
+    return {
+        "is_compound": True,
+        "shape": shape,
+        "disposition": "UNSUPPORTED_COMPOUND_PIER_GEOMETRY",
+        "band_panel_counts": band_panel_counts,
+        "max_perp_offset_m": round(max_perp_all, 6),
+    }
+
+
 def _merge_collinear_story_panels(panels):
     """Merge contiguous collinear equal-thickness segments at the same elevation band.
 
@@ -267,7 +326,7 @@ def wall_boundaries(source, stages, evidence, wall_inventory):
     rows = {uid: {"member_id": uid, "label": obj["Label"], "story": obj["Story"], "status": "HOLD",
                   "reason": "PIER_ASSIGNMENT_AND_RECONCILED_RECTANGULAR_PANEL_REQUIRED"}
             for uid, obj in (wall_inventory or {}).items()}
-    result = {"walls": list(rows.values()), "piers": [],
+    result = {"walls": list(rows.values()), "piers": [], "compound_pier_holds": [],
               "scope": "Rectangular in-web end zones, high ductility. The proposal retains the critical width, "
                        "longitudinal bars and transverse steel over the entire stack. Cover and tie steel are a design proposal. "
                        "Signed section demands are evaluated in the pier section results. Anchorage and construction fit require detailing."}
@@ -328,8 +387,25 @@ def wall_boundaries(source, stages, evidence, wall_inventory):
                                "thickness_mm": float(wall["thickness_mm"])})
             section = _stack(panels)
         except (KeyError, TypeError, ValueError, IndexError) as exc:
+            compound_info = (
+                classify_compound_pier_geometry(panels)
+                if str(exc) == "MULTIPLE_WALL_PANELS_AT_SAME_ELEVATION"
+                else None
+            )
             for uid in ids:
                 rows[uid]["reason"] = str(exc)
+                if compound_info and compound_info["is_compound"]:
+                    rows[uid]["compound_pier_disposition"] = compound_info["disposition"]
+                    rows[uid]["compound_pier_shape"] = compound_info["shape"]
+            if compound_info and compound_info["is_compound"]:
+                result["compound_pier_holds"].append({
+                    "pier": name,
+                    "member_ids": list(ids),
+                    "shape": compound_info["shape"],
+                    "disposition": compound_info["disposition"],
+                    "max_perp_offset_m": compound_info["max_perp_offset_m"],
+                    "reason": "Non-collinear L/U/T compound pier requires 2D biaxial compound-section solver",
+                })
             continue
         concretes = {verified[uid].get("material_name") for uid in ids}
         concrete = next(iter(concretes)) if len(concretes) == 1 else None

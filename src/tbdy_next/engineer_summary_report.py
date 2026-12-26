@@ -615,6 +615,7 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
 
     wall_batch = _m(ws.get("batch"))
     basement_piers = _m(design.get("basement_piers"))
+    basis_audit = _m(ws.get("capacity_shear_basis_audit"))
     wall_sections_summary = {
         "evaluated_axial": _int(ws.get("evaluated_axial")),
         "axial_limit_exceedances": _int(ws.get("axial_limit_exceedances")),
@@ -634,6 +635,9 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
         "multi_panel_scheduled": _int(basement_piers.get("scheduled_panels")),
         "piers": pier_rows,
     }
+    if basis_audit:
+        wall_sections_summary["capacity_shear_basis_audit"] = dict(basis_audit)
+        wall_sections_summary["compound_pier_hold_count"] = _int(basis_audit.get("compound_pier_hold_count"))
     return {
         "wall_capacity_shear_status": _text(wall.get("status")),
         "wall_capacity_shear_note": _short(wall.get("note")),
@@ -830,8 +834,20 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             "within_limit_count": _int(mf_pu.get("within_limit_count")),
             "exceedance_count": _int(mf_pu.get("exceedance_count")),
             "held_count": _int(mf_pu.get("held_count")),
+            "branch_counts": _count_map(mf_pu.get("branch_counts")),
+            "seismic_punching": dict(_m(mf_pu.get("seismic_punching"))) if mf_pu.get("seismic_punching") else None,
             "hold_reason_counts": _count_map(mf_pu.get("hold_reason_counts")),
         } if mf_pu else None,
+        "flexure": {
+            "status": _text(_m(mf_raw.get("flexure")).get("status")),
+            "method": _text(_m(mf_raw.get("flexure")).get("method")),
+            "total_panel_count": _int(_m(mf_raw.get("flexure")).get("total_panel_count")),
+            "evaluated_panel_count": _int(_m(mf_raw.get("flexure")).get("evaluated_panel_count")),
+            "within_limit_count": _int(_m(mf_raw.get("flexure")).get("within_limit_count")),
+            "exceedance_count": _int(_m(mf_raw.get("flexure")).get("exceedance_count")),
+            "held_panel_count": _int(_m(mf_raw.get("flexure")).get("held_panel_count")),
+            "max_utilization": _num(_m(mf_raw.get("flexure")).get("max_utilization")),
+        } if mf_raw.get("flexure") else None,
     }
     return {
         "slab_thickness_status": _text(slab.get("status")),
@@ -1485,13 +1501,37 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         f"{_int(_m(p).get('construction_joints_satisfied'))} / {_int(_m(p).get('construction_joints_total'))}",
     ] for p in _seq(ws_sum.get("piers"))]
     wall_block: list[str] = []
-    if _int(ws_sum.get("evaluated_axial")) or pier_rows:
+    if _int(ws_sum.get("evaluated_axial")) or pier_rows or _m(ws_sum.get("capacity_shear_basis_audit")):
+        basis_audit = _m(ws_sum.get("capacity_shear_basis_audit"))
+        wall_kv = [
+            ("Component Checks — Axial / Shear / Friction / PMM", f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}"),
+            ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}"),
+        ]
+        comp_banner: list[str] = []
+        if basis_audit:
+            sens = _m(basis_audit.get("beta_v_sensitivity"))
+            bvs = ", ".join(str(v) for v in _seq(basis_audit.get("beta_v_values"))) or "—"
+            branches = " · ".join(f"{k}:{v}" for k, v in sorted(_m(basis_audit.get("governing_branch_counts")).items())) or "—"
+            sens_txt = (
+                f" · βv=1.5 Ve={_fmt(sens.get('max_ve_kn'), 1)} kN vs βv=1.0≈{_fmt(sens.get('max_ve_beta_1_0_sensitivity_kn'), 1)} kN"
+                if _num(sens.get("max_ve_beta_1_0_sensitivity_kn")) is not None
+                else ""
+            )
+            wall_kv.append(("Capacity Shear Basis (TBDY §7.6.6.3)", f"βv=[{bvs}] · Branches: {branches}{sens_txt}"))
+            sw = _m(basis_audit.get("strong_wall_summary"))
+            if _int(sw.get("expected")) > 0 or _int(sw.get("held")) > 0:
+                sw_blk = " · ".join(f"{k}:{v}" for k, v in sorted(_m(sw.get("blocker_counts")).items())) or "—"
+                wall_kv.append(("Strong-Wall Blockers (TBDY §7.6.6.2)", f"{_int(sw.get('satisfied'))}/{_int(sw.get('expected'))} satisfied, {_int(sw.get('held'))} held · {sw_blk}"))
+            comp_cnt = _int(basis_audit.get("compound_pier_hold_count"))
+            if comp_cnt > 0:
+                comp_banner.append(
+                    f'<div class="banner"><strong>UNSUPPORTED_COMPOUND_PIER_GEOMETRY:</strong> '
+                    f'{comp_cnt} non-collinear (L/U/T) compound pier(s) held fail-closed pending 2D biaxial compound-section solver.</div>'
+                )
         wall_block = [
             "<h3>6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen &amp; Tam Tasarım Ayrımı)</h3>",
-            _kv([
-                ("Component Checks — Axial / Shear / Friction / PMM", f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}"),
-                ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}"),
-            ]),
+            *comp_banner,
+            _kv(wall_kv),
             f'<p class="muted">Not: Bileşen kontrolleri ({_int(ws_sum.get("evaluated_capacity_shear"))} kesit; atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/{_int(ws_sum.get("evaluated_capacity_shear"))}) ayrı kabul seviyeleridir.</p>',
             _table(
                 ["Pier", "Web Rebar", "Boundary / Total", "rho_h (%)", "Vr (kN)", "Max Axial", "Max PMM", "Max V2/Vr", "Shear Friction"],
@@ -1580,13 +1620,26 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             if _int(mf_xc.get("checked_nodes")) > 0
             else str(mf_xc.get("status") or "—")
         )
+        bc = _m(mf_pu.get("branch_counts"))
+        branch_txt = f" · Int {_int(bc.get('INTERIOR'))} / Edge {_int(bc.get('EDGE'))} / Corner {_int(bc.get('CORNER'))}" if bc else ""
         mat_kv = [
             ("Mat Status / Panels", f"{mf.get('status') or '—'} · {_int(mf_cp.get('evaluated_panel_count'))}/{_int(mf.get('total_mat_panels'))} evaluated ({_int(mf.get('sloped_mat_panels'))} sloped, {_int(mf_cp.get('held_panel_count'))} held)"),
             ("Service Soil Pressure (V34)", f"min {_fmt(qmin_s, 2)} kPa · max {_fmt(qmax_s, 2)} kPa ({mf_cp.get('service_qmax_location') or '—'}) · tension nodes {_int(mf_cp.get('service_tension_node_count'))}"),
             ("Bearing Limit Check", bearing_txt),
             ("Spring vs Reaction Cross-Check (-K·Uz vs FZ/A)", xc_txt),
-            ("Column-Mat Punching (V35/V36 · TS 500)", f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} interior evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held)"),
+            ("Column-Mat Punching (V35/V36 · TS 500)", f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held){branch_txt}"),
         ]
+        sp = _m(mf_pu.get("seismic_punching"))
+        if sp:
+            mat_kv.append(("Seismic Punching", str(sp.get("status") or "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED")))
+        mf_fl = _m(mf.get("flexure"))
+        if mf_fl:
+            fl_util = _num(mf_fl.get("max_utilization"))
+            fl_util_txt = f" · max util {_fmt(fl_util, 3)}" if fl_util is not None else ""
+            mat_kv.append((
+                "Mat Flexure (Wood–Armer As)",
+                f"{mf_fl.get('status') or '—'} · {_int(mf_fl.get('evaluated_panel_count'))}/{_int(mf_fl.get('total_panel_count'))} evaluated ({_int(mf_fl.get('within_limit_count'))} OK, {_int(mf_fl.get('exceedance_count'))} exc){fl_util_txt}",
+            ))
         hold_reasons = _m(mf_pu.get("hold_reason_counts"))
         if hold_reasons:
             mat_kv.append(("Punching Hold Breakdown", " · ".join(f"{k}:{v}" for k, v in sorted(hold_reasons.items()))))

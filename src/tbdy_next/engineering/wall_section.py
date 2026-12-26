@@ -14,6 +14,7 @@ from .pier_height_design import pier_design_checks
 from .pier_joint_strength import strong_wall_checks
 from .wall_batch import wall_batch
 from .pier_seismic_shear import (
+    audit_wall_capacity_shear_basis,
     envelope,
     pier_capacity_shear,
     upper_shear,
@@ -346,4 +347,8 @@ def wall_sections(source, stages, boundaries):
     result["basement_piers"] = basement_piers(source, stages, boundaries, bound, scope)
     result["basement_coverage"] = basement_coverage(result["basement_piers"])
     result["batch"] = wall_batch(source, stages, boundaries, result, bound, scope)
+    result["capacity_shear_basis_audit"] = audit_wall_capacity_shear_basis(
+        result,
+        compound_pier_holds=boundaries.get("compound_pier_holds"),
+    )
     return result

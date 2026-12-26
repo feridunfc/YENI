@@ -1810,12 +1810,51 @@
     drawTable(host, {headers, rows});
   }
 
+  function renderClosurePanel(payload) {
+    const statusEl = byId('deskClosureStatus');
+    const host = byId('deskClosureTable');
+    if (!statusEl || !host) return;
+    if (!payload || typeof payload !== 'object') {
+      statusEl.textContent = 'Closure status unavailable for this run.';
+      host.replaceChildren();
+      return;
+    }
+    const wc = payload.walls_closure || {};
+    const fc = payload.foundations_closure || {};
+    const bc = fc.punching_branch_counts || {};
+    const fcont = fc.foundation_continuation || {};
+    const basis = wc.capacity_shear_basis_audit || {};
+    const sw = basis.strong_wall_summary || {};
+    statusEl.textContent = 'Gate decision: ' + String(payload.gate_decision || 'NOT_READY') +
+      ' · Open hold reasons: ' + String(payload.total_hold_reasons ?? 0) +
+      ' · Fail reasons: ' + String(payload.total_fail_reasons ?? 0) +
+      ' · Formal compliance: NOT_PROVEN';
+    const holdsSummary = Object.entries(payload.open_holds_by_gate || {})
+      .filter(([, arr]) => Array.isArray(arr) && arr.length)
+      .map(([k, arr]) => k + ': ' + arr.join(', '))
+      .join(' | ');
+    const rows = [
+      ['Gate Decision / Holds', String(payload.gate_decision || 'NOT_READY'), 'Held: ' + String((payload.held_gates || []).length) + ' · Failed: ' + String((payload.failed_gates || []).length)],
+      ['Walls (Capacity Shear / βv)', String(wc.satisfied_capacity_shear ?? 0) + ' / ' + String(wc.evaluated_capacity_shear ?? 0), 'βv: ' + (Array.isArray(basis.beta_v_values) && basis.beta_v_values.length ? basis.beta_v_values.join(', ') : '—')],
+      ['Compound Piers (L/U/T)', String(wc.compound_pier_hold_count ?? 0) + ' held', (wc.compound_pier_hold_count ?? 0) > 0 ? 'UNSUPPORTED_COMPOUND_PIER_GEOMETRY' : 'None detected'],
+      ['Strong-Wall Connections', String(sw.satisfied ?? 0) + ' / ' + String(sw.expected ?? 0), 'Held: ' + String(sw.held ?? 0)],
+      ['Mat Contact & Bearing', String(fc.contact_status || '—'), 'Bearing: ' + String(fc.bearing_status || '—')],
+      ['Mat Punching (Int/Edge/Corner)', String(fc.punching_status || '—'), 'Int ' + String(bc.INTERIOR ?? 0) + ' / Edge ' + String(bc.EDGE ?? 0) + ' / Corner ' + String(bc.CORNER ?? 0) + ' · Seismic: ' + String(fc.seismic_punching_status || '—')],
+      ['Mat Flexure (Wood–Armer As)', String(fc.flexure_status || '—'), 'Exceedances: ' + String(fc.flexure_exceedance_count ?? 0)],
+      ['Foundation Continuation (§7.3.4.1)', String(fcont.sufficient_columns ?? 0) + ' / ' + String(fcont.evaluated_columns ?? 0), 'Failed: ' + String(fcont.failed_columns ?? 0)],
+      ['Open Gate Hold Reasons', holdsSummary || 'None', 'engineering_release: NOT_READY'],
+    ];
+    drawTable(host, {headers: ['Domain', 'Status / Count', 'Details'], rows});
+  }
+
   async function loadGatesForRun(runId) {
     if (!runId || typeof fetch !== 'function') return;
     const pfStatus = byId('deskPreflightStatus');
     const rgStatus = byId('deskReleaseGateStatus');
+    const clStatus = byId('deskClosureStatus');
     if (pfStatus) pfStatus.textContent = 'Loading Blood Panel…';
     if (rgStatus) rgStatus.textContent = 'Evaluating G1–G7 release gates…';
+    if (clStatus) clStatus.textContent = 'Loading closure status…';
     const q = encodeURIComponent(runId);
     try {
       const pfRes = await fetch('/api/preflight-audit?run_id=' + q, {cache: 'no-store'});
@@ -1831,12 +1870,22 @@
     } catch (err) {
       if (rgStatus) rgStatus.textContent = 'Could not load release gate: ' + err.message;
     }
+    try {
+      const clRes = await fetch('/api/closure-status?run_id=' + q, {cache: 'no-store'});
+      if (clRes.ok) renderClosurePanel(await clRes.json());
+      else if (clStatus) clStatus.textContent = 'Closure status unavailable (HTTP ' + clRes.status + ').';
+    } catch (err) {
+      if (clStatus) clStatus.textContent = 'Could not load closure status: ' + err.message;
+    }
   }
 
   byId('deskRefreshPreflight')?.addEventListener('click', () => {
     if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
   });
   byId('deskRefreshGate')?.addEventListener('click', () => {
+    if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
+  });
+  byId('deskRefreshClosure')?.addEventListener('click', () => {
     if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
   });
 

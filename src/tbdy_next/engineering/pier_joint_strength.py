@@ -93,10 +93,15 @@ def _beam_ends(source, stages, panel, thickness):
         if entry.get("selected_design", {}).get("status") != "CONDITIONAL_DESIGN_CALCULATED":
             raise ValueError("SELECTED_BEAM_DESIGN_INCOMPLETE_OR_EXCEEDED")
         end = entry["ends"][face]
-        station = 0. if face == "I" else float(entry["length_mm"])/1000
-        if (entry["point_"+face.lower()] != ids[idx] or end.get("released_for_bending") is not False
-                or abs(float(entry["end_offsets_mm"][face])) > 1e-4
-                or abs(float(end["target_station_m"])-station) > 1e-5):
+        length_mm = float(entry["length_mm"])
+        offset_mm = float(entry["end_offsets_mm"][face])
+        if (entry["point_" + face.lower()] != ids[idx]
+                or end.get("released_for_bending") is not False
+                or not isfinite(offset_mm)
+                or not (0.0 <= offset_mm <= 0.5 * length_mm)):
+            raise ValueError("ACTUAL_WALL_FACE_BEAM_DESIGN_STATION_REQUIRED")
+        face_station_m = (offset_mm / 1000.0) if face == "I" else (length_mm - offset_mm) / 1000.0
+        if abs(float(end["target_station_m"]) - face_station_m) > 1e-4:
             raise ValueError("ACTUAL_WALL_FACE_BEAM_DESIGN_STATION_REQUIRED")
         design = end.get("engineer_selection") or {}
         cap = design.get("capacity") or {}
@@ -112,6 +117,8 @@ def _beam_ends(source, stages, panel, thickness):
                 raise ValueError("BEAM_END_SIGNED_CAPACITY_UNRESOLVED")
             magnitudes[label] = strength + guard
         selected.append({"beam": uid, "label": entry["label"], "face": face, "point": ids[idx],
+                         "face_offset_mm": offset_mm,
+                         "station_basis": ("WALL_END_NODE" if offset_mm <= 1e-4 else "CLEAR_FACE_OFFSET_STATION"),
                          "upper_mr_knm": max(magnitudes.values()), **magnitudes})
     if not selected:
         raise ValueError("NO_STRONG_AXIS_BEAM_END_BOUND_TO_PIER")

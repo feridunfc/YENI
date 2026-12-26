@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from math import fsum, hypot, isfinite, sqrt
+from math import fsum, hypot, isfinite, pi, sqrt
 from shlex import split
 from typing import Any, Mapping, Sequence
 
@@ -208,41 +208,255 @@ def _safe_records(tables: Mapping[str, Any], name: str, fields: str) -> list[dic
     return _records(tables, name, fields)
 
 
-def _column_end_forces_at_i(
+def _column_end_forces_at_end(
     frame: Mapping[str, Any],
     end: str,
     elements: Sequence[Mapping[str, Any]],
     force_source: Mapping[str, Any] | None,
     case: str,
 ) -> tuple[list[float] | None, list[float] | None]:
-    """Return (global [N, Mx, My], local [N, Ml2, Ml3]) for column bottom I-end."""
+    """Return (global [N, Mx, My], local [N, Ml2, Ml3]) for column bottom I-end or J-end (P1-E)."""
     if not isinstance(force_source, Mapping) or force_source.get("units_code") != 6:
         return None, None
     uid = frame["frame_id"]
     node = frame["point_" + end]
     rowsets = force_source.get("rowsets") or {}
-    if uid not in rowsets or end != "i":
+    if uid not in rowsets or end not in ("i", "j"):
         return None, None
     key = "ElmJt" + end.upper()
     at_end = [r["ElmName"] for r in elements if r["ObjName"] == uid and r[key] == node]
-    if len(at_end) != 1:
+    if len(at_end) != 1 or not frame.get("axes_global"):
         return None, None
-    records = [
-        r for r in native_frame_force_rows(rowsets[uid], uid)
-        if r[2] == at_end[0] and r[4:7] == (case, "Single Value", 0) and r[1] == 0 and r[3] == 0
-    ]
-    if len(records) != 1 or not frame.get("axes_global"):
+    z, u, v = frame["axes_global"]
+    if end == "i":
+        if tuple(z) != (0, 0, 1):
+            return None, None
+        records = [
+            r for r in native_frame_force_rows(rowsets[uid], uid)
+            if r[2] == at_end[0] and r[4:7] == (case, "Single Value", 0) and r[1] == 0 and r[3] == 0
+        ]
+    else:
+        if tuple(z) not in ((0, 0, 1), (0, 0, -1)):
+            return None, None
+        candidates = [
+            r for r in native_frame_force_rows(rowsets[uid], uid)
+            if r[2] == at_end[0] and r[4:7] == (case, "Single Value", 0)
+        ]
+        if not candidates:
+            return None, None
+        max_obj_sta = max(r[1] for r in candidates)
+        if max_obj_sta <= 0.0:
+            return None, None
+        at_max_obj = [r for r in candidates if abs(r[1] - max_obj_sta) <= 1e-6]
+        max_elm_sta = max(r[3] for r in at_max_obj)
+        records = [r for r in at_max_obj if abs(r[3] - max_elm_sta) <= 1e-6]
+    if len(records) != 1:
         return None, None
     p, _v2, _v3, _t, m2, m3 = records[0][7:]
-    z, u, v = frame["axes_global"]
-    if tuple(z) != (0, 0, 1):
-        return None, None
     n_kn = -p
     mx_g = -m2 * u[0] + m3 * v[0]
     my_g = -m2 * u[1] + m3 * v[1]
     ml2 = mx_g * u[0] + my_g * u[1]
     ml3 = mx_g * v[0] + my_g * v[1]
     return [n_kn, mx_g, my_g], [n_kn, ml2, ml3]
+
+
+_column_end_forces_at_i = _column_end_forces_at_end
+
+
+def ts500_open_perimeter_punching(
+    n_kn: float,
+    ml2_knm: float,
+    ml3_knm: float,
+    box: Sequence[float],
+    open_sides: Sequence[int],
+    d_m: float,
+    up_m: float,
+    fctd_mpa: float,
+    vpd_kn: float,
+) -> dict[str, Any]:
+    """TS 500 §8.3 edge (1 open side) / corner (2 open sides) punching with centroid-shift eccentricity."""
+    if (
+        not all(isfinite(float(val)) for val in (n_kn, ml2_knm, ml3_knm, d_m, up_m, fctd_mpa, vpd_kn))
+        or min(float(n_kn), float(d_m), float(up_m), float(fctd_mpa)) <= 0.0
+        or float(vpd_kn) < 0.0
+    ):
+        raise ValueError("Positive compression, geometry, and resistance required for open-perimeter punching")
+    opened = sorted({int(s) for s in open_sides})
+    if len(opened) not in (1, 2) or any(s not in (0, 1, 2, 3) for s in opened):
+        raise ValueError("Open-perimeter punching requires 1 (edge) or 2 (corner) open sides")
+    x0, x1, y0, y1 = [float(v) for v in box]
+    lx, ly = x1 - x0, y1 - y0
+    if lx <= 0.0 or ly <= 0.0:
+        raise ValueError("Positive critical perimeter box dimensions required")
+    side_specs = {
+        0: (ly, x0, (y0 + y1) / 2.0),
+        1: (ly, x1, (y0 + y1) / 2.0),
+        2: (lx, (x0 + x1) / 2.0, y0),
+        3: (lx, (x0 + x1) / 2.0, y1),
+    }
+    active = [side_specs[s] for s in (0, 1, 2, 3) if s not in opened]
+    total_len = fsum(length for length, _, _ in active)
+    if total_len <= 0.0:
+        raise ValueError("Degenerate active critical perimeter")
+    cx = fsum(length * sx for length, sx, _ in active) / total_len
+    cy = fsum(length * sy for length, _, sy in active) / total_len
+    my_eff = abs(float(ml3_knm)) + abs(float(vpd_kn) * cx)
+    mx_eff = abs(float(ml2_knm)) + abs(float(vpd_kn) * cy)
+    ex = 0.40 * my_eff / float(n_kn)
+    ey = 0.40 * mx_eff / float(n_kn)
+    gamma = 1.0 / (1.0 + 1.5 * (ex + ey) / sqrt(lx * ly))
+    vpr_kn = gamma * float(fctd_mpa) * 1000.0 * float(up_m) * float(d_m)
+    ratio = float(vpd_kn) / vpr_kn
+    return {
+        "branch": ("EDGE" if len(opened) == 1 else "CORNER"),
+        "open_sides": opened,
+        "perimeter_centroid_m": [cx, cy],
+        "ex_m": ex,
+        "ey_m": ey,
+        "gamma": gamma,
+        "vpr_kn": vpr_kn,
+        "ratio": ratio,
+        "within_limit": float(vpd_kn) <= vpr_kn,
+        "basis": "TS500_8_3_OPEN_PERIMETER_CENTROID_ECCENTRICITY",
+    }
+
+
+def evaluate_mat_flexure_wood_armer(
+    shell_moments: Any,
+    *,
+    mat_info: Mapping[str, Mapping[str, Any]],
+    fck_by_mat: Mapping[str, float],
+    gamma_c: float,
+    fyk_mpa: float = 420.0,
+    gamma_s: float = 1.15,
+    rebar_policy: Any = None,
+) -> dict[str, Any]:
+    """Evaluate two-face Wood-Armer mat flexural reinforcement As (TS 500 §11.4.5 floor)."""
+    from .beam_independent_design import _req_flexural_steel_mm2
+    from .slab_flexure import wood_armer_moments
+
+    gc = max(float(gamma_c), _TS500_DEFAULT_GAMMA_C)
+    gs = max(float(gamma_s), 1.15)
+    fyd = float(fyk_mpa) / gs
+    total_panels = len(mat_info)
+
+    entries: list[Mapping[str, Any]] = []
+    if isinstance(shell_moments, Mapping):
+        for k, v in shell_moments.items():
+            if isinstance(v, Mapping):
+                row_copy = dict(v)
+                row_copy.setdefault("uid", str(k))
+                entries.append(row_copy)
+    elif isinstance(shell_moments, Sequence) and not isinstance(shell_moments, (str, bytes)):
+        entries = [e for e in shell_moments if isinstance(e, Mapping)]
+
+    if not entries:
+        return {
+            "status": "HOLD_MISSING_MAT_SHELL_MOMENTS",
+            "method": "WOOD_ARMER_TWO_FACE",
+            "gamma_c": gc,
+            "gamma_s": gs,
+            "total_panel_count": total_panels,
+            "evaluated_panel_count": 0,
+            "within_limit_count": 0,
+            "exceedance_count": 0,
+            "held_panel_count": total_panels,
+            "max_utilization": None,
+            "rows": [],
+        }
+
+    by_uid: dict[str, Mapping[str, Any]] = {}
+    for entry in entries:
+        uid = str(entry.get("uid") or entry.get("area_id") or "").strip()
+        if uid:
+            by_uid[uid] = entry
+
+    rows: list[dict[str, Any]] = []
+    evaluated = 0
+    within_ok = 0
+    exceeded = 0
+    max_util: float | None = None
+
+    for uid in sorted(mat_info):
+        info = mat_info[uid]
+        rec = by_uid.get(uid)
+        h_mm = float(info.get("thickness_m") or 0.0) * 1000.0
+        fck = _safe_float(fck_by_mat.get(str(info.get("material") or "")))
+        if rec is None:
+            rows.append({"uid": uid, "label": info.get("label"), "status": "HOLD", "reason": "HOLD_MISSING_MAT_SHELL_MOMENTS"})
+            continue
+        m11 = _safe_float(rec.get("m11") if "m11" in rec else rec.get("m11_knm_m"))
+        m22 = _safe_float(rec.get("m22") if "m22" in rec else rec.get("m22_knm_m"))
+        m12 = _safe_float(rec.get("m12") if "m12" in rec else rec.get("m12_knm_m"))
+        if m11 is None or m22 is None or m12 is None:
+            rows.append({"uid": uid, "label": info.get("label"), "status": "HOLD", "reason": "HOLD_INVALID_MAT_SHELL_MOMENTS"})
+            continue
+        if h_mm <= 0.0 or fck is None or fck <= 0.0:
+            rows.append({"uid": uid, "label": info.get("label"), "status": "HOLD", "reason": "HOLD_MISSING_CONCRETE_FCK_OR_THICKNESS"})
+            continue
+        layout = _resolve_mat_rebar_layout(rebar_policy, mat_uid=uid, sect_prop=str(info.get("sect_prop") or ""))
+        cover_mm = float(layout["cover_mm"])
+        phi_mm = float(layout["phi_mm"])
+        spacing_mm = float(layout["spacing_mm"])
+        dx = h_mm - cover_mm - 0.5 * phi_mm
+        dy = h_mm - cover_mm - 1.5 * phi_mm
+        if min(dx, dy) <= 0.0 or spacing_mm <= phi_mm:
+            rows.append({"uid": uid, "label": info.get("label"), "status": "HOLD", "reason": "HOLD_INVALID_MAT_REBAR_GEOMETRY"})
+            continue
+        fcd = fck / gc
+        wa = wood_armer_moments(m11, m22, m12)
+        as_min_face = 0.001 * 1000.0 * h_mm  # Total two faces >= 0.002 * 1000 * h_mm (TS 500 §11.4.5)
+        as_req = {
+            "x_bot": max(as_min_face, _req_flexural_steel_mm2(wa["mx_bot_knm_m"], 1000.0, dx, fcd, fyd)),
+            "y_bot": max(as_min_face, _req_flexural_steel_mm2(wa["my_bot_knm_m"], 1000.0, dy, fcd, fyd)),
+            "x_top": max(as_min_face, _req_flexural_steel_mm2(wa["mx_top_knm_m"], 1000.0, dx, fcd, fyd)),
+            "y_top": max(as_min_face, _req_flexural_steel_mm2(wa["my_top_knm_m"], 1000.0, dy, fcd, fyd)),
+        }
+        as_prov = (pi * (phi_mm ** 2) / 4.0) * (1000.0 / spacing_mm)
+        max_req = max(as_req.values())
+        util = max_req / as_prov
+        is_ok = util <= 1.0
+        evaluated += 1
+        if is_ok:
+            within_ok += 1
+        else:
+            exceeded += 1
+        max_util = util if max_util is None else max(max_util, util)
+        rows.append({
+            "uid": uid,
+            "label": info.get("label"),
+            "status": "WITHIN_LIMIT" if is_ok else "EXCEEDANCE",
+            "h_mm": h_mm,
+            "wood_armer_knm_m": wa,
+            "as_min_per_face_mm2_m": as_min_face,
+            "as_req_mm2_m": as_req,
+            "as_prov_per_face_mm2_m": as_prov,
+            "max_req_mm2_m": max_req,
+            "utilization": util,
+            "mat_layout": layout,
+        })
+
+    held = total_panels - evaluated
+    status = (
+        "EXCEEDANCE" if exceeded > 0
+        else "EVALUATED_WITH_HOLDS" if (evaluated > 0 and held > 0)
+        else "WITHIN_LIMIT" if (evaluated > 0 and held == 0)
+        else "HOLD_MISSING_MAT_SHELL_MOMENTS"
+    )
+    return {
+        "status": status,
+        "method": "WOOD_ARMER_TWO_FACE",
+        "gamma_c": gc,
+        "gamma_s": gs,
+        "total_panel_count": total_panels,
+        "evaluated_panel_count": evaluated,
+        "within_limit_count": within_ok,
+        "exceedance_count": exceeded,
+        "held_panel_count": held,
+        "max_utilization": max_util,
+        "rows": rows,
+    }
 
 
 def evaluate_mat_foundation(
@@ -733,6 +947,7 @@ def evaluate_mat_foundation(
 
     punch_rows: list[dict[str, Any]] = []
     punch_holds: Counter[str] = Counter()
+    branch_counts: dict[str, int] = {"INTERIOR": 0, "EDGE": 0, "CORNER": 0}
     punch_eval = 0
     punch_ok = 0
     punch_exc = 0
@@ -876,12 +1091,16 @@ def evaluate_mat_foundation(
                 continue
             row["up_m"] = cand["up_m"]
             # 8. Open perimeter (edge/corner) eccentricity check
-            if cand["open_sides"]:
+            open_sides = list(cand.get("open_sides") or ())
+            if len(open_sides) >= 3:
                 row["reason"] = "HOLD_OPEN_PERIMETER_ECCENTRICITY_REQUIRED"
-                row["open_sides"] = cand["open_sides"]
+                row["open_sides"] = open_sides
                 punch_holds[row["reason"]] += 1
                 punch_rows.append(row)
                 continue
+            perim_branch = "INTERIOR" if not open_sides else ("EDGE" if len(open_sides) == 1 else "CORNER")
+            row["perimeter_branch"] = perim_branch
+            row["open_sides"] = open_sides
             # 9. Other support inside critical perimeter box
             x0, x1, y0, y1 = cand["box"]
             other_inside = []
@@ -951,7 +1170,15 @@ def evaluate_mat_foundation(
                 punch_holds[row["reason"]] += 1
                 punch_rows.append(row)
                 continue
-            check = ts500_interior_force(n_kn, ml2, ml3, x1 - x0, y1 - y0, d_m, cand["up_m"], fctd_mpa, vpd_kn)
+            if open_sides:
+                check = ts500_open_perimeter_punching(
+                    n_kn, ml2, ml3, cand["box"], open_sides, d_m, cand["up_m"], fctd_mpa, vpd_kn
+                )
+                row["perimeter_centroid_m"] = check["perimeter_centroid_m"]
+                row["punching_basis"] = check["basis"]
+            else:
+                check = ts500_interior_force(n_kn, ml2, ml3, x1 - x0, y1 - y0, d_m, cand["up_m"], fctd_mpa, vpd_kn)
+            branch_counts[perim_branch] = branch_counts.get(perim_branch, 0) + 1
             row.update({
                 "vpr_kn": check["vpr_kn"],
                 "gamma": check["gamma"],
@@ -967,9 +1194,66 @@ def evaluate_mat_foundation(
                 punch_exc += 1
             punch_rows.append(row)
 
+    # Seismic punching evaluation (explicit disclosure when omitted)
+    raw_seis_cases = mat_inputs.get("seismic_punching_cases")
+    seis_cases = [str(c).strip() for c in raw_seis_cases if str(c).strip()] if isinstance(raw_seis_cases, Sequence) and not isinstance(raw_seis_cases, (str, bytes)) else []
+    if not seis_cases:
+        seismic_punching: dict[str, Any] = {
+            "evaluated": False,
+            "status": "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED",
+            "cases": [],
+            "reason": "Static gravity ultimate punching evaluated; seismic punching cases not supplied",
+        }
+    else:
+        sp_eval = 0
+        sp_exc = 0
+        sp_max_ratio: float | None = None
+        for sc in seis_cases:
+            for pr in punch_rows:
+                if pr.get("status") not in ("WITHIN_LIMIT", "EXCEEDANCE"):
+                    continue
+                fuid = pr["column_id"]
+                end_l = str(pr.get("end") or "I").lower()
+                frame = frames_catalog.get(fuid)
+                if not frame:
+                    continue
+                fg, fl = _column_end_forces_at_end(frame, end_l, conn_frames.get(pr["node"], ()), force_source, sc)
+                if fg is None or fl is None or fg[0] <= 0.0:
+                    continue
+                fa_val = float(pr.get("fa_kn") or 0.0)
+                vpd_s = fg[0] - fa_val
+                if vpd_s < 0.0 or not pr.get("vpr_kn"):
+                    continue
+                r_s = vpd_s / float(pr["vpr_kn"])
+                sp_eval += 1
+                if r_s > 1.0:
+                    sp_exc += 1
+                sp_max_ratio = r_s if sp_max_ratio is None else max(sp_max_ratio, r_s)
+        seismic_punching = {
+            "evaluated": sp_eval > 0,
+            "status": (
+                "EXCEEDANCE" if sp_exc > 0
+                else "WITHIN_LIMIT" if sp_eval > 0
+                else "HOLD_SEISMIC_PUNCHING_FORCES_UNAVAILABLE"
+            ),
+            "cases": seis_cases,
+            "evaluated_count": sp_eval,
+            "exceedance_count": sp_exc,
+            "max_ratio": sp_max_ratio,
+        }
+
+    flexure_result = evaluate_mat_flexure_wood_armer(
+        mat_inputs.get("shell_moments"),
+        mat_info=mat_info,
+        fck_by_mat=fck_by_mat,
+        gamma_c=gamma_c,
+        fyk_mpa=float(_safe_float(mat_inputs.get("fyk_mpa")) or 420.0),
+        rebar_policy=rebar_policy,
+    )
+
     punch_held = len(punch_rows) - punch_eval
     punch_status = (
-        "EXCEEDANCE" if punch_exc > 0
+        "EXCEEDANCE" if (punch_exc > 0 or seismic_punching.get("exceedance_count", 0) > 0)
         else "EVALUATED_WITH_HOLDS" if (punch_eval > 0 and punch_held > 0)
         else "WITHIN_LIMIT" if (punch_eval > 0 and punch_held == 0)
         else "HOLD_ALL_INTERFACES_HELD" if punch_rows
@@ -985,6 +1269,8 @@ def evaluate_mat_foundation(
         "within_limit_count": punch_ok,
         "exceedance_count": punch_exc,
         "held_count": punch_held,
+        "branch_counts": branch_counts,
+        "seismic_punching": seismic_punching,
         "hold_reason_counts": dict(punch_holds),
         "rows": punch_rows,
     }
@@ -992,6 +1278,8 @@ def evaluate_mat_foundation(
     if (
         bearing_status == "EXCEEDANCE"
         or punch_exc > 0
+        or seismic_punching.get("exceedance_count", 0) > 0
+        or flexure_result.get("exceedance_count", 0) > 0
         or xc_status == "DISCREPANCY_DETECTED"
     ):
         top_status = "EXCEEDANCE_DETECTED"
@@ -1010,6 +1298,7 @@ def evaluate_mat_foundation(
         "sloped_mat_panels": sloped_count,
         "contact_pressure": contact_pressure,
         "punching": punching,
+        "flexure": flexure_result,
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }

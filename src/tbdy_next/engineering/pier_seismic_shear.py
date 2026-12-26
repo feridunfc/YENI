@@ -640,3 +640,104 @@ def upper_shear(scope, combo, groups, key, cap_roles, detail, edz):
             "upper_utilization": max(r["upper_utilization"] for r in limits.values()),
             "status": "SHEAR_BOUND_SATISFIED" if all(r["upper_utilization"] <= 1 for r in limits.values())
                       else "EXACT_CAPACITY_SHEAR_OR_WALL_TYPE_REQUIRED"}
+
+
+def audit_wall_capacity_shear_basis(wall_sections_payload, *, compound_pier_holds=None):
+    """Audit TBDY §7.6.6.3 Ve/beta_v basis, beta_v=1.5 vs 1.0 sensitivity, strong-wall blockers, and compound holds."""
+    from collections import Counter
+
+    payload = wall_sections_payload if isinstance(wall_sections_payload, dict) else {}
+    branch_counts = Counter()
+    beta_v_seen = set()
+    sw_blockers = Counter()
+    sw_expected = 0
+    sw_evaluated = 0
+    sw_satisfied = 0
+    sw_held = 0
+    max_ve = None
+    max_vd = None
+    max_ve_b10 = None
+
+    def _opt_f(val):
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            return None
+        f = float(val)
+        return f if isfinite(f) else None
+
+    for pier in payload.get("piers") or ():
+        if not isinstance(pier, dict):
+            continue
+        cap_sum = pier.get("capacity_shear_summary") or {}
+        for scenario_map in (cap_sum.get("base_scenarios") or {}).values():
+            if isinstance(scenario_map, dict):
+                for bdata in scenario_map.values():
+                    if isinstance(bdata, dict):
+                        bv = _opt_f(bdata.get("beta_v"))
+                        if bv is not None:
+                            beta_v_seen.add(bv)
+        for sec in pier.get("seismic_sections") or ():
+            if not isinstance(sec, dict):
+                continue
+            cap = sec.get("capacity_shear") if isinstance(sec.get("capacity_shear"), dict) else {}
+            branch = cap.get("governing_branch")
+            if branch:
+                branch_counts[str(branch)] += 1
+            elif cap.get("status") == "HOLD":
+                branch_counts["HOLD"] += 1
+            bv = _opt_f(cap.get("beta_v"))
+            if bv is not None:
+                beta_v_seen.add(bv)
+            ve = _opt_f(sec.get("ve_upper_kn"))
+            if ve is None:
+                ve = _opt_f(cap.get("ve_final"))
+            if ve is not None:
+                max_ve = ve if max_ve is None else max(max_ve, ve)
+            vd = _opt_f(cap.get("vd_raw_kn"))
+            if vd is None:
+                vd = _opt_f(cap.get("vd"))
+            if vd is not None:
+                max_vd = abs(vd) if max_vd is None else max(max_vd, abs(vd))
+            ve_prime = _opt_f(cap.get("ve_prime"))
+            if bv is not None and isclose(bv, 1.5, abs_tol=1e-9) and ve_prime is not None and vd is not None:
+                vd_abs = abs(vd)
+                ve_b10 = max(vd_abs, ve_prime / 1.5)
+                ve_lim = _opt_f(cap.get("ve_limit"))
+                if ve_lim is not None and ve_lim < ve_b10 and ve_lim > vd_abs:
+                    ve_b10 = ve_lim
+                max_ve_b10 = ve_b10 if max_ve_b10 is None else max(max_ve_b10, ve_b10)
+        for conn in pier.get("strong_wall_connections") or ():
+            if not isinstance(conn, dict):
+                continue
+            sw_expected += 1
+            if "upper_utilization" in conn:
+                sw_evaluated += 1
+            st = conn.get("status")
+            if st == "STRONG_WALL_BOUND_SATISFIED":
+                sw_satisfied += 1
+            elif st == "HOLD":
+                sw_held += 1
+                sw_blockers[str(conn.get("reason") or "STRONG_WALL_HOLD")] += 1
+
+    holds_list = list(compound_pier_holds or ())
+    return {
+        "schema": "tbdy.next.wall-capacity-shear-audit.v1",
+        "beta_v_default_basis": "TBDY_2018_7_6_6_3_DUAL_SYSTEM_BETA_V_1_5",
+        "beta_v_values": sorted(beta_v_seen),
+        "governing_branch_counts": dict(sorted(branch_counts.items())),
+        "beta_v_sensitivity": {
+            "max_ve_kn": max_ve,
+            "max_vd_kn": max_vd,
+            "max_ve_beta_1_0_sensitivity_kn": max_ve_b10,
+        },
+        "strong_wall_summary": {
+            "expected": sw_expected,
+            "evaluated": sw_evaluated,
+            "satisfied": sw_satisfied,
+            "held": sw_held,
+            "blocker_counts": dict(sorted(sw_blockers.items())),
+        },
+        "compound_pier_hold_count": len(holds_list),
+        "compound_pier_holds": holds_list,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
