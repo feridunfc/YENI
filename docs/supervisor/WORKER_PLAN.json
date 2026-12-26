@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "ffe73909eab0f71ff85271522b2cef04def1f24d",
+  "inspected_base": "4ae672d31a449213fbeb1dda5b2acb2912f9c19e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ4-6-SLAB-POLYGON-WALL-EXCLUSION-AND-SLS-DIAGNOSTICS-20261226",
+  "evidence_id": "EV-FAZ4-7-SLAB-SELECTION-POLICY-HTML-TRIAGE-AND-WHEEL-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

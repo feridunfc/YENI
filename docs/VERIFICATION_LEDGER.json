@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "ffe73909eab0f71ff85271522b2cef04def1f24d",
+    "inspected_base_commit": "4ae672d31a449213fbeb1dda5b2acb2912f9c19e",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-6-SLAB-POLYGON-WALL-EXCLUSION-AND-SLS-DIAGNOSTICS-20261226",
+    "evidence_id": "EV-FAZ4-7-SLAB-SELECTION-POLICY-HTML-TRIAGE-AND-WHEEL-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24113,6 +24113,40 @@
       "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), Node v26.13.1, offline sealed replay",
       "tests_passed": "2366/2366 Python (skipped=2) + 12/12 CJS + 44 Golden",
       "log_path_private": ".receipts/faz4_6_replays_20261226/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-7-SLAB-SELECTION-POLICY-HTML-TRIAGE-AND-WHEEL-20261226",
+      "date": "2026-12-26",
+      "commit": "4ae672d31a449213fbeb1dda5b2acb2912f9c19e",
+      "branch": "work/faz4-7-slab-selection-policy-html-triage-wheel-gate",
+      "kind": "faz4_7_slab_selection_policy_html_triage_and_wheel_gate",
+      "work_commits": [
+        "4ae672d31a449213fbeb1dda5b2acb2912f9c19e"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "65c95a7f35397d502f30b60fbfdcb040a4c776488da8791bfbaafe0283d14a88",
+      "diff_sha256": "9dfbcf3bfbd2a5cc0ad43e59565ebdb6ec1d07e8bfb34c30ecdf45f2f67828b8",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/phase2_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "tests/test_faz4_7_slab_selection_policy_and_html_triage.py"
+      ],
+      "summary": "Faz 4.7 --slab-selection policy (live + offline rebind), Chapter 6 HTML SLS triage & clean installed-wheel gate (0/17 G2 files touched, zero project literals, zero clipping): added structured by_uid > by_section > default (plus flat backward-compatible) fail-closed slab rebar policy and deterministic rebind_slab_rebar_on_sls_packet across phase2_supplemental_binder.py, phase2_capture.py, project_runner.py, and cli.py; removed stale B-BLOK wall fallback literals (or 81, or 60, 320/320) from engineer_summary_report.py Ch. 6.1 and surfaced Ch. 6.4 SLS Triage (Fail-Closed), Excluded Walls w/ Slab Section, and per-row Diag. badges (FE-spike / rho<0.002). Controlled MESA_G1FIX-SlabRebar offline replay (RUN-943c66cc, 47 s, result_sha256=0114a08d647ec07d4ab08fc5f76a750a92c93f992b2e750bd6de1b7fe902bced; S20:phi10/150, S30:phi12/150, S60:phi16/150, rho_prime=0.002): ts500_min_rho_violated_exceedances 82 -> 0, V31 crack exc 83 -> 50 (47 -> 80 OK), V28 defl exc 28 -> 26 (102 -> 104 OK), fe_singularity_suspected_exceedances 35 -> 25, V27 130/130 (126 OK / 4 exc), G1-G4 PASS, held_gates=[]. Clean wheel tbdy_next_engine-0.1.0-py3-none-any.whl (sha256=c4282d94f0c28974abb497da2550b93597eb8ef8f98238207bf90b136523e712): 634/634 PASS (91.485 s). Full solo offline suite: 2,370/2,370 Python (257.820 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_phase2_supplemental_binder tests.test_faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics tests.test_faz4_7_slab_selection_policy_and_html_triage tests.test_engineer_summary_report",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --no-build-isolation --wheel-dir .receipts\\faz4_7_wheel_20261226 .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts\\faz4_7_wheel_20261226",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), Node v26.13.1, offline + isolated wheel",
+      "tests_passed": "2370/2370 Python (skipped=2) + 12/12 CJS + 44 Golden + 634/634 installed-wheel",
+      "log_path_private": ".receipts/faz4_7_mesa_slab_rebar_20261226/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }
