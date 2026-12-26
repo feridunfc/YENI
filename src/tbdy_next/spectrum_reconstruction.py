@@ -240,16 +240,26 @@ def review_spectrum_reconstruction(
         modes = {r["mode"]: r for r in source_modes}
         if set(modes) != set(str(i) for i in range(1, 101)):
             raise ValueError("MODAL_MODE_ID_POPULATION_INVALID")
-        if (len(cs) != 2 or {r["Name"] for r in cs} != {case_x, case_y} or
-                any(r["ModalCase"] != "Modal" or r["Function"] != "RESP_YATAY"
-                    or r["LoadName"] != ("U1" if r["Name"] == case_x else "U2")
-                    for r in cs)):
+        if len(cs) != 2 or {r["Name"] for r in cs} != {case_x, case_y}:
+            raise ValueError("SPECTRUM_CASE_BINDINGS_NOT_EXACT")
+        expected_modal = cs[0]["ModalCase"]
+        expected_func = cs[0]["Function"]
+        if (
+            not isinstance(expected_modal, str) or expected_modal in ("", "None")
+            or not isinstance(expected_func, str) or expected_func in ("", "None")
+            or any(
+                r["ModalCase"] != expected_modal
+                or r["Function"] != expected_func
+                or r["LoadName"] != ("U1" if r["Name"] == case_x else "U2")
+                for r in cs
+            )
+        ):
             raise ValueError("SPECTRUM_CASE_BINDINGS_NOT_EXACT")
         scale = {}
         for r in cs:
             scale[r["Name"]] = _d(r["TransAccSF"], "TransAccSF", positive=True)
         if scale[case_x] != scale[case_y] or len(spectrum) != 26 or any(
-                r["Name"] != "RESP_YATAY" for r in spectrum):
+                r["Name"] != expected_func for r in spectrum):
             raise ValueError("FUNCTION_CASE_SCALE_OR_POINT_POPULATION_NOT_EXACT")
         h = spectrum[0]
         params = {k: _d(h[k], k, positive=True)
@@ -297,7 +307,7 @@ def review_spectrum_reconstruction(
         for row in selected:
             key = (row["SpecCase"], row["Mode"])
             if (key in seen or key[0] not in per_case or
-                    row["ModalCase"] != "Modal" or
+                    row["ModalCase"] != expected_modal or
                     _d(row["DampRatio"], "DampRatio", positive=True) != Decimal("0.05")):
                 raise ValueError("DUPLICATE_OR_INVALID_RS_MODAL_KEY")
             seen.add(key)

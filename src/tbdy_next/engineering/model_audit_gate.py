@@ -17,6 +17,7 @@ from ..canonical import digest
 from ..model_profile import resolve_model_profile
 from .analysis_setup import _audit_cracked_section_modifiers, audit_seismic_100_30_combinations
 from .design_assignments import design_assignments, project_role_catalog
+from .preflight_diagnostics import build_diagnostic_panel
 
 SCHEMA = "tbdy.next.preflight-model-audit.v1"
 GENERIC_PROFILE_ID = "GENERIC_TBDY2018_COEFFICIENT_V1"
@@ -28,6 +29,7 @@ _GENERIC_TABLE_4_2_PROFILE: dict[str, Any] = {
     "table_4_2_modifiers": {
         "column": 0.70,
         "beam": 0.35,
+        "coupling_beam": 0.15,
         "wall_in_plane": 0.50,
         "wall_out_of_plane": 0.25,
         "slab": 0.25,
@@ -92,19 +94,34 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 reasons.append("ANALYSIS_GENERATION_PROOF_INVALID")
                 status = "HOLD"
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
-    if pre.get("mat_compression_only_linear_uplift") is True:
+    uplift = pre.get("mat_compression_only_linear_uplift")
+    mat_springs = pre.get("mat_area_springs")
+    if uplift is True:
         reasons.append("MAT_COMPRESSION_ONLY_LINEAR_UPLIFT")
         status = "FAIL"
+    elif (
+        isinstance(mat_springs, Mapping)
+        and mat_springs.get("has_compression_only_springs") is True
+        and mat_springs.get("uplift_checked") is not True
+        and mat_springs.get("nonlinear_static_cases_present") is not True
+        and status != "FAIL"
+    ):
+        reasons.append("MAT_COMPRESSION_ONLY_UPLIFT_UNVERIFIED")
+        status = "HOLD"
     safe_units = units if (type(units) is int or units is None) else str(type(units).__name__)
+    details: dict[str, Any] = {
+        "units": safe_units,
+        "model_locked": locked if type(locked) is bool else None,
+        "analysis_generation_proven": gen_proven if type(gen_proven) is bool else None,
+        "mat_compression_only_linear_uplift": uplift if type(uplift) is bool else None,
+    }
+    if isinstance(mat_springs, Mapping):
+        details["mat_area_springs"] = dict(mat_springs)
     return _check(
         "lock_units_generation",
         status,
         reasons,
-        {
-            "units": safe_units,
-            "model_locked": locked if type(locked) is bool else None,
-            "analysis_generation_proven": gen_proven if type(gen_proven) is bool else None,
-        },
+        details,
     )
 
 
@@ -317,20 +334,108 @@ def _audit_area_modifiers(
                 "observed": vals,
                 "expected": tgt,
             })
-    if mismatched:
-        return "FAIL", ["AREA_TABLE_4_2_MODIFIERS_MISMATCHED"], {
-            "wall_slab_modifiers_audited": True,
-            "basement_wall_modifier_basis": bsmnt_basis,
-            "area_properties_checked": len(area_mods),
-            "all_area_properties_match_table_4_2": False,
-            "mismatched_area_properties": mismatched,
-        }
-    return "PASS", [], {
+    prop_by_name = {str(entry["name"]): entry for entry in area_mods}
+    overrides = (pre or {}).get("area_assignment_modifier_overrides")
+    overrides_checked = 0
+    mismatched_overrides: list[dict[str, Any]] = []
+    if overrides is not None:
+        if not isinstance(overrides, Sequence) or isinstance(overrides, (str, bytes)):
+            return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                "wall_slab_modifiers_audited": True,
+                "basement_wall_modifier_basis": bsmnt_basis,
+                "area_properties_checked": len(area_mods),
+                "all_area_properties_match_table_4_2": not mismatched,
+            }
+        for ov in overrides:
+            if not isinstance(ov, Mapping):
+                return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                    "wall_slab_modifiers_audited": True,
+                    "basement_wall_modifier_basis": bsmnt_basis,
+                    "area_properties_checked": len(area_mods),
+                    "all_area_properties_match_table_4_2": not mismatched,
+                }
+            unique_name = ov.get("unique_name")
+            if not isinstance(unique_name, str) or not unique_name.strip():
+                return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                    "wall_slab_modifiers_audited": True,
+                    "basement_wall_modifier_basis": bsmnt_basis,
+                    "area_properties_checked": len(area_mods),
+                    "all_area_properties_match_table_4_2": not mismatched,
+                }
+            sec_name = ov.get("section")
+            prop_entry = prop_by_name.get(str(sec_name)) if sec_name is not None else None
+            role = ov.get("role") or (prop_entry.get("role") if prop_entry is not None else None)
+            if role not in _VALID_AREA_ROLES:
+                return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                    "wall_slab_modifiers_audited": True,
+                    "basement_wall_modifier_basis": bsmnt_basis,
+                    "area_properties_checked": len(area_mods),
+                    "all_area_properties_match_table_4_2": not mismatched,
+                }
+            eff_src = ov.get("effective")
+            ov_src = ov.get("override")
+            eff_vals: dict[str, float] = {}
+            if isinstance(eff_src, Mapping):
+                for k in _AREA_MOD_KEYS:
+                    fv = _finite(eff_src.get(k))
+                    if fv is None:
+                        return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                            "wall_slab_modifiers_audited": True,
+                            "basement_wall_modifier_basis": bsmnt_basis,
+                            "area_properties_checked": len(area_mods),
+                            "all_area_properties_match_table_4_2": not mismatched,
+                        }
+                    eff_vals[k] = fv
+            elif isinstance(ov_src, Mapping) and prop_entry is not None:
+                for k in _AREA_MOD_KEYS:
+                    ov_f = _finite(ov_src.get(k))
+                    base_f = _finite(prop_entry.get(k))
+                    if ov_f is None or base_f is None:
+                        return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                            "wall_slab_modifiers_audited": True,
+                            "basement_wall_modifier_basis": bsmnt_basis,
+                            "area_properties_checked": len(area_mods),
+                            "all_area_properties_match_table_4_2": not mismatched,
+                        }
+                    eff_vals[k] = base_f * ov_f
+            else:
+                return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
+                    "wall_slab_modifiers_audited": True,
+                    "basement_wall_modifier_basis": bsmnt_basis,
+                    "area_properties_checked": len(area_mods),
+                    "all_area_properties_match_table_4_2": not mismatched,
+                }
+            overrides_checked += 1
+            tgt = targets_by_role[role]
+            bad_keys = [k for k in _AREA_MOD_KEYS if abs(eff_vals[k] - tgt[k]) > 1e-4]
+            if bad_keys:
+                mismatched_overrides.append({
+                    "unique_name": unique_name,
+                    "section": str(sec_name) if sec_name is not None else None,
+                    "role": role,
+                    "mismatched_keys": bad_keys,
+                    "effective": eff_vals,
+                    "expected": tgt,
+                })
+
+    base_details: dict[str, Any] = {
         "wall_slab_modifiers_audited": True,
         "basement_wall_modifier_basis": bsmnt_basis,
         "area_properties_checked": len(area_mods),
-        "all_area_properties_match_table_4_2": True,
+        "all_area_properties_match_table_4_2": not mismatched and not mismatched_overrides,
     }
+    if overrides_checked:
+        base_details["area_assignment_overrides_checked"] = overrides_checked
+    reasons: list[str] = []
+    if mismatched:
+        reasons.append("AREA_TABLE_4_2_MODIFIERS_MISMATCHED")
+        base_details["mismatched_area_properties"] = mismatched
+    if mismatched_overrides:
+        reasons.append("AREA_ASSIGNMENT_MODIFIER_OVERRIDE_MISMATCHED")
+        base_details["mismatched_area_assignment_overrides"] = mismatched_overrides
+    if reasons:
+        return "FAIL", reasons, base_details
+    return "PASS", [], base_details
 
 
 def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[str, Any]) -> dict[str, Any]:
@@ -359,6 +464,9 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
             "status": st,
             "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
             "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+            "coupling_beam_section_count": len(audit.get("coupling_beam_sections", ())),
+            "all_coupling_beams_match_0_15": audit.get("all_coupling_beams_match_0_15", True),
+            "mixed_coupling_beam_sections": list(audit.get("mixed_coupling_beam_sections", ())),
             "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
             "all_steel_uncracked": audit.get("all_steel_uncracked", True),
             "wall_slab_modifiers_audited": False,
@@ -375,11 +483,18 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         "status": st,
         "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
         "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+        "coupling_beam_section_count": len(audit.get("coupling_beam_sections", ())),
+        "all_coupling_beams_match_0_15": audit.get("all_coupling_beams_match_0_15", True),
+        "mixed_coupling_beam_sections": list(audit.get("mixed_coupling_beam_sections", ())),
         "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
         "all_steel_uncracked": audit.get("all_steel_uncracked", True),
         "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
     }
     reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")]
+    if audit.get("mixed_coupling_beam_sections"):
+        reasons.append("MIXED_REGULAR_AND_COUPLING_BEAM_SECTION")
+    if audit.get("all_coupling_beams_match_0_15") is False:
+        reasons.append("COUPLING_BEAM_MODIFIER_NOT_0_15")
     if area_mods is not None:
         _, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
         details.update(a_details)
@@ -392,19 +507,38 @@ def _check_modal_mass_participation(snapshot: Mapping[str, Any]) -> dict[str, An
     modal = pre.get("modal_participation")
     if not isinstance(modal, Mapping):
         return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_MISSING"])
-    ux = _finite(modal.get("ux_cumulative"))
-    uy = _finite(modal.get("uy_cumulative"))
-    if ux is None or uy is None or not (0.0 <= ux <= 1.0) or not (0.0 <= uy <= 1.0):
+    raw_ux = _finite(modal.get("ux_cumulative"))
+    raw_uy = _finite(modal.get("uy_cumulative"))
+    if raw_ux is None or raw_uy is None:
         return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
+    unit_raw = str(modal.get("unit") or "").strip().casefold()
+    is_pct = modal.get("is_percent") is True or unit_raw in ("%", "percent", "pct")
+    if is_pct:
+        if not (0.0 <= raw_ux <= 100.0) or not (0.0 <= raw_uy <= 100.0):
+            return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
+        ux = raw_ux / 100.0
+        uy = raw_uy / 100.0
+    else:
+        if not (0.0 <= raw_ux <= 1.0) or not (0.0 <= raw_uy <= 1.0):
+            return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
+        ux = raw_ux
+        uy = raw_uy
     reasons: list[str] = []
     if ux < MODAL_MASS_THRESHOLD or uy < MODAL_MASS_THRESHOLD:
         reasons.append("TBDY_4_8_2_3_MODAL_MASS_BELOW_95_PCT")
     status = "FAIL" if reasons else "PASS"
+    details: dict[str, Any] = {
+        "ux_cumulative": ux,
+        "uy_cumulative": uy,
+        "threshold": MODAL_MASS_THRESHOLD,
+    }
+    if is_pct or modal.get("normalized_from_percent") is True:
+        details["normalized_from_percent"] = True
     return _check(
         "modal_mass_participation",
         status,
         reasons,
-        {"ux_cumulative": ux, "uy_cumulative": uy, "threshold": MODAL_MASS_THRESHOLD},
+        details,
     )
 
 
@@ -623,6 +757,7 @@ def audit_tbdy_model_preflight(
         "check_count": len(checks),
         "status_counts": counts,
         "checks": checks,
+        "diagnostic_panel": build_diagnostic_panel(checks),
         "gate_decision": decision,
         "eligible_for_calculation": eligible,
         "formal_compliance": "NOT_PROVEN",
@@ -791,7 +926,11 @@ def _check_generic_mass_source(
     ms = pre.get("mass_source")
     if not isinstance(ms, Mapping):
         return _check("mass_source_and_weight", "HOLD", ["MASS_SOURCE_MISSING"])
+    if ms.get("default_ambiguous") is True:
+        return _check("mass_source_and_weight", "HOLD", ["MASS_SOURCE_DEFAULT_AMBIGUOUS"])
     dead_f = _finite(ms.get("dead_factor"))
+    if dead_f is None and ms.get("source_self") is False:
+        dead_f = 0.0
     live_f = _finite(ms.get("live_factor"))
     reasons: list[str] = []
     if dead_f is None:
@@ -858,6 +997,7 @@ def audit_tbdy_model_by_coefficients(
         "check_count": len(checks),
         "status_counts": counts,
         "checks": checks,
+        "diagnostic_panel": build_diagnostic_panel(checks),
         "gate_decision": decision,
         "eligible_for_calculation": eligible,
         "formal_compliance": "NOT_PROVEN",

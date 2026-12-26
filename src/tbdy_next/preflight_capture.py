@@ -15,9 +15,14 @@ import re
 from typing import Any
 
 from .canonical import digest
+from .engineering.analysis_setup import detect_coupling_beam_uids_from_geometry
 from .engineering.generation_proof import verify_analysis_generation_proof
-from .engineering.model_audit_gate import audit_tbdy_model_preflight
-from .etabs_source_gateway_windows import read_table, selected_cases, set_cases
+from .engineering.model_audit_gate import (
+    GENERIC_PROFILE_ID,
+    audit_tbdy_model_by_coefficients,
+    audit_tbdy_model_preflight,
+)
+from .etabs_source_gateway_windows import field_schema, read_table, selected_cases, set_cases
 from .live_etabs import CAPTURE_UNIT_CODE, _with_etabs
 from .model_profile import ModelProfileError, detect_model_profile, resolve_model_profile
 
@@ -70,6 +75,305 @@ def _to_float_or_none(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _read_optional_table(db: Any, key: str) -> list[dict[str, Any]]:
+    try:
+        res = read_table(db, key)
+    except Exception:
+        return []
+    if isinstance(res, Mapping) and res.get("status") == "CAPTURED":
+        rows = res.get("rows")
+        if isinstance(rows, list):
+            return rows
+    return []
+
+
+def _classify_load_patterns(load_pattern_rows: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[str]]:
+    dead_types = {"dead", "super dead"}
+    live_types = {"live", "reducible live", "roof live"}
+    dead: list[str] = []
+    live: list[str] = []
+    for row in load_pattern_rows:
+        if not isinstance(row, Mapping):
+            continue
+        nm = row.get("Name")
+        if not nm:
+            continue
+        name = str(nm)
+        ltype = str(row.get("Type") or "").strip().casefold()
+        if ltype in dead_types and name not in dead:
+            dead.append(name)
+        elif ltype in live_types and name not in live:
+            live.append(name)
+    return dead, live
+
+
+def _parse_mass_source(
+    mass_source_rows: Sequence[Mapping[str, Any]],
+    dead_patterns: Sequence[str],
+    live_patterns: Sequence[str],
+    combo_rows: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    if not mass_source_rows:
+        return None
+    grouped: dict[str, list[Mapping[str, Any]]] = {}
+    default_names: list[str] = []
+    current_name: str | None = None
+    for row in mass_source_rows:
+        if not isinstance(row, Mapping):
+            continue
+        raw_nm = row.get("Name")
+        if raw_nm not in (None, "", "None"):
+            current_name = str(raw_nm)
+        if current_name is None:
+            continue
+        grouped.setdefault(current_name, []).append(row)
+        if str(row.get("IsDefault") or "").strip().casefold() == "yes" and current_name not in default_names:
+            default_names.append(current_name)
+    if len(default_names) > 1:
+        return {"default_ambiguous": True, "default_names": sorted(default_names)}
+    if len(default_names) == 1:
+        sel_name = default_names[0]
+    elif len(grouped) == 1:
+        sel_name = next(iter(grouped))
+    else:
+        return {"default_ambiguous": True, "default_names": sorted(grouped)}
+
+    sel_rows = grouped[sel_name]
+    source_self: bool | None = None
+    source_loads: bool | None = None
+    multipliers: dict[str, float] = {}
+    for row in sel_rows:
+        ss = str(row.get("SourceSelf") or "").strip().casefold()
+        if ss == "yes":
+            source_self = True
+        elif ss == "no":
+            source_self = False
+        sl = str(row.get("SourceLoads") or "").strip().casefold()
+        if sl == "yes":
+            source_loads = True
+        elif sl == "no":
+            source_loads = False
+        lp = row.get("LoadPattern")
+        if lp not in (None, "", "None"):
+            mult = _to_float_or_none(row.get("Multiplier"))
+            if mult is not None:
+                multipliers[str(lp)] = mult
+
+    dead_set = set(dead_patterns)
+    live_set = set(live_patterns)
+    dead_mults = [multipliers[p] for p in dead_patterns if p in multipliers]
+    if dead_mults:
+        non_unit = [m for m in dead_mults if abs(m - 1.0) > 1e-4]
+        dead_factor: float | None = non_unit[0] if non_unit else 1.0
+    elif source_self is True:
+        dead_factor = 1.0
+    elif source_self is False:
+        dead_factor = 0.0
+    else:
+        dead_factor = None
+
+    if live_set:
+        live_mults = [multipliers[p] for p in live_patterns if p in multipliers]
+        live_factor: float | None = min(live_mults) if live_mults else 0.0
+    else:
+        live_factor = None
+
+    weight_includes_live = False
+    if live_set:
+        for row in combo_rows:
+            if not isinstance(row, Mapping):
+                continue
+            cname = str(row.get("Name") or "").strip().casefold()
+            if cname == "wght" or cname.startswith("wght_") or cname.startswith("wght "):
+                ref = str(row.get("LoadName") or "")
+                sf = _to_float_or_none(row.get("SF"))
+                if ref in live_set and sf is not None and abs(sf) > 1e-9:
+                    weight_includes_live = True
+                    break
+
+    return {
+        "name": sel_name,
+        "source_self": source_self,
+        "source_loads": source_loads,
+        "dead_factor": dead_factor,
+        "live_factor": live_factor,
+        "weight_includes_live": weight_includes_live,
+        "multipliers": multipliers,
+    }
+
+
+def _parse_spectrum_curves(
+    spectrum_function_rows: Sequence[Mapping[str, Any]],
+) -> tuple[dict[str, list[list[float]]], dict[str, bool], dict[str, dict[str, float]]]:
+    curves: dict[str, list[list[float]]] = {}
+    elastic_flags: dict[str, bool] = {}
+    params: dict[str, dict[str, float]] = {}
+    current_name: str | None = None
+    for row in spectrum_function_rows:
+        if not isinstance(row, Mapping):
+            continue
+        raw_nm = row.get("Name")
+        if raw_nm not in (None, "", "None"):
+            current_name = str(raw_nm)
+        if current_name is None:
+            continue
+        if current_name not in elastic_flags:
+            r_val = _to_float_or_none(row.get("R"))
+            elastic_flags[current_name] = not (r_val is not None and abs(r_val - 1.0) > 1e-6)
+        if current_name not in params:
+            sds_v = _to_float_or_none(row.get("SDS"))
+            sd1_v = _to_float_or_none(row.get("SD1"))
+            p_entry: dict[str, float] = {}
+            if sds_v is not None and sds_v > 0.0:
+                p_entry["sds"] = sds_v
+            if sd1_v is not None and sd1_v > 0.0:
+                p_entry["sd1"] = sd1_v
+            if p_entry:
+                params[current_name] = p_entry
+        t_val = _to_float_or_none(row.get("Period") if "Period" in row else row.get("T"))
+        sa_val = _to_float_or_none(row.get("Value") if "Value" in row else row.get("Sa"))
+        if t_val is not None and sa_val is not None:
+            curves.setdefault(current_name, []).append([t_val, sa_val])
+    return curves, elastic_flags, params
+
+
+def _extract_area_mod_value(row: Mapping[str, Any], key: str) -> float | None:
+    lowered = {str(k).casefold(): v for k, v in row.items()}
+    for cand in (key, f"{key}mod", f"{key}_mod"):
+        if cand in lowered:
+            return _to_float_or_none(lowered[cand])
+    return None
+
+
+def _parse_area_modifier_overrides(
+    override_rows: Sequence[Mapping[str, Any]],
+    area_assignment_rows: Sequence[Mapping[str, Any]] | None,
+    wall_property_rows: Sequence[Mapping[str, Any]],
+    slab_property_rows: Sequence[Mapping[str, Any]],
+    area_modifiers_by_name: Mapping[str, Sequence[Any]] | None,
+) -> list[dict[str, Any]] | None:
+    if not override_rows:
+        return None
+    mat_names = {
+        str(r["Name"]) for r in slab_property_rows
+        if r.get("Name") and _is_mat_foundation_slab_row(r)
+    }
+    kind_by_prop: dict[str, str] = {}
+    for row in wall_property_rows:
+        if row.get("Name"):
+            kind_by_prop[str(row["Name"])] = "wall"
+    for row in slab_property_rows:
+        if row.get("Name"):
+            kind_by_prop[str(row["Name"])] = "slab"
+    uid_to_prop: dict[str, str] = {}
+    for row in (area_assignment_rows or ()):
+        uid = row.get("UniqueName")
+        prop = row.get("SectProp") or row.get("SectionProperty")
+        if uid not in (None, "", "None") and prop not in (None, "", "None", "N.A."):
+            uid_to_prop[str(uid)] = str(prop)
+    out: list[dict[str, Any]] = []
+    keys = ("f11", "f22", "f12", "m11", "m22", "m12")
+    for row in override_rows:
+        if not isinstance(row, Mapping):
+            continue
+        raw_uid = row.get("UniqueName")
+        if raw_uid in (None, "", "None"):
+            continue
+        uid = str(raw_uid)
+        sec_name = uid_to_prop.get(uid) or (
+            str(row.get("SectProp")) if row.get("SectProp") not in (None, "", "None") else None
+        )
+        if sec_name and sec_name in mat_names:
+            continue
+        role: str | None = None
+        if sec_name and sec_name in kind_by_prop:
+            role = classify_area_property_role(sec_name, kind_by_prop[sec_name])
+        ov_vals = {k: _extract_area_mod_value(row, k) for k in keys}
+        entry: dict[str, Any] = {
+            "unique_name": uid,
+            "section": sec_name,
+            "role": role,
+            "override": ov_vals,
+        }
+        base_mods = (area_modifiers_by_name or {}).get(sec_name) if sec_name else None
+        if base_mods is not None and not isinstance(base_mods, (str, bytes)) and len(base_mods) >= 6:
+            eff: dict[str, float | None] = {}
+            for idx, k in enumerate(keys):
+                bv = _to_float_or_none(base_mods[idx])
+                ov = ov_vals[k]
+                eff[k] = (bv * ov) if (bv is not None and ov is not None) else None
+            entry["effective"] = eff
+        out.append(entry)
+    return out or None
+
+
+def _parse_mat_area_springs(
+    spring_property_rows: Sequence[Mapping[str, Any]],
+    area_spring_assignment_rows: Sequence[Mapping[str, Any]],
+    load_case_summary_rows: Sequence[Mapping[str, Any]],
+    mat_uplift_rows: Sequence[Mapping[str, Any]],
+) -> tuple[bool | None, dict[str, Any] | None]:
+    if not (spring_property_rows or area_spring_assignment_rows or mat_uplift_rows):
+        return None, None
+    comp_only_names: list[str] = []
+    for row in spring_property_rows:
+        if not isinstance(row, Mapping):
+            continue
+        nm = row.get("Name")
+        opt3 = str(
+            row.get("NonlinOpt3")
+            or row.get("NonlinearOpt3")
+            or row.get("NONLINEAROPT3")
+            or ""
+        ).strip().casefold()
+        if nm and "compression" in opt3:
+            comp_only_names.append(str(nm))
+    comp_set = set(comp_only_names)
+    assigned_comp: list[str] = []
+    for row in area_spring_assignment_rows:
+        if not isinstance(row, Mapping):
+            continue
+        sp = str(row.get("SpringProp") or row.get("PropName") or row.get("SpringProperty") or "")
+        if sp in comp_set and sp not in assigned_comp:
+            assigned_comp.append(sp)
+    has_comp_only = bool(assigned_comp) if area_spring_assignment_rows else bool(comp_only_names)
+    nonlinear_present = any(
+        "nonlinear static" in str(r.get("Type") or "").casefold()
+        for r in load_case_summary_rows
+        if isinstance(r, Mapping)
+    )
+    uplift_detected: bool | None = None
+    if mat_uplift_rows:
+        uplift_detected = False
+        for row in mat_uplift_rows:
+            if not isinstance(row, Mapping):
+                continue
+            uz = _to_float_or_none(row.get("Uz") if "Uz" in row else row.get("U3"))
+            fz = _to_float_or_none(row.get("Fz") if "Fz" in row else row.get("F3"))
+            if (uz is not None and uz > 1e-9) or (fz is not None and fz < -1e-6):
+                uplift_detected = True
+                break
+    info: dict[str, Any] = {
+        "has_compression_only_springs": has_comp_only,
+        "compression_only_spring_names": sorted(assigned_comp or comp_only_names),
+        "assigned_area_count": len(area_spring_assignment_rows),
+        "uplift_checked": bool(mat_uplift_rows),
+        "nonlinear_static_cases_present": nonlinear_present,
+    }
+    return uplift_detected, info
+
+
+def _parse_modal_ratio_value(value: Any) -> tuple[float | None, bool]:
+    if isinstance(value, bool) or value is None:
+        return None, False
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped.endswith("%"):
+            return _to_float_or_none(stripped[:-1].strip()), True
+        return _to_float_or_none(stripped), False
+    return _to_float_or_none(value), False
 
 
 def _build_combination_audit(
@@ -177,7 +481,20 @@ def build_preflight_snapshot_from_tables(
     area_modifiers_by_name: Mapping[str, Sequence[Any]] | None = None,
     area_assignment_rows: Sequence[Mapping[str, Any]] | None = None,
     modal_mass_rows: Sequence[Mapping[str, Any]] = (),
+    modal_mass_units: Mapping[str, str] | None = None,
     active_modal_case: str | None = None,
+    load_pattern_rows: Sequence[Mapping[str, Any]] = (),
+    mass_source_rows: Sequence[Mapping[str, Any]] = (),
+    spectrum_function_rows: Sequence[Mapping[str, Any]] = (),
+    area_modifier_override_rows: Sequence[Mapping[str, Any]] = (),
+    spring_property_rows: Sequence[Mapping[str, Any]] = (),
+    area_spring_assignment_rows: Sequence[Mapping[str, Any]] = (),
+    load_case_summary_rows: Sequence[Mapping[str, Any]] = (),
+    mat_uplift_rows: Sequence[Mapping[str, Any]] = (),
+    wall_connectivity_rows: Sequence[Mapping[str, Any]] = (),
+    point_coordinates_rows: Sequence[Mapping[str, Any]] = (),
+    coupling_beam_sections: Sequence[str] = (),
+    coupling_beam_uids: Sequence[str] = (),
     model_locked: bool | None = None,
     units: int | None = None,
     analysis_generation_proven: bool = False,
@@ -214,42 +531,98 @@ def build_preflight_snapshot_from_tables(
             else None
         )
         has_case_col = any(str(r.get("Case") or "").strip() not in ("", "None") for r in modal_mass_rows)
+        last_modal: Mapping[str, Any] | None = None
         if explicit_modal is not None and has_case_col:
             filtered = [r for r in modal_mass_rows if str(r.get("Case") or "") == explicit_modal]
             if filtered:
                 last_modal = filtered[-1]
-                modal_participation = {
-                    "modal_case": explicit_modal,
-                    "ux_cumulative": _to_float_or_none(last_modal.get("SumUX")),
-                    "uy_cumulative": _to_float_or_none(last_modal.get("SumUY")),
-                }
         else:
             last_modal = modal_mass_rows[-1]
-            modal_participation = {
-                "ux_cumulative": _to_float_or_none(last_modal.get("SumUX")),
-                "uy_cumulative": _to_float_or_none(last_modal.get("SumUY")),
-            }
+        if last_modal is not None:
+            ux_val, ux_pct_sign = _parse_modal_ratio_value(last_modal.get("SumUX"))
+            uy_val, uy_pct_sign = _parse_modal_ratio_value(last_modal.get("SumUY"))
+            ux_unit = str((modal_mass_units or {}).get("SumUX") or "").strip().casefold()
+            uy_unit = str((modal_mass_units or {}).get("SumUY") or "").strip().casefold()
+            unit_is_pct = (
+                ux_pct_sign or uy_pct_sign
+                or ux_unit in ("%", "percent", "pct")
+                or uy_unit in ("%", "percent", "pct")
+            )
+            normalized_auto_pct = False
+            if unit_is_pct:
+                modal_participation = {
+                    "ux_cumulative": ux_val,
+                    "uy_cumulative": uy_val,
+                    "unit": "%",
+                }
+            elif (
+                modal_mass_units is None
+                and ux_val is not None and uy_val is not None
+                and 10.0 <= ux_val <= 100.0
+                and 10.0 <= uy_val <= 100.0
+            ):
+                normalized_auto_pct = True
+                modal_participation = {
+                    "ux_cumulative": ux_val / 100.0,
+                    "uy_cumulative": uy_val / 100.0,
+                    "normalized_from_percent": True,
+                }
+            else:
+                modal_participation = {
+                    "ux_cumulative": ux_val,
+                    "uy_cumulative": uy_val,
+                }
+            if explicit_modal is not None and has_case_col:
+                modal_participation["modal_case"] = explicit_modal
+            if normalized_auto_pct:
+                modal_participation["normalized_from_percent"] = True
 
+    curve_map, elastic_map, discovered_spec_params = _parse_spectrum_curves(spectrum_function_rows)
     spectrum_defs: dict[str, dict[str, Any]] = {}
     for row in spectrum_def_rows:
         nm = row.get("Name")
         if not nm:
             continue
+        func_name = row.get("Function")
         entry: dict[str, Any] = {
             "axis": row.get("LoadName"),
-            "function": row.get("Function"),
+            "function": func_name,
             "sf": _to_float_or_none(row.get("TransAccSF")),
         }
         if "EccenRatio" in row:
             entry["eccen_ratio"] = _to_float_or_none(row.get("EccenRatio"))
+        if isinstance(func_name, str) and func_name in curve_map:
+            entry["curve_points"] = curve_map[func_name]
+            entry["curve_is_elastic"] = elastic_map.get(func_name, True)
         spectrum_defs[str(nm)] = entry
 
+    dead_patterns, live_patterns = _classify_load_patterns(load_pattern_rows)
+    mass_source = _parse_mass_source(mass_source_rows, dead_patterns, live_patterns, combo_rows)
     area_mods = _build_area_modifiers_list(
         wall_property_rows,
         slab_property_rows,
         area_modifiers_by_name,
         area_assignment_rows=area_assignment_rows,
     )
+    area_overrides = _parse_area_modifier_overrides(
+        area_modifier_override_rows,
+        area_assignment_rows,
+        wall_property_rows,
+        slab_property_rows,
+        area_modifiers_by_name,
+    )
+    mat_uplift, mat_springs = _parse_mat_area_springs(
+        spring_property_rows,
+        area_spring_assignment_rows,
+        load_case_summary_rows,
+        mat_uplift_rows,
+    )
+    geom_cb_uids = detect_coupling_beam_uids_from_geometry(
+        beam_connectivity_rows, wall_connectivity_rows, point_coordinates_rows,
+    )
+    merged_cb_uids = sorted({str(x) for x in coupling_beam_uids if x} | geom_cb_uids)
+    merged_cb_secs = sorted({str(x) for x in coupling_beam_sections if x})
+
     preflight_inputs: dict[str, Any] = {
         "defined_load_patterns": [str(x) for x in load_patterns],
         "defined_case_names": [str(x) for x in load_cases],
@@ -257,10 +630,30 @@ def build_preflight_snapshot_from_tables(
         "spectrum_definitions": spectrum_defs,
         "stories": stories,
     }
+    if dead_patterns:
+        preflight_inputs["dead_patterns"] = dead_patterns
+    if live_patterns:
+        preflight_inputs["live_patterns"] = live_patterns
+    if mass_source is not None:
+        preflight_inputs["mass_source"] = mass_source
+    if curve_map:
+        preflight_inputs["spectrum_curves"] = curve_map
+    if discovered_spec_params:
+        preflight_inputs["discovered_spectrum_params"] = discovered_spec_params
     if base_shear_scaling is not None:
         preflight_inputs["base_shear_scaling"] = dict(base_shear_scaling)
     if area_mods is not None:
         preflight_inputs["area_property_modifiers"] = area_mods
+    if area_overrides is not None:
+        preflight_inputs["area_assignment_modifier_overrides"] = area_overrides
+    if mat_uplift is not None:
+        preflight_inputs["mat_compression_only_linear_uplift"] = mat_uplift
+    if mat_springs is not None:
+        preflight_inputs["mat_area_springs"] = mat_springs
+    if merged_cb_uids:
+        preflight_inputs["coupling_beam_uids"] = merged_cb_uids
+    if merged_cb_secs:
+        preflight_inputs["coupling_beam_sections"] = merged_cb_secs
     if combo_rows:
         preflight_inputs["combination_rows"] = [
             {
@@ -294,6 +687,18 @@ def build_preflight_snapshot_from_tables(
     if generation_proof is not None:
         capture_meta["generation_proof"] = dict(generation_proof)
 
+    geom_tables: dict[str, Any] = {
+        "SECTION_SUMMARY": _tbl(section_summary_rows),
+        "RECTANGULAR_SECTIONS": _tbl(rect_section_rows),
+        "SECTION_ASSIGNMENTS": _tbl(section_assignment_rows),
+        "COLUMN_CONNECTIVITY": _tbl(column_connectivity_rows),
+        "BEAM_CONNECTIVITY": _tbl(beam_connectivity_rows),
+    }
+    if wall_connectivity_rows:
+        geom_tables["WALL_CONNECTIVITY"] = _tbl(wall_connectivity_rows)
+    if point_coordinates_rows:
+        geom_tables["POINT_COORDINATES"] = _tbl(point_coordinates_rows)
+
     snapshot: dict[str, Any] = {
         "capture_metadata": capture_meta,
         "analysis_setup": {
@@ -304,13 +709,7 @@ def build_preflight_snapshot_from_tables(
             "combination_audit": combo_audit,
         },
         "geometry_capture": {
-            "tables": {
-                "SECTION_SUMMARY": _tbl(section_summary_rows),
-                "RECTANGULAR_SECTIONS": _tbl(rect_section_rows),
-                "SECTION_ASSIGNMENTS": _tbl(section_assignment_rows),
-                "COLUMN_CONNECTIVITY": _tbl(column_connectivity_rows),
-                "BEAM_CONNECTIVITY": _tbl(beam_connectivity_rows),
-            }
+            "tables": geom_tables,
         },
         "preflight_inputs": preflight_inputs,
     }
@@ -430,16 +829,48 @@ def _required_cases_for_profile(
     return sorted(set(req))
 
 
+def _resolve_generic_modal_and_cases(
+    spectrum_def_rows: Sequence[Mapping[str, Any]],
+    load_pattern_rows: Sequence[Mapping[str, Any]],
+    *,
+    modal_case: str | None = None,
+) -> tuple[str, list[str], list[str]]:
+    explicit_modal = modal_case.strip() if isinstance(modal_case, str) and modal_case.strip() else None
+    ordered_modals: list[str] = []
+    if explicit_modal:
+        ordered_modals.append(explicit_modal)
+    spec_names: list[str] = []
+    for r in spectrum_def_rows:
+        axis = str(r.get("LoadName") or "")
+        nm = r.get("Name")
+        mc = r.get("ModalCase")
+        if axis in ("U1", "U2") and nm:
+            spec_names.append(str(nm))
+            if mc not in (None, "", "None") and str(mc) not in ordered_modals:
+                ordered_modals.append(str(mc))
+    if not ordered_modals:
+        ordered_modals.append("Modal")
+    dead_pats, live_pats = _classify_load_patterns(load_pattern_rows)
+    required_cases = sorted(set([*ordered_modals, *spec_names, *dead_pats, *live_pats]))
+    return ordered_modals[0], ordered_modals, required_cases
+
+
 def capture_preflight_on_sap(
     sap: Any,
     *,
-    prof: Mapping[str, Any],
+    prof: Mapping[str, Any] | None = None,
+    mode: str = "profile",
     scope: str = "upper",
     include_response_tables: bool = False,
     process_id: int | None = None,
     modal_case: str | None = None,
+    sds: float | None = None,
+    sd1: float | None = None,
+    declared_d: float | None = None,
+    occupancy_min_n: float = 0.3,
 ) -> dict[str, Any]:
     """Run read-only pre-flight capture & audit on an already-connected SapModel."""
+    use_coeff = (mode == "coefficient") or (prof is None)
     model_filename = sap.GetModelFilename(True)
     sha_before = _file_sha256_or_none(model_filename)
     locked_before = sap.GetModelIsLocked()
@@ -471,9 +902,37 @@ def capture_preflight_on_sap(
     t_area_asgn = read_table(db, "Area Assignments - Section Properties")["rows"]
     t_modal_mass = read_table(db, "Modal Participating Mass Ratios")["rows"]
 
-    active_modal_case, required_modal_cases = _resolve_modal_cases(
-        prof, t_spec_defs, scope=scope, modal_case=modal_case,
+    modal_schema = field_schema(db, "Modal Participating Mass Ratios")
+    modal_units = (
+        modal_schema.get("units_by_field")
+        if isinstance(modal_schema, Mapping) and modal_schema.get("status") == "OK"
+        else None
     )
+
+    t_lp_defs = _read_optional_table(db, "Load Pattern Definitions")
+    t_mass_src = _read_optional_table(db, "Mass Source Definition")
+    t_spec_funcs = _read_optional_table(db, "Functions - Response Spectrum - TSC-2018")
+    if not t_spec_funcs:
+        t_spec_funcs = _read_optional_table(db, "Functions - Response Spectrum - User Defined")
+    t_area_mod_ov = _read_optional_table(db, "Area Assignments - Property Modifiers")
+    t_spring_props = _read_optional_table(db, "Spring Property Definitions - Area Springs")
+    t_area_springs = _read_optional_table(db, "Area Assignments - Area Springs")
+    t_lc_summary = _read_optional_table(db, "Load Case Definitions - Summary")
+    t_wall_conn = _read_optional_table(db, "Wall Object Connectivity")
+    t_pt_coords = _read_optional_table(db, "Point Object Connectivity")
+
+    if use_coeff:
+        active_modal_case, required_modal_cases, required_cases = _resolve_generic_modal_and_cases(
+            t_spec_defs, t_lp_defs, modal_case=modal_case,
+        )
+        profile_id_for_snap: Any = GENERIC_PROFILE_ID
+    else:
+        assert prof is not None
+        active_modal_case, required_modal_cases = _resolve_modal_cases(
+            prof, t_spec_defs, scope=scope, modal_case=modal_case,
+        )
+        required_cases = _required_cases_for_profile(prof, modal_cases=required_modal_cases)
+        profile_id_for_snap = prof["id"]
     assigned_area_names = _assigned_area_property_names(t_area_asgn)
 
     area_modifiers_by_name: dict[str, list[Any]] = {}
@@ -496,27 +955,31 @@ def capture_preflight_on_sap(
     selection_restored = True
     if include_response_tables:
         orig_cases = selected_cases(db)
-        roles = prof["case_roles"]
-        desired_candidates = [
-            *prof["dead_load_patterns"],
-            *prof["weight_dead_patterns"],
-            roles["live_load_pattern"],
-            roles["spectrum_case_x"],
-            roles["spectrum_case_y"],
-            *required_modal_cases,
-        ]
-        vert = prof.get("vertical_seismic_case")
-        if isinstance(vert, Mapping):
-            desired_candidates.append(vert["name"])
-        eq_cases = prof.get("equivalent_static_cases")
-        if isinstance(eq_cases, Mapping):
-            desired_candidates.extend((eq_cases["X"], eq_cases["Y"]))
-        two_stage = prof.get("two_stage_basement_spectrum")
-        if isinstance(two_stage, Mapping):
-            for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
-                desired_candidates.append(two_stage[k])
-            if two_stage.get("vertical"):
-                desired_candidates.append(two_stage["vertical"])
+        if use_coeff:
+            desired_candidates = list(required_cases)
+        else:
+            assert prof is not None
+            roles = prof["case_roles"]
+            desired_candidates = [
+                *prof["dead_load_patterns"],
+                *prof["weight_dead_patterns"],
+                roles["live_load_pattern"],
+                roles["spectrum_case_x"],
+                roles["spectrum_case_y"],
+                *required_modal_cases,
+            ]
+            vert = prof.get("vertical_seismic_case")
+            if isinstance(vert, Mapping):
+                desired_candidates.append(vert["name"])
+            eq_cases = prof.get("equivalent_static_cases")
+            if isinstance(eq_cases, Mapping):
+                desired_candidates.extend((eq_cases["X"], eq_cases["Y"]))
+            two_stage = prof.get("two_stage_basement_spectrum")
+            if isinstance(two_stage, Mapping):
+                for k in ("lower_x", "lower_y", "upper_x", "upper_y"):
+                    desired_candidates.append(two_stage[k])
+                if two_stage.get("vertical"):
+                    desired_candidates.append(two_stage["vertical"])
         lc_set = set(lc_names)
         target_cases = tuple(dict.fromkeys(c for c in desired_candidates if c in lc_set))
         try:
@@ -557,7 +1020,7 @@ def capture_preflight_on_sap(
             "model_sha_after": sha_after,
             "case_statuses": case_statuses,
         },
-        required_cases=_required_cases_for_profile(prof, modal_cases=required_modal_cases),
+        required_cases=required_cases,
     )
 
     snapshot = build_preflight_snapshot_from_tables(
@@ -577,13 +1040,33 @@ def capture_preflight_on_sap(
         area_modifiers_by_name=area_modifiers_by_name,
         area_assignment_rows=t_area_asgn,
         modal_mass_rows=t_modal_mass,
+        modal_mass_units=modal_units,
         active_modal_case=active_modal_case,
+        load_pattern_rows=t_lp_defs,
+        mass_source_rows=t_mass_src,
+        spectrum_function_rows=t_spec_funcs,
+        area_modifier_override_rows=t_area_mod_ov,
+        spring_property_rows=t_spring_props,
+        area_spring_assignment_rows=t_area_springs,
+        load_case_summary_rows=t_lc_summary,
+        wall_connectivity_rows=t_wall_conn,
+        point_coordinates_rows=t_pt_coords,
         model_locked=locked_before,
         units=units_now,
         generation_proof=gen_proof,
-        model_profile=prof["id"],
+        model_profile=profile_id_for_snap,
     )
-    audit = audit_tbdy_model_preflight(snapshot, profile=prof, scope=scope)
+    if use_coeff:
+        audit = audit_tbdy_model_by_coefficients(
+            snapshot,
+            sds=sds,
+            sd1=sd1,
+            declared_d=declared_d,
+            occupancy_min_n=occupancy_min_n,
+            scope=scope,
+        )
+    else:
+        audit = audit_tbdy_model_preflight(snapshot, profile=prof, scope=scope)
     payload: dict[str, Any] = {
         "schema": SCHEMA,
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -630,28 +1113,82 @@ def capture_live_preflight_snapshot(
     process_id: int | None = None,
     *,
     profile: Any = None,
+    mode: str = "profile",
     scope: str = "upper",
     include_response_tables: bool = False,
     modal_case: str | None = None,
+    sds: float | None = None,
+    sd1: float | None = None,
+    declared_d: float | None = None,
+    occupancy_min_n: float = 0.3,
 ) -> dict[str, Any]:
     """Read-only live ETABS pre-flight capture, audit and sealed receipt."""
-    is_auto = isinstance(profile, str) and profile.strip().casefold() == "auto"
+    is_auto_profile = isinstance(profile, str) and profile.strip().casefold() == "auto"
+    is_coeff_profile = isinstance(profile, str) and profile.strip().casefold() in (
+        "coefficient",
+        GENERIC_PROFILE_ID.casefold(),
+    )
 
     def _run(sap: Any) -> dict[str, Any]:
-        if is_auto:
+        if mode == "coefficient" or is_coeff_profile:
+            return capture_preflight_on_sap(
+                sap,
+                prof=None,
+                mode="coefficient",
+                scope=scope,
+                include_response_tables=include_response_tables,
+                process_id=process_id,
+                modal_case=modal_case,
+                sds=sds,
+                sd1=sd1,
+                declared_d=declared_d,
+                occupancy_min_n=occupancy_min_n,
+            )
+        if mode == "auto" or is_auto_profile:
             det = detect_live_model_profile(sap)
-            if det["status"] != "MATCHED" or not det.get("profile_id"):
-                raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
-            prof = resolve_model_profile(det["profile_id"])
-        else:
-            prof = resolve_model_profile(profile)
+            if det["status"] == "MATCHED" and det.get("profile_id"):
+                prof = resolve_model_profile(det["profile_id"])
+                return capture_preflight_on_sap(
+                    sap,
+                    prof=prof,
+                    mode="profile",
+                    scope=scope,
+                    include_response_tables=include_response_tables,
+                    process_id=process_id,
+                    modal_case=modal_case,
+                    sds=sds,
+                    sd1=sd1,
+                    declared_d=declared_d,
+                    occupancy_min_n=occupancy_min_n,
+                )
+            if det["status"] == "UNMATCHED" and mode == "auto":
+                return capture_preflight_on_sap(
+                    sap,
+                    prof=None,
+                    mode="coefficient",
+                    scope=scope,
+                    include_response_tables=include_response_tables,
+                    process_id=process_id,
+                    modal_case=modal_case,
+                    sds=sds,
+                    sd1=sd1,
+                    declared_d=declared_d,
+                    occupancy_min_n=occupancy_min_n,
+                )
+            raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
+        prof = resolve_model_profile(profile)
         return capture_preflight_on_sap(
             sap,
             prof=prof,
+            mode="profile",
             scope=scope,
             include_response_tables=include_response_tables,
             process_id=process_id,
             modal_case=modal_case,
+            sds=sds,
+            sd1=sd1,
+            declared_d=declared_d,
+            occupancy_min_n=occupancy_min_n,
         )
 
     return _with_etabs(process_id, _run)

@@ -192,7 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     audit_src = audit_cmd.add_mutually_exclusive_group(required=True)
     audit_src.add_argument("--input", type=Path, help="Offline pre-flight snapshot JSON")
     audit_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
-    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID, 'auto', or path to .json file")
+    audit_cmd.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID, 'auto', 'coefficient', or path to .json file")
+    audit_cmd.add_argument("--mode", choices=("profile", "coefficient", "auto"), default="profile", help="Audit mode: named profile, model-independent coefficients, or auto fallback")
+    audit_cmd.add_argument("--sds", type=float, default=None, help="Optional DD-2 SDS for spectrum/Ez coefficient checks")
+    audit_cmd.add_argument("--sd1", type=float, default=None, help="Optional DD-2 SD1 for spectrum coefficient checks")
+    audit_cmd.add_argument("--declared-d", type=float, default=None, help="Optional declared overstrength factor D for seismic combos")
+    audit_cmd.add_argument("--occupancy-min-n", type=float, default=0.3, help="Minimum live-load mass participation factor n (default 0.3)")
     audit_cmd.add_argument("--case", default=None, help="Optional modal load case name (auto-derived from spectrum ModalCase if omitted)")
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
     audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
@@ -541,7 +546,11 @@ def main(argv: list[str] | None = None) -> int:
                               "engineering_release": "NOT_READY"}, ensure_ascii=False))
             return 2
     if args.action == "audit-model":
-        from .engineering.model_audit_gate import audit_tbdy_model_preflight
+        from .engineering.model_audit_gate import (
+            GENERIC_PROFILE_ID,
+            audit_tbdy_model_by_coefficients,
+            audit_tbdy_model_preflight,
+        )
         from .model_profile import ModelProfileError
         from .engineering.design_assignments import ComboBookProfileError
         from .reporting import render_preflight_audit_html
@@ -551,16 +560,34 @@ def main(argv: list[str] | None = None) -> int:
                 record = capture_live_preflight_snapshot(
                     args.etabs_pid,
                     profile=args.profile,
+                    mode=args.mode,
                     scope=args.scope,
                     include_response_tables=False,
                     modal_case=args.case,
+                    sds=args.sds,
+                    sd1=args.sd1,
+                    declared_d=args.declared_d,
+                    occupancy_min_n=args.occupancy_min_n,
                 )
                 audit = record["preflight_audit"]
                 model_name = record.get("model_filename")
             else:
                 snapshot = read_json(args.input)
                 offline_profile = args.profile
-                if isinstance(offline_profile, str) and offline_profile.strip().casefold() == "auto":
+                is_coeff = args.mode == "coefficient" or (
+                    isinstance(offline_profile, str)
+                    and offline_profile.strip().casefold() in ("coefficient", GENERIC_PROFILE_ID.casefold())
+                )
+                if is_coeff:
+                    audit = audit_tbdy_model_by_coefficients(
+                        snapshot,
+                        sds=args.sds,
+                        sd1=args.sd1,
+                        declared_d=args.declared_d,
+                        occupancy_min_n=args.occupancy_min_n,
+                        scope=args.scope,
+                    )
+                elif args.mode == "auto" or (isinstance(offline_profile, str) and offline_profile.strip().casefold() == "auto"):
                     from .model_profile import detect_model_profile
                     setup = snapshot.get("analysis_setup") or {}
                     pre = snapshot.get("preflight_inputs") or {}
@@ -570,10 +597,21 @@ def main(argv: list[str] | None = None) -> int:
                         spectrum_case_names=list(spec_defs.keys()) if isinstance(spec_defs, dict) else (),
                         load_patterns=pre.get("defined_load_patterns") or setup.get("defined_load_patterns") or (),
                     )
-                    if det["status"] != "MATCHED" or not det.get("profile_id"):
+                    if det["status"] == "MATCHED" and det.get("profile_id"):
+                        audit = audit_tbdy_model_preflight(snapshot, profile=det["profile_id"], scope=args.scope)
+                    elif det["status"] == "UNMATCHED" and args.mode == "auto":
+                        audit = audit_tbdy_model_by_coefficients(
+                            snapshot,
+                            sds=args.sds,
+                            sd1=args.sd1,
+                            declared_d=args.declared_d,
+                            occupancy_min_n=args.occupancy_min_n,
+                            scope=args.scope,
+                        )
+                    else:
                         raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
-                    offline_profile = det["profile_id"]
-                audit = audit_tbdy_model_preflight(snapshot, profile=offline_profile, scope=args.scope)
+                else:
+                    audit = audit_tbdy_model_preflight(snapshot, profile=offline_profile, scope=args.scope)
                 record = {
                     "snapshot_input": str(args.input),
                     "preflight_audit": audit,
@@ -593,9 +631,11 @@ def main(argv: list[str] | None = None) -> int:
             html_out = str(args.html_path)
         summary = {
             "profile_id": audit["profile_id"],
+            "mode": audit["mode"],
             "gate_decision": audit["gate_decision"],
             "status_counts": audit["status_counts"],
             "eligible_for_calculation": audit["eligible_for_calculation"],
+            "diagnostic_panel": audit.get("diagnostic_panel", []),
             "out": str(args.out),
             "html": html_out,
             "result_sha256": audit["result_sha256"],

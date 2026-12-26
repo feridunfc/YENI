@@ -374,8 +374,73 @@ def _is_steel_section(row: Mapping[str, Any]) -> bool:
     return shape.startswith("steel ")
 
 
+def detect_coupling_beam_uids_from_geometry(
+    beam_rows: Sequence[Mapping[str, Any]],
+    wall_rows: Sequence[Mapping[str, Any]],
+    point_rows: Sequence[Mapping[str, Any]],
+) -> set[str]:
+    """Identify beam UIDs whose two ends sit on distinct horizontal wall panel edges."""
+    if not beam_rows or not wall_rows or not point_rows:
+        return set()
+    points: dict[str, tuple[float, float, float]] = {}
+    for row in point_rows:
+        uid = row.get("UniqueName")
+        if uid is None:
+            continue
+        x = _to_float_or_none(row.get("X") if "X" in row else row.get("GlobalX"))
+        y = _to_float_or_none(row.get("Y") if "Y" in row else row.get("GlobalY"))
+        z = _to_float_or_none(row.get("Z") if "Z" in row else row.get("GlobalZ"))
+        if x is not None and y is not None and z is not None:
+            points[str(uid)] = (x, y, z)
+    if not points:
+        return set()
+    edges: list[tuple[str, tuple[float, float, float], tuple[float, float, float]]] = []
+    for w in wall_rows:
+        wuid = w.get("UniqueName")
+        if wuid is None:
+            continue
+        coords: list[tuple[float, float, float]] = []
+        for idx in range(1, 5):
+            pt_id = w.get(f"UniquePt{idx}")
+            if pt_id is not None and str(pt_id) in points:
+                coords.append(points[str(pt_id)])
+        if len(coords) < 3:
+            continue
+        for a, b in zip(coords, coords[1:] + coords[:1]):
+            if abs(a[2] - b[2]) < 1e-6 and math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-6:
+                edges.append((str(wuid), a, b))
+    if not edges:
+        return set()
+    coupling_uids: set[str] = set()
+    for beam in beam_rows:
+        buid = beam.get("UniqueName")
+        pt_i = beam.get("UniquePtI")
+        pt_j = beam.get("UniquePtJ")
+        if buid is None or pt_i is None or pt_j is None:
+            continue
+        pa = points.get(str(pt_i))
+        pb = points.get(str(pt_j))
+        if pa is None or pb is None:
+            continue
+        ends: list[set[str]] = []
+        for p in (pa, pb):
+            hits: set[str] = set()
+            for wuid, start, stop in edges:
+                dx = stop[0] - start[0]
+                dy = stop[1] - start[1]
+                length = math.hypot(dx, dy)
+                along = ((p[0] - start[0]) * dx + (p[1] - start[1]) * dy) / length
+                normal = abs((p[0] - start[0]) * dy - (p[1] - start[1]) * dx) / length
+                if abs(p[2] - start[2]) < 1e-6 and -1e-6 <= along <= length + 1e-6 and normal <= 1e-6:
+                    hits.add(wuid)
+            ends.append(hits)
+        if any(left != right for left in ends[0] for right in ends[1]):
+            coupling_uids.add(str(buid))
+    return coupling_uids
+
+
 def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, Any]:
-    """Check ETABS section stiffness factors against TBDY 2018 Table 4.2 (0.70 col, 0.35 beam)."""
+    """Check ETABS section stiffness factors against TBDY 2018 Table 4.2 (0.70 col, 0.35 beam, 0.15 coupling)."""
     gc = snapshot.get("geometry_capture") or {}
     tables = gc.get("tables") if isinstance(gc, Mapping) else None
     if not isinstance(tables, Mapping):
@@ -383,26 +448,44 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
             "status": "NO_GEOMETRY_CAPTURE_TABLES",
             "column_sections": [],
             "beam_sections": [],
+            "coupling_beam_sections": [],
+            "mixed_coupling_beam_sections": [],
             "all_columns_match_0_70": False,
             "all_beams_match_0_35": False,
+            "all_coupling_beams_match_0_15": True,
         }
     summary_rows = ((tables.get("SECTION_SUMMARY") or {}).get("rows") or ())
     rect_rows = ((tables.get("RECTANGULAR_SECTIONS") or {}).get("rows") or ())
     assign_rows = ((tables.get("SECTION_ASSIGNMENTS") or {}).get("rows") or ())
+    beam_conn_rows = ((tables.get("BEAM_CONNECTIVITY") or {}).get("rows") or ())
+    wall_conn_rows = ((tables.get("WALL_CONNECTIVITY") or {}).get("rows") or ())
+    point_coord_rows = (
+        ((tables.get("POINT_COORDINATES") or {}).get("rows") or ())
+        or ((tables.get("JOINT_COORDINATES") or {}).get("rows") or ())
+    )
     col_uids = {str(r.get("UniqueName")) for r in ((tables.get("COLUMN_CONNECTIVITY") or {}).get("rows") or ()) if r.get("UniqueName") is not None}
-    beam_uids = {str(r.get("UniqueName")) for r in ((tables.get("BEAM_CONNECTIVITY") or {}).get("rows") or ()) if r.get("UniqueName") is not None}
+    beam_uids = {str(r.get("UniqueName")) for r in beam_conn_rows if r.get("UniqueName") is not None}
+
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    explicit_cb_sections = {str(x) for x in (pre.get("coupling_beam_sections") or ()) if x}
+    explicit_cb_uids = {str(x) for x in (pre.get("coupling_beam_uids") or ()) if x}
+    geom_cb_uids = detect_coupling_beam_uids_from_geometry(beam_conn_rows, wall_conn_rows, point_coord_rows)
+    cb_uids = explicit_cb_uids | geom_cb_uids
 
     col_sec_names: set[str] = set()
     beam_sec_names: set[str] = set()
+    beam_sec_uids: dict[str, set[str]] = {}
     for row in assign_rows:
         uid = str(row.get("UniqueName") or "")
         sec = row.get("SectProp") or row.get("SectionProperty") or row.get("AutoSelect")
         if not sec or sec in ("None", "N.A."):
             continue
+        sec_str = str(sec)
         if uid in col_uids:
-            col_sec_names.add(str(sec))
+            col_sec_names.add(sec_str)
         elif uid in beam_uids:
-            beam_sec_names.add(str(sec))
+            beam_sec_names.add(sec_str)
+            beam_sec_uids.setdefault(sec_str, set()).add(uid)
 
     assigned_sections: dict[str, set[str]] = {}
     for row in assign_rows:
@@ -474,21 +557,48 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
 
     rc_col_names = [n for n in sorted(col_sec_names) if not _is_steel_section(by_name.get(n) or {})]
     steel_col_names = [n for n in sorted(col_sec_names) if _is_steel_section(by_name.get(n) or {})]
-    rc_beam_names = [n for n in sorted(beam_sec_names) if not _is_steel_section(by_name.get(n) or {})]
+    rc_beam_all = [n for n in sorted(beam_sec_names) if not _is_steel_section(by_name.get(n) or {})]
     steel_beam_names = [n for n in sorted(beam_sec_names) if _is_steel_section(by_name.get(n) or {})]
 
+    rc_regular_beam_names: list[str] = []
+    rc_coupling_beam_names: list[str] = []
+    mixed_coupling_beam_sections: list[str] = []
+    for name in rc_beam_all:
+        if name in explicit_cb_sections:
+            rc_coupling_beam_names.append(name)
+            continue
+        uids = beam_sec_uids.get(name)
+        if uids and cb_uids:
+            cb_hits = uids & cb_uids
+            if cb_hits and cb_hits == uids:
+                rc_coupling_beam_names.append(name)
+                continue
+            if cb_hits:
+                mixed_coupling_beam_sections.append(name)
+                rc_regular_beam_names.append(name)
+                continue
+        rc_regular_beam_names.append(name)
+
     col_entries = [_entry(name, 0.70) for name in rc_col_names]
-    beam_entries = [_entry(name, 0.35) for name in rc_beam_names]
+    beam_entries = [_entry(name, 0.35) for name in rc_regular_beam_names]
+    coupling_entries = [_entry(name, 0.15) for name in rc_coupling_beam_names]
     steel_entries = (
         [_steel_entry(name, "Column") for name in steel_col_names]
         + [_steel_entry(name, "Beam") for name in steel_beam_names]
     )
     all_cols_ok = assignment_coverage_proven and bool(col_entries) and all(e["matches_tbdy_table_4_2"] for e in col_entries)
-    all_beams_ok = assignment_coverage_proven and bool(beam_entries) and all(e["matches_tbdy_table_4_2"] for e in beam_entries)
+    if beam_entries:
+        all_beams_ok = assignment_coverage_proven and all(e["matches_tbdy_table_4_2"] for e in beam_entries)
+    elif coupling_entries:
+        all_beams_ok = assignment_coverage_proven
+    else:
+        all_beams_ok = False
+    all_cb_ok = all(e["matches_tbdy_table_4_2"] for e in coupling_entries)
+    has_mixed_cb = bool(mixed_coupling_beam_sections)
     all_steel_uncracked = all(e["uncracked_1_0"] for e in steel_entries)
     status = (
         "ETABS_TABLE_4_2_MODIFIERS_VERIFIED"
-        if all_cols_ok and all_beams_ok and all_steel_uncracked
+        if all_cols_ok and all_beams_ok and all_cb_ok and not has_mixed_cb and all_steel_uncracked
         else "MODIFIERS_INCOMPLETE_OR_MISMATCHED"
     )
     return {
@@ -499,9 +609,12 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
         "missing_assignment_ids": sorted((col_uids | beam_uids) - assigned_cols),
         "column_sections": col_entries,
         "beam_sections": beam_entries,
+        "coupling_beam_sections": coupling_entries,
+        "mixed_coupling_beam_sections": sorted(mixed_coupling_beam_sections),
         "non_rc_steel_sections": steel_entries,
         "all_columns_match_0_70": all_cols_ok,
         "all_beams_match_0_35": all_beams_ok,
+        "all_coupling_beams_match_0_15": all_cb_ok,
         "all_steel_uncracked": all_steel_uncracked,
         "notes": "Wall/slab area modifiers and TS500 creep ratio Rm require separate review.",
     }
@@ -584,13 +697,20 @@ def project_analysis_setup_reconciliation(
     if isinstance(snapshot.get("preflight_inputs"), Mapping):
         try:
             from .design_assignments import ComboBookProfileError
-            from .model_audit_gate import audit_tbdy_model_preflight
+            from .model_audit_gate import (
+                GENERIC_PROFILE_ID,
+                audit_tbdy_model_by_coefficients,
+                audit_tbdy_model_preflight,
+            )
             from ..model_profile import ModelProfileError
 
             preflight_snap = {**snapshot, "analysis_setup": analysis_setup}
-            preflight_block["preflight_model_audit"] = audit_tbdy_model_preflight(
-                preflight_snap, profile=snapshot.get("model_profile")
-            )
+            if snapshot.get("model_profile") == GENERIC_PROFILE_ID:
+                preflight_block["preflight_model_audit"] = audit_tbdy_model_by_coefficients(preflight_snap)
+            else:
+                preflight_block["preflight_model_audit"] = audit_tbdy_model_preflight(
+                    preflight_snap, profile=snapshot.get("model_profile")
+                )
         except (ModelProfileError, ComboBookProfileError, KeyError, TypeError, ValueError) as exc:
             blockers.append("PREFLIGHT_MODEL_PROFILE_INVALID:" + str(exc))
     return {
