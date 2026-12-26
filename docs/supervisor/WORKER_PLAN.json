@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "fa247198a9b32a0faa43e0e968a3dc234142464f",
+  "inspected_base": "cf08ccce4588fb3d5a48c6de13a4283fcb86f86a",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226",
+  "evidence_id": "EV-FAZ9-MODEL-INDEPENDENT-MAT-CONTACT-PUNCHING-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

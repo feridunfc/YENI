@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "fa247198a9b32a0faa43e0e968a3dc234142464f",
+    "inspected_base_commit": "cf08ccce4588fb3d5a48c6de13a4283fcb86f86a",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226",
+    "evidence_id": "EV-FAZ9-MODEL-INDEPENDENT-MAT-CONTACT-PUNCHING-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24511,6 +24511,62 @@
         "bblok_crossval_run_id": "RUN-841d9eed32824e8a97a76ac0c80145bb",
         "bblok_release_gate_sha256": "10ddbd660af6f9a99c097ad9a66dc16716362179215c39e161dd38a6d984cc2d",
         "bblok_docx_tables": 11,
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-FAZ9-MODEL-INDEPENDENT-MAT-CONTACT-PUNCHING-20261226",
+      "date": "2026-12-26",
+      "commit": "cf08ccce4588fb3d5a48c6de13a4283fcb86f86a",
+      "branch": "work/faz9-model-independent-mat-foundation",
+      "kind": "faz9_model_independent_mat_foundation_contact_and_punching",
+      "work_commits": [
+        "cf08ccce4588fb3d5a48c6de13a4283fcb86f86a"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "5ddb2ad1171bc6357390efd4f1fe493f7767585ed9d646724ae0d695ec4006e7",
+      "diff_sha256": "7d3c6716742c93a2842fd4ae8b8e29b621cbdf516f853c1dff1e49f7458c3c5a",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineering/mat_foundation_eval.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineering/raft_column_inventory.py",
+        "src/tbdy_next/engineering/raft_contact.py",
+        "src/tbdy_next/engineering/raft_punching.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_faz9_model_independent_raft_contact_punching.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Faz 9 (0/17 G2 files touched, zero project literals, GAP-011 remains PARTIAL): added unit-aware e2k_unit_scales() and key-value parse_e2k_area_springs() in raft_contact.py, N-MM FC/FY/E scaling and non-TS500 Table 6.1 gamma_c/gamma_s adoption plus resolved-role Linear Add combo check in raft_column_inventory.py/raft_punching.py, case_roles raft defaults in phase2_supplemental_capture.py, pure fail-closed mat_foundation_eval.py owner (3D tributary areas, -K*Uz vs FZ/A cross-check, opt-in bearing check, coplanar equal-thickness multi-panel TS 500 §8.3 punching), build_mat_foundation_inputs()/attach_mat_foundation_on_sls_packet() in phase2_supplemental_binder.py, --raft-shell-source CLI/runner wiring, Ch. 6.5 HTML/JSON, S8 DOCX mat_foundation_summary table, and fail-closed G7 release_gate checks. Real replays (EXIT=0, G1-G4 PASS, tpl SHA unchanged 18889fbb...6b0e): MESA_G1FIX no-bearing (RUN-3aca5dff) 66/83 mats (16 sloped + 1 no-spring held, 1351.15 m2, 74000 kN), DSG1 q=20.36-97.86 kPa (0 tension), DSG2 29.62-140.20 kPa, -K*Uz vs FZ/A 144/144 CONSISTENT (max rel 0.476%), 31 interfaces held transparently (20 coupled, 7 oblique edge, 4 sloped), HOLD_BEARING_LIMIT_NOT_DECLARED; MESA_G1FIX --soil-bearing 25.0 (RUN-ad80ee7e) 245.17 kPa (util=0.399, WITHIN_LIMIT, GATE_EXIT=3); TDV_RV17_G1FIX (RUN-d26bfac2) NOT_APPLICABLE_NO_MAT_SLABS. Offline: 2,416/2,416 Python (305.886 s, skipped=2) + 12/12 CJS + Golden 44 PASS. Wheel (sha256=a12ea666...9f70): 676/676 PASS (skipped=3, 110.429 s).",
+      "results": {
+        "offline_python": "2416/2416 PASS (305.886 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "a12ea6666f3c4a2066a5e59af92b0bd3f3bc68ccd116f52e04c884cb6ad79f70",
+        "wheel_tests": "676/676 PASS (skipped=3, 110.429 s)",
+        "mesa_no_bearing_run": "RUN-3aca5dff2f894874a4e42ac09a70e7bd",
+        "mesa_bearing25_run": "RUN-ad80ee7e8db143cdbbb7edd8d99f67d3",
+        "tdv_nonreg_run": "RUN-d26bfac23e124499a9f165daae43e0ce",
+        "mesa_evaluated_mat_panels": "66/83",
+        "mesa_service_qmin_qmax_kpa": [
+          20.361,
+          97.856
+        ],
+        "mesa_elastic_crosscheck": "CONSISTENT (144/144, max_rel=0.00476)",
+        "mesa_bearing25_utilization": 0.399,
+        "mesa_punching_interfaces_held": 31,
+        "tdv_mat_foundation_status": "NOT_APPLICABLE_NO_MAT_SLABS",
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
         "engineering_release": "NOT_READY"
       }

@@ -17,7 +17,7 @@ from .column_clear_length import _index, _records
 from .frame_geometry import build_frame_catalog
 from .mixed_demands import linear_coefficients, native_graph
 from .perimeter_pressure import enclosed_soil
-from .raft_contact import mat_pressure_field
+from .raft_contact import e2k_unit_scales, mat_pressure_field
 
 
 def _original_export(source, packet, input_sha, *, schema="tbdy.next.raft-punching-source.v1"):
@@ -165,9 +165,17 @@ def raft_punching(source, packet, input_sha):
         return finite(float(record[record.index(key)+1]), key)
     if property_value(concrete,"WEIGHTPERVOLUME") != 0 or any(t[0] in ("AREALOAD","LINELOAD","POINTLOAD") and mat["Story"] in t[1:3] for t in deck):
         raise ValueError("Resolve the applied mat, frame and point loads inside this contour")
-    prefs, = [t for t in deck if t[:3] == ["CONCRETESLABPREFERENCE","CODE","TS 500-2000"]]
-    gc, gs = (float(prefs[prefs.index(k)+1]) for k in ("GAMMACONCTS","GAMMASTEELTS"))
-    fck, fyk = property_value(concrete,"FC")/1000, property_value(steel,"FY")/1000
+    scales = e2k_unit_scales(export)
+    stress_to_mpa = float(scales["stress_to_mpa"])
+    ts500_prefs = [t for t in deck if t[:3] == ["CONCRETESLABPREFERENCE","CODE","TS 500-2000"]]
+    if len(ts500_prefs) == 1:
+        gc, gs = (float(ts500_prefs[0][ts500_prefs[0].index(k)+1]) for k in ("GAMMACONCTS","GAMMASTEELTS"))
+    elif any(t[:2] == ["CONCRETESLABPREFERENCE","CODE"] for t in deck):
+        # Non-TS500 slab design preference in model; adopt statutory TS 500-2000 Table 6.1 factors.
+        gc, gs = 1.50, 1.15
+    else:
+        raise ValueError("Missing CONCRETESLABPREFERENCE CODE declaration")
+    fck, fyk = property_value(concrete,"FC")*stress_to_mpa, property_value(steel,"FY")*stress_to_mpa
     cover, phi, spacing = [finite(packet[k],k) for k in ("clear_cover_mm","diameter_mm","spacing_mm")]
     if min(cover,phi,spacing-phi,gc,gs,fck,fyk) <= 0 or packet["layers"] != "X_OUTER_Y_INNER_TOUCHING_BOTH_FACES":
         raise ValueError("Specify a clear cover and a physically spaced orthogonal cage")
@@ -206,7 +214,7 @@ def raft_punching(source, packet, input_sha):
     shear_area, j, share, corners = corner_stresses(width,depth,vertical,mx,my)
     limit = .35*sqrt(fck)/gc
     peak = max(corners,key=lambda r: abs(r["stress_mpa"]))
-    bars = _local_steel(size,dx,dy,phi,spacing,fck/gc,fyk/gs,k1_factor(fck),property_value(steel,"E")/1000,
+    bars = _local_steel(size,dx,dy,phi,spacing,fck/gc,fyk/gs,k1_factor(fck),property_value(steel,"E")*stress_to_mpa,
                         (max(abs(m2),abs(mx)),max(abs(m3),abs(my))))
     return {"column_id": uid,"label": frame["label"],"node": node,"mat": mat["Label"],"area_id": packet["area_id"],
             "case": case,"step_type": "Single Value","step_number": 0,"solved_sha256": packet["solved_sha256"],

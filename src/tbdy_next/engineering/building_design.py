@@ -11,6 +11,7 @@ from .serviceability_checks import evaluate_beam_serviceability, evaluate_slab_s
 from ..diaphragm_linkage import evaluate_building_diaphragm_transfer
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
+from .mat_foundation_eval import evaluate_mat_foundation
 from .story_sway_index import evaluate_building_story_sway_index
 from .spectral_demand_policy import evaluate_spectral_demand_policy
 from .wall_boundary import wall_boundaries
@@ -213,6 +214,7 @@ def building_results(source, stages, evidence):
             "slab_serviceability_inputs",
             "beam_serviceability_inputs",
             "diaphragm_transfer_inputs",
+            "mat_foundation_inputs",
         ):
             if sls_bundle.get(key) is not None and key not in sls_source:
                 sls_source[key] = sls_bundle[key]
@@ -252,13 +254,28 @@ def building_results(source, stages, evidence):
                       f"({beam_independent['qualified_beam_count']}/{beam_independent['beam_count']} beams, "
                       f"{beam_independent['native_force_vectors_checked']} native rows consumed). "
                       f"{sls_note}")
+    mat_foundation = evaluate_mat_foundation(sls_source, stages)
+    mat_cp = mat_foundation.get("contact_pressure") or {}
+    mat_pu = mat_foundation.get("punching") or {}
+    mat_eval_count = int(mat_cp.get("evaluated_panel_count") or 0)
+    if mat_eval_count > 0:
+        qmax_val = mat_cp.get("service_qmax_kpa")
+        qmax_txt = f"{qmax_val:.2f} kPa" if isinstance(qmax_val, (int, float)) else "—"
+        mat_reason = (
+            f"V34 contact {mat_eval_count}/{mat_cp.get('total_panel_count', 0)} panels "
+            f"(qmax={qmax_txt}, bearing={mat_cp.get('bearing_status')}); "
+            f"V35/V36 punching {mat_pu.get('evaluated_count', 0)}/{mat_pu.get('total_interfaces', 0)} interior "
+            f"({mat_pu.get('held_count', 0)} held)"
+        )
+    else:
+        mat_reason = "Soil contact and mat design required"
     for name, population, reason in (
             ("Project-approved wall reinforcement", areas["wall"], "Project reinforcement approval and anchorage detailing"),
             ("Diaphragm collectors and chords", areas["diaphragm"], "Force path and design resistance required"),
             ("Slab flexure and punching", areas["slab"], "Slab design-strip and punching calculations required"),
-            ("Mat contact and reinforced concrete design", areas["mat"], "Soil contact and mat design required"),
             ("Beam torsion and serviceability", beam_count, torsion_reason)):
         add(name, population, 0, reason)
+    add("Mat contact and reinforced concrete design", areas["mat"], mat_eval_count, mat_reason)
     add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
     from .frame_storey_design import wall_compression_scope
     wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
@@ -282,6 +299,7 @@ def building_results(source, stages, evidence):
             "slab_serviceability": evaluate_slab_serviceability(sls_source, stages),
             "beam_serviceability": beam_sls,
             "diaphragm_transfer": evaluate_building_diaphragm_transfer(sls_source, stages),
+            "mat_foundation": mat_foundation,
             "area_population": areas, "frame_confinement": detailing, "wall_boundaries": boundaries,
             "wall_sections": pier_design, "coupling_beams": coupling_beams,
             "beam_independent_design": beam_independent, "c29_joint_detail": c29_detail,

@@ -587,8 +587,8 @@ def build_phase2_raft_packets(
     punching_area_id: str = "9A",
     punching_column_id: str = "220",
     punching_node: str = "929",
-    contact_case: str = _TEMPLATE_ROLES["gravity_service_combination"],
-    punching_case: str = _TEMPLATE_ROLES["gravity_ultimate_combination"],
+    contact_case: str | None = None,
+    punching_case: str | None = None,
     steel_material: str = "DefaultRebar_500",
     clear_cover_mm: float = 50.0,
     diameter_mm: float = 20.0,
@@ -619,6 +619,9 @@ def build_phase2_raft_packets(
     base_control = _raft_base_control(source_payload)
 
     _, cases_meta, graph = native_graph(source_payload)
+    roles = resolve_case_roles(source_payload.get("case_roles"))
+    contact_case = contact_case if contact_case is not None else roles["gravity_service_combination"]
+    punching_case = punching_case if punching_case is not None else roles["gravity_ultimate_combination"]
     contact_cases = sorted(linear_coefficients(contact_case, graph, cases_meta))
     punching_cases = sorted(linear_coefficients(punching_case, graph, cases_meta))
     files_b64 = {
@@ -751,12 +754,15 @@ def capture_phase2_raft_bundle(
     input_sha256: str,
     model_dir: Path,
     out_dir: Path,
-    contact_case: str = _TEMPLATE_ROLES["gravity_service_combination"],
-    punching_case: str = _TEMPLATE_ROLES["gravity_ultimate_combination"],
+    contact_case: str | None = None,
+    punching_case: str | None = None,
     **kwargs: Any,
 ) -> dict[str, Any]:
     from .engineering.mixed_demands import linear_coefficients, native_graph
 
+    roles = resolve_case_roles(source_payload.get("case_roles"))
+    contact_case = contact_case if contact_case is not None else roles["gravity_service_combination"]
+    punching_case = punching_case if punching_case is not None else roles["gravity_ultimate_combination"]
     _, cases_meta, graph = native_graph(source_payload)
     comp_cases = sorted(
         set(linear_coefficients(contact_case, graph, cases_meta))

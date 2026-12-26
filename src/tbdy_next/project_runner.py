@@ -283,6 +283,7 @@ def run_project(
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
     sls_shell_source_path: Path | None = None,
+    raft_shell_source_path: Path | None = None,
     column_selection_path: Path | None = None,
     beam_selection_path: Path | None = None,
     slab_selection_path: Path | None = None,
@@ -407,6 +408,27 @@ def run_project(
             if slab_selection is not None and not slab_applied_live:
                 from .engineering.phase2_supplemental_binder import rebind_slab_rebar_on_sls_packet
                 sls_doc = rebind_slab_rebar_on_sls_packet(sls_doc, payload, slab_selection)
+            if raft_shell_source_path is not None:
+                from .engineering.phase2_supplemental_binder import attach_mat_foundation_on_sls_packet
+                raft_shell_doc = _read_json_file_safe(raft_shell_source_path)
+                sls_doc = attach_mat_foundation_on_sls_packet(
+                    sls_doc,
+                    payload,
+                    raft_shell_doc,
+                    slab_rebar_map=slab_selection,
+                )
+            if isinstance(sls_doc.get("mat_foundation_inputs"), Mapping) and (
+                meta.get("soil_bearing_t_m2") is not None or meta.get("bearing_limit_kpa") is not None
+            ):
+                from .etabs_source_gateway_windows import seal as _seal_pkt
+                updated_sls = {k: v for k, v in sls_doc.items() if k != "payload_sha256"}
+                updated_mf = dict(updated_sls["mat_foundation_inputs"])
+                if meta.get("bearing_limit_kpa") is not None:
+                    updated_mf["bearing_limit_kpa"] = float(meta["bearing_limit_kpa"])
+                if meta.get("soil_bearing_t_m2") is not None:
+                    updated_mf["soil_bearing_t_m2"] = float(meta["soil_bearing_t_m2"])
+                updated_sls["mat_foundation_inputs"] = updated_mf
+                sls_doc = _seal_pkt(updated_sls)
             run.supplemental_inputs = normalize_supplemental_inputs(
                 {"phase2_sls_shell_inputs": sls_doc},
                 input_sha=input_sha,

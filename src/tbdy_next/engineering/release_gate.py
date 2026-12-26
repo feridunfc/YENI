@@ -325,6 +325,27 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         holds.append(f"WALL_STATUS_INCOMPLETE:{wall_st or 'ABSENT'}")
     if not slab_st or any(tok in slab_st for tok in hold_tokens):
         holds.append(f"SLAB_STATUS_INCOMPLETE:{slab_st or 'ABSENT'}")
+    mf = _m(ss.get("mat_foundation"))
+    if (_nonneg_int(mf.get("total_mat_panels")) or 0) > 0:
+        mf_cp = _m(mf.get("contact_pressure"))
+        mf_pu = _m(mf.get("punching"))
+        mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
+        bearing_st = str(mf_cp.get("bearing_status") or "").strip().upper()
+        punch_exc = _nonneg_int(mf_pu.get("exceedance_count")) or 0
+        cp_eval = _nonneg_int(mf_cp.get("evaluated_panel_count")) or 0
+        cp_held = _nonneg_int(mf_cp.get("held_panel_count")) or 0
+        if bearing_st == "EXCEEDANCE":
+            fails.append("MAT_BEARING_EXCEEDANCE")
+        if punch_exc > 0:
+            fails.append(f"MAT_PUNCHING_EXCEEDANCES:{punch_exc}")
+        if str(mf_xc.get("status") or "").strip().upper() == "DISCREPANCY_DETECTED":
+            holds.append("MAT_SPRING_REACTION_DISAGREEMENT")
+        if cp_eval == 0:
+            holds.append("MAT_CONTACT_NOT_EVALUATED")
+        elif cp_held > 0:
+            holds.append(f"MAT_CONTACT_HOLDS_OPEN:{cp_held}")
+        if bearing_st == "HOLD_BEARING_LIMIT_NOT_DECLARED":
+            holds.append("MAT_BEARING_LIMIT_NOT_DECLARED")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
     return _gate(
         "G7_WALLS_SLABS_AND_SUPPORTS",

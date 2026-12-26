@@ -695,6 +695,36 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
             table.cell(i, 1).text = v
         added.append("slabs_and_sls_summary")
 
+    mf = _m(ss.get("mat_foundation"))
+    mf_cp = _m(mf.get("contact_pressure"))
+    if (_num(mf.get("total_mat_panels")) or 0) > 0 and (_num(mf_cp.get("evaluated_panel_count")) or 0) > 0:
+        mf_pu = _m(mf.get("punching"))
+        mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
+        qmin_txt = _fmt(mf_cp.get("service_qmin_kpa"), 2) or "—"
+        qmax_txt = _fmt(mf_cp.get("service_qmax_kpa"), 2) or "—"
+        bearing_lim = _num(mf_cp.get("bearing_limit_kpa"))
+        bearing_util = _num(mf_cp.get("bearing_utilization"))
+        bearing_txt = (
+            f"{_fmt(bearing_lim, 2)} kPa (oran {_fmt(bearing_util, 3)}, {mf_cp.get('bearing_status')})"
+            if bearing_lim is not None
+            else str(mf_cp.get("bearing_status") or "HOLD_BEARING_LIMIT_NOT_DECLARED")
+        )
+        mat_rows: list[tuple[str, str]] = [
+            ("Değerlendirilen Radye Panelleri", f"{int(mf_cp.get('evaluated_panel_count', 0))} / {int(mf.get('total_mat_panels', 0))} (eğimli: {int(mf.get('sloped_mat_panels', 0))}, bekleyen: {int(mf_cp.get('held_panel_count', 0))})"),
+            ("İşletme Zemin Gerilmesi (V34)", f"min {qmin_txt} kPa · maks {qmax_txt} kPa (çekme düğümü: {int(mf_cp.get('service_tension_node_count', 0))})"),
+            ("Taşıma Gücü Sınırı", bearing_txt),
+            ("Yay / Tepki Doğrulama (-K·Uz vs FZ/A)", f"{mf_xc.get('status') or '—'} ({int(mf_xc.get('within_tolerance_count', 0))}/{int(mf_xc.get('checked_nodes', 0))})"),
+            ("Kolon-Radye Zımbalama (V35/V36)", f"{int(mf_pu.get('evaluated_count', 0))} / {int(mf_pu.get('total_interfaces', 0))} (aşım: {int(mf_pu.get('exceedance_count', 0))}, bekleyen: {int(mf_pu.get('held_count', 0))})"),
+        ]
+        document.add_heading("Radye Temel Zemin Basıncı ve Zımbalama (V34–V36)", level=2)
+        table = document.add_table(rows=1 + len(mat_rows), cols=2)
+        table.cell(0, 0).text = "Kalem"
+        table.cell(0, 1).text = "Mühürlü Değer"
+        for i, (k, v) in enumerate(mat_rows, start=1):
+            table.cell(i, 0).text = k
+            table.cell(i, 1).text = v
+        added.append("mat_foundation_summary")
+
     if any(
         summary.get(k)
         for k in ("preflight_model_audit", "physical_scope", "columns", "beams", "walls_and_joints", "slabs_and_supports")

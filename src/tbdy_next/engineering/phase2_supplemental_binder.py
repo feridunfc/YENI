@@ -813,6 +813,11 @@ def bind_phase2_sls_shell_inputs(
         fyd_mpa=fyd_mpa,
         d_overstrength=d_overstrength,
     )
+    mat_foundation_inputs = build_mat_foundation_inputs(
+        parent_payload,
+        shell_raft_capture,
+        slab_rebar_map=slab_rebar_map,
+    )
 
     summary: dict[str, Any] = {
         "slab_flexure_panel_count": len(slab_flexure_panels),
@@ -823,27 +828,194 @@ def bind_phase2_sls_shell_inputs(
         "fe_singularity_suspected_panel_count": fe_singularity_suspected_count,
         "ts500_min_rho_violated_panel_count": ts500_min_rho_violated_count,
     }
+    if mat_foundation_inputs is not None:
+        summary["mat_reaction_case_count"] = len(mat_foundation_inputs.get("joint_reactions") or {})
+        summary["mat_node_count"] = len(mat_foundation_inputs.get("mat_node_ids") or ())
     if excluded_wall_with_slab_section_count > 0:
         summary["excluded_wall_with_slab_section_count"] = excluded_wall_with_slab_section_count
 
     slab_prop_table = shell_tables.get("Slab Property Definitions")
-    return seal(
-        {
-            "schema": SCHEMA,
-            "input_sha256": parent_input_sha256,
-            "model_sha256": beam_sls_capture["model_sha256"],
-            "beam_sls_sha256": beam_sls_capture["payload_sha256"],
-            "shell_raft_sha256": shell_raft_capture["payload_sha256"],
-            "generation": beam_sls_capture.get("generation"),
-            "slab_property_definitions": slab_prop_table if isinstance(slab_prop_table, Mapping) else None,
-            "slab_flexure_inputs": {"panels": slab_flexure_panels},
-            "slab_serviceability_inputs": {"panels": slab_serviceability_panels},
-            "beam_serviceability_inputs": {"beams": beam_serviceability_beams},
-            "diaphragm_transfer_inputs": diaphragm_transfer_inputs,
-            "summary": summary,
-            "engineering_release": "NOT_READY",
-        }
+    packet_body: dict[str, Any] = {
+        "schema": SCHEMA,
+        "input_sha256": parent_input_sha256,
+        "model_sha256": beam_sls_capture["model_sha256"],
+        "beam_sls_sha256": beam_sls_capture["payload_sha256"],
+        "shell_raft_sha256": shell_raft_capture["payload_sha256"],
+        "generation": beam_sls_capture.get("generation"),
+        "slab_property_definitions": slab_prop_table if isinstance(slab_prop_table, Mapping) else None,
+        "slab_flexure_inputs": {"panels": slab_flexure_panels},
+        "slab_serviceability_inputs": {"panels": slab_serviceability_panels},
+        "beam_serviceability_inputs": {"beams": beam_serviceability_beams},
+        "diaphragm_transfer_inputs": diaphragm_transfer_inputs,
+        "summary": summary,
+        "engineering_release": "NOT_READY",
+    }
+    if mat_foundation_inputs is not None:
+        packet_body["mat_foundation_inputs"] = mat_foundation_inputs
+    return seal(packet_body)
+
+
+def _canonical_joint_id(row: Mapping[str, Any]) -> str | None:
+    for key in ("UniqueName", "Label"):
+        val = row.get(key)
+        if val not in (None, "", "None"):
+            return str(val).strip()
+    return None
+
+
+def _collect_mat_and_spring_node_ids(parent_payload: Mapping[str, Any]) -> tuple[int, set[str]]:
+    """Collect analysis node IDs belonging to Mat panels or SPRINGPROP-assigned areas."""
+    from shlex import split as shlex_split
+    from ..etabs_geometry import SLAB_PROPERTIES
+
+    r10 = (((parent_payload.get("column_axial") or {}).get("r10_source") or {}).get("table_reads")) or {}
+    geom = ((parent_payload.get("vs06_b1_geometry_source") or {}).get("table_reads")) or r10
+    assign_tbl = geom if "Area Assignments - Section Properties" in geom else r10
+    if "Area Assignments - Section Properties" not in assign_tbl or SLAB_PROPERTIES not in r10:
+        return 0, set()
+    assigns = _records(assign_tbl, "Area Assignments - Section Properties", "UniqueName Label Story PropType SectProp")
+    props = _index(_records(r10, SLAB_PROPERTIES, "Name PropType"), "Name")
+    mat_uids = {a["UniqueName"] for a in assigns if (props.get(a["SectProp"]) or {}).get("PropType") == "Mat"}
+    if not mat_uids:
+        return 0, set()
+
+    spring_pairs: set[tuple[str, str]] = set()
+    archive = parent_payload.get("analysis_archive") or {}
+    if archive.get("model_export_base64"):
+        export_text = _archive_bytes(archive["model_export_base64"], 64_000_000).decode("utf-8-sig", errors="replace")
+        for line in export_text.splitlines():
+            stripped = line.lstrip()
+            if stripped.startswith("AREAASSIGN ") and "SPRINGPROP" in stripped:
+                toks = shlex_split(stripped)
+                if len(toks) >= 4:
+                    spring_pairs.add((toks[1], toks[2]))
+
+    target_uids = set(mat_uids)
+    for a in assigns:
+        if (a["Label"], a["Story"]) in spring_pairs:
+            target_uids.add(a["UniqueName"])
+
+    node_ids: set[str] = set()
+    if "Objects and Elements - Areas" in r10:
+        for row in _records(r10, "Objects and Elements - Areas", "ObjName ElmJt1 ElmJt2 ElmJt3"):
+            if row["ObjName"] not in target_uids:
+                continue
+            for i in range(1, 5):
+                val = row.get(f"ElmJt{i}")
+                if val not in (None, "", "None"):
+                    node_ids.add(str(val).strip())
+    return len(mat_uids), node_ids
+
+
+def build_mat_foundation_inputs(
+    parent_payload: Mapping[str, Any],
+    shell_diaphragm_raft: Mapping[str, Any],
+    *,
+    slab_rebar_map: Mapping[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Extract compact Joint Reactions & Displacements for Mat/spring nodes from a supplemental capture."""
+    if not isinstance(shell_diaphragm_raft, Mapping):
+        return None
+    mat_count, target_nodes = _collect_mat_and_spring_node_ids(parent_payload)
+    if mat_count <= 0 or not target_nodes:
+        return None
+
+    tables_root = shell_diaphragm_raft.get("tables")
+    if isinstance(tables_root, Mapping) and isinstance(tables_root.get("table_reads"), Mapping):
+        table_reads = tables_root["table_reads"]
+    elif isinstance(shell_diaphragm_raft.get("table_reads"), Mapping):
+        table_reads = shell_diaphragm_raft["table_reads"]
+    else:
+        return None
+
+    jr_rows = _rows(table_reads, "Joint Reactions")
+    if not jr_rows:
+        return None
+    jd_rows = _rows(table_reads, "Joint Displacements")
+
+    roles = resolve_case_roles(parent_payload.get("case_roles"))
+    service_case = roles["gravity_service_combination"]
+    ultimate_case = roles["gravity_ultimate_combination"]
+    wanted_cases = {service_case, ultimate_case}
+
+    joint_reactions: dict[str, dict[str, list[float]]] = {}
+    for row in jr_rows:
+        case = _field(row, ("OutputCase",))
+        if case not in wanted_cases:
+            continue
+        nid = _canonical_joint_id(row)
+        if not nid or nid not in target_nodes:
+            continue
+        vals = [_float(row, (k,), 0.0) for k in ("FX", "FY", "FZ", "MX", "MY", "MZ")]
+        joint_reactions.setdefault(str(case), {})[nid] = [float(v or 0.0) for v in vals]
+
+    if not joint_reactions:
+        return None
+
+    joint_displacements: dict[str, dict[str, float]] = {}
+    for row in jd_rows:
+        case = _field(row, ("OutputCase",))
+        if case not in wanted_cases:
+            continue
+        nid = _canonical_joint_id(row)
+        if not nid or nid not in target_nodes:
+            continue
+        uz = _float(row, ("Uz",), None)
+        if uz is not None:
+            joint_displacements.setdefault(str(case), {})[nid] = float(uz)
+
+    result: dict[str, Any] = {
+        "schema": "tbdy.next.mat-foundation-inputs.v1",
+        "service_case": service_case,
+        "ultimate_case": ultimate_case,
+        "mat_panel_count": mat_count,
+        "mat_node_count": len(target_nodes),
+        "joint_reactions": joint_reactions,
+        "joint_displacements": joint_displacements,
+        "source_shell_raft_sha256": shell_diaphragm_raft.get("payload_sha256"),
+    }
+    if isinstance(slab_rebar_map, Mapping):
+        result["mat_rebar_policy"] = dict(slab_rebar_map)
+    return result
+
+
+def attach_mat_foundation_on_sls_packet(
+    sls_packet: Mapping[str, Any],
+    parent_payload: Mapping[str, Any],
+    shell_diaphragm_raft: Mapping[str, Any],
+    *,
+    slab_rebar_map: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Attach compact mat_foundation_inputs from a generation-matched raft capture and re-seal."""
+    verify(sls_packet)
+    verify(shell_diaphragm_raft)
+    archive = parent_payload.get("analysis_archive") or {}
+    gen = shell_diaphragm_raft.get("generation") or {}
+    if archive.get("observed_edb_sha256") and gen.get("edb_sha256"):
+        if gen.get("edb_sha256") != archive.get("observed_edb_sha256"):
+            raise SourceError("RAFT_SHELL_EDB_SHA_MISMATCH")
+    if archive.get("model_export_base64") and gen.get("export_sha256"):
+        export_sha = sha256(_archive_bytes(archive["model_export_base64"], 64_000_000)).hexdigest()
+        if gen.get("export_sha256") != export_sha:
+            raise SourceError("RAFT_SHELL_EXPORT_SHA_MISMATCH")
+    if archive.get("log_base64") and gen.get("solver_log_sha256"):
+        log_sha = sha256(_archive_bytes(archive["log_base64"], 64_000_000)).hexdigest()
+        if gen.get("solver_log_sha256") != log_sha:
+            raise SourceError("RAFT_SHELL_LOG_SHA_MISMATCH")
+
+    mat_inputs = build_mat_foundation_inputs(
+        parent_payload,
+        shell_diaphragm_raft,
+        slab_rebar_map=slab_rebar_map,
     )
+    updated = {k: v for k, v in sls_packet.items() if k != "payload_sha256"}
+    summary = dict(updated.get("summary") or {})
+    if mat_inputs is not None:
+        updated["mat_foundation_inputs"] = mat_inputs
+        summary["mat_reaction_case_count"] = len(mat_inputs.get("joint_reactions") or {})
+        summary["mat_node_count"] = mat_inputs.get("mat_node_count", 0)
+    updated["summary"] = summary
+    return seal(updated)
 
 
 def rebind_slab_rebar_on_sls_packet(
