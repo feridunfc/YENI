@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "c6ef7edde6076530e7bbef5951d34abed70f0bab",
+  "inspected_base": "123a04de858998d713fe7960ccc4ae8acc9d829a",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-VS4-GAP006-CUT-CENSUS-ULP-AND-RECT-FACES-20261226",
+  "evidence_id": "EV-VS5-GAP011-DETAILING-ANCHORAGE-FOUNDATION-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
