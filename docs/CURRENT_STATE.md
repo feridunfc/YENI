@@ -3,7 +3,7 @@
 > **Single active-task authority:** [`docs/supervisor/WORKER_PLAN.json`](supervisor/WORKER_PLAN.json) (`active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`, `inspected_base = d95c845`, `evidence_id = EV-FAZ10B-ENGINEERING-CORRECTNESS-20261226`).
 > **Reconciliation manifest:** [`docs/supervisor/dec17_state_reconciliation_20261217.json`](supervisor/dec17_state_reconciliation_20261217.json).
 > **Historical logs:** [`CURRENT_STATE_20261215.md`](archive/CURRENT_STATE_20261215.md) · [`CURRENT_STATE_20261222.md`](archive/CURRENT_STATE_20261222.md) (S0–S8 Dec 20–22 bullets) · [`CURRENT_STATE_20261223.md`](archive/CURRENT_STATE_20261223.md) (Dec 23 bullets) · [`CURRENT_STATE_20261224.md`](archive/CURRENT_STATE_20261224.md) (Dec 24 bullets) · [`CURRENT_STATE_20261225.md`](archive/CURRENT_STATE_20261225.md) (Dec 25 Faz 2–4.4 bullets) · [`CURRENT_STATE_20261226_part1.md`](archive/CURRENT_STATE_20261226_part1.md) (Dec 26 Faz 4.5–5.1 bullets).
-> **New-chat resume recipe:** [`docs/context/WORKER_HANDOFF_20261221.md`](context/WORKER_HANDOFF_20261221.md) (method, resources, invariants, next lanes; supersedes the 20261220 handoff).
+> **New-chat resume recipe:** [`docs/context/WORKER_HANDOFF_20261226.md`](context/WORKER_HANDOFF_20261226.md) (blood-panel audit vision, Faz 11–14 roadmap, invariants & verified state post-Faz 10C; supersedes the 20261221 handoff).
 
 ## 1. Active task & engineering release
 
