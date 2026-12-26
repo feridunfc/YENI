@@ -292,6 +292,68 @@ def _build_diaphragm_transfer_inputs(
     return {"interfaces": interfaces}
 
 
+def _resolve_slab_rebar_override(
+    slab_rebar_map: Mapping[str, Any] | None,
+    *,
+    uid: str,
+    section_name: str | None,
+) -> Mapping[str, Any] | None:
+    """Resolve slab mesh override supporting flat {uid: ...} or structured by_uid/by_section/default."""
+    if slab_rebar_map is None:
+        return None
+    if not isinstance(slab_rebar_map, Mapping):
+        raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+    structured = any(key in slab_rebar_map for key in ("by_uid", "by_section", "default"))
+    entry: Any = None
+    if structured:
+        by_uid = slab_rebar_map.get("by_uid")
+        by_section = slab_rebar_map.get("by_section")
+        if by_uid is not None and not isinstance(by_uid, Mapping):
+            raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+        if by_section is not None and not isinstance(by_section, Mapping):
+            raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+        if isinstance(by_uid, Mapping) and uid in by_uid:
+            entry = by_uid[uid]
+        elif section_name is not None and isinstance(by_section, Mapping) and section_name in by_section:
+            entry = by_section[section_name]
+        elif "default" in slab_rebar_map and slab_rebar_map["default"] is not None:
+            entry = slab_rebar_map["default"]
+        else:
+            return None
+        if not isinstance(entry, Mapping):
+            raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+        phi = _float(entry, ("phi_mm",), None)
+        spacing = _float(entry, ("s_mm",), None)
+        if phi is None or phi <= 0.0 or spacing is None or spacing <= 0.0:
+            raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+        return entry
+    raw = slab_rebar_map.get(uid)
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+    phi = _float(raw, ("phi_mm",), None)
+    spacing = _float(raw, ("s_mm",), None)
+    if phi is None or phi <= 0.0 or spacing is None or spacing <= 0.0:
+        raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+    return raw
+
+
+def _slab_section_map(parent_payload: Mapping[str, Any]) -> dict[str, str]:
+    vs06 = (parent_payload.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
+    r10 = ((parent_payload.get("column_axial") or {}).get("r10_source") or {}).get("table_reads") or {}
+    rows = _rows(vs06, "Area Assignments - Section Properties") or _rows(r10, "Area Assignments - Section Properties")
+    out: dict[str, str] = {}
+    for row in rows:
+        if _field(row, ("PropType", "PropertyType")) != "Slab":
+            continue
+        uid = _field(row, ("UniqueName", "Unique Name", "Name"))
+        prop_name = _field(row, ("SectProp", "PropName", "Property", "SectionProperty", "SectionName"))
+        if uid is not None and prop_name is not None:
+            out[str(uid).strip()] = str(prop_name).strip()
+    return out
+
+
 def bind_phase2_sls_shell_inputs(
     parent_payload: Mapping[str, Any],
     parent_input_sha256: str,
@@ -338,6 +400,7 @@ def bind_phase2_sls_shell_inputs(
 
     wall_uids = _wall_object_uids(vs06_tables, geom_tables, shell_tables)
     slab_thickness: dict[str, float] = {}
+    slab_section_by_uid: dict[str, str] = {}
     slab_uids: set[str] = set()
     excluded_wall_with_slab_section_count = 0
     for row in _rows(vs06_tables, "Area Assignments - Section Properties"):
@@ -360,6 +423,7 @@ def bind_phase2_sls_shell_inputs(
             thickness_mm = raw_thk * 1000.0 if raw_thk <= 10.0 else raw_thk
             slab_uids.add(str(uid))
             slab_thickness[str(uid)] = thickness_mm
+            slab_section_by_uid[str(uid)] = str(prop_name).strip()
 
     uls_governing: dict[str, tuple[float, Mapping[str, Any]]] = {}
     max_m_ser: dict[str, float] = {}
@@ -426,7 +490,11 @@ def bind_phase2_sls_shell_inputs(
         thickness_mm = slab_thickness.get(uid)
         if thickness_mm is None or thickness_mm <= 0.0:
             continue
-        slab_override = slab_rebar_map.get(uid) if isinstance(slab_rebar_map, Mapping) else None
+        slab_override = _resolve_slab_rebar_override(
+            slab_rebar_map,
+            uid=uid,
+            section_name=slab_section_by_uid.get(uid),
+        )
         phi = 10.0
         s = 150.0
         slab_rho_prime = 0.0
@@ -776,6 +844,99 @@ def bind_phase2_sls_shell_inputs(
             "engineering_release": "NOT_READY",
         }
     )
+
+
+def rebind_slab_rebar_on_sls_packet(
+    sls_packet: Mapping[str, Any],
+    parent_payload: Mapping[str, Any],
+    slab_rebar_map: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Re-apply a slab rebar selection policy onto an existing sealed phase2_sls_shell_inputs packet offline."""
+    verify(sls_packet)
+    if not isinstance(slab_rebar_map, Mapping):
+        raise ValueError("SLAB_SELECTION_POLICY_INVALID")
+
+    section_by_uid = _slab_section_map(parent_payload)
+    flex_panels_in = (sls_packet.get("slab_flexure_inputs") or {}).get("panels") or {}
+    svc_panels_in = (sls_packet.get("slab_serviceability_inputs") or {}).get("panels") or {}
+
+    new_flex: dict[str, dict[str, Any]] = {str(k): dict(v) for k, v in flex_panels_in.items()}
+    new_svc: dict[str, dict[str, Any]] = {str(k): dict(v) for k, v in svc_panels_in.items()}
+
+    all_uids = sorted(set(new_flex) | set(new_svc))
+    for uid in all_uids:
+        ov = _resolve_slab_rebar_override(
+            slab_rebar_map,
+            uid=uid,
+            section_name=section_by_uid.get(uid),
+        )
+        if ov is None:
+            continue
+        phi = float(ov["phi_mm"])
+        s = float(ov["s_mm"])
+        raw_rp = _float(ov, ("rho_prime",), 0.0) or 0.0
+        rho_prime = min(max(0.0, raw_rp), 0.04)
+
+        if uid in new_flex:
+            fp = new_flex[uid]
+            fp["phi_1_mm"] = phi
+            fp["s_1_mm"] = s
+            fp["phi_2_mm"] = phi
+            fp["s_2_mm"] = s
+            fp["cage_revision"] = "DESIGN_SLAB_MESH"
+
+        if uid in new_svc:
+            sp = new_svc[uid]
+            fp_ref = new_flex.get(uid) or {}
+            d_mm = _float(fp_ref, ("d_mm",), None)
+            if d_mm is None or d_mm <= 0.0:
+                continue
+            thickness_mm = d_mm + 25.0
+            fcd_ref = _float(fp_ref, ("fcd_mpa",), None)
+            fck = (fcd_ref * 1.5) if (fcd_ref is not None and fcd_ref > 0.0) else DEFAULT_FCK_MPA
+            fctd_mpa = 0.35 * math.sqrt(fck) / 1.5
+            ec_mpa = _float(sp, ("ec_mpa",), None) or (3250.0 * math.sqrt(fck) + 14000.0)
+            m_g = _float(sp, ("m_g_knm_m",), 0.0) or 0.0
+            m_q = _float(sp, ("m_q_knm_m",), 0.0) or 0.0
+            m_ser = _float(sp, ("m_ser_knm_m",), 0.0) or 0.0
+            ln_mm = _float(sp, ("ln_mm",), 0.0) or 0.0
+            as_area = (math.pi * phi * phi / 4.0) * (1000.0 / s)
+            slab_lambda_lt = 2.0 / (1.0 + 50.0 * rho_prime)
+            b = 1000.0
+            h = thickness_mm
+            d = d_mm
+            n_e = DEFAULT_ES_MPA / ec_mpa
+            i_c = b * h**3 / 12.0
+            x_cr = (-n_e * as_area + math.sqrt((n_e * as_area) ** 2 + 2.0 * b * n_e * as_area * d)) / b
+            i_cr = b * x_cr**3 / 3.0 + n_e * as_area * (d - x_cr) ** 2
+            m_cr = 2.5 * fctd_mpa * i_c / (0.5 * h)
+            m_ser_nmm = m_ser * 1e6
+            if m_ser_nmm <= m_cr or m_ser_nmm <= 0.0:
+                i_eff = i_c
+            else:
+                ratio = m_cr / m_ser_nmm
+                i_eff = (ratio**3) * i_c + (1.0 - ratio**3) * i_cr
+            if i_eff > 0.0:
+                delta_ig_mm = (5.0 / 48.0) * (m_g * 1e6) * (ln_mm**2) / (ec_mpa * i_eff)
+                delta_iq_mm = (5.0 / 48.0) * (m_q * 1e6) * (ln_mm**2) / (ec_mpa * i_eff)
+                sp["i_eff_mm4_per_m"] = i_eff
+                sp["delta_ig_mm"] = delta_ig_mm
+                sp["delta_iq_mm"] = delta_iq_mm
+                sp["lambda_delta_ig_mm"] = slab_lambda_lt * delta_ig_mm
+                sp["crack_at_mm2"] = 2.0 * 25.0 * s
+                sp["crack_sigma_s_mpa"] = m_ser_nmm / (0.87 * d * as_area)
+                sp["rebar_basis"] = "DESIGN_SLAB_MESH"
+                sp["ts500_min_rho_violated"] = bool((as_area / (1000.0 * thickness_mm)) < 0.002 - 1e-12)
+
+    updated = {k: v for k, v in sls_packet.items() if k != "payload_sha256"}
+    updated["slab_flexure_inputs"] = {"panels": new_flex}
+    updated["slab_serviceability_inputs"] = {"panels": new_svc}
+    summary = dict(sls_packet.get("summary") or {})
+    summary["ts500_min_rho_violated_panel_count"] = sum(
+        1 for v in new_svc.values() if v.get("ts500_min_rho_violated") is True
+    )
+    updated["summary"] = summary
+    return seal(updated)
 
 
 def build_phase2_floor_opening_plan(
