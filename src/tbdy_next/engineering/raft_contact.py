@@ -30,21 +30,92 @@ def corner_areas(points):
     return [area/6 + abs(turn)/12 for turn in turns]
 
 
+_FORCE_TO_KN = {
+    "KN": 1.0,
+    "N": 1e-3,
+    "TONF": 9.80665,
+    "KGF": 9.80665e-3,
+    "KIP": 4.4482216152605,
+    "LB": 4.4482216152605e-3,
+}
+_LENGTH_TO_M = {
+    "M": 1.0,
+    "MM": 1e-3,
+    "CM": 1e-2,
+    "FT": 0.3048,
+    "IN": 0.0254,
+}
+
+
+def e2k_unit_scales(export_text: str) -> dict[str, object]:
+    """Read declared .e2k UNITS and return exact conversion factors to kN, m, kN/m³, and MPa."""
+    unit_rows = [
+        split(line.strip())
+        for line in export_text.splitlines()
+        if line.lstrip().startswith("UNITS ")
+    ]
+    pairs = {tuple(str(tok).upper() for tok in row[1:3]) for row in unit_rows if len(row) >= 3}
+    if len(pairs) != 1 or any(len(row) < 3 for row in unit_rows):
+        raise ValueError("Missing or inconsistent UNITS declaration in .e2k export")
+    force_unit, length_unit = next(iter(pairs))
+    if force_unit not in _FORCE_TO_KN or length_unit not in _LENGTH_TO_M:
+        raise ValueError(f"Unsupported .e2k units: {force_unit}, {length_unit}")
+    force_to_kn = _FORCE_TO_KN[force_unit]
+    length_to_m = _LENGTH_TO_M[length_unit]
+    return {
+        "force_unit": force_unit,
+        "length_unit": length_unit,
+        "force_to_kn": force_to_kn,
+        "length_to_m": length_to_m,
+        "subgrade_to_kn_m3": force_to_kn / (length_to_m ** 3),
+        "stress_to_mpa": (force_to_kn / (length_to_m ** 2)) / 1000.0,
+    }
+
+
+def parse_e2k_area_springs(export_text: str) -> tuple[dict[str, dict[str, object]], dict[tuple[str, str], str]]:
+    """Parse AREASPRING definitions (converted to kN/m³) and AREAASSIGN SPRINGPROP mappings."""
+    scales = e2k_unit_scales(export_text)
+    subgrade_scale = float(scales["subgrade_to_kn_m3"])
+    spring_props: dict[str, dict[str, object]] = {}
+    spring_assigns: dict[tuple[str, str], str] = {}
+    for line in export_text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("AREASPRING "):
+            tokens = split(stripped)
+            if len(tokens) < 4 or (len(tokens) - 2) % 2 != 0:
+                raise ValueError(f"Malformed AREASPRING definition: {stripped}")
+            name = tokens[1]
+            fields = dict(zip(tokens[2::2], tokens[3::2]))
+            if "U3" not in fields:
+                raise ValueError("The report supports a linear local-3 area spring on a horizontal mat")
+            stiffness = finite(float(fields["U3"]), "spring stiffness") * subgrade_scale
+            if stiffness <= 0:
+                raise ValueError("The vertical subgrade modulus must be positive")
+            spring_props[name] = {
+                "name": name,
+                "stiffness_kn_m3": stiffness,
+                "nonlinear_u3": fields.get("NONLINEAROPT3"),
+                "raw_fields": fields,
+                "source_units": f"{scales['force_unit']},{scales['length_unit']}",
+            }
+        elif stripped.startswith("AREAASSIGN ") and "SPRINGPROP" in stripped:
+            tokens = split(stripped)
+            if len(tokens) >= 4 and "SPRINGPROP" in tokens:
+                idx = tokens.index("SPRINGPROP")
+                if idx + 1 < len(tokens):
+                    spring_assigns[(tokens[1], tokens[2])] = tokens[idx + 1]
+    return spring_props, spring_assigns
+
+
 def _spring(archive, label, story):
     export = _archive_bytes(archive["model_export_base64"], 64_000_000).decode("utf-8-sig", errors="replace")
-    tokens = [split(line.strip()) for line in export.splitlines()
-              if line.lstrip().startswith(("UNITS ", "AREAASSIGN ", "AREASPRING "))]
-    if [t[1:3] for t in tokens if t[0] == "UNITS"] != [["KN", "M"]]:
-        raise ValueError("Read the vertical area stiffness in kN/m³")
-    assignment, = [t for t in tokens if t[:3] == ["AREAASSIGN", label, story] and "SPRINGPROP" in t]
-    prop = assignment[assignment.index("SPRINGPROP")+1]
-    definition, = [t for t in tokens if t[:2] == ["AREASPRING", prop]]
-    if len(definition) != 4 or definition[2] != "U3":
-        raise ValueError("The report supports a linear local-3 area spring on a horizontal mat")
-    stiffness = finite(float(definition[3]), "spring stiffness")
-    if stiffness <= 0:
-        raise ValueError("The vertical subgrade modulus must be positive")
-    return prop, stiffness
+    spring_props, spring_assigns = parse_e2k_area_springs(export)
+    if (label, story) not in spring_assigns:
+        raise ValueError(f"Missing SPRINGPROP assignment for area {label}/{story}")
+    prop = spring_assigns[(label, story)]
+    if prop not in spring_props:
+        raise ValueError(f"Missing AREASPRING definition for {prop}")
+    return prop, float(spring_props[prop]["stiffness_kn_m3"])
 
 
 def _point(values):

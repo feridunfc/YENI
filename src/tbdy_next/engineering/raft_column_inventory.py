@@ -6,13 +6,14 @@ from importlib.resources import files
 from math import fsum, hypot, isclose, isfinite, sqrt
 from shlex import split
 
+from ..case_roles import resolve_case_roles
 from ..column_engine.source_bank import native_frame_force_rows
 from ..etabs_geometry import AREA_INSERTION, FRAME_INSERTION, SLAB_PROPERTIES
 from .column_clear_length import _index, _records
 from .frame_geometry import build_frame_catalog
 from .mixed_demands import linear_coefficients, native_graph
 from .perimeter_pressure import enclosed_soil
-from .raft_contact import mat_pressure_field
+from .raft_contact import e2k_unit_scales, mat_pressure_field
 from .raft_joint_transfer import original_joint_dofs, transfer_basis
 from .raft_perimeter_geometry import boundary, critical_perimeter, global_xy, local_xy, point_inside, rectangle
 from .raft_punching import _original_export
@@ -114,12 +115,28 @@ def raft_column_inventory(source, packet, parent, single, input_sha):
     factors=linear_coefficients(case,graph,cases)
     if not factors or any(cases[k]["type"]!="Linear Static" for k in factors):
         raise ValueError("The inventory requires one concurrent static strength step")
+    scales = e2k_unit_scales(deck)
+    stress_to_mpa = float(scales["stress_to_mpa"])
     tokens=[split(line.strip()) for line in deck.splitlines() if line.lstrip().startswith(
         ("COMBO ","MATERIAL ","CONCRETESLABPREFERENCE ","POINTLOAD ","LINELOAD ","AREALOAD "))]
-    if ["COMBO",case,"DESIGN","Concrete","COMBOTYPE","Strength"] not in tokens:
+    roles = resolve_case_roles(source.get("case_roles"))
+    is_strength_assigned = ["COMBO",case,"DESIGN","Concrete","COMBOTYPE","Strength"] in tokens
+    is_role_linear_add = (
+        case == roles.get("gravity_ultimate_combination")
+        and ["COMBO",case,"TYPE","Linear Add"] in tokens
+    )
+    if not (is_strength_assigned or is_role_linear_add):
         raise ValueError("The original model must assign the chosen concrete strength combination")
-    prefs,=[t for t in tokens if t[:3]==["CONCRETESLABPREFERENCE","CODE","TS 500-2000"]]
-    gc=float(prefs[prefs.index("GAMMACONCTS")+1])
+    ts500_prefs = [t for t in tokens if t[:3]==["CONCRETESLABPREFERENCE","CODE","TS 500-2000"]]
+    if len(ts500_prefs) == 1:
+        gc=float(ts500_prefs[0][ts500_prefs[0].index("GAMMACONCTS")+1])
+    elif any(t[:2]==["CONCRETESLABPREFERENCE","CODE"] for t in tokens):
+        # Non-TS500 slab design preference in model; adopt statutory TS 500-2000 Table 6.1 gamma_c.
+        gc=1.50
+    else:
+        raise ValueError("Missing CONCRETESLABPREFERENCE CODE declaration")
+    if gc <= 0:
+        raise ValueError("Positive concrete partial safety factor required")
     tables=source["column_axial"]["r10_source"]["table_reads"]
     coords={j["ElmName"]:[float(j["Global"+v]) for v in "XYZ"] for j in
             _records(tables,"Objects and Elements - Joints","ElmName GlobalX GlobalY GlobalZ")}
@@ -145,7 +162,7 @@ def raft_column_inventory(source, packet, parent, single, input_sha):
         support_nodes={n:coords[n] for n in mat["nodes"]
                        if connected.get(n) or attached_areas[n]-set(mats)}
         material=[t for t in tokens if t[:2]==["MATERIAL",mat["prop"]["Material"]]]
-        fc=next((float(t[t.index("FC")+1])/1000 for t in material if "FC" in t),None)
+        fc=next((float(t[t.index("FC")+1])*stress_to_mpa for t in material if "FC" in t),None)
         wt=next((float(t[t.index("WEIGHTPERVOLUME")+1]) for t in material if "WEIGHTPERVOLUME" in t),None)
         direct=wt!=0 or any(t[0] in ("POINTLOAD","LINELOAD","AREALOAD") and mat["story"] in t[1:3] for t in tokens)
         for uid,frame in frames.items():

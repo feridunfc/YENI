@@ -746,12 +746,81 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         ),
         "min_margin_mm": min(cont_margins) if cont_margins else None,
     }
+    mf_raw = _m(design.get("mat_foundation"))
+    mf_cp = _m(mf_raw.get("contact_pressure"))
+    mf_pu = _m(mf_raw.get("punching"))
+    mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
+    mat_foundation: dict[str, Any] = {
+        "status": _text(mf_raw.get("status")),
+        "total_mat_panels": _int(mf_raw.get("total_mat_panels")),
+        "horizontal_mat_panels": _int(mf_raw.get("horizontal_mat_panels")),
+        "sloped_mat_panels": _int(mf_raw.get("sloped_mat_panels")),
+        "contact_pressure": {
+            "status": _text(mf_cp.get("status")),
+            "source_units": _text(mf_cp.get("source_units")),
+            "service_case": _text(mf_cp.get("service_case")),
+            "ultimate_case": _text(mf_cp.get("ultimate_case")),
+            "total_panel_count": _int(mf_cp.get("total_panel_count")),
+            "evaluated_panel_count": _int(mf_cp.get("evaluated_panel_count")),
+            "held_panel_count": _int(mf_cp.get("held_panel_count")),
+            "hold_reason_counts": _count_map(mf_cp.get("hold_reason_counts")),
+            "total_evaluated_area_m2": _num(mf_cp.get("total_evaluated_area_m2")),
+            "service_fz_total_kn": _num(mf_cp.get("service_fz_total_kn")),
+            "service_qmin_kpa": _num(mf_cp.get("service_qmin_kpa")),
+            "service_qmax_kpa": _num(mf_cp.get("service_qmax_kpa")),
+            "service_qmax_location": _text(mf_cp.get("service_qmax_location")),
+            "service_tension_node_count": _int(mf_cp.get("service_tension_node_count")),
+            "ultimate_qmin_kpa": _num(mf_cp.get("ultimate_qmin_kpa")),
+            "ultimate_qmax_kpa": _num(mf_cp.get("ultimate_qmax_kpa")),
+            "ultimate_qmax_location": _text(mf_cp.get("ultimate_qmax_location")),
+            "ultimate_tension_node_count": _int(mf_cp.get("ultimate_tension_node_count")),
+            "bearing_limit_kpa": _num(mf_cp.get("bearing_limit_kpa")),
+            "bearing_limit_source": _text(mf_cp.get("bearing_limit_source")),
+            "bearing_utilization": _num(mf_cp.get("bearing_utilization")),
+            "bearing_status": _text(mf_cp.get("bearing_status")),
+            "elastic_displacement_crosscheck": {
+                "status": _text(mf_xc.get("status")),
+                "checked_nodes": _int(mf_xc.get("checked_nodes")),
+                "within_tolerance_count": _int(mf_xc.get("within_tolerance_count")),
+                "max_relative_diff": _num(mf_xc.get("max_relative_diff")),
+                "outlier_count": _int(mf_xc.get("outlier_count")),
+            },
+            "top_panels": [
+                {
+                    "uid": _text(_m(p).get("uid")),
+                    "label": _text(_m(p).get("label")),
+                    "story": _text(_m(p).get("story")),
+                    "sect_prop": _text(_m(p).get("sect_prop")),
+                    "thickness_m": _num(_m(p).get("thickness_m")),
+                    "area_m2": _num(_m(p).get("area_m2")),
+                    "service_qmin_kpa": _num(_m(p).get("service_qmin_kpa")),
+                    "service_qmax_kpa": _num(_m(p).get("service_qmax_kpa")),
+                    "ultimate_qmax_kpa": _num(_m(p).get("ultimate_qmax_kpa")),
+                    "service_tension_nodes": _int(_m(p).get("service_tension_nodes")),
+                }
+                for p in _seq(mf_cp.get("top_panels"))[:15]
+            ],
+        } if mf_cp else None,
+        "punching": {
+            "status": _text(mf_pu.get("status")),
+            "case": _text(mf_pu.get("case")),
+            "gamma_c": _num(mf_pu.get("gamma_c")),
+            "gamma_c_source": _text(mf_pu.get("gamma_c_source")),
+            "total_interfaces": _int(mf_pu.get("total_interfaces")),
+            "evaluated_count": _int(mf_pu.get("evaluated_count")),
+            "within_limit_count": _int(mf_pu.get("within_limit_count")),
+            "exceedance_count": _int(mf_pu.get("exceedance_count")),
+            "held_count": _int(mf_pu.get("held_count")),
+            "hold_reason_counts": _count_map(mf_pu.get("hold_reason_counts")),
+        } if mf_pu else None,
+    }
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
         "slab_flexure": sf_dict,
         "slab_serviceability": ssls_dict,
         "foundation_continuation": foundation_continuation,
+        "mat_foundation": mat_foundation,
         "support_decision_summary": _short(support.get("summary")),
         "support_headers": [_text(header) for header in _seq(support.get("headers"))],
         "failed_supports": failed_supports,
@@ -1384,6 +1453,55 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             f"{_int(fc_cont.get('failed_columns'))} failed, "
             f"{_int(fc_cont.get('total_interfaces'))} interfaces{margin_txt}",
         ))
+    mf = _m(ss.get("mat_foundation"))
+    mat_block: list[str] = []
+    if _int(mf.get("total_mat_panels")) > 0:
+        mf_cp = _m(mf.get("contact_pressure"))
+        mf_pu = _m(mf.get("punching"))
+        mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
+        bearing_lim = _num(mf_cp.get("bearing_limit_kpa"))
+        bearing_util = _num(mf_cp.get("bearing_utilization"))
+        bearing_txt = (
+            f"{_fmt(bearing_lim, 2)} kPa · util {_fmt(bearing_util, 3)} ({mf_cp.get('bearing_status')})"
+            if bearing_lim is not None
+            else str(mf_cp.get("bearing_status") or "HOLD_BEARING_LIMIT_NOT_DECLARED")
+        )
+        qmax_s = _num(mf_cp.get("service_qmax_kpa"))
+        qmin_s = _num(mf_cp.get("service_qmin_kpa"))
+        xc_rel = _num(mf_xc.get("max_relative_diff"))
+        xc_txt = (
+            f"{mf_xc.get('status')} ({_int(mf_xc.get('within_tolerance_count'))}/{_int(mf_xc.get('checked_nodes'))}, max rel {_fmt((xc_rel or 0.0) * 100.0, 3)}%)"
+            if _int(mf_xc.get("checked_nodes")) > 0
+            else str(mf_xc.get("status") or "—")
+        )
+        mat_kv = [
+            ("Mat Status / Panels", f"{mf.get('status') or '—'} · {_int(mf_cp.get('evaluated_panel_count'))}/{_int(mf.get('total_mat_panels'))} evaluated ({_int(mf.get('sloped_mat_panels'))} sloped, {_int(mf_cp.get('held_panel_count'))} held)"),
+            ("Service Soil Pressure (V34)", f"min {_fmt(qmin_s, 2)} kPa · max {_fmt(qmax_s, 2)} kPa ({mf_cp.get('service_qmax_location') or '—'}) · tension nodes {_int(mf_cp.get('service_tension_node_count'))}"),
+            ("Bearing Limit Check", bearing_txt),
+            ("Spring vs Reaction Cross-Check (-K·Uz vs FZ/A)", xc_txt),
+            ("Column-Mat Punching (V35/V36 · TS 500)", f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} interior evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held)"),
+        ]
+        hold_reasons = _m(mf_pu.get("hold_reason_counts"))
+        if hold_reasons:
+            mat_kv.append(("Punching Hold Breakdown", " · ".join(f"{k}:{v}" for k, v in sorted(hold_reasons.items()))))
+        mat_block = [
+            "<h3>6.5 · Mat Foundation Contact Pressure &amp; Punching (V34 / V35 / V36 · TS 500)</h3>",
+            _kv(mat_kv),
+            _table(
+                ["Mat / ID", "Storey", "Section", "h (m)", "Area (m²)", "q_serv min/max (kPa)", "q_ult max (kPa)", "Tension"],
+                [[
+                    f"{_m(r).get('label')} / {_m(r).get('uid')}",
+                    _m(r).get("story"),
+                    _m(r).get("sect_prop"),
+                    _fmt(_m(r).get("thickness_m"), 2),
+                    _fmt(_m(r).get("area_m2"), 1),
+                    f"{_fmt(_m(r).get('service_qmin_kpa'), 2)} / {_fmt(_m(r).get('service_qmax_kpa'), 2)}",
+                    _fmt(_m(r).get("ultimate_qmax_kpa"), 2),
+                    str(_int(_m(r).get("service_tension_nodes"))),
+                ] for r in _seq(mf_cp.get("top_panels"))],
+                "No evaluated horizontal mat panels recorded.",
+            ),
+        ]
     body = [
         _kv([
             ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
@@ -1397,6 +1515,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
         *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
         *slab_block,
+        *mat_block,
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
