@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
+  "inspected_base": "ffe73909eab0f71ff85271522b2cef04def1f24d",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ4-5-TDV-G1FIX-LIVE-SLS-SHELL-20261226",
+  "evidence_id": "EV-FAZ4-6-SLAB-POLYGON-WALL-EXCLUSION-AND-SLS-DIAGNOSTICS-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
