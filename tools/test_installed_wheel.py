@@ -66,6 +66,7 @@ WHEEL_TESTS = (
     "test_vs5_gap011_detailing_anchorage_and_foundation_continuation",
     "test_vs6_gap018_spectral_demand_policy",
     "test_faz7_storey_cut_ulp_and_init_signoff",
+    "test_faz8_web_release_gate_and_signoff",
 )
 
 
