@@ -698,14 +698,20 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     ssls_def_ok = sum(1 for r in ssls_rows if _text(r.get("deflection_status")) == "Within limit")
     ssls_crk_exc = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Exceeds limit")
     ssls_crk_ok = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Within limit")
+    ssls_fe_sing_exc = 0
+    ssls_rho_min_exc = 0
     ssls_worst: list[tuple[float, dict[str, Any]]] = []
     for r in ssls_rows:
         if _text(r.get("deflection_status")) != "Exceeds limit" and _text(r.get("crack_status")) != "Exceeds limit":
             continue
+        if r.get("fe_singularity_suspected") is True:
+            ssls_fe_sing_exc += 1
+        if r.get("ts500_min_rho_violated") is True:
+            ssls_rho_min_exc += 1
         dt = _num(r.get("delta_total_mm"))
         dl = _num(r.get("total_limit_mm"))
         ratio = (dt / dl) if (dt is not None and dl and dl > 0) else 0.0
-        ssls_worst.append((ratio, {
+        entry: dict[str, Any] = {
             "uid": _text(r.get("uid")),
             "label": _text(r.get("label")),
             "story": _text(r.get("story")),
@@ -717,7 +723,16 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             "crack_limit_mm": _num(r.get("crack_limit_mm")),
             "deflection_status": _text(r.get("deflection_status")),
             "crack_status": _text(r.get("crack_status")),
-        }))
+        }
+        for opt_key in (
+            "m_ser_p95_knm_m",
+            "m_ser_peak_to_p95_ratio",
+            "fe_singularity_suspected",
+            "ts500_min_rho_violated",
+        ):
+            if opt_key in r:
+                entry[opt_key] = r.get(opt_key)
+        ssls_worst.append((ratio, entry))
     ssls_worst.sort(key=lambda x: -x[0])
 
     failed_supports: list[dict[str, Any]] = []
@@ -736,25 +751,37 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             held_support_count += 1
         elif any(_is_passed(cell) for cell in cells):
             satisfied_support_count += 1
+    sf_dict: dict[str, Any] = {
+        "evaluated": _int(sf_raw.get("evaluated")),
+        "expected": _int(sf_raw.get("expected")),
+        "satisfied_count": sf_ok,
+        "exceedance_count": sf_exc,
+    }
+    sf_excl = _int(sf_raw.get("excluded_wall_with_slab_section_count"))
+    if sf_excl > 0:
+        sf_dict["excluded_wall_with_slab_section_count"] = sf_excl
+    ssls_dict: dict[str, Any] = {
+        "expected": _int(ssls_raw.get("expected")),
+        "evaluated_deflection": _int(ssls_raw.get("evaluated_deflection")),
+        "deflection_within_limit": ssls_def_ok,
+        "deflection_exceedances": ssls_def_exc,
+        "evaluated_crack": _int(ssls_raw.get("evaluated_crack")),
+        "crack_within_limit": ssls_crk_ok,
+        "crack_exceedances": ssls_crk_exc,
+        "top_exceedances": [row for _, row in ssls_worst[:15]],
+    }
+    ssls_excl = _int(ssls_raw.get("excluded_wall_with_slab_section_count"))
+    if ssls_excl > 0:
+        ssls_dict["excluded_wall_with_slab_section_count"] = ssls_excl
+    if any("fe_singularity_suspected" in r for r in ssls_rows):
+        ssls_dict["fe_singularity_suspected_exceedances"] = ssls_fe_sing_exc
+    if any("ts500_min_rho_violated" in r for r in ssls_rows):
+        ssls_dict["ts500_min_rho_violated_exceedances"] = ssls_rho_min_exc
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
-        "slab_flexure": {
-            "evaluated": _int(sf_raw.get("evaluated")),
-            "expected": _int(sf_raw.get("expected")),
-            "satisfied_count": sf_ok,
-            "exceedance_count": sf_exc,
-        },
-        "slab_serviceability": {
-            "expected": _int(ssls_raw.get("expected")),
-            "evaluated_deflection": _int(ssls_raw.get("evaluated_deflection")),
-            "deflection_within_limit": ssls_def_ok,
-            "deflection_exceedances": ssls_def_exc,
-            "evaluated_crack": _int(ssls_raw.get("evaluated_crack")),
-            "crack_within_limit": ssls_crk_ok,
-            "crack_exceedances": ssls_crk_exc,
-            "top_exceedances": [row for _, row in ssls_worst[:15]],
-        },
+        "slab_flexure": sf_dict,
+        "slab_serviceability": ssls_dict,
         "support_decision_summary": _short(support.get("summary")),
         "support_headers": [_text(header) for header in _seq(support.get("headers"))],
         "failed_supports": failed_supports,

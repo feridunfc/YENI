@@ -484,6 +484,26 @@ def _slab_assignments(source: Mapping[str, Any]) -> dict[str, Any] | None:
     return _inventory(area.get(key), "UniqueName") or _inventory(r10.get(key), "UniqueName")
 
 
+def _wall_object_uids(source: Mapping[str, Any]) -> set[str]:
+    """Return UniqueName values belonging to vertical Wall Object Connectivity."""
+    uids: set[str] = set()
+    area = (source.get("vs06_b1_geometry_source") or {}).get("table_reads", {})
+    r10 = ((source.get("column_axial") or {}).get("r10_source") or {}).get("table_reads", {})
+    for container in (area, r10):
+        if not isinstance(container, Mapping):
+            continue
+        tbl = container.get("Wall Object Connectivity")
+        rows = tbl.get("rows") if isinstance(tbl, Mapping) else (tbl if isinstance(tbl, list) else None)
+        if not isinstance(rows, (list, tuple)):
+            continue
+        for row in rows:
+            if isinstance(row, Mapping):
+                uid = row.get("UniqueName")
+                if uid is not None and str(uid).strip():
+                    uids.add(str(uid).strip())
+    return uids
+
+
 def evaluate_slab_serviceability(
     source: Mapping[str, Any], stages: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -496,7 +516,10 @@ def evaluate_slab_serviceability(
     props = properties or {}
     packets = (source.get("slab_serviceability_inputs") or {}).get("panels") or {}
 
-    slabs = [r for r in assignments.values() if r.get("PropType") == "Slab"]
+    wall_uids = _wall_object_uids(source)
+    raw_slabs = [r for r in assignments.values() if r.get("PropType") == "Slab"]
+    slabs = [r for r in raw_slabs if str(r.get("UniqueName") or "").strip() not in wall_uids]
+    excluded_wall_count = len(raw_slabs) - len(slabs)
     frozen: list[tuple[str, str, str, str, float | None]] = []
     for row in slabs:
         section = row.get("SectProp")
@@ -590,6 +613,15 @@ def evaluate_slab_serviceability(
                 "clause_excerpt_ref": binding["clause_excerpt_ref"],
             }
         )
+        for diag_key in (
+            "shell_node_count",
+            "m_ser_p95_knm_m",
+            "m_ser_peak_to_p95_ratio",
+            "fe_singularity_suspected",
+            "ts500_min_rho_violated",
+        ):
+            if diag_key in packet:
+                base[diag_key] = packet[diag_key]
         rows.append(base)
 
     expected = len(rows) if complete else None
@@ -606,6 +638,16 @@ def evaluate_slab_serviceability(
         "rows": rows,
         "rule_card": binding,
     }
+    if excluded_wall_count > 0:
+        payload["excluded_wall_with_slab_section_count"] = excluded_wall_count
+    if any("fe_singularity_suspected" in r for r in rows):
+        payload["fe_singularity_suspected_count"] = sum(
+            1 for r in rows if r.get("fe_singularity_suspected") is True
+        )
+    if any("ts500_min_rho_violated" in r for r in rows):
+        payload["ts500_min_rho_violated_count"] = sum(
+            1 for r in rows if r.get("ts500_min_rho_violated") is True
+        )
     if rule_err is not None:
         payload["rule_card_error"] = rule_err
     return payload
