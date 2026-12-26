@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "2346240033f05c6b1a0a2219658928193a2db523",
+    "inspected_base_commit": "4d626effb7870f7069727aa5fc5d6247ac1cb944",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ11-BLOOD-PANEL-LIVE-GENERIC-RUNNER-20261226",
+    "evidence_id": "EV-FAZ12-UI-PARITY-AND-SUPERSTRUCTURE-HARDENING-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24771,6 +24771,52 @@
         "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"
       }
+    },
+    {
+      "id": "EV-FAZ12-UI-PARITY-AND-SUPERSTRUCTURE-HARDENING-20261226",
+      "date": "2026-12-26",
+      "commit": "4d626effb7870f7069727aa5fc5d6247ac1cb944",
+      "branch": "work/faz12-ui-parity-and-superstructure-hardening",
+      "kind": "faz12_ui_parity_and_superstructure_hardening",
+      "work_commits": [
+        "4d626effb7870f7069727aa5fc5d6247ac1cb944"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "18d017dd70c0b11d836393d60d25a39071fecb450d011a4892557648625d584c",
+      "diff_sha256": "8cf758f1381271465c173c97f30867ce7d58522c6c0496f5bed50aae42ed6ca6",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineering/column_gates.py",
+        "src/tbdy_next/engineering/column_pmm.py",
+        "src/tbdy_next/engineering/column_shear_audit.py",
+        "src/tbdy_next/engineering/coupling_beam_design.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "src/tbdy_next/web.py",
+        "tests/test_faz12_superstructure_holds_and_ui.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 12 (0/15 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN, Mcr 2.5 and SCWB design Mr preserved): added engineering/column_shear_audit.py (P1-3 rotated-column capacity-shear HOLDs + explicit Mp=1.4*Mr basis distinct from §7.3.5 SCWB Mr) wired into building_design.py; added assess_section_with_core_protections() in column_gates.py (F-06 e_min + axial-cap unification, None angle defaults to 0.0) and wired into column_pmm._station_result (AXIAL_CAP_EXCEEDED override); added size_coupling_beam_diagonal_rebar() (TBDY 2018 §7.6.8.2 Eq. 7.18 Asd) in coupling_beam_design.py; fixed story_sway_index.py pma_checks id / lock_units_generation lookup + lowest-story phi_q_max in basement_sway_policy_audit (motor_sway_policy_changed=False); added slab-steel-excluded conditional HOLD disclosures (engineer_summary_superstructure.py) and G5 holds (release_gate.py); completed Faz 10/11/12 UI parity across engineer_summary_report.py (6-col Blood Panel, G1-G7 gate card, rotated-column holds, Asd/bundle, MAT_COMPRESSION_ONLY_LINEAR_UPLIFT banner), web.py (GET /api/preflight-audit, GET /report/preflight, POST /api/audit-model, cross-origin 403 guard with Windows WinError 10053 bounded body drain on /api/audit-model and /api/release-gate), and static/workspace.html + static/workspace.js (Gates / Blood Panel tab, XSS-safe DOM tables, quick links). Added tests/test_faz12_superstructure_holds_and_ui.py to WHEEL_TESTS. Offline: 2,467/2,467 Python (316.626 s, skipped=2) + 12/12 CJS + Golden 44 (36/4/4) PASS. Wheel (sha256=80a33ab8...0fd5): 727/727 PASS (skipped=3, 130.073 s).",
+      "results": {
+        "offline_python": "2467/2467 PASS (316.626 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "80a33ab8a6b402478dbcff5ff5a4575034a8dd22eed7f84e6c2990c4f5f70fd5",
+        "wheel_tests": "727/727 PASS (skipped=3, 130.073 s)",
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
+        "engineering_release": "NOT_READY"
+      }
     }
   ],
   "new_record_template": {
@@ -24795,7 +24841,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T11:07:00+00:00",
+  "updated_at_utc": "2026-12-26T19:58:26+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
