@@ -92,3 +92,148 @@ def transfer_basis(node, xyz, observed, native, joint):
                        rel_tol=1e-9,abs_tol=1e-8):
             return "Düğümdeki bütün zemin yayı uçları"
     return None
+
+
+def check_v33_column_joint_reaction_equilibrium(
+    column_forces,
+    joint_reactions,
+    *,
+    abs_tol_kn: float = 1.0,
+    rel_tol: float = 0.01,
+) -> dict:
+    """Combination-name-blind V33 column axial N vs direct JointReact FZ equilibrium check."""
+    from collections.abc import Mapping, Sequence
+    from math import isfinite
+
+    def _to_finite(value):
+        if isinstance(value, bool) or value is None:
+            return None
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            return None
+        return num if isfinite(num) else None
+
+    jr_map: dict[tuple[str, str], float] = {}
+    if isinstance(joint_reactions, Mapping):
+        for key, raw_val in joint_reactions.items():
+            if isinstance(key, tuple) and len(key) == 2:
+                val = _to_finite(raw_val)
+                if val is not None:
+                    jr_map[(str(key[0]).strip(), str(key[1]).strip())] = val
+    elif isinstance(joint_reactions, Sequence) and not isinstance(joint_reactions, (str, bytes)):
+        for entry in joint_reactions:
+            if not isinstance(entry, Mapping):
+                continue
+            node = str(entry.get("node") or "").strip()
+            case = str(entry.get("case") or "").strip()
+            raw_fz = entry.get("fz_kn") if "fz_kn" in entry else entry.get("FZ")
+            val = _to_finite(raw_fz)
+            if node and case and val is not None:
+                jr_map[(node, case)] = val
+
+    col_rows = list(column_forces or ())
+    if not col_rows:
+        return {
+            "schema": "tbdy.next.v33-joint-reaction-equilibrium.v1",
+            "status": "HOLD_NO_COLUMN_SUPPORTS",
+            "abs_tol_kn": float(abs_tol_kn),
+            "rel_tol": float(rel_tol),
+            "expected": 0,
+            "evaluated": 0,
+            "verified": 0,
+            "discrepancy_count": 0,
+            "held": 0,
+            "max_abs_diff_kn": None,
+            "rows": [],
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+
+    out_rows = []
+    evaluated = 0
+    verified = 0
+    discrepancy_count = 0
+    held = 0
+    max_abs_diff = None
+    for item in col_rows:
+        cid = str(item.get("column_id") or "").strip()
+        node = str(item.get("node") or "").strip()
+        case = str(item.get("case") or "").strip()
+        n_comp = _to_finite(item.get("n_compression_kn"))
+        if n_comp is None or not node or not case:
+            held += 1
+            out_rows.append({
+                "column_id": cid,
+                "node": node,
+                "case": case,
+                "n_compression_kn": n_comp,
+                "joint_react_fz_kn": None,
+                "diff_kn": None,
+                "rel_diff": None,
+                "status": "HOLD",
+                "reason": "HOLD_INVALID_COLUMN_FORCE_ROW",
+            })
+            continue
+        fz_kn = jr_map.get((node, case))
+        if fz_kn is None:
+            held += 1
+            out_rows.append({
+                "column_id": cid,
+                "node": node,
+                "case": case,
+                "n_compression_kn": n_comp,
+                "joint_react_fz_kn": None,
+                "diff_kn": None,
+                "rel_diff": None,
+                "status": "HOLD",
+                "reason": "HOLD_MISSING_DIRECT_JOINTREACT_ROW",
+            })
+            continue
+        diff_kn = abs(fz_kn - n_comp)
+        tol_kn = max(float(abs_tol_kn), float(rel_tol) * abs(n_comp))
+        rel_diff = diff_kn / max(abs(n_comp), 1e-9)
+        max_abs_diff = diff_kn if max_abs_diff is None else max(max_abs_diff, diff_kn)
+        evaluated += 1
+        if diff_kn <= tol_kn:
+            verified += 1
+            row_status = "EQUILIBRIUM_VERIFIED"
+            row_reason = None
+        else:
+            discrepancy_count += 1
+            row_status = "DISCREPANCY_DETECTED"
+            row_reason = "COLUMN_N_JOINTREACT_FZ_MISMATCH"
+        out_rows.append({
+            "column_id": cid,
+            "node": node,
+            "case": case,
+            "n_compression_kn": n_comp,
+            "joint_react_fz_kn": fz_kn,
+            "diff_kn": diff_kn,
+            "rel_diff": rel_diff,
+            "status": row_status,
+            "reason": row_reason,
+        })
+
+    if discrepancy_count > 0:
+        status = "DISCREPANCY_DETECTED"
+    elif held > 0 or evaluated == 0:
+        status = "HOLD_MISSING_DIRECT_JOINTREACT"
+    else:
+        status = "EQUILIBRIUM_VERIFIED"
+
+    return {
+        "schema": "tbdy.next.v33-joint-reaction-equilibrium.v1",
+        "status": status,
+        "abs_tol_kn": float(abs_tol_kn),
+        "rel_tol": float(rel_tol),
+        "expected": len(col_rows),
+        "evaluated": evaluated,
+        "verified": verified,
+        "discrepancy_count": discrepancy_count,
+        "held": held,
+        "max_abs_diff_kn": max_abs_diff,
+        "rows": out_rows,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }

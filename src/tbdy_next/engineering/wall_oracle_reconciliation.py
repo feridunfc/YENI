@@ -216,6 +216,7 @@ def _collect_yeni_pier_story_envelopes(wall_sections: Mapping[str, Any]) -> dict
         pk = _norm_key(pier_name)
         reinf = pier_obj.get("reinforcement") if isinstance(pier_obj.get("reinforcement"), Mapping) else {}
         vr_kn = _to_float(reinf.get("vr_kn"))
+        rho_h = _to_float(reinf.get("rho_web_horizontal"))
         for sec in pier_obj.get("seismic_sections", ()) or ():
             if not isinstance(sec, Mapping):
                 continue
@@ -227,9 +228,11 @@ def _collect_yeni_pier_story_envelopes(wall_sections: Mapping[str, Any]) -> dict
                 "pier": pier_name,
                 "story": story,
                 "max_ve_kn": None,
+                "max_ve_beta_1_0_sensitivity_kn": None,
                 "max_vd_kn": None,
                 "max_ve_over_vr": None,
                 "vr_kn": vr_kn,
+                "rho_web_horizontal": rho_h,
                 "max_axial_ratio": None,
                 "max_gravity_compression_kn": None,
                 "beta_v_values": set(),
@@ -244,6 +247,21 @@ def _collect_yeni_pier_story_envelopes(wall_sections: Mapping[str, Any]) -> dict
             bv = _to_float(cap_s.get("beta_v"))
             if bv is not None:
                 bucket["beta_v_values"].add(bv)
+                if math.isclose(bv, 1.5, abs_tol=1e-9):
+                    ve_prime = _to_float(cap_s.get("ve_prime"))
+                    if ve_prime is None:
+                        ve_prime = ve
+                    if ve_prime is not None and vd is not None:
+                        vd_abs = abs(vd)
+                        ve_b10 = max(vd_abs, ve_prime / 1.5)
+                        ve_lim = _to_float(cap_s.get("ve_limit"))
+                        if ve_lim is not None and vd_abs < ve_lim < ve_b10:
+                            ve_b10 = ve_lim
+                        if (
+                            bucket["max_ve_beta_1_0_sensitivity_kn"] is None
+                            or ve_b10 > bucket["max_ve_beta_1_0_sensitivity_kn"]
+                        ):
+                            bucket["max_ve_beta_1_0_sensitivity_kn"] = ve_b10
             ratio = _to_float(cap_s.get("max_ve_over_vr"))
             if ratio is None:
                 ratio = _to_float(sec.get("shear_upper_ratio"))
@@ -263,9 +281,11 @@ def _collect_yeni_pier_story_envelopes(wall_sections: Mapping[str, Any]) -> dict
                 "pier": pier_name,
                 "story": story,
                 "max_ve_kn": None,
+                "max_ve_beta_1_0_sensitivity_kn": None,
                 "max_vd_kn": None,
                 "max_ve_over_vr": None,
                 "vr_kn": vr_kn,
+                "rho_web_horizontal": rho_h,
                 "max_axial_ratio": None,
                 "max_gravity_compression_kn": None,
                 "beta_v_values": set(),
@@ -294,6 +314,7 @@ def reconcile_wall_sections_with_oracle(
     shear_oracle_rows: Sequence[Mapping[str, Any]] = (),
     axial_oracle_rows: Sequence[Mapping[str, Any]] = (),
     rel_tol: float = 0.05,
+    steel_rel_tol: float = 0.02,
 ) -> dict[str, Any]:
     """Reconcile YENI ``wall_sections`` envelopes with independent oracle rows."""
     envelopes = _collect_yeni_pier_story_envelopes(wall_sections)
@@ -303,7 +324,7 @@ def reconcile_wall_sections_with_oracle(
             "status": "SATISFIED_ORACLE_PENDING",
             "rel_tol": rel_tol,
             "yeni_pier_story_count": len(envelopes),
-            "shear": {"oracle_row_count": 0, "matched_count": 0},
+            "shear": {"oracle_row_count": 0, "matched_count": 0, "steel_mismatch_count": 0, "steel_mismatches": [], "beta_v_comparison": []},
             "axial": {"oracle_row_count": 0, "matched_count": 0},
             "formal_compliance": "NOT_PROVEN",
             "engineering_release": "NOT_READY",
@@ -313,6 +334,8 @@ def reconcile_wall_sections_with_oracle(
     shear_vd_diffs: list[float] = []
     shear_vr_diffs: list[float] = []
     shear_discrepancies: list[dict[str, Any]] = []
+    steel_mismatches: list[dict[str, Any]] = []
+    beta_v_comparison: list[dict[str, Any]] = []
     shear_matched = 0
     for row in shear_oracle_rows:
         key = (row.get("pier_key") or _norm_key(row.get("pier")), row.get("story_key") or _norm_story(row.get("story")))
@@ -320,21 +343,47 @@ def reconcile_wall_sections_with_oracle(
         if env is None:
             continue
         shear_matched += 1
-        d_ve = _compare_metric(env.get("max_ve_kn"), _to_float(row.get("ve_kn")))
+        oracle_ve = _to_float(row.get("ve_kn"))
+        oracle_vr = _to_float(row.get("vr_rebar_kn"))
+        oracle_rho_h = _to_float(row.get("rho_h"))
+        d_ve = _compare_metric(env.get("max_ve_kn"), oracle_ve)
         d_vd = _compare_metric(env.get("max_vd_kn"), _to_float(row.get("vd_kn")))
-        d_vr = _compare_metric(env.get("vr_kn"), _to_float(row.get("vr_rebar_kn")))
+        d_vr = _compare_metric(env.get("vr_kn"), oracle_vr)
+        d_rho = _compare_metric(env.get("rho_web_horizontal"), oracle_rho_h)
         if d_ve is not None:
             shear_ve_diffs.append(d_ve)
         if d_vd is not None:
             shear_vd_diffs.append(d_vd)
         if d_vr is not None:
             shear_vr_diffs.append(d_vr)
+        if (d_rho is not None and d_rho > steel_rel_tol) or (d_vr is not None and d_vr > rel_tol):
+            steel_mismatches.append({
+                "code": "ORACLE_STEEL_MISMATCH",
+                "pier": env["pier"],
+                "story": env["story"],
+                "yeni_vr_kn": env.get("vr_kn"),
+                "oracle_vr_kn": oracle_vr,
+                "rel_diff_vr": d_vr,
+                "yeni_rho_h": env.get("rho_web_horizontal"),
+                "oracle_rho_h": oracle_rho_h,
+                "rel_diff_rho_h": d_rho,
+            })
+        beta_v_comparison.append({
+            "pier": env["pier"],
+            "story": env["story"],
+            "yeni_ve_beta_1_5_kn": env.get("max_ve_kn"),
+            "yeni_ve_beta_1_0_sensitivity_kn": env.get("max_ve_beta_1_0_sensitivity_kn"),
+            "oracle_ve_kn": oracle_ve,
+            "oracle_beta_v": _to_float(row.get("beta_v")),
+            "rel_diff_beta_1_5": d_ve,
+            "rel_diff_beta_1_0": _compare_metric(env.get("max_ve_beta_1_0_sensitivity_kn"), oracle_ve),
+        })
         if d_ve is not None and d_ve > rel_tol:
             shear_discrepancies.append({
                 "pier": env["pier"],
                 "story": env["story"],
                 "yeni_ve_kn": env.get("max_ve_kn"),
-                "oracle_ve_kn": _to_float(row.get("ve_kn")),
+                "oracle_ve_kn": oracle_ve,
                 "rel_diff_ve": d_ve,
                 "yeni_vd_kn": env.get("max_vd_kn"),
                 "oracle_vd_kn": _to_float(row.get("vd_kn")),
@@ -379,6 +428,8 @@ def reconcile_wall_sections_with_oracle(
     any_disc = bool(shear_discrepancies or axial_discrepancies)
     if total_matched == 0:
         status = "SATISFIED_ORACLE_PENDING"
+    elif steel_mismatches:
+        status = "ORACLE_STEEL_MISMATCH"
     elif any_disc:
         status = "ORACLE_DISCREPANCY_DOCUMENTED"
     else:
@@ -395,6 +446,9 @@ def reconcile_wall_sections_with_oracle(
             "ve_diff_stats": _stats(shear_ve_diffs),
             "vd_diff_stats": _stats(shear_vd_diffs),
             "vr_diff_stats": _stats(shear_vr_diffs),
+            "steel_mismatch_count": len(steel_mismatches),
+            "steel_mismatches": steel_mismatches[:10],
+            "beta_v_comparison": beta_v_comparison[:20],
             "discrepancy_count": len(shear_discrepancies),
             "top_discrepancies": shear_discrepancies[:5],
         },

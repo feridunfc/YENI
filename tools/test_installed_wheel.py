@@ -74,6 +74,7 @@ WHEEL_TESTS = (
     "test_faz11_blood_panel_capture_and_runner",
     "test_faz12_superstructure_holds_and_ui",
     "test_faz13_walls_foundations_and_closure_ui",
+    "test_faz14a_stage4_synthetic_oracles",
 )
 
 

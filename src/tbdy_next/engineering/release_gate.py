@@ -7,6 +7,9 @@ HOLD or FAIL, never PASS. Software never self-certifies formal compliance.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import hashlib
+import hmac
+import json
 import math
 from typing import Any
 
@@ -75,6 +78,77 @@ _ALLOWED_PASS_SLAB_STATUSES = frozenset((
 ))
 
 
+def _canonical_signoff_bytes(signoff: Mapping[str, Any]) -> tuple[bytes, str]:
+    payload = {k: v for k, v in signoff.items() if k != "detached_signature"}
+    payload_sha = _digest(payload)
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return raw, payload_sha
+
+
+def _secret_bytes(secret_key: str | bytes) -> bytes:
+    raw = secret_key.encode("utf-8") if isinstance(secret_key, str) else bytes(secret_key)
+    if not raw:
+        raise ValueError("SIGNING_SECRET_REQUIRED")
+    return raw
+
+
+def sign_engineer_signoff(
+    signoff: Mapping[str, Any],
+    secret_key: str | bytes,
+    *,
+    key_id: str = "engineer-key-1",
+) -> dict[str, Any]:
+    """Attach a detached HMAC-SHA256 signature block over canonical sign-off payload bytes."""
+    if not isinstance(signoff, Mapping):
+        raise ValueError("SIGNOFF_MUST_BE_OBJECT")
+    kid = _non_empty_str(key_id)
+    if not kid:
+        raise ValueError("SIGNING_KEY_ID_REQUIRED")
+    key_bytes = _secret_bytes(secret_key)
+    raw_bytes, payload_sha = _canonical_signoff_bytes(signoff)
+    mac_hex = hmac.new(key_bytes, raw_bytes, hashlib.sha256).hexdigest()
+    return {
+        **dict(signoff),
+        "detached_signature": {
+            "algorithm": "HMAC-SHA256",
+            "key_id": kid,
+            "payload_sha256": payload_sha,
+            "signature_hex": mac_hex,
+        },
+    }
+
+
+def verify_detached_signoff_signature(
+    signoff: Mapping[str, Any],
+    secret_key: str | bytes,
+) -> dict[str, Any]:
+    """Verify the detached HMAC-SHA256 signature block against canonical payload bytes."""
+    if not isinstance(signoff, Mapping):
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_REQUIRED", "key_id": None, "algorithm": "HMAC-SHA256"}
+    sig = signoff.get("detached_signature")
+    if not isinstance(sig, Mapping):
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_REQUIRED", "key_id": None, "algorithm": "HMAC-SHA256"}
+    alg = str(sig.get("algorithm") or "").strip().upper()
+    kid = _non_empty_str(sig.get("key_id"))
+    if alg != "HMAC-SHA256":
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_ALGORITHM_UNSUPPORTED", "key_id": kid, "algorithm": alg or "UNKNOWN"}
+    sig_hex = _non_empty_str(sig.get("signature_hex"))
+    declared_sha = _non_empty_str(sig.get("payload_sha256"))
+    if not kid or not sig_hex or not declared_sha:
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_MALFORMED", "key_id": kid, "algorithm": "HMAC-SHA256"}
+    try:
+        key_bytes = _secret_bytes(secret_key)
+        raw_bytes, payload_sha = _canonical_signoff_bytes(signoff)
+    except (TypeError, ValueError):
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_MALFORMED", "key_id": kid, "algorithm": "HMAC-SHA256"}
+    if not hmac.compare_digest(declared_sha.lower(), payload_sha.lower()):
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_PAYLOAD_MISMATCH", "key_id": kid, "algorithm": "HMAC-SHA256"}
+    expected_hex = hmac.new(key_bytes, raw_bytes, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected_hex.lower(), sig_hex.lower()):
+        return {"verified": False, "reason": "DETACHED_SIGNATURE_INVALID", "key_id": kid, "algorithm": "HMAC-SHA256"}
+    return {"verified": True, "reason": None, "key_id": kid, "algorithm": "HMAC-SHA256"}
+
+
 def validate_engineer_signoff(
     signoff: Any,
     *,
@@ -82,8 +156,9 @@ def validate_engineer_signoff(
     results_sha256: str,
     input_sha256: str,
     require_spectral_policy_acceptance: bool = False,
+    signing_secret: str | bytes | None = None,
 ) -> dict[str, Any]:
-    """Validate a SHA-256 content-bound responsible-engineer self-attestation."""
+    """Validate a SHA-256 content-bound responsible-engineer self-attestation with optional detached HMAC-SHA256 verification."""
     reasons: list[str] = []
     if not isinstance(signoff, Mapping):
         return {
@@ -137,6 +212,15 @@ def validate_engineer_signoff(
         sig_sha = None
         reasons.append("SIGNOFF_NOT_CANONICAL_JSON")
 
+    detached_verified = False
+    signature_key_id: str | None = None
+    if signing_secret is not None:
+        sig_ver = verify_detached_signoff_signature(signoff, signing_secret)
+        detached_verified = bool(sig_ver["verified"])
+        signature_key_id = sig_ver["key_id"]
+        if not detached_verified and sig_ver["reason"]:
+            reasons.append(sig_ver["reason"])
+
     return {
         "provided": True,
         "valid": not reasons,
@@ -146,6 +230,8 @@ def validate_engineer_signoff(
         "license_id": license_id,
         "signed_at_utc": signed_at_utc,
         "spectral_policy_acknowledged": sp_acc is True,
+        "detached_signature_verified": detached_verified,
+        **({"signature_key_id": signature_key_id} if signature_key_id is not None else {}),
     }
 
 
@@ -566,6 +652,7 @@ def evaluate_release_gate(
     summary: Mapping[str, Any],
     *,
     signoff: Mapping[str, Any] | None = None,
+    signing_secret: str | bytes | None = None,
 ) -> dict[str, Any]:
     """Evaluate all 7 formal release gates fail-closed from a sealed engineer summary."""
     src = _m(summary)
@@ -610,6 +697,7 @@ def evaluate_release_gate(
             results_sha256=results_sha,
             input_sha256=input_sha,
             require_spectral_policy_acceptance=(sp_review > 0),
+            signing_secret=signing_secret,
         )
         if not technical_gates_clear:
             decision = DECISION_NOT_READY
@@ -765,5 +853,7 @@ __all__ = [
     "build_closure_dashboard",
     "build_engineer_signoff_draft",
     "evaluate_release_gate",
+    "sign_engineer_signoff",
     "validate_engineer_signoff",
+    "verify_detached_signoff_signature",
 ]
