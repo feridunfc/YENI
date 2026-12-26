@@ -1,12 +1,12 @@
-# Worker handoff — 26 December 2026 (Post-Faz 10C)
+# Worker handoff — 26 December 2026 (Post-Faz 14A)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 68c6dd4` (Faz 10C implementation),
-`evidence_id = EV-FAZ10C-COEFFICIENT-AUDIT-REDTEAM-WALL-ORACLE-20261226`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`22,541 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`281` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = 4460c64` (Faz 14A implementation),
+`evidence_id = EV-FAZ14A-STAGE4-ORACLES-V33-SIGNOFF-20261226`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`22,631 / 25,000` bytes).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`285` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `68c6dd432ca21c9920872d1d784f7d1c1266d44c` (merged at `f4934f48212a643e67e4af583106027c8a67d9de`)
-- **Offline regression (`tools/test_offline.py`):** **`2,445/2,445` Python (`302.428 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=03fb454d763938288b8a4915fa538fbcf8480e2f5a182d933de6deae0ab930b1`):** **`705/705` PASS (`skipped=3`, `110.560 s`)**
+- **Code baseline commit:** `4460c6409c1b03ef045ea9ea5a62400048333246` (branched from `b42dd43b5444db67889a3b25b3949f55c723f794`)
+- **Offline regression (`tools/test_offline.py`):** **`2,484/2,484` Python (`326.666 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
+- **Clean isolated wheel gate (`sha256=f5d8863196845f5828ced1157adbaa5bbac6ba404db3ade941469c761bccc553`):** **`744/744` PASS (`skipped=3`, `129.806 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -72,6 +72,10 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 10A (Dec 26) | `6f7074b` | P0 security & fail-closed hardening: `release_gate.py` `G1–G7` invariants & allowlist enums, `PASS`+reasons banned, `ecc<5%`/`β` FAIL, mandatory area mods, `strict_preflight=True` default, `MAT_COMPRESSION_ONLY_LINEAR_UPLIFT` hold, `web.py` loopback Host/Origin allowlist, silent `except` logging |
 | Faz 10B (Dec 26) | `d95c845` | P0/P1 engineering correctness: Wood–Armer two-face slab flexure (`P0-B`), dynamic `fck` in beams & coupling beams (`P0-A/P1-D/P1-1`), Eq. (4.37) `beta_II > 1.0` when `θ_II > limit` (`P0-D`), TS 500 `gamma_c >= 1.50` / `gamma_s >= 1.15` floor (`P1-2`), pier `Ve >= Vd` floor & `|V3|>vr` HOLD (`P1-4`), explicit diaphragm `D > 1.0` (`P1-5`), `floor_with_partition=(360,480)` & `min_rho` escalation (`P1-B/P1-C`), duplicate `K1` removed, dynamic header lookup + `coverage_pct`/`rebar_basis` (`F-02/F-10`) |
 | Faz 10C (Dec 26) | `68c6dd4` | Strict `100/30` + major scale (`1.0`/`D`) + 4-sign + `Ez=(2/3)SDS` checks; `combination_rows` capture; spectrum curve-shape check; `audit_tbdy_model_by_coefficients` (`GENERIC_TBDY2018_COEFFICIENT_V1`); 5 red-team attacks (`RT-1..RT-5`) all `REJECTED_MODEL_DEFECT`; office-named generic model `7/7 PASS`; stdlib-only `wall_oracle_reconciliation.py` + read-only local oracle check (both `ORACLE_DISCREPANCY_DOCUMENTED`: constant `21.47%` `Vr` delta traced to `Ø12/200` vs `Ø10/200` web horizontal steel; `Ve` delta due to `βv=1.5` & `Mp/Md` vs `βv=1.0` raw `Vd`; axial diffs median `8.68%`/`3.09%`, max `34.42%`/`11.63%`) |
+| Faz 11 (Dec 26) | `2346240` | Live blood-panel biomarkers, `preflight_diagnostics.py`, `audit-model --mode coefficient|auto`, `project_runner.py` fallback, `F-11` literal cleanup |
+| Faz 12 (Dec 26) | `4d626ef` | `column_shear_audit.py` (`P1-3`), `F-06` core protection unification, coupling-beam `Asd`, `story_sway_index` key fix, slab-steel SCWB/V22 HOLDs, Faz 10–12 Blood Panel & Gates UI parity |
+| Faz 13 (Dec 26) | `f15c141` | Compound pier `UNSUPPORTED_COMPOUND_PIER_GEOMETRY`, clear-face `strong_wall` offset, `βv` sensitivity audit, `P1-E` J-end forces, TS 500 §8.3 edge/corner punching, Wood–Armer mat flexure `As`, closure dashboard UI |
+| Faz 14A (Dec 26) | `4460c64` | Wall `ORACLE_STEEL_MISMATCH` & dual `βv`, `V33` `JointReact FZ` equilibrium, detached HMAC-SHA256 sign-off (`F-07`), zero-literal Stage-4 synthetic oracle suite (`8/8` tests) |
 
 ---
 
@@ -109,7 +113,15 @@ Open / `PARTIAL` (6):
 - Keep L/U/T compound piers explicitly fail-closed (`UNSUPPORTED_COMPOUND_PIER_GEOMETRY`) until implemented.
 - Extend mat foundation checks: edge/corner/seismic punching, J-end column support forces (`P1-E`), mat flexural `As`, and TBDY §7.3.4.1 continuation closures.
 
-### Faz 14 — Modularization, Stage-3 Unrelated Office Model & Stage-4 Release Gate
+
+### Faz 14B — Official PDF Normative Fixes (queued after Faz 14A)
+- TBDY 2018 §7.6.8.2 Eq. (7.20) `AND` → `OR` in `coupling_beam_design.py`, Eq. (7.21) label & Eq. (7.22) upper limit.
+- TS 500 Table 13.3 `floor_with_partition` `(360, 480)` → `(480, 240)` verification in `serviceability_checks.py` (`Mcr 2.5` preserved).
+- TBDY 2018 §4.3.2.4 (`1/3`, `1/6` → `(4/5)R`) + §4.3.4.5/6 (`0.40 / 0.75` `α_S`) in `wall_overturning.py`.
+- TBDY 2018 §4.5.9 Table 4.3 `n = 0.30 / 0.60 / 0.80` selector in `model_audit_gate.py`.
+- Additional PDF-verified Stage-4 oracle tests.
+
+### Faz 15–17 — Modularization, Stage-3 Unrelated Office Model & Stage-4 Release Gate
 - Modularize remaining large files (`column_r10_live.py`, `etabs_model_actions.py`, `engineer_summary_report.py`).
 - Upgrade `validate_engineer_signoff` to detached cryptographic signature (`F-07`) and add `evidence_class` (`E0–E4`) schema to `VERIFICATION_LEDGER.json`.
 - **Stage-3 acceptance:** single-command `audit-model` → full run on an unrelated third-party cast-in-place RC model with zero code changes and zero model-name literals.

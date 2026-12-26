@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "f15c1419fe12c980de4806a8a458726002772a84",
+    "inspected_base_commit": "4460c6409c1b03ef045ea9ea5a62400048333246",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ13-WALLS-FOUNDATIONS-AND-CLOSURE-UI-20261226",
+    "evidence_id": "EV-FAZ14A-STAGE4-ORACLES-V33-SIGNOFF-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24861,6 +24861,43 @@
         "project_literals_in_added_src": 0,
         "engineering_release": "NOT_READY"
       }
+    },
+    {
+      "id": "EV-FAZ14A-STAGE4-ORACLES-V33-SIGNOFF-20261226",
+      "date": "2026-12-26",
+      "commit": "4460c6409c1b03ef045ea9ea5a62400048333246",
+      "branch": "work/faz14a-stage4-oracles-v33-and-signoff",
+      "kind": "faz14a_stage4_oracles_v33_and_signoff",
+      "work_commits": [
+        "4460c6409c1b03ef045ea9ea5a62400048333246"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "e7b3a65a00f6f4a36caf4c0a2943747fc993ba54ee968ba6923a9104989be682",
+      "diff_sha256": "71fcbff91e1c97b23d2d189aa96e51d5339746a5ee9db924729265cbd105a289",
+      "tested_files": [
+        "src/tbdy_next/engineering/raft_joint_transfer.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/engineering/wall_oracle_reconciliation.py",
+        "tests/test_faz14a_stage4_synthetic_oracles.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 14A (0/15 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN, Mcr 2.5 and SCWB design Mr preserved): upgraded wall_oracle_reconciliation.py with ORACLE_STEEL_MISMATCH (rho_h / Vr) and dual beta_v=1.5 vs 1.0 sensitivity comparison; added combination-name-blind check_v33_column_joint_reaction_equilibrium() in raft_joint_transfer.py (V33 column N vs direct JointReact FZ); added detached HMAC-SHA256 sign_engineer_signoff() / verify_detached_signoff_signature() and optional signing_secret enforcement in release_gate.py (F-07); added zero-literal Stage-4 synthetic oracle suite tests/test_faz14a_stage4_synthetic_oracles.py (8/8 tests) to WHEEL_TESTS; synced WORKER_HANDOFF_20261226.md and GAP-012 note. Offline: 2,484/2,484 Python (326.666 s, skipped=2) + 12/12 CJS + Golden 44 (36/4/4) PASS. Wheel (sha256=f5d88631...cc553): 744/744 PASS (skipped=3, 129.806 s).",
+      "results": {
+        "offline_python": "2484/2484 PASS (326.666 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "wheel_sha256": "f5d8863196845f5828ced1157adbaa5bbac6ba404db3ade941469c761bccc553",
+        "wheel_tests": "744/744 PASS (skipped=3, 129.806 s)",
+        "g2_files_touched": 0,
+        "project_literals_in_added_src": 0,
+        "engineering_release": "NOT_READY"
+      }
     }
   ],
   "new_record_template": {
@@ -24885,7 +24922,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T20:31:53+00:00",
+  "updated_at_utc": "2026-12-26T21:09:42+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

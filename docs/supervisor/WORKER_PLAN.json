@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "f15c1419fe12c980de4806a8a458726002772a84",
+  "inspected_base": "4460c6409c1b03ef045ea9ea5a62400048333246",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ13-WALLS-FOUNDATIONS-AND-CLOSURE-UI-20261226",
+  "evidence_id": "EV-FAZ14A-STAGE4-ORACLES-V33-SIGNOFF-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
