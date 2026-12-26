@@ -11,6 +11,7 @@ from .serviceability_checks import evaluate_beam_serviceability, evaluate_slab_s
 from ..diaphragm_linkage import evaluate_building_diaphragm_transfer
 from .confinement_regions import frame_confinement
 from .coupling_beam_design import evaluate_coupling_beams
+from .story_sway_index import evaluate_building_story_sway_index
 from .wall_boundary import wall_boundaries
 from .wall_section import wall_sections
 
@@ -260,8 +261,10 @@ def building_results(source, stages, evidence):
     add("Coupling-beam design", None, coupling_beams["evaluated_count"], coupling_beams["outcome"])
     from .frame_storey_design import wall_compression_scope
     wall_scope = wall_compression_scope(frames, (pier_design.get("batch") or {}).get("rows", []))
+    story_sway = evaluate_building_story_sway_index(source, stages, evidence, wall_sections=pier_design)
     return {"schema": "tbdy.next.building-results.v1", "checks": checks, "column_count": column_count,
             "frame_wall_compression_scope": wall_scope,
+            "story_sway_index": story_sway,
             "frame_sway_bounds": {s:r["frame_sway_bound"] for s,r in frames.get("storeys",{}).items() if "frame_sway_bound" in r},
             "column_status_counts": dict(states), "columns": column_rows, "storeys": storeys,
             "beam_count": beam_count, "beam_status_counts": dict(beam_counts), "governing_beam": governing,

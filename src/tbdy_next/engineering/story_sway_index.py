@@ -459,3 +459,151 @@ def evaluate_story_sway_index(
         )
     payload["result_sha256"] = digest(payload)
     return payload
+
+
+def _parse_number(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        val = float(value)
+        return val if math.isfinite(val) else None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            val = float(text)
+        except ValueError:
+            return None
+        return val if math.isfinite(val) else None
+    return None
+
+
+def evaluate_building_story_sway_index(
+    source: Mapping[str, Any],
+    stages: Mapping[str, Any],
+    evidence: Mapping[str, Any] | None,
+    *,
+    wall_sections: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Wire sealed r08_second_order story data into the TS 500 Eq. 7.13 sway-index owner (fail-closed)."""
+    r08_g = (evidence or {}).get("r08_second_order") or {}
+    if not isinstance(r08_g, Mapping):
+        r08_g = {}
+    model_id = r08_g.get("model") if isinstance(r08_g.get("model"), str) else None
+
+    r03 = (stages or {}).get("analysis_setup_reconciliation") or {}
+    if not isinstance(r03, Mapping):
+        r03 = {}
+    pma = r03.get("preflight_model_audit") or {}
+    if not isinstance(pma, Mapping):
+        pma = {}
+    pma_checks = {
+        c.get("check_id"): c
+        for c in (pma.get("checks") or ())
+        if isinstance(c, Mapping) and isinstance(c.get("check_id"), str)
+    }
+    gen_from_pma = (pma_checks.get("analysis_generation") or {}).get("status") == "PASS"
+    gen_from_sources = (
+        (source.get("vs05_delta_source") or {}).get("analysis_generation_proven") is True
+        and (source.get("vs06_b1_geometry_source") or {}).get("analysis_generation_proven") is True
+    )
+    analysis_generation_proven = bool(gen_from_pma or gen_from_sources)
+
+    story_rows: list[dict[str, Any]] = []
+    for row in r08_g.get("results") or ():
+        if not isinstance(row, Mapping):
+            continue
+        h_m = _parse_number(row.get("story_height_m"))
+        drift_m = _parse_number(row.get("etabs_avg_drift_m_candidate"))
+        weight_kn = _parse_number(row.get("cumulative_seismic_weight_kn_candidate"))
+        shear_kn = _parse_number(row.get("reduced_story_shear_kn_candidate"))
+        avg_drift_ratio = (drift_m / h_m) if (drift_m is not None and h_m is not None and h_m > 0.0) else None
+        story_rows.append(
+            {
+                "story": row.get("story"),
+                "direction": row.get("direction"),
+                "combination_id": row.get("case"),
+                "step_type": "Max",
+                "drift_population": REQUIRED_DRIFT_POPULATION,
+                "avg_drift_ratio": avg_drift_ratio,
+                "total_axial_load_kn": weight_kn,
+                "total_story_shear_kn": shear_kn,
+                "story_height_m": h_m,
+                "includes_walls": True,
+            }
+        )
+    for miss in r08_g.get("missing_story_direction") or ():
+        if not isinstance(miss, Mapping):
+            continue
+        story_rows.append(
+            {
+                "story": miss.get("story"),
+                "direction": miss.get("direction"),
+                "combination_id": str(miss.get("reason") or "MISSING_R08_INPUT"),
+                "step_type": "Max",
+                "drift_population": REQUIRED_DRIFT_POPULATION,
+                "avg_drift_ratio": None,
+                "total_axial_load_kn": None,
+                "total_story_shear_kn": None,
+                "story_height_m": None,
+                "includes_walls": True,
+            }
+        )
+
+    if not story_rows:
+        rc_binding, _ = rule_card_binding(RULE_CARD_ID)
+        empty_payload: dict[str, Any] = {
+            "schema": SCHEMA,
+            "model_id": model_id,
+            "rule_card": rc_binding,
+            "analysis_generation_proven": analysis_generation_proven,
+            "expected": 0,
+            "evaluated": 0,
+            "held": 0,
+            "mixed_storey_system": False,
+            "counts": {},
+            "rows": [],
+            "by_story": [],
+            "engineering_classification": (
+                HOLD_RULE_CARD_UNAVAILABLE if rc_binding is None else HOLD_CLASSIFICATION
+            ),
+            "motor_sway_policy_changed": False,
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+        empty_payload["result_sha256"] = digest(empty_payload)
+        return empty_payload
+
+    wall_qual: dict[str, Any] | None = None
+    if isinstance(wall_sections, Mapping) and isinstance(wall_sections.get("batch"), Mapping):
+        from .wall_batch import summarize_wall_qualification_gaps
+
+        wall_qual = summarize_wall_qualification_gaps(
+            wall_sections["batch"], wall_sections=wall_sections
+        )
+
+    cmod = r03.get("cracked_section_stiffness_audit") or {}
+    stiffness_reconciliation: dict[str, Any] | None = None
+    if (
+        isinstance(cmod, Mapping)
+        and cmod.get("status") == "ETABS_TABLE_4_2_MODIFIERS_VERIFIED"
+        and cmod.get("all_columns_match_0_70") is True
+        and cmod.get("all_beams_match_0_35") is True
+    ):
+        mods: dict[str, float] = {"column": 0.70, "beam": 0.35}
+        if (pma_checks.get("cracked_section_modifiers") or {}).get("status") == "PASS":
+            mods["wall_inplane"] = 0.50
+            mods["wall_outplane"] = 0.25
+        stiffness_reconciliation = {
+            "basis": BASIS_CRACKED_TABLE_4_2_BOUND,
+            "table_4_2_modifiers": mods,
+        }
+
+    return evaluate_story_sway_index(
+        story_rows,
+        model_id=model_id,
+        analysis_generation_proven=analysis_generation_proven,
+        wall_qualification_summary=wall_qual,
+        stiffness_reconciliation=stiffness_reconciliation,
+    )

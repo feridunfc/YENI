@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "ac616a99c1eb826dc7361d23adfdbbbf8912f75c",
+    "inspected_base_commit": "cd9c6b4c346af08ea3acbaf29188926d8097088d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS2-GAP015-OBLIQUE-PIER-WEB-MULTIGRADE-20261226",
+    "evidence_id": "EV-VS3-GAP009-STORY-SWAY-INDEX-WIRING-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24245,6 +24245,40 @@
         "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-VS3-GAP009-STORY-SWAY-INDEX-WIRING-20261226",
+      "date": "2026-12-26",
+      "commit": "cd9c6b4c346af08ea3acbaf29188926d8097088d",
+      "branch": "work/vs3-gap009-story-sway-index-wiring",
+      "kind": "vs3_gap009_story_sway_index_end_to_end_wiring_and_projection",
+      "work_commits": [
+        "cd9c6b4c346af08ea3acbaf29188926d8097088d"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "17c26cdf60cad45b0d6e0b3ccb5399977dcb663fee4bb706397dd097c8ff7003",
+      "diff_sha256": "74cc404aca8e650296c2323807a26c82b1b3ece46063d8185ff1104e1c0b4b49",
+      "tested_files": [
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "tests/test_vs3_gap009_story_sway_index_wiring.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #3 (GAP-009, 0/17 G2 files touched, GAP-009 remains PARTIAL): wired existing non-G2 TS 500 §7.6.2.1 Eq. (7.13) story sway-index owner (story_sway_index.py) through building_design.py and pure-projection JSON/HTML Ch.2 reporting (engineer_summary_report.py), preserving full expected story-direction denominators (including missing_story_direction holds) and fail-closed motor_sway_policy_changed=False. Offline replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 .docx tables, tpl SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): MESA_G1FIX (RUN-23b2e21b434c4647af83cecd09bd9d9f, result_sha256=5ce85c0904c3dfb8c80b8541d05b893fed1184faa2a23d2cd5ee1d268a046e0a) 2/6 evaluated + 4/6 held (+116.05/+118.40), max_phi_q=0.004642 (X)/0.003655 (Y) vs 0.05, CRACKED_TABLE_4_2_CONSERVATIVE_BOUND (max_factor=0.70, upper=0.003249 X/0.002559 Y); TDV_RV17_G1FIX (RUN-7bf4df8eb84a4cee9c9b053074a185d9, result_sha256=e67b7d02e7f35fa52a6109b2144c9b74ea09d54bb6ba11a4e86a0d05b9f64005) 20/20 evaluated (0 held), governing 600 phi_q=0.023569 (X)/0.019439 (Y) vs 0.05, CRACKED_TABLE_4_2_CONSERVATIVE_BOUND (max_factor=0.70, max_upper=0.016499 X). Focused tests: 32/32 PASS (0.660 s). Full solo offline suite: 2,388/2,388 Python (285.555 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs3_gap009_story_sway_index_wiring tests.test_s3_sway_capture_and_q_owner tests.test_s3_sway_uncracked_reconciliation tests.test_s5_wall_and_s3_sway_coupling tests.test_engineer_summary_report -v",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project ... (MESA_G1FIX & TDV_RV17_G1FIX offline replays with --docx-template)",
+        ".\\.venv\\Scripts\\python.exe -B tools\\test_offline.py"
+      ],
+      "results": {
+        "focused_python": "32/32 PASS (0.660 s)",
+        "offline_python": "2,388/2,388 PASS (285.555 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -24269,7 +24303,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T09:36:00+00:00",
+  "updated_at_utc": "2026-12-26T09:57:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

@@ -362,6 +362,8 @@ def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
             "max_theta_ii": max_theta,
             "note": _short(theta.get("note")),
         },
+        **({"story_sway_index": _extract_story_sway_summary(report)}
+           if _m(_m(report.get("building_design")).get("story_sway_index")) else {}),
     }
 
 
@@ -1104,6 +1106,93 @@ def _render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _extract_story_sway_summary(report: Mapping[str, Any]) -> dict[str, Any]:
+    sway = _m(_m(report.get("building_design")).get("story_sway_index"))
+    if not sway:
+        return {}
+    unc = _m(sway.get("uncracked_reconciliation"))
+    unc_by_key: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for row in _seq(unc.get("by_story")):
+        rm = _m(row)
+        s, d = _text(rm.get("story")), _text(rm.get("direction"))
+        if s and d:
+            unc_by_key[(s, d)] = rm
+    projected_rows: list[dict[str, Any]] = []
+    max_phi_q: float | None = None
+    for row in _seq(sway.get("by_story")):
+        rm = _m(row)
+        s, d = _text(rm.get("story")), _text(rm.get("direction"))
+        phi_q = _num(rm.get("phi_q_max"))
+        if phi_q is not None and (max_phi_q is None or phi_q > max_phi_q):
+            max_phi_q = phi_q
+        um = unc_by_key.get((s, d), {})
+        projected_rows.append({
+            "story": s,
+            "direction": d,
+            "phi_q_max": phi_q,
+            "numerical_branch": _text(rm.get("numerical_branch")),
+            "status": _text(rm.get("status")),
+            "engineering_classification": _text(rm.get("engineering_classification")),
+            "phi_q_uncracked_upper_bound": _num(um.get("phi_q_uncracked_upper_bound")),
+            "uncracked_disposition": _text(um.get("disposition")),
+        })
+    wall_gate = _m(sway.get("wall_qualification_gate"))
+    return {
+        "expected": _int(sway.get("expected")),
+        "evaluated": _int(sway.get("evaluated")),
+        "held": _int(sway.get("held")),
+        "phi_limit": _num(unc.get("threshold")) or 0.05,
+        "max_phi_q": max_phi_q,
+        "engineering_classification": _text(sway.get("engineering_classification")),
+        "motor_sway_policy_changed": bool(sway.get("motor_sway_policy_changed", False)),
+        "analysis_generation_proven": bool(sway.get("analysis_generation_proven", False)),
+        "wall_gate_passed": bool(wall_gate.get("passed", False)),
+        "wall_gate_blockers": [_text(b) for b in _seq(wall_gate.get("blockers"))],
+        "uncracked_basis": _text(unc.get("basis")),
+        "uncracked_max_factor": _num(unc.get("max_effective_stiffness_factor")),
+        "uncracked_disposition_counts": _count_map(unc.get("disposition_counts")),
+        "by_story": projected_rows,
+    }
+
+
+def _render_story_sway_html(behavior: Mapping[str, Any]) -> list[str]:
+    sway = _m(behavior.get("story_sway_index"))
+    if _int(sway.get("expected")) <= 0:
+        return []
+    limit = _num(sway.get("phi_limit")) or 0.05
+    kv = _kv([
+        ("Sway rows evaluated / expected", f"{_int(sway.get('evaluated'))} / {_int(sway.get('expected'))} (held: {_int(sway.get('held'))})"),
+        ("Max phi_Q (cracked)", f"{_fmt(sway.get('max_phi_q'), 5) or '—'} (limit: {_fmt(limit, 3)})"),
+        ("Classification", sway.get("engineering_classification") or "—"),
+        ("Motor sway policy changed", "Yes" if sway.get("motor_sway_policy_changed") else "No"),
+        ("Wall gate", "PASS" if sway.get("wall_gate_passed") else (", ".join(_seq(sway.get("wall_gate_blockers"))) or "HOLD")),
+        ("Uncracked bound basis", f"{sway.get('uncracked_basis')} (max factor: {_fmt(sway.get('uncracked_max_factor'), 2)})" if sway.get("uncracked_basis") else "—"),
+    ])
+    table_rows = []
+    for row in _seq(sway.get("by_story")):
+        rm = _m(row)
+        table_rows.append([
+            rm.get("story"),
+            rm.get("direction"),
+            _fmt(rm.get("phi_q_max"), 5) if rm.get("phi_q_max") is not None else "—",
+            _fmt(limit, 3),
+            rm.get("numerical_branch") or "—",
+            _fmt(rm.get("phi_q_uncracked_upper_bound"), 5) if rm.get("phi_q_uncracked_upper_bound") is not None else "—",
+            rm.get("uncracked_disposition") or "—",
+            rm.get("status") or "—",
+        ])
+    return [
+        "<h3>TS 500 §7.6.2.1 Eq. (7.13) Story Sway Index (φ / Q) &amp; Uncracked Reconciliation</h3>",
+        kv,
+        _table(
+            ["Storey", "Dir", "φ_Q (Cracked)", "Limit", "Branch", "φ_Q Uncracked Bound", "Uncracked Disposition", "Status"],
+            table_rows[:_TABLE_LIMIT],
+            "No story sway index rows supplied.",
+        ),
+        _truncation_note(min(len(table_rows), _TABLE_LIMIT), len(table_rows), "story sway index rows"),
+    ]
+
+
 def _render_global(summary: Mapping[str, Any]) -> str:
     behavior = _m(summary.get("global_behavior"))
     theta = _m(behavior.get("storey_theta"))
@@ -1127,6 +1216,7 @@ def _render_global(summary: Mapping[str, Any]) -> str:
         _table(headers, rows[:_TABLE_LIMIT], "No storey second-order table supplied."),
         _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
+        *_render_story_sway_html(behavior),
     ]
     return _section("2. Global Response, Base Shear (V08 Beta), Storey Shears & Drifts", body)
 
