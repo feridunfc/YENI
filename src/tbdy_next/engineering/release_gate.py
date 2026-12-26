@@ -430,12 +430,51 @@ def evaluate_release_gate(
     return {**record, "result_sha256": _digest(record)}
 
 
+def build_engineer_signoff_draft(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Emit a strictly fail-closed hash-bound sign-off draft from a sealed summary."""
+    src = _m(summary)
+    prov = _m(src.get("provenance"))
+    run_id = _non_empty_str(src.get("run_id"))
+    input_sha = _non_empty_str(prov.get("input_sha256"))
+    results_sha = _non_empty_str(prov.get("results_sha256"))
+    if not (run_id and input_sha and results_sha):
+        raise ValueError("SEALED_PROVENANCE_REQUIRED")
+    pf = _m(src.get("preflight_model_audit"))
+    profile_id = _non_empty_str(pf.get("profile_id")) or ""
+    gate = evaluate_release_gate(src)
+    sp = _m(_m(src.get("global_behavior")).get("spectral_demand_policy"))
+    sp_review = _nonneg_int(sp.get("total_bound_review_items")) or 0
+    return {
+        "schema": SIGNOFF_SCHEMA,
+        "run_id": run_id,
+        "input_sha256": input_sha,
+        "results_sha256": results_sha,
+        "profile_id": profile_id,
+        "engineer_name": "",
+        "license_id": "",
+        "signed_at_utc": "",
+        "approved_model_profile": False,
+        "load_case_roles_approved": False,
+        "spectral_demand_policy_accepted": False,
+        "release_gate_snapshot": {
+            "decision": gate["decision"],
+            "technical_gates_clear": gate["technical_gates_clear"],
+            "passed_gates": gate["passed_gates"],
+            "held_gates": gate["held_gates"],
+            "failed_gates": gate["failed_gates"],
+            "spectral_bound_review_items": sp_review,
+            "gate_result_sha256": gate["result_sha256"],
+        },
+    }
+
+
 __all__ = [
     "DECISION_NOT_READY",
     "DECISION_READY_FOR_SIGNOFF",
     "DECISION_SIGNED_CANDIDATE",
     "SCHEMA",
     "SIGNOFF_SCHEMA",
+    "build_engineer_signoff_draft",
     "evaluate_release_gate",
     "validate_engineer_signoff",
 ]

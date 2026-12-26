@@ -8,6 +8,7 @@ from ..column_engine.ts500_column import (
     SWAY_PERMITTED, effective_length_factor, effective_stiffness_nmm2, euler_load_kn, moment_magnification_factors, rectangle_properties,
 )
 from .column_clear_length import proven_clear_length_m
+from .column_pmm import _display_half_ulp_m
 from .column_effective_length import SUPPORT_ENVELOPE, lower_support_factors
 from .column_pmm_section import MECHANICAL, _named_row, _rows
 from .frame_geometry import build_frame_catalog
@@ -57,6 +58,12 @@ def lateral_directions(frame):
 
 def storey_compression(source, physical, groups):
     force_source = source["column_axial"]["force_source"]
+    col_conn_rows = ((source.get("geometry_capture") or {}).get("tables") or {}).get("COLUMN_CONNECTIVITY", {}).get("rows") or ()
+    raw_lengths = {
+        r["UniqueName"]: r.get("Length")
+        for r in col_conn_rows
+        if isinstance(r, dict) and r.get("UniqueName") is not None and r.get("Length") is not None
+    }
     names = set(groups["gravity"]) | set(groups["ductile"])
     sums = defaultdict(list)
     for uid, proof in physical.items():
@@ -74,13 +81,15 @@ def storey_compression(source, physical, groups):
                 pressures[case].append(-p)
         ends = proof.get("end_cuts", {})
         require(set(ends) == {"I", "J"}, f"Missing physical end identities for {uid}")
-        for end in ends.values():
+        for end_key, end in ends.items():
             require(len(end) == 4 and end[0] == uid, f"Invalid physical end identity for {uid}")
             _, obj, element, local = end
             length = ends["J"][1]
+            ulp_obj = _display_half_ulp_m(raw_lengths[uid] if end_key == "J" and uid in raw_lengths else obj)
+            ulp_loc = _display_half_ulp_m(raw_lengths[uid] if end_key == "J" and uid in raw_lengths else local)
             matches = [cut for cut in cuts if cut[1] == element
-                       and abs(cut[0]-obj) <= station_budget(cut[0], obj, length)
-                       and abs(cut[2]-local) <= station_budget(cut[2], local, length)]
+                       and abs(cut[0]-obj) <= max(station_budget(cut[0], obj, length), ulp_obj)
+                       and abs(cut[2]-local) <= max(station_budget(cut[2], local, length), ulp_loc)]
             require(len(matches) == 1, f"Assigned forces lack a unique physical end cut for {uid}")
         for case in names:
             expected = {"Single Value"} if case in groups["gravity"] else {"Max", "Min"}
