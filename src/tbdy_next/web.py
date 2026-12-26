@@ -661,6 +661,20 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+            elif url.path == "/api/closure-status":
+                ids = parse_qs(url.query).get("run_id", [])
+                if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                try:
+                    from .engineer_summary_report import build_engineer_summary
+                    from .engineering.release_gate import build_closure_dashboard
+                    report = build_complete_report(output_root, ids[0])
+                    summary = build_engineer_summary(report)
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                self.reply(200, build_closure_dashboard(summary))
             elif url.path == "/api/modal-table":
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:

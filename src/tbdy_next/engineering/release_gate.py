@@ -498,12 +498,21 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
             holds.append(f"SLAB_SLS_CRACK_COVERAGE_PARTIAL:{ssls_eval_crk}/{ssls_expected}")
     if wall_st not in _ALLOWED_PASS_WALL_STATUSES:
         holds.append(f"WALL_STATUS_INCOMPLETE:{wall_st or 'ABSENT'}")
+    comp_holds = _nonneg_int(ws.get("compound_pier_hold_count"))
+    if comp_holds is not None and comp_holds > 0:
+        holds.append(f"UNSUPPORTED_COMPOUND_PIER_GEOMETRY:{comp_holds}")
+    fc_cont = _m(ss.get("foundation_continuation"))
+    if (_nonneg_int(fc_cont.get("evaluated_columns")) or 0) > 0:
+        fc_failed = _nonneg_int(fc_cont.get("failed_columns")) or 0
+        if fc_failed > 0:
+            fails.append(f"FOUNDATION_CONTINUATION_FAILURES:{fc_failed}")
     if slab_st not in _ALLOWED_PASS_SLAB_STATUSES:
         holds.append(f"SLAB_STATUS_INCOMPLETE:{slab_st or 'ABSENT'}")
     mf = _m(ss.get("mat_foundation"))
     if (_nonneg_int(mf.get("total_mat_panels")) or 0) > 0:
         mf_cp = _m(mf.get("contact_pressure"))
         mf_pu = _m(mf.get("punching"))
+        mf_fl = _m(mf.get("flexure"))
         mf_xc = _m(mf_cp.get("elastic_displacement_crosscheck"))
         bearing_st = str(mf_cp.get("bearing_status") or "").strip().upper()
         cp_st = str(mf_cp.get("status") or "").strip().upper()
@@ -527,6 +536,13 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
             holds.append(f"MAT_CONTACT_HOLDS_OPEN:{cp_held}")
         if bearing_st == "HOLD_BEARING_LIMIT_NOT_DECLARED":
             holds.append("MAT_BEARING_LIMIT_NOT_DECLARED")
+        if mf_fl:
+            fl_exc = _nonneg_int(mf_fl.get("exceedance_count")) or 0
+            fl_st = str(mf_fl.get("status") or "").strip().upper()
+            if fl_exc > 0:
+                fails.append(f"MAT_FLEXURE_EXCEEDANCES:{fl_exc}")
+            elif fl_st == "HOLD_MISSING_MAT_SHELL_MOMENTS":
+                holds.append("MAT_FLEXURE_SHELL_MOMENTS_MISSING")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
     slab_sls_total = (slab_def_exc_raw + slab_crk_exc_raw) if (slab_def_exc_raw is not None and slab_crk_exc_raw is not None) else None
     return _gate(
@@ -671,12 +687,82 @@ def build_engineer_signoff_draft(summary: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def build_closure_dashboard(
+    summary: Mapping[str, Any],
+    *,
+    gate_result: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a structured walls/foundations/holds closure status dashboard (read-only)."""
+    src = _m(summary)
+    gate = dict(gate_result) if isinstance(gate_result, Mapping) else evaluate_release_gate(src)
+    wj = _m(src.get("walls_and_joints"))
+    ws = _m(wj.get("wall_sections_summary"))
+    ss = _m(src.get("slabs_and_supports"))
+    mf = _m(ss.get("mat_foundation"))
+    mf_cp = _m(mf.get("contact_pressure"))
+    mf_pu = _m(mf.get("punching"))
+    mf_fl = _m(mf.get("flexure"))
+    sp = _m(mf_pu.get("seismic_punching"))
+    fc_cont = _m(ss.get("foundation_continuation"))
+    gates = list(_seq(gate.get("gates")))
+    open_holds_by_gate: dict[str, list[str]] = {}
+    total_hold_reasons = 0
+    total_fail_reasons = 0
+    for g in gates:
+        gm = _m(g)
+        gid = str(gm.get("id") or "")
+        st = str(gm.get("status") or "").upper()
+        reasons = [str(r) for r in _seq(gm.get("reasons"))]
+        if st == "HOLD":
+            open_holds_by_gate[gid] = reasons
+            total_hold_reasons += len(reasons)
+        elif st == "FAIL":
+            total_fail_reasons += len(reasons)
+    return {
+        "schema": "tbdy.next.closure-dashboard.v1",
+        "run_id": str(src.get("run_id") or ""),
+        "model": str(src.get("model") or ""),
+        "gate_decision": str(gate.get("decision") or DECISION_NOT_READY),
+        "passed_gates": list(_seq(gate.get("passed_gates"))),
+        "held_gates": list(_seq(gate.get("held_gates"))),
+        "failed_gates": list(_seq(gate.get("failed_gates"))),
+        "total_hold_reasons": total_hold_reasons,
+        "total_fail_reasons": total_fail_reasons,
+        "open_holds_by_gate": open_holds_by_gate,
+        "walls_closure": {
+            "evaluated_capacity_shear": _nonneg_int(ws.get("evaluated_capacity_shear")) or 0,
+            "satisfied_capacity_shear": _nonneg_int(ws.get("satisfied_capacity_shear")) or 0,
+            "conditional_seismic_sections": _nonneg_int(ws.get("conditional_seismic_sections")) or 0,
+            "compound_pier_hold_count": _nonneg_int(ws.get("compound_pier_hold_count")) or 0,
+            "capacity_shear_basis_audit": dict(_m(ws.get("capacity_shear_basis_audit"))) if ws.get("capacity_shear_basis_audit") else None,
+        },
+        "foundations_closure": {
+            "mat_status": str(mf.get("status") or "NOT_EVALUATED"),
+            "contact_status": str(mf_cp.get("status") or "NOT_EVALUATED"),
+            "bearing_status": str(mf_cp.get("bearing_status") or "NOT_EVALUATED"),
+            "punching_status": str(mf_pu.get("status") or "NOT_EVALUATED"),
+            "punching_branch_counts": dict(_m(mf_pu.get("branch_counts"))),
+            "seismic_punching_status": str(sp.get("status") or "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED") if mf_pu else "NOT_EVALUATED",
+            "flexure_status": str(mf_fl.get("status") or "NOT_EVALUATED"),
+            "flexure_exceedance_count": _nonneg_int(mf_fl.get("exceedance_count")) or 0,
+            "foundation_continuation": {
+                "evaluated_columns": _nonneg_int(fc_cont.get("evaluated_columns")) or 0,
+                "sufficient_columns": _nonneg_int(fc_cont.get("sufficient_columns")) or 0,
+                "failed_columns": _nonneg_int(fc_cont.get("failed_columns")) or 0,
+            },
+        },
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
 __all__ = [
     "DECISION_NOT_READY",
     "DECISION_READY_FOR_SIGNOFF",
     "DECISION_SIGNED_CANDIDATE",
     "SCHEMA",
     "SIGNOFF_SCHEMA",
+    "build_closure_dashboard",
     "build_engineer_signoff_draft",
     "evaluate_release_gate",
     "validate_engineer_signoff",
