@@ -364,6 +364,8 @@ def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
         },
         **({"story_sway_index": _extract_story_sway_summary(report)}
            if _m(_m(report.get("building_design")).get("story_sway_index")) else {}),
+        **({"spectral_demand_policy": _extract_spectral_demand_policy(report)}
+           if _m(_m(report.get("building_design")).get("spectral_demand_policy")) else {}),
     }
 
 
@@ -1233,6 +1235,100 @@ def _render_story_sway_html(behavior: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _extract_spectral_demand_policy(report: Mapping[str, Any]) -> dict[str, Any]:
+    sp = _m(_m(report.get("building_design")).get("spectral_demand_policy"))
+    cols = _m(sp.get("columns_pmm_envelope"))
+    beams = _m(sp.get("beams_uls_spectral_bounds"))
+    walls = _m(sp.get("walls_pmm_boxes"))
+    return {
+        "schema": _text(sp.get("schema")),
+        "status": _text(sp.get("status")),
+        "simultaneity_basis": _text(sp.get("simultaneity_basis")),
+        "physical_simultaneity_reconstructed": bool(sp.get("physical_simultaneity_reconstructed")),
+        "failed_bound_is_physical_failure": bool(sp.get("failed_bound_is_physical_failure")),
+        "engineer_policy_acceptance": _text(sp.get("engineer_policy_acceptance")) or "PENDING",
+        "total_bound_review_items": _int(sp.get("total_bound_review_items")),
+        "result_sha256": _text(sp.get("result_sha256")),
+        "columns_pmm_envelope": {
+            "expected": _int(cols.get("expected")),
+            "sufficient_bound_within_capacity": _int(cols.get("sufficient_bound_within_capacity")),
+            "bound_review_required": _int(cols.get("bound_review_required")),
+            "numeric_unresolved": _int(cols.get("numeric_unresolved")),
+            "absent_or_held": _int(cols.get("absent_or_held")),
+            "max_bounding_utilization": _num(cols.get("max_bounding_utilization")),
+            "review_members": [_m(r) for r in _seq(cols.get("review_members"))[:15]],
+        },
+        "beams_uls_spectral_bounds": {
+            "expected": _int(beams.get("expected")),
+            "uls_qualified": _int(beams.get("uls_qualified")),
+            "proven_signed_exceedance": _int(beams.get("proven_signed_exceedance")),
+            "bound_review_required": _int(beams.get("bound_review_required")),
+            "bound_review_axial_box_only": _int(beams.get("bound_review_axial_box_only")),
+            "bound_review_shear_torsion_or_long": _int(beams.get("bound_review_shear_torsion_or_long")),
+            "scope_incomplete_or_unverified": _int(beams.get("scope_incomplete_or_unverified")),
+            "review_members": [_m(r) for r in _seq(beams.get("review_members"))[:15]],
+        },
+        "walls_pmm_boxes": {
+            "evaluated_boxes": _int(walls.get("evaluated_boxes")),
+            "sufficient_bound_within_capacity": _int(walls.get("sufficient_bound_within_capacity")),
+            "bound_review_required": _int(walls.get("bound_review_required")),
+            "max_box_utilization": _num(walls.get("max_box_utilization")),
+            "review_sections": [_m(r) for r in _seq(walls.get("review_sections"))[:15]],
+        },
+    }
+
+
+def _render_spectral_policy_html(behavior: Mapping[str, Any]) -> list[str]:
+    sp = _m(behavior.get("spectral_demand_policy"))
+    if not sp or _text(sp.get("status")) == "SPECTRAL_BOUNDS_NOT_EVALUATED":
+        return []
+    cols = _m(sp.get("columns_pmm_envelope"))
+    beams = _m(sp.get("beams_uls_spectral_bounds"))
+    walls = _m(sp.get("walls_pmm_boxes"))
+    review_rows: list[tuple[float, list[Any]]] = []
+    for r in _seq(cols.get("review_members")):
+        rm = _m(r)
+        ratio = _num(rm.get("max_bounding_utilization"))
+        lbl = f"{rm.get('label')} / {rm.get('member_id')}" if rm.get("label") else str(rm.get("member_id") or "")
+        review_rows.append((
+            ratio if ratio is not None else -1.0,
+            ["Column 8-corner PMM", lbl, rm.get("story") or "—", _fmt(ratio, 3) or "—", rm.get("governing_combination") or rm.get("status") or "—"],
+        ))
+    for r in _seq(beams.get("review_members")):
+        rm = _m(r)
+        ratio = _num(rm.get("governing_bound_ratio"))
+        lbl = f"{rm.get('label')} / {rm.get('member_id')}" if rm.get("label") else str(rm.get("member_id") or "")
+        cls = "Axial interval-box only" if rm.get("box_only") is True else "Shear/torsion/longitudinal bound"
+        review_rows.append((
+            ratio if ratio is not None else -1.0,
+            ["Beam ULS bound", lbl, rm.get("story") or "—", _fmt(ratio, 3) or "—", cls],
+        ))
+    for r in _seq(walls.get("review_sections")):
+        rm = _m(r)
+        ratio = _num(rm.get("upper_utilization"))
+        review_rows.append((
+            ratio if ratio is not None else -1.0,
+            ["Wall pier PMM box", rm.get("pier") or "—", rm.get("story") or "—", _fmt(ratio, 3) or "—", rm.get("status") or "PMM_BOX_INCONCLUSIVE"],
+        ))
+    review_rows.sort(key=lambda x: -x[0])
+    return [
+        "<h3>Spectral Demand Simultaneity &amp; Conservative Bound Policy (GAP-018 · RSA Max/Min)</h3>",
+        _kv([
+            ("Policy status", sp.get("status") or "—"),
+            ("Basis (non-simultaneous)", "RSA Max/Min interval bound — conservative bound exceedance is NOT alone a proven physical failure"),
+            ("Columns 8-corner PMM", f"{_int(cols.get('sufficient_bound_within_capacity'))} within · {_int(cols.get('bound_review_required'))} review · {_int(cols.get('numeric_unresolved'))} unresolved / {_int(cols.get('expected'))}"),
+            ("Beams ULS spectral bounds", f"{_int(beams.get('uls_qualified'))} qual · {_int(beams.get('proven_signed_exceedance'))} signed exc · {_int(beams.get('bound_review_required'))} review ({_int(beams.get('bound_review_axial_box_only'))} box-only, {_int(beams.get('bound_review_shear_torsion_or_long'))} shear/torsion/long) / {_int(beams.get('expected'))}"),
+            ("Walls pier PMM boxes", f"{_int(walls.get('sufficient_bound_within_capacity'))} within · {_int(walls.get('bound_review_required'))} review / {_int(walls.get('evaluated_boxes'))}"),
+            ("Engineer policy acceptance", sp.get("engineer_policy_acceptance") or "PENDING"),
+        ]),
+        _table(
+            ["Family", "Member / Pier", "Storey", "Governing Ratio", "Classification / Note"],
+            [row for _, row in review_rows[:15]],
+            "No conservative spectral-bound review items recorded.",
+        ),
+    ]
+
+
 def _render_global(summary: Mapping[str, Any]) -> str:
     behavior = _m(summary.get("global_behavior"))
     theta = _m(behavior.get("storey_theta"))
@@ -1257,6 +1353,7 @@ def _render_global(summary: Mapping[str, Any]) -> str:
         _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
         *_render_story_sway_html(behavior),
+        *_render_spectral_policy_html(behavior),
     ]
     return _section("2. Global Response, Base Shear (V08 Beta), Storey Shears & Drifts", body)
 

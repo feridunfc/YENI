@@ -65,6 +65,7 @@ def validate_engineer_signoff(
     run_id: str,
     results_sha256: str,
     input_sha256: str,
+    require_spectral_policy_acceptance: bool = False,
 ) -> dict[str, Any]:
     """Validate a cryptographically hash-bound responsible-engineer sign-off."""
     reasons: list[str] = []
@@ -77,6 +78,7 @@ def validate_engineer_signoff(
             "engineer_name": None,
             "license_id": None,
             "signed_at_utc": None,
+            "spectral_policy_acknowledged": False,
         }
     if signoff.get("schema") != SIGNOFF_SCHEMA:
         reasons.append("SIGNOFF_SCHEMA_INVALID")
@@ -96,6 +98,11 @@ def validate_engineer_signoff(
         reasons.append("APPROVED_MODEL_PROFILE_FALSE_OR_MISSING")
     if signoff.get("load_case_roles_approved") is not True:
         reasons.append("LOAD_CASE_ROLES_APPROVED_FALSE_OR_MISSING")
+    sp_acc = signoff.get("spectral_demand_policy_accepted")
+    if sp_acc is False:
+        reasons.append("SPECTRAL_DEMAND_POLICY_REJECTED")
+    elif require_spectral_policy_acceptance and sp_acc is not True:
+        reasons.append("SPECTRAL_DEMAND_POLICY_ACCEPTANCE_REQUIRED")
 
     hash_ok = (
         bool(run_id)
@@ -122,6 +129,7 @@ def validate_engineer_signoff(
         "engineer_name": engineer_name,
         "license_id": license_id,
         "signed_at_utc": signed_at_utc,
+        "spectral_policy_acknowledged": sp_acc is True,
     }
 
 
@@ -361,6 +369,9 @@ def evaluate_release_gate(
     passed_gates = [g["id"] for g in gates if g["status"] == "PASS"]
     technical_gates_clear = not failed_gates and not held_gates
 
+    sp = _m(_m(src.get("global_behavior")).get("spectral_demand_policy"))
+    sp_review = _nonneg_int(sp.get("total_bound_review_items")) or 0
+
     if signoff is None:
         decision = DECISION_READY_FOR_SIGNOFF if technical_gates_clear else DECISION_NOT_READY
         signoff_result: dict[str, Any] = {
@@ -371,6 +382,7 @@ def evaluate_release_gate(
             "engineer_name": None,
             "license_id": None,
             "signed_at_utc": None,
+            "spectral_policy_acknowledged": False,
         }
     else:
         signoff_result = validate_engineer_signoff(
@@ -378,6 +390,7 @@ def evaluate_release_gate(
             run_id=run_id,
             results_sha256=results_sha,
             input_sha256=input_sha,
+            require_spectral_policy_acceptance=(sp_review > 0),
         )
         if not technical_gates_clear:
             decision = DECISION_NOT_READY
@@ -403,6 +416,13 @@ def evaluate_release_gate(
         "failed_gates": failed_gates,
         "gates": gates,
         "signoff": signoff_result,
+        **({
+            "spectral_demand_policy_summary": {
+                "status": str(sp.get("status") or ""),
+                "total_bound_review_items": sp_review,
+                "failed_bound_is_physical_failure": False,
+            }
+        } if sp else {}),
         "software_self_certification": False,
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
