@@ -80,6 +80,10 @@ Executed via `src/tbdy_next/engineering/release_gate.py` against pre-Faz-3.2 sea
 | --- | --- | --- | --- | --- | --- | --- |
 | **`MESA_G1FIX-SLS`** (`RUN-dc19ba18`, 3 stories) | `175,938` | `131/131` (`126` OK / `5` exc) | `110/131` (`89` OK / `21` exc) | `110/131` (`41` OK / `69` exc) | `39/39` (`38` OK / `1` exc: `61/B12` `1.227`) | `39/39` (`0` exc) |
 | **`TDV_G1FIX-SLS`** (`RUN-bb6f4ff1`, 10 stories, 2-stage) | `558,144` | `1,071/1,071` (`1,035` OK / `36` exc) | `1,011/1,071` (`969` OK / `42` exc) | `1,011/1,071` (`874` OK / `137` exc) | `307/307` (`302` OK / `5` exc: max `58/B32` `1.153`) | `307/307` (`0` exc) |
+| **`MESA_G1FIX-SLS` (Faz 4.6)** (`RUN-d6241958`, `1` wall excl.) | `175,938` | **`130/130`** (`126` OK / `4` exc) | **`130/130`** (`102` OK / `28` exc) | **`130/130`** (`47` OK / `83` exc) | `39/39` (`1` exc) | `39/39` (`0` exc) |
+| **`TDV_G1FIX-SLS` (Faz 4.6)** (`RUN-c0675a11`, `45` walls excl.) | `558,144` | **`1,026/1,026`** (`990` OK / `36` exc) | **`1,026/1,026`** (`963` OK / `63` exc) | **`1,026/1,026`** (`882` OK / `144` exc) | `307/307` (`5` exc) | `307/307` (`0` exc) |
+
+*Faz 4.6 fail-closed SLS triage (zero clipping/hiding of exceedances): `MESA_G1FIX` flags `35` `fe_singularity_suspected` (`n≥16`, `peak/p95>2.0`) & `82` `ts500_min_rho_violated` (`Φ10/150` on thick `S30/S60`); `TDV_G1FIX` flags `52` `fe_singularity_suspected` (top 5: `peak/p95 = 3.57–8.50×`) & `2` `ts500_min_rho_violated`.*
 
 *\*Note: `G3_PHYSICAL_STORY_SCOPE` was `HOLD` on these pre-Faz-3.2 sealed JSON snapshots; post-Faz-3.2 `review_physical_story_scope` reports `PHYSICAL_SOURCE_CENSUS_COMPLETE` on both `MESA` (`3` stories) and `TDV` (`10` stories).*
 

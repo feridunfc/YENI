@@ -327,6 +327,26 @@ def _missing_strip_row(base: dict) -> dict:
     return row
 
 
+def _wall_object_uids(source: Mapping[str, Any]) -> set[str]:
+    """Return UniqueName values belonging to vertical Wall Object Connectivity."""
+    uids: set[str] = set()
+    area_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads", {})
+    r10_tables = ((source.get("column_axial") or {}).get("r10_source") or {}).get("table_reads", {})
+    for container in (area_tables, r10_tables):
+        if not isinstance(container, Mapping):
+            continue
+        tbl = container.get("Wall Object Connectivity")
+        rows = tbl.get("rows") if isinstance(tbl, Mapping) else (tbl if isinstance(tbl, list) else None)
+        if not isinstance(rows, (list, tuple)):
+            continue
+        for row in rows:
+            if isinstance(row, Mapping):
+                uid = row.get("UniqueName")
+                if uid is not None and str(uid).strip():
+                    uids.add(str(uid).strip())
+    return uids
+
+
 def evaluate_slab_flexure(
     source: Mapping[str, Any],
     stages: Mapping[str, Any] | None = None,
@@ -370,11 +390,18 @@ def evaluate_slab_flexure(
         prop = props.get(obj.get("SectProp"))
         return prop if isinstance(prop, Mapping) else {}
 
-    slab_assignments = [
+    wall_uids = _wall_object_uids(source)
+    raw_slab_assignments = [
         obj
         for obj in assignments.values()
         if isinstance(obj, Mapping) and obj.get("PropType") == "Slab"
     ]
+    slab_assignments = [
+        obj
+        for obj in raw_slab_assignments
+        if str(obj.get("UniqueName") or "").strip() not in wall_uids
+    ]
+    excluded_wall_count = len(raw_slab_assignments) - len(slab_assignments)
     slab_objs = [
         obj for obj in slab_assignments if _prop_of(obj).get("PropType") != "Mat"
     ]
@@ -516,10 +543,13 @@ def evaluate_slab_flexure(
         for k in ("Satisfies strip demand", "Exceeds strip capacity")
     )
 
-    return {
+    payload: dict[str, Any] = {
         "schema": SCHEMA,
         "expected": expected,
         "evaluated": evaluated,
         "counts": counts,
         "rows": rows,
     }
+    if excluded_wall_count > 0:
+        payload["excluded_wall_with_slab_section_count"] = excluded_wall_count
+    return payload

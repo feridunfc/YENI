@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "dc4283ee954d23fd9eb1f0d6859caa057167da5d",
+    "inspected_base_commit": "ffe73909eab0f71ff85271522b2cef04def1f24d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ4-5-TDV-G1FIX-LIVE-SLS-SHELL-20261226",
+    "evidence_id": "EV-FAZ4-6-SLAB-POLYGON-WALL-EXCLUSION-AND-SLS-DIAGNOSTICS-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24082,6 +24082,37 @@
       "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), ETABS UltimateC v23.2.0 live PID 29364",
       "tests_passed": "docs-only live E2E over dc4283e; governance reconciliation 5/5 (offline/wheel unchanged from EV-FAZ4-4: 2,362/2,362 + 634/634)",
       "log_path_private": ".receipts/faz4_5_tdv_sls_20261226/",
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-FAZ4-6-SLAB-POLYGON-WALL-EXCLUSION-AND-SLS-DIAGNOSTICS-20261226",
+      "date": "2026-12-26",
+      "commit": "ffe73909eab0f71ff85271522b2cef04def1f24d",
+      "branch": "work/faz4-6-slab-polygon-wall-exclusion-sls-diagnostics",
+      "kind": "faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics",
+      "work_commits": [
+        "ffe73909eab0f71ff85271522b2cef04def1f24d"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "6379b9483961f2c4653fdb2bd0b8daa386b3c8faaf2a06300ba6c238aebd2a60",
+      "diff_sha256": "9e409e689a962295094c3642299858e461eac53e029f50f7c6af9c7f7e3e5288",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineering/serviceability_checks.py",
+        "src/tbdy_next/engineering/slab_flexure.py",
+        "tests/test_faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics.py"
+      ],
+      "summary": "Faz 4.6 slab polygon aggregation, WallWithSlabSection exclusion & fail-closed SLS diagnostics (0/17 G2 files touched, zero project literals, zero clipping of exceedances): aggregated multi-row Floor Object Connectivity ordered by Order (bbox min span for >4-vertex polygons; <=4 unchanged) in phase2_supplemental_binder.py; excluded vertical Wall Object Connectivity objects with PropType='Slab' across phase2_supplemental_binder.py, slab_flexure.py, and serviceability_checks.py (excluded_wall_with_slab_section_count emitted only when >0); added additive fail-closed fe_singularity_suspected (shell_node_count>=16 and m_ser/m_ser_p95>2.0) and ts500_min_rho_violated (As/(1000*h)<0.002) diagnostics forwarded into engineer_summary_report.py. Offline replays over sealed captures (EXIT=0, G1-G4 PASS, held_gates=[]): MESA_G1FIX (RUN-d6241958, result_sha256=19e5d8f14914fc4a672b2f35ce66d19bee057af8b8a593eaef8342e8b4d90e69) achieved 130/130 (100%) across V27 (126 OK / 4 exc), V28 (102 OK / 28 exc), V31 (47 OK / 83 exc), 1 wall excluded, 35 fe_singularity_suspected_exceedances, 82 ts500_min_rho_violated_exceedances; TDV_G1FIX (RUN-c0675a11, result_sha256=d461aae8fc093a371148d02240e969dfbae45f7926b5e967946765a396ad9109) achieved 1,026/1,026 (100%) across V27 (990 OK / 36 exc), V28 (963 OK / 63 exc), V31 (882 OK / 144 exc), 45 MER20 walls excluded, 52 fe_singularity_suspected_exceedances (top 5 peak/p95=3.57-8.50x), 2 ts500_min_rho_violated_exceedances. Focused tests: 15/15 PASS (0.078 s). Full solo offline suite: 2,366/2,366 Python (339.508 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_phase2_supplemental_binder tests.test_faz4_4_mode_b_sls_shell_capture_and_runner tests.test_faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation"
+      ],
+      "environment": "Windows PowerShell 5.1, Python 3.12.10 (.venv), Node v26.13.1, offline sealed replay",
+      "tests_passed": "2366/2366 Python (skipped=2) + 12/12 CJS + 44 Golden",
+      "log_path_private": ".receipts/faz4_6_replays_20261226/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
     }

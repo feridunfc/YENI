@@ -87,6 +87,64 @@ def _edge_length_mm(ids: list[str], points: Mapping[str, tuple[float, float, flo
     return min((edge for edge in edges if edge > 0.0), default=0.0)
 
 
+def _wall_object_uids(*containers: Mapping[str, Any] | None) -> set[str]:
+    """Return UniqueName values belonging to vertical Wall Object Connectivity."""
+    uids: set[str] = set()
+    for container in containers:
+        for table_name in ("Wall Object Connectivity", "WALL_CONNECTIVITY"):
+            for row in _rows(container, table_name):
+                uid = _field(row, ("UniqueName", "Unique Name", "Name"))
+                if uid is not None and str(uid).strip():
+                    uids.add(str(uid).strip())
+    return uids
+
+
+def _floor_polygon_points(shell_tables: Mapping[str, Any] | None) -> dict[str, list[str]]:
+    """Aggregate multi-row ETABS Floor Object Connectivity ordered by Order."""
+    grouped: dict[str, list[tuple[int, Mapping[str, Any]]]] = defaultdict(list)
+    for row in _rows(shell_tables, "Floor Object Connectivity"):
+        uid = _field(row, ("UniqueName", "Unique Name", "Name"))
+        if uid is None or not str(uid).strip():
+            continue
+        raw_order = _field(row, ("Order",), None)
+        try:
+            order = int(raw_order) if raw_order not in (None, "", "None") else 0
+        except (TypeError, ValueError):
+            order = 0
+        grouped[str(uid).strip()].append((order, row))
+    polygons: dict[str, list[str]] = {}
+    for uid, items in grouped.items():
+        items.sort(key=lambda item: item[0])
+        pts: list[str] = []
+        for _order, row in items:
+            for key in ("UniquePt1", "UniquePt2", "UniquePt3", "UniquePt4"):
+                val = _field(row, (key,), None)
+                if val is None:
+                    continue
+                pt_id = str(val).strip()
+                if pt_id and pt_id != "None" and (not pts or pts[-1] != pt_id):
+                    pts.append(pt_id)
+        if pts:
+            polygons[uid] = pts
+    return polygons
+
+
+def _panel_span_mm(ids: list[str], points: Mapping[str, tuple[float, float, float]]) -> float:
+    """Short slab span in mm: exact edge length for <=4 vertices, bounding-box min for >4."""
+    valid = [uid for uid in ids if uid in points]
+    if len(valid) <= 4:
+        return _edge_length_mm(ids, points)
+    xs = [points[uid][0] for uid in valid]
+    ys = [points[uid][1] for uid in valid]
+    dx = (max(xs) - min(xs)) * 1000.0
+    dy = (max(ys) - min(ys)) * 1000.0
+    if dx > 0.0 and dy > 0.0:
+        return min(dx, dy)
+    if max(dx, dy) > 0.0:
+        return max(dx, dy)
+    return _edge_length_mm(ids, points)
+
+
 def _build_diaphragm_transfer_inputs(
     *,
     parent_payload: Mapping[str, Any],
@@ -278,14 +336,19 @@ def bind_phase2_sls_shell_inputs(
         if name is not None:
             slab_props[str(name)] = row
 
+    wall_uids = _wall_object_uids(vs06_tables, geom_tables, shell_tables)
     slab_thickness: dict[str, float] = {}
     slab_uids: set[str] = set()
+    excluded_wall_with_slab_section_count = 0
     for row in _rows(vs06_tables, "Area Assignments - Section Properties"):
         if _field(row, ("PropType", "PropertyType")) != "Slab":
             continue
         uid = _field(row, ("UniqueName", "Unique Name", "Name"))
         prop_name = _field(row, ("SectProp", "PropName", "Property", "SectionProperty", "SectionName"))
         if uid is None or prop_name is None:
+            continue
+        if str(uid).strip() in wall_uids:
+            excluded_wall_with_slab_section_count += 1
             continue
         prop = slab_props.get(str(prop_name))
         if prop is None or _field(prop, ("PropType", "PropertyType")) == "Mat":
@@ -300,6 +363,7 @@ def bind_phase2_sls_shell_inputs(
 
     uls_governing: dict[str, tuple[float, Mapping[str, Any]]] = {}
     max_m_ser: dict[str, float] = {}
+    ser_m_samples: dict[str, list[float]] = defaultdict(list)
     max_m_q: dict[str, float] = {}
     dead_sum: dict[tuple[str, str, str], list[float]] = defaultdict(lambda: [0.0, 0.0])
 
@@ -336,7 +400,9 @@ def bind_phase2_sls_shell_inputs(
             if previous is None or score > previous[0]:
                 uls_governing[uid] = (score, row)
         elif output_case == sls_combo:
-            max_m_ser[uid] = max(max_m_ser.get(uid, 0.0), abs(m11), abs(m22))
+            m_abs = max(abs(m11), abs(m22))
+            max_m_ser[uid] = max(max_m_ser.get(uid, 0.0), m_abs)
+            ser_m_samples[uid].append(m_abs)
         elif output_case == live_case:
             max_m_q[uid] = max(max_m_q.get(uid, 0.0), abs(m11), abs(m22))
         else:
@@ -349,14 +415,12 @@ def bind_phase2_sls_shell_inputs(
     for (uid, _shell, _joint), values in dead_sum.items():
         max_m_g[uid] = max(max_m_g.get(uid, 0.0), abs(values[0]), abs(values[1]))
 
-    floor_by_uid: dict[str, Mapping[str, Any]] = {}
-    for row in _rows(shell_tables, "Floor Object Connectivity"):
-        uid = _field(row, ("UniqueName", "Unique Name", "Name"))
-        if uid is not None:
-            floor_by_uid[str(uid)] = row
+    floor_polygons = _floor_polygon_points(shell_tables)
 
     slab_flexure_panels: dict[str, dict[str, Any]] = {}
     slab_serviceability_panels: dict[str, dict[str, Any]] = {}
+    fe_singularity_suspected_count = 0
+    ts500_min_rho_violated_count = 0
 
     for uid in sorted(slab_uids):
         thickness_mm = slab_thickness.get(uid)
@@ -407,17 +471,37 @@ def bind_phase2_sls_shell_inputs(
                 "cage_revision": slab_rebar_basis,
             }
 
-        floor_row = floor_by_uid.get(uid)
-        if floor_row is not None and uid in max_m_g and uid in max_m_ser:
-            ids = [
-                str(_field(floor_row, (key,), ""))
-                for key in ("UniquePt1", "UniquePt2", "UniquePt3", "UniquePt4")
-            ]
-            ln_mm = _edge_length_mm(ids, points)
+        polygon_ids = floor_polygons.get(uid)
+        if polygon_ids is not None and uid in max_m_g and uid in max_m_ser:
+            ln_mm = _panel_span_mm(polygon_ids, points)
             if ln_mm > 0.0:
                 m_g = max_m_g[uid]
                 m_q = max_m_q.get(uid, 0.0)
                 m_ser = max(max_m_ser[uid], m_g + m_q)
+                samples = sorted(ser_m_samples.get(uid) or [])
+                shell_node_count = len(samples)
+                m_ser_p95 = (
+                    samples[min(shell_node_count - 1, int(shell_node_count * 0.95))]
+                    if shell_node_count > 0
+                    else None
+                )
+                peak_to_p95 = (
+                    (m_ser / m_ser_p95)
+                    if (m_ser_p95 is not None and m_ser_p95 > 0.0)
+                    else None
+                )
+                fe_singularity_suspected = bool(
+                    shell_node_count >= 16
+                    and peak_to_p95 is not None
+                    and peak_to_p95 > 2.0
+                )
+                ts500_min_rho_violated = bool(
+                    (as_mm2_m / (1000.0 * thickness_mm)) < 0.002 - 1e-12
+                )
+                if fe_singularity_suspected:
+                    fe_singularity_suspected_count += 1
+                if ts500_min_rho_violated:
+                    ts500_min_rho_violated_count += 1
                 b = 1000.0
                 h = thickness_mm
                 d = d_mm
@@ -456,6 +540,11 @@ def bind_phase2_sls_shell_inputs(
                         "crack_sigma_s_mpa": crack_sigma_s_mpa,
                         "deflection_method": "MOMENT_CURVATURE_FROM_ETABS_SHELL_MOMENTS",
                         "rebar_basis": slab_rebar_basis,
+                        "shell_node_count": shell_node_count,
+                        "m_ser_p95_knm_m": m_ser_p95,
+                        "m_ser_peak_to_p95_ratio": peak_to_p95,
+                        "fe_singularity_suspected": fe_singularity_suspected,
+                        "ts500_min_rho_violated": ts500_min_rho_violated,
                     }
                     if partition_condition is not None:
                         slab_entry["partition_condition"] = partition_condition
@@ -657,6 +746,18 @@ def bind_phase2_sls_shell_inputs(
         d_overstrength=d_overstrength,
     )
 
+    summary: dict[str, Any] = {
+        "slab_flexure_panel_count": len(slab_flexure_panels),
+        "slab_serviceability_panel_count": len(slab_serviceability_panels),
+        "beam_serviceability_beam_count": len(beam_serviceability_beams),
+        "diaphragm_transfer_interface_count": len((diaphragm_transfer_inputs or {}).get("interfaces") or {}),
+        "skipped_error_beams": sorted(str(k) for k in errors),
+        "fe_singularity_suspected_panel_count": fe_singularity_suspected_count,
+        "ts500_min_rho_violated_panel_count": ts500_min_rho_violated_count,
+    }
+    if excluded_wall_with_slab_section_count > 0:
+        summary["excluded_wall_with_slab_section_count"] = excluded_wall_with_slab_section_count
+
     slab_prop_table = shell_tables.get("Slab Property Definitions")
     return seal(
         {
@@ -671,13 +772,7 @@ def bind_phase2_sls_shell_inputs(
             "slab_serviceability_inputs": {"panels": slab_serviceability_panels},
             "beam_serviceability_inputs": {"beams": beam_serviceability_beams},
             "diaphragm_transfer_inputs": diaphragm_transfer_inputs,
-            "summary": {
-                "slab_flexure_panel_count": len(slab_flexure_panels),
-                "slab_serviceability_panel_count": len(slab_serviceability_panels),
-                "beam_serviceability_beam_count": len(beam_serviceability_beams),
-                "diaphragm_transfer_interface_count": len((diaphragm_transfer_inputs or {}).get("interfaces") or {}),
-                "skipped_error_beams": sorted(str(k) for k in errors),
-            },
+            "summary": summary,
             "engineering_release": "NOT_READY",
         }
     )
