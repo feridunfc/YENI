@@ -74,6 +74,8 @@ def review_base_shear_screening(
     basis: Mapping[str, Any] | None,
     selected_modal: Mapping[str, Any] | None,
     prior_modal: Mapping[str, Any] | None,
+    *,
+    role_book: Mapping[str, Any] | Any = None,
 ) -> dict[str, Any]:
     result = {
         "stage": "VS04J_SOURCE_BOUND_BASE_SHEAR_SCREENING",
@@ -101,7 +103,7 @@ def review_base_shear_screening(
                 or prior_modal.get("schema") != "tbdy.next.vs04.offline-source-replay.v1"):
             raise ValueError("EXACT_THREE_SOURCE_RECEIPTS_REQUIRED")
         roles = resolve_case_roles(basis.get("case_roles"))
-        link = review_basis_linkage(basis)
+        link = review_basis_linkage(basis, role_book=role_book)
         if link.get("status") != "BASIS_SOURCE_PARTIAL_PENDING_ENGINEERING_REVIEW":
             raise ValueError("VS04F_SOURCE_LINKAGE_NOT_AVAILABLE")
         components = {c["component"]: c for c in link.get("components", ())}
@@ -118,7 +120,8 @@ def review_base_shear_screening(
             raise ValueError("VS04I_SPECTRUM_NUMERICAL_SOURCE_NOT_RECONSTRUCTED")
 
         mass = components["SEISMIC_MASS_RECONCILIATION"]["source_facts"]
-        if (mass.get("mass_source") != "MsSrc1"
+        mass_src = mass.get("mass_source")
+        if (not isinstance(mass_src, str) or not mass_src.strip()
                 or mass.get("comparisons") != {
                     "joint_to_group_UX": True, "joint_to_group_UY": True,
                     "story_to_group_UX": True, "story_to_group_UY": True
@@ -129,9 +132,11 @@ def review_base_shear_screening(
         if ux != uy:
             raise ValueError("DIRECTIONAL_MASS_DIFFERENCE_NEEDS_SEPARATE_ENGINEERING_BASIS")
         function = components["RESPONSE_SPECTRUM_CASE_BINDINGS"]["source_facts"]
-        if (function.get("function") != "RESP_YATAY"
-                or function.get("modal_case") != "Modal"
-                or function.get("mass_source") != "MsSrc1"):
+        fn_name = function.get("function")
+        modal_name = function.get("modal_case")
+        if (not isinstance(fn_name, str) or not fn_name.strip()
+                or not isinstance(modal_name, str) or not modal_name.strip()
+                or function.get("mass_source") != mass_src):
             raise ValueError("FUNCTION_OR_MASS_CASE_BINDING_NOT_MATCHED")
         params = function["function_parameters"]
         i_factor = _d(params["I"], "importance_I")

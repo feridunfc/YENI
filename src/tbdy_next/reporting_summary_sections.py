@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from .engineering.preflight_diagnostics import build_diagnostic_panel
 from .reporting_html_primitives import _table, _val
 
 __all__ = [
@@ -102,14 +103,22 @@ def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
         return ""
     counts = preflight.get("status_counts") or {}
     counts_txt = " · ".join(f"{k}: {v}" for k, v in sorted(counts.items()))
+    panel = preflight.get("diagnostic_panel")
+    if not isinstance(panel, list) or not panel:
+        panel = build_diagnostic_panel(preflight)
     rows = [
         {
-            "id": c.get("id"),
-            "status": c.get("status"),
-            "reasons": ", ".join(c.get("reasons") or ()) or "—",
+            "biomarker": p.get("biomarker") or p.get("check_id"),
+            "tbdy_clause": p.get("tbdy_clause") or "TBDY 2018",
+            "measured_value": p.get("measured_value") or "—",
+            "reference_range": p.get("reference_range") or "—",
+            "status": p.get("status"),
+            "remediation_hint": p.get("remediation_hint") or (
+                ", ".join(p.get("reasons") or ()) or "—"
+            ),
         }
-        for c in preflight["checks"]
-        if isinstance(c, Mapping)
+        for p in panel
+        if isinstance(p, Mapping)
     ]
     return (
         '<section class="preflight-audit"><h2>TBDY-2018 Pre-Flight Model Audit Gate</h2>'
@@ -118,7 +127,17 @@ def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
         f'<strong>Gate decision:</strong> {_val(preflight.get("gate_decision"))} · '
         f'<strong>Counts:</strong> {_val(counts_txt or "—")} · '
         f'<strong>Result SHA-256:</strong> {_val(preflight.get("result_sha256"))}</p>'
-        + _table((("id", "Check"), ("status", "Status"), ("reasons", "Reasons")), rows)
+        + _table(
+            (
+                ("biomarker", "Biomarker"),
+                ("tbdy_clause", "TBDY Clause"),
+                ("measured_value", "Measured Value"),
+                ("reference_range", "Reference Range"),
+                ("status", "Status"),
+                ("remediation_hint", "Remediation / Notes"),
+            ),
+            rows,
+        )
         + '</section>'
     )
 

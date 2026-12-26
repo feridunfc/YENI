@@ -15,7 +15,11 @@ from .archive_blobs import MAX_SOURCE_BYTES, archive_bytes
 from .column_engine.native_archive import decode
 from .engineering.design_assignments import ComboBookProfileError
 from .engineering.design_scenario import prepare_pipeline_source
-from .engineering.model_audit_gate import audit_tbdy_model_preflight
+from .engineering.model_audit_gate import (
+    GENERIC_PROFILE_ID,
+    audit_tbdy_model_by_coefficients,
+    audit_tbdy_model_preflight,
+)
 from .engineering.pipeline import EnginePipelineRunner
 from .etabs_modal import ModalCaptureError
 from .model_profile import ModelProfileError, detect_model_profile
@@ -251,19 +255,36 @@ def _read_json_file_safe(path: Path, *, limit: int = MAX_SOURCE_BYTES) -> dict[s
     return data
 
 
+def _optional_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    val = float(value)
+    return val if val == val else None
+
+
 def _resolve_offline_preflight(
     payload: Mapping[str, Any],
     *,
     profile_id: str | None,
     scope: str,
+    project_parameters: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
-        return None
     snap = dict(payload)
     if not isinstance(snap.get("analysis_setup"), Mapping) and isinstance(snap.get("vs04_basis_probe"), Mapping):
         from .engineering.analysis_setup import audit_model_analysis_setup
         snap["analysis_setup"] = audit_model_analysis_setup(snap["vs04_basis_probe"])
     audit_scope = "upper" if scope == "all" else scope
+    if profile_id == GENERIC_PROFILE_ID:
+        pp = project_parameters or {}
+        return audit_tbdy_model_by_coefficients(
+            snap,
+            sds=_optional_float(pp.get("SDS")),
+            sd1=_optional_float(pp.get("SD1")),
+            declared_d=_optional_float(pp.get("Dx") if "Dx" in pp else pp.get("D")),
+            scope=audit_scope,
+        )
+    if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
+        return None
     return audit_tbdy_model_preflight(snap, profile=profile_id, scope=audit_scope)
 
 
@@ -315,7 +336,15 @@ def run_project(
     effective_archive_path = analysis_archive_path
     effective_sls_path = sls_shell_source_path
     live_mode = etabs_pid is not None
-    profile_id: str | None = None if (isinstance(profile, str) and profile.strip().casefold() == "auto") else profile
+    profile_id: str | None = (
+        None
+        if (isinstance(profile, str) and profile.strip().casefold() == "auto")
+        else (
+            GENERIC_PROFILE_ID
+            if (isinstance(profile, str) and profile.strip().casefold() in ("coefficient", GENERIC_PROFILE_ID.casefold()))
+            else profile
+        )
+    )
 
     if live_mode and whole_building:
         from .phase2_capture import run_phase2_capture
@@ -352,16 +381,22 @@ def run_project(
         if profile_id is None:
             profile_id = _detect_profile_from_payload(payload)
             if isinstance(profile, str) and profile.strip().casefold() == "auto" and profile_id is None:
-                raise ModelProfileError("MODEL_PROFILE_AUTO_DETECT_UNMATCHED")
+                profile_id = GENERIC_PROFILE_ID
 
         if strict_preflight:
-            audit = _resolve_offline_preflight(payload, profile_id=profile_id, scope=scope)
+            audit = _resolve_offline_preflight(
+                payload,
+                profile_id=profile_id,
+                scope=scope,
+                project_parameters=proj_params,
+            )
             if audit is not None and audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
                 return _preflight_exit_code(audit), {
                     "status": "PREFLIGHT_BLOCKED",
                     "profile_id": profile_id,
                     "gate_decision": audit.get("gate_decision"),
                     "status_counts": audit.get("status_counts"),
+                    "diagnostic_panel": audit.get("diagnostic_panel", []),
                     "result_sha256": audit.get("result_sha256"),
                     "formal_compliance": "NOT_PROVEN",
                     "engineering_release": "NOT_READY",
@@ -461,12 +496,25 @@ def run_project(
     if strict_preflight:
         from .preflight_capture import capture_live_preflight_snapshot
         audit_scope = "upper" if scope == "all" else scope
+        live_audit_mode = (
+            "auto"
+            if (isinstance(profile, str) and profile.strip().casefold() == "auto")
+            else (
+                "coefficient"
+                if (isinstance(profile, str) and profile.strip().casefold() in ("coefficient", GENERIC_PROFILE_ID.casefold()))
+                else "profile"
+            )
+        )
         snap = capture_live_preflight_snapshot(
             etabs_pid,
             profile=profile,
+            mode=live_audit_mode,
             scope=audit_scope,
             include_response_tables=False,
             modal_case=case,
+            sds=_optional_float(proj_params.get("SDS")),
+            sd1=_optional_float(proj_params.get("SD1")),
+            declared_d=_optional_float(proj_params.get("Dx") if "Dx" in proj_params else proj_params.get("D")),
         )
         audit = snap.get("preflight_audit") or {}
         if audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
@@ -475,6 +523,7 @@ def run_project(
                 "profile_id": audit.get("profile_id"),
                 "gate_decision": audit.get("gate_decision"),
                 "status_counts": audit.get("status_counts"),
+                "diagnostic_panel": audit.get("diagnostic_panel", []),
                 "result_sha256": audit.get("result_sha256"),
                 "formal_compliance": "NOT_PROVEN",
                 "engineering_release": "NOT_READY",
