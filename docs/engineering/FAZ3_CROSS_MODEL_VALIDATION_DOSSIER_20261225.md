@@ -72,6 +72,14 @@ Executed via `src/tbdy_next/engineering/release_gate.py` against pre-Faz-3.2 sea
 | **`MESA_G1FIX` (`RUN-c5ed87b2`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`3`), `G4`** | `G7` (`0/0` pier, `71` holds, `0/35` unit blocks) | `G5` (`16` col fail, `0` SCWB `<1.0`), `G6` (`1/39` qual, `1` ULS exc) | `d7e757a1a7db685fc8138f1f8b5cc99d6ff8525c32d6cfe2f1ca4a32d148f1b8` |
 | **`MESA_G1FIX-Rebar` (`RUN-0e4b3e8b`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`3`), `G4`** | `G6` (`2/39` qual, **`0` ULS exc**), `G7` (`71` holds, `0/35` unit blocks) | `G5` (`8` col fail, **`0` connected-beam**, `0` SCWB `<1.0`) | `2eb922b6297c43002d5e6ceb4c8a547facd078c9c192a3be916acb4d5d98038f` |
 | **`MESA_G1FIX-SLS` (`RUN-dc19ba18`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`3`), `G4`** | — (`held_gates=[]`) | `G5` (`8` col fail), `G6` (`2/39` qual, **`1` beam SLS exc**), `G7` (`V27` `131/131`, `V28` `21` defl / `V31` `69` crack exc) | `6ccdd499f22b09d78909fa2d35301650c564545966b36f3b3252b7fa28ef30d3` |
+| **`TDV_G1FIX-SLS` (`RUN-bb6f4ff1`)** | **`NOT_READY`** | **`G1` (`7/7`), `G2`, `G3` (`10`), `G4`** | — (`held_gates=[]`) | `G5` (`39` col fail, `14` SCWB `<1.0`, `90` hold), `G6` (`237/307` qual, `11` ULS + **`5` SLS exc**), `G7` (`V27` `1,071/1,071` `36` exc, `V28` `42` defl / `V31` `137` crack exc, `177` wall holds) | `f900d68dbd49d5dd9b140011a0e1e0a052bbea4a251865512daf080fdf6d0e33` |
+
+### Faz 4.4–4.5 Supplemental SLS/Shell (`V27–V31`) Side-by-Side Comparison (`held_gates=[]` on both)
+
+| Model | Shell Force Rows | `V27` Slab Flexure | `V28` Slab Deflection | `V31` Slab Crack | `V29` Beam Deflection | `V30` Beam Crack |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`MESA_G1FIX-SLS`** (`RUN-dc19ba18`, 3 stories) | `175,938` | `131/131` (`126` OK / `5` exc) | `110/131` (`89` OK / `21` exc) | `110/131` (`41` OK / `69` exc) | `39/39` (`38` OK / `1` exc: `61/B12` `1.227`) | `39/39` (`0` exc) |
+| **`TDV_G1FIX-SLS`** (`RUN-bb6f4ff1`, 10 stories, 2-stage) | `558,144` | `1,071/1,071` (`1,035` OK / `36` exc) | `1,011/1,071` (`969` OK / `42` exc) | `1,011/1,071` (`874` OK / `137` exc) | `307/307` (`302` OK / `5` exc: max `58/B32` `1.153`) | `307/307` (`0` exc) |
 
 *\*Note: `G3_PHYSICAL_STORY_SCOPE` was `HOLD` on these pre-Faz-3.2 sealed JSON snapshots; post-Faz-3.2 `review_physical_story_scope` reports `PHYSICAL_SOURCE_CENSUS_COMPLETE` on both `MESA` (`3` stories) and `TDV` (`10` stories).*
 
