@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "123a04de858998d713fe7960ccc4ae8acc9d829a",
+    "inspected_base_commit": "ae60bef6c3340ebaf6fa2c031a1a148eba1dbae4",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS5-GAP011-DETAILING-ANCHORAGE-FOUNDATION-20261226",
+    "evidence_id": "EV-VS6-GAP018-SPECTRAL-DEMAND-POLICY-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24351,6 +24351,49 @@
         "mesa_release_gate_sha256": "803d7782c86faf115499eac6016a4c4795f725ca36124ca756eb73968dca3c46",
         "tdv_run_id": "RUN-95c3fcfe850f42a0a029b80c2c7456dd",
         "tdv_release_gate_sha256": "c165e81631b025db347e295a06822c4c5276d5d1a7b1539c4deffc159c1f5149",
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
+    },
+    {
+      "id": "EV-VS6-GAP018-SPECTRAL-DEMAND-POLICY-20261226",
+      "date": "2026-12-26",
+      "commit": "ae60bef6c3340ebaf6fa2c031a1a148eba1dbae4",
+      "branch": "work/vs6-gap018-spectral-demand-policy",
+      "kind": "vs6_gap018_spectral_demand_simultaneity_policy_and_signoff_gate",
+      "work_commits": [
+        "ae60bef6c3340ebaf6fa2c031a1a148eba1dbae4"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "7facc7993e7467fe49c09a1d9aa4a6bec2c15ea7a1610878d2ecf693b35557f3",
+      "diff_sha256": "d945f01a3775542fb302a4f19cf1cb4f8b5585e224af3a190b53e23c5c3575cf",
+      "tested_files": [
+        "src/tbdy_next/engineering/spectral_demand_policy.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/reporting_docx.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "tests/test_vs6_gap018_spectral_demand_policy.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #6 (GAP-018, 0/17 G2 files touched, GAP-018 remains PARTIAL): added pure-policy owner spectral_demand_policy.py separating non-simultaneous RSA Max/Min conservative-bound review items from proven physical failures across columns, beams, and walls; wired into building_design.py, engineer_summary_report.py (JSON + Ch.2 HTML), reporting_docx.py (10/10 tables), and release_gate.py (fail-closed spectral_demand_policy_accepted sign-off acknowledgement when review items > 0). Replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 DOCX, tpl SHA unchanged 18889fbb...6b0e): MESA_G1FIX (RUN-abd6100e) total=4 (2 cols, 2 beams [1 box-only, 1 shear-torsion], 0 walls); TDV_RV17_G1FIX (RUN-a7eefc43) total=52 (3 cols, 29 beams [14 box-only, 15 shear-torsion/long], 20 walls). Offline: 2,402/2,402 Python (304.046 s, skipped=2) + 12/12 CJS + Golden 44 PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs6_gap018_spectral_demand_policy tests.test_faz3_4_release_gate_and_signoff tests.test_faz5_1_release_gate_hardening_and_docx_projection tests.test_engineer_summary_report tests.test_faz3_1_productization_cli_docx_scope tests.test_vs5_gap011_detailing_anchorage_and_foundation_continuation",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "results": {
+        "focused_tests": "39/39 PASS (1.242 s)",
+        "offline_python": "2402/2402 PASS (304.046 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "mesa_run_id": "RUN-abd6100ecde741a3a05fb07107a05988",
+        "mesa_release_gate_sha256": "7305b99347ab21c3fe96a0249d1b540e0f6ccb3d56865955ac3508dc3ba057aa",
+        "tdv_run_id": "RUN-a7eefc432a1c4068815df1a45f31bfb5",
+        "tdv_release_gate_sha256": "b18a4d61d3fc8760afe87cbd85b9f0ba727673f8350d330347163daa540f7b05",
         "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
         "engineering_release": "NOT_READY"
       }
