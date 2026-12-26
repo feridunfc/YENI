@@ -608,14 +608,35 @@ def evaluate_c29_joint_detail(
     if col_tbl.get("status") != "CAPTURED":
         return open_detail("COLUMN_CONNECTIVITY_NOT_CAPTURED")
 
+    col_bay_by_uid = {
+        str(r.get("UniqueName", "")): str(r.get("ColumnBay", "")).strip().upper()
+        for r in col_rows
+        if r.get("UniqueName") is not None
+    }
+    target_bay = _cal.C29_COLUMN_BAY.strip().upper()
+
+    def _is_c29_stack_uid(cid: str) -> bool:
+        if cid not in C29_STACK_IDS:
+            return False
+        mapped_bay = col_bay_by_uid.get(cid, "")
+        if mapped_bay and mapped_bay != target_bay:
+            return False
+        conf_label = str((conf_cols.get(cid) or {}).get("label", "")).strip().upper()
+        if conf_label and conf_label != target_bay:
+            return False
+        return True
+
     c29_present = (
         any(
             str(r.get("UniqueName", "")) in C29_STACK_IDS
-            or str(r.get("ColumnBay", "")).strip().upper() == _cal.C29_COLUMN_BAY
+            and (
+                not str(r.get("ColumnBay", "")).strip()
+                or str(r.get("ColumnBay", "")).strip().upper() == target_bay
+            )
             for r in col_rows
         )
-        or any(cid in r10_cols for cid in C29_STACK_IDS)
-        or any(cid in conf_cols for cid in C29_STACK_IDS)
+        or any(_is_c29_stack_uid(cid) for cid in C29_STACK_IDS if cid in r10_cols)
+        or any(_is_c29_stack_uid(cid) for cid in C29_STACK_IDS if cid in conf_cols)
     )
     if not c29_present:
         return {

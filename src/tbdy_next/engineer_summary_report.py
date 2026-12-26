@@ -576,6 +576,19 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         }))
     bsls_worst.sort(key=lambda x: -x[0])
 
+    end_anchorage_counts = _count_map(independent.get("end_anchorage_counts"))
+    end_topology_counts = _count_map(independent.get("end_topology_counts"))
+    special_anchorage_required_ends = sum(
+        v for k, v in end_anchorage_counts.items() if not k.endswith("_OK")
+    )
+    fc_beams = [_m(b) for b in _seq(_m(design.get("frame_confinement")).get("beams"))]
+    confinement_schedule_counts = {
+        "total": len(fc_beams),
+        "scheduled": sum(1 for b in fc_beams if _text(b.get("status")) == "SCHEDULE_CALCULATED"),
+        "exceedance": sum(1 for b in fc_beams if _text(b.get("status")) == "NUMERICAL_EXCEEDANCE"),
+        "hold": sum(1 for b in fc_beams if _text(b.get("status")) == "HOLD"),
+    }
+
     return {
         "beam_count": beam_count,
         "status_counts": _count_map(design.get("beam_status_counts")),
@@ -589,6 +602,10 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "concurrent_stirrup_exceedances": _int(independent.get("concurrent_stirrup_exceedances")),
         "combined_web_crushing_exceedances": _int(independent.get("combined_web_crushing_exceedances")),
         "torsion_classification_counts": _count_map(independent.get("ts500_8_2_torsion_classification_counts")),
+        "end_anchorage_counts": end_anchorage_counts,
+        "end_topology_counts": end_topology_counts,
+        "special_anchorage_required_ends": special_anchorage_required_ends,
+        "confinement_schedule_counts": confinement_schedule_counts,
         "non_qualified_status_counts": dict(sorted(nonq_status_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         "non_qualified_beams": non_qualified[:_MAX_NON_QUALIFIED_BEAMS],
         "non_qualified_total": non_qualified_total,
@@ -779,11 +796,34 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         ssls_dict["fe_singularity_suspected_exceedances"] = ssls_fe_sing_exc
     if any("ts500_min_rho_violated" in r for r in ssls_rows):
         ssls_dict["ts500_min_rho_violated_exceedances"] = ssls_rho_min_exc
+    fc_cols = [_m(c) for c in _seq(_m(design.get("frame_confinement")).get("columns"))]
+    cont_rows = [
+        _m(c.get("foundation_continuation"))
+        for c in fc_cols
+        if isinstance(c.get("foundation_continuation"), Mapping) and c.get("foundation_continuation")
+    ]
+    cont_margins = [
+        _num(fc.get("model_depth_mm")) - _num(fc.get("required_mm"))
+        for fc in cont_rows
+        if _num(fc.get("model_depth_mm")) is not None and _num(fc.get("required_mm")) is not None
+    ]
+    foundation_continuation = {
+        "evaluated_columns": len(cont_rows),
+        "sufficient_columns": sum(1 for fc in cont_rows if fc.get("gross_depth_sufficient") is True),
+        "failed_columns": sum(1 for fc in cont_rows if fc.get("gross_depth_sufficient") is False),
+        "total_interfaces": sum(len(_seq(fc.get("interfaces"))) for fc in cont_rows),
+        "failed_interfaces": sum(
+            1 for fc in cont_rows for iface in _seq(fc.get("interfaces"))
+            if _m(iface).get("sufficient") is False
+        ),
+        "min_margin_mm": min(cont_margins) if cont_margins else None,
+    }
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
         "slab_flexure": sf_dict,
         "slab_serviceability": ssls_dict,
+        "foundation_continuation": foundation_continuation,
         "support_decision_summary": _short(support.get("summary")),
         "support_headers": [_text(header) for header in _seq(support.get("headers"))],
         "failed_supports": failed_supports,
@@ -1379,6 +1419,22 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
         *render_beam_engineering_html(_m(beams.get("beam_engineering"))),
         "<h3>TS 500 §8.2 torsion classification counts</h3>",
         _table(["Classification", "Count"], torsion_rows, "No torsion classifications supplied."),
+        *(
+            [
+                "<h3>Beam-End Anchorage &amp; Joint Bar Detailing (TBDY 7.4.3.1 / TS 500 §9.1)</h3>",
+                _kv([
+                    ("Total classified ends", sum(_int(v) for v in _m(beams.get("end_anchorage_counts")).values())),
+                    ("Special anchorage / bar-diameter review required", _int(beams.get("special_anchorage_required_ends"))),
+                ]),
+                _table(
+                    ["Classification", "Ends"],
+                    [[k, v] for k, v in sorted(_m(beams.get("end_anchorage_counts")).items(), key=lambda kv: (-_int(kv[1]), kv[0]))],
+                    "No beam-end anchorage classifications supplied.",
+                ),
+            ]
+            if _m(beams.get("end_anchorage_counts"))
+            else []
+        ),
         f"<h3>Non-qualified / exceedance beams ({_int(beams.get('non_qualified_total'))})</h3>",
         *(
             [
@@ -1524,6 +1580,20 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
                 "No slab SLS exceedances recorded.",
             ),
         ]
+    fc_cont = _m(ss.get("foundation_continuation"))
+    fc_cont_kv = []
+    if _int(fc_cont.get("evaluated_columns")) > 0:
+        margin_txt = (
+            f", min margin {_fmt(fc_cont.get('min_margin_mm'), 0)} mm"
+            if fc_cont.get("min_margin_mm") is not None
+            else ""
+        )
+        fc_cont_kv.append((
+            "Foundation continuation (TBDY 7.3.4.1)",
+            f"{_int(fc_cont.get('sufficient_columns'))} / {_int(fc_cont.get('evaluated_columns'))} columns, "
+            f"{_int(fc_cont.get('failed_columns'))} failed, "
+            f"{_int(fc_cont.get('total_interfaces'))} interfaces{margin_txt}",
+        ))
     body = [
         _kv([
             ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
@@ -1531,6 +1601,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
             ("C29 3D joint detail", wj.get("c29_joint_detail_status") or "—"),
             ("Slab minimum thickness (CHK-149)", ss.get("slab_thickness_status") or "—"),
             ("Physical support disposition", ss.get("support_decision_summary") or "—"),
+            *fc_cont_kv,
         ]),
         *wall_block,
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
