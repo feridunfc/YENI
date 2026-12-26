@@ -160,7 +160,11 @@ def review_story_pdelta(source: dict) -> dict:
                 "average_reduced_drift_m": di, "theta_II_reference": theta,
                 "limit_reference": limit[axis],
                 "below_limit_numeric": theta <= limit[axis],
-                "beta_II_candidate": 1.0 if theta <= limit[axis] else None,
+                "beta_II_candidate": (
+                    1.0
+                    if theta <= limit[axis]
+                    else (0.88 + 0.12 * theta / limit[axis])
+                ),
             }
         observed.append({
             "story": row["story"], "level_m": z, "height_m": h,

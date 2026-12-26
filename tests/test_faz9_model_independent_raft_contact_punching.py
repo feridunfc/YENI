@@ -289,8 +289,15 @@ class Faz9MatFoundationTests(unittest.TestCase):
             'UNITS "KN" "M" "C"\nMATERIAL "C35" FC 35000\nCONCRETESLABPREFERENCE CODE "TS 500-2000" GAMMACONCTS 1.45\n'
         )
         self.assertAlmostEqual(fck_m["C35"], 35.0)
-        self.assertAlmostEqual(gc_m, 1.45)
-        self.assertEqual(src_m, "MODEL_TS500_2000")
+        self.assertAlmostEqual(gc_m, 1.50)
+        self.assertIn("STATUTORY_TS500_TABLE_6_1_FLOOR", src_m)
+
+        fck_hi, gc_hi, src_hi = _parse_e2k_material_fck_and_gamma_c(
+            'UNITS "KN" "M" "C"\nMATERIAL "C35" FC 35000\nCONCRETESLABPREFERENCE CODE "TS 500-2000" GAMMACONCTS 1.60\n'
+        )
+        self.assertAlmostEqual(fck_hi["C35"], 35.0)
+        self.assertAlmostEqual(gc_hi, 1.60)
+        self.assertEqual(src_hi, "MODEL_TS500_2000")
 
     def test_cell_corner_areas_3d_matches_horizontal_and_sloped(self) -> None:
         horiz = [(0, 0, 0), (2, 0, 0), (2, 3, 0), (0, 3, 0)]

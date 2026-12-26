@@ -154,7 +154,7 @@ class StorySecondOrderEngineTests(unittest.TestCase):
             self.assertFalse(direction["applied_to_design_forces"])
             self.assertFalse(result["global_p_delta_design_applied"])
             if expected_beta > 1:
-                self.assertIsNone(direction["beta_ii_candidate"])
+                self.assertAlmostEqual(float(direction["beta_ii_candidate"]), expected_beta, places=8)
         at_limit = {"theta_max_candidate": "0.090000", "theta_limit_reference": "0.09"}
         self.assertEqual(directional_beta_references({"direction_results": {"X": at_limit}}), {"X": "1"})
 

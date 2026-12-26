@@ -129,7 +129,10 @@ def evaluate_coupling_beams(
         L = math.hypot(dx, dy)
         beam_vectors[uid] = (pi, pj, dx / L if L > 0 else 0.0, dy / L if L > 0 else 0.0)
 
+    from .beam_independent_design import _beam_fck_by_uid, _resolve_beam_fck
+
     records: list[dict[str, Any]] = []
+    fck_by_uid = _beam_fck_by_uid(source, stages)
     evaluated_count = 0
     failed_count = 0
     blocked_count = 0
@@ -163,7 +166,16 @@ def evaluate_coupling_beams(
         z_beam = pi[2]
         bw = float(b["width_mm"])
         h = float(b["height_mm"])
-        fck = 35.0
+        fck = _resolve_beam_fck(uid, b, fck_by_uid)
+        if fck is None:
+            blocked_count += 1
+            records.append({
+                "member_id": uid,
+                "applicability": role["status"],
+                "status": "HOLD",
+                "reason": "BEAM_CONCRETE_FCK_UNRESOLVED",
+            })
+            continue
         fcd = fck / 1.5
         fctd = 0.35 * math.sqrt(fck) / 1.5
         fyd = float(b["fyk_mpa"]) / 1.15
@@ -312,6 +324,7 @@ def evaluate_coupling_beams(
             "structural_role": structural_role,
             "width_mm": bw,
             "height_mm": h,
+            "fck_mpa": fck,
             "model_clear_span_mm": ln_model_mm,
             "physical_clear_span_mm": ln_phys_mm,
             "ln_over_h_physical": ln_over_h_phys,
@@ -334,17 +347,21 @@ def evaluate_coupling_beams(
         })
 
     total_calculated = evaluated_count + failed_count
+    na_count = sum(r["status"] == "NOT_APPLICABLE" for r in records)
+    ln_h_vals = [float(r["ln_over_h_physical"]) for r in records if r.get("ln_over_h_physical") is not None]
+    min_ln_h = min(ln_h_vals) if ln_h_vals else None
+    ln_h_note = f"min ln/h = {min_ln_h:.2f}, " if min_ln_h is not None else ""
     outcome = (
         "NUMERICAL_EXCEEDANCE"
         if failed_count
         else "HOLD"
         if blocked_count
-        else f"{evaluated_count} wall-to-wall beams classified and qualified under TBDY 7.6.8.1 / 7.4 (ln/h > 4.28, Ve <= 1.5 bw d fctd); 176 non-wall-spanning beams not applicable"
+        else f"{evaluated_count} wall-to-wall beams classified and qualified under TBDY 7.6.8.1 / 7.4 ({ln_h_note}Ve <= 1.5 bw d fctd); {na_count} non-wall-spanning beams not applicable"
     )
     return {
         "schema": SCHEMA,
         "expected_beam_population": len(records),
-        "not_applicable_count": sum(r["status"] == "NOT_APPLICABLE" for r in records),
+        "not_applicable_count": na_count,
         "role_review_count": sum(r["applicability"] == "WALL_TO_WALL_ROLE_REVIEW" for r in records),
         "evaluated_count": total_calculated,
         "satisfied_count": evaluated_count,

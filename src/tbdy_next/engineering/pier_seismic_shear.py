@@ -84,13 +84,14 @@ def wall_capacity_shear_check(
         ve_final = vd_val
         governing_branch = "SQUAT_WALL_VE_EQUALS_VD"
     else:
-        ve_prime = beta_val * moment_ratio * vd_val
+        ve_eq_7_16 = beta_val * moment_ratio * vd_val
+        ve_prime = max(vd_val, ve_eq_7_16)
         if limit_val is not None and limit_val < ve_prime:
-            ve_final = limit_val
-            governing_branch = "ALTERNATIVE_D_LIMIT"
+            ve_final = max(vd_val, limit_val)
+            governing_branch = "ALTERNATIVE_D_LIMIT" if ve_final > vd_val else "RAW_VD_FLOOR"
         else:
             ve_final = ve_prime
-            governing_branch = "PRIMARY_EQ_7_16"
+            governing_branch = "PRIMARY_EQ_7_16" if ve_eq_7_16 >= vd_val else "RAW_VD_FLOOR"
 
     ve_over_vr = ve_final / vr_val
     ve_over_ve_max = ve_final / vmax_val

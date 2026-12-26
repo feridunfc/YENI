@@ -468,7 +468,7 @@ def _bind_story_second_order_from_mass_source(
             "beta_ii_candidate": str(max(
                 a["axes"][axis]["beta_II_candidate"] for a in owner["rows"]
                 if a["axes"][axis]["beta_II_candidate"] is not None
-            )) if owner["all_observed_below_numeric_limit"] else None,
+            )),
             "within_reference_limit_candidate": owner["theta_max"][axis] <= owner["limit_reference"][axis],
             "applied_to_design_forces": False,
         } for axis in ("X", "Y")}
@@ -751,7 +751,7 @@ def bind_story_second_order(capture: Mapping | None, *,
             "beta_ii_candidate": str(max(
                 a["axes"][axis]["beta_II_candidate"] for a in owner["rows"]
                 if a["axes"][axis]["beta_II_candidate"] is not None
-            )) if owner["all_observed_below_numeric_limit"] else None,
+            )),
             "within_reference_limit_candidate": owner["theta_max"][axis] <=
                                                   owner["limit_reference"][axis],
             "applied_to_design_forces": False,

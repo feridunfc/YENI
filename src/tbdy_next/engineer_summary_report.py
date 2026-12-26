@@ -76,6 +76,12 @@ def _m(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _coverage_pct(evaluated: int, expected: int) -> float | None:
+    if expected > 0:
+        return round(100.0 * evaluated / expected, 1)
+    return None
+
+
 def _seq(value: Any) -> list[Any]:
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
         return list(value)
@@ -375,6 +381,8 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "expected_count": expected,
         "evaluated_count": evaluated_count,
+        "coverage_pct": _coverage_pct(evaluated_count, expected),
+        "rebar_basis": "ENGINEER_SELECTED_CAGE_CANDIDATE" if schedule_rows else "MODEL_EXISTING",
         "status_counts": status_counts,
         "by_storey": by_storey,
         "hold_reason_counts": dict(sorted(hold_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
@@ -521,6 +529,8 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "beam_count": beam_count,
         "status_counts": _count_map(design.get("beam_status_counts")),
         "qualified_beam_count": qualified,
+        "qualified_coverage_pct": _coverage_pct(qualified, beam_count),
+        "rebar_basis": "ENGINEER_SELECTED_CAGE_CANDIDATE" if any((b.get("ends") or {}).get("I") for b in beams) else "MODEL_EXISTING",
         "native_force_vectors_checked": _int(independent.get("native_force_vectors_checked")),
         "uls_status": _text(independent.get("uls_axial_flexure_torsion_status")),
         "max_n0_m3_utilization": _num(independent.get("max_n0_m3_utilization")),
@@ -541,6 +551,7 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "serviceability": {
             "expected": _int(beam_sls_raw.get("expected")),
             "evaluated_deflection": _int(beam_sls_raw.get("evaluated_deflection")),
+            "deflection_coverage_pct": _coverage_pct(_int(beam_sls_raw.get("evaluated_deflection")), _int(beam_sls_raw.get("expected"))),
             "deflection_within_limit": bsls_def_ok,
             "deflection_exceedances": bsls_def_exc,
             "evaluated_crack": _int(beam_sls_raw.get("evaluated_crack")),
@@ -607,6 +618,7 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
         "axial_limit_exceedances": _int(ws.get("axial_limit_exceedances")),
         "evaluated_capacity_shear": _int(ws.get("evaluated_capacity_shear")),
         "satisfied_capacity_shear": _int(ws.get("satisfied_capacity_shear")),
+        "coverage_pct": _coverage_pct(_int(ws.get("evaluated_capacity_shear")), _int(ws.get("expected_capacity_shear"))),
         "evaluated_joints": _int(ws.get("evaluated_joints")),
         "satisfied_joints": _int(ws.get("satisfied_joints")),
         "evaluated_pmm_boxes": _int(ws.get("evaluated_pmm_boxes")),
@@ -701,6 +713,7 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     sf_dict: dict[str, Any] = {
         "evaluated": _int(sf_raw.get("evaluated")),
         "expected": _int(sf_raw.get("expected")),
+        "coverage_pct": _coverage_pct(_int(sf_raw.get("evaluated")), _int(sf_raw.get("expected"))),
         "satisfied_count": sf_ok,
         "exceedance_count": sf_exc,
     }
@@ -710,6 +723,7 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     ssls_dict: dict[str, Any] = {
         "expected": _int(ssls_raw.get("expected")),
         "evaluated_deflection": _int(ssls_raw.get("evaluated_deflection")),
+        "coverage_pct": _coverage_pct(_int(ssls_raw.get("evaluated_deflection")), _int(ssls_raw.get("expected"))),
         "deflection_within_limit": ssls_def_ok,
         "deflection_exceedances": ssls_def_exc,
         "evaluated_crack": _int(ssls_raw.get("evaluated_crack")),

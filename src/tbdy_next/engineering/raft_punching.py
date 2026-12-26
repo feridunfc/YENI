@@ -169,12 +169,15 @@ def raft_punching(source, packet, input_sha):
     stress_to_mpa = float(scales["stress_to_mpa"])
     ts500_prefs = [t for t in deck if t[:3] == ["CONCRETESLABPREFERENCE","CODE","TS 500-2000"]]
     if len(ts500_prefs) == 1:
-        gc, gs = (float(ts500_prefs[0][ts500_prefs[0].index(k)+1]) for k in ("GAMMACONCTS","GAMMASTEELTS"))
+        model_gc, model_gs = (float(ts500_prefs[0][ts500_prefs[0].index(k)+1]) for k in ("GAMMACONCTS","GAMMASTEELTS"))
     elif any(t[:2] == ["CONCRETESLABPREFERENCE","CODE"] for t in deck):
         # Non-TS500 slab design preference in model; adopt statutory TS 500-2000 Table 6.1 factors.
-        gc, gs = 1.50, 1.15
+        model_gc, model_gs = 1.50, 1.15
     else:
         raise ValueError("Missing CONCRETESLABPREFERENCE CODE declaration")
+    if min(model_gc, model_gs) <= 0:
+        raise ValueError("Specify a clear cover and a physically spaced orthogonal cage")
+    gc, gs = max(model_gc, 1.50), max(model_gs, 1.15)
     fck, fyk = property_value(concrete,"FC")*stress_to_mpa, property_value(steel,"FY")*stress_to_mpa
     cover, phi, spacing = [finite(packet[k],k) for k in ("clear_cover_mm","diameter_mm","spacing_mm")]
     if min(cover,phi,spacing-phi,gc,gs,fck,fyk) <= 0 or packet["layers"] != "X_OUTER_Y_INNER_TOUCHING_BOTH_FACES":
@@ -225,6 +228,8 @@ def raft_punching(source, packet, input_sha):
             "leaf_difference_kpa": difference,"cell_count": len(cells),"physical_horizontal_kN": horizontal,
             "column_f_m": [v2,v3,axial,-m2,m3,torsion],"vnet_kn": vertical,"mx_knm": mx,"my_knm": my,
             "corners": corners,"governing": peak,"fctd_mpa": limit,"utilization": abs(peak["stress_mpa"])/limit,
+            "gamma_c_used": gc,"gamma_s_used": gs,
+            "gamma_c_statutory_floor_applied": model_gc < 1.50,
             "steel_grade_mpa": fyk,"steel_mm2_per_m": pi*phi**2/4*1000/spacing,"transfer_band": bars,
             "scope": "ONE_STATIC_STRENGTH_STEP_PROPOSED_CAGE","formal_compliance":"NOT_PROVEN",
             "normative_rule_cards": {"k1": k1_binding}}

@@ -148,17 +148,21 @@ def _gravity_check(section, detail, forces):
         ratio = capacity["axial_utilization"]
     vr = detail["vr_kn"]
     shear = abs(forces["V2"])
+    shear_v3 = abs(float(forces.get("V3", 0.0)))
     failure = (shear > vr or shear > detail["solid_strut_limit_kn"]
                or capacity["status"] in {"EXCEEDS_SCENARIO_SURFACE", "OUTSIDE_SCENARIO_AXIAL_RANGE"})
     reason = capacity.get("reason")
+    if not failure and shear_v3 > vr:
+        reason = reason or "OUT_OF_PLANE_V3_EXCEEDS_VR_SHEAR_AXIS_REVIEW"
     if not failure and shear > detail["coupled_strut_limit_kn"]:
-        reason = "COUPLED_OR_SOLID_WALL_CLASSIFICATION_REQUIRED"
+        reason = reason or "COUPLED_OR_SOLID_WALL_CLASSIFICATION_REQUIRED"
     refinement = capacity.get("refinement") or {}
     return {"status": "NUMERICAL_EXCEEDANCE" if failure else "HOLD" if reason or ratio is None else "GRAVITY_CUT_CALCULATED",
             "forces_kn_knm": forces, "compression_kn": axial, "pmm_status": capacity["status"],
             "capacity_refinement": refinement.get("status"), "local_refinement": refinement.get("local_crossing"),
             "reason": reason, "pmm_ratio": ratio, "radial_capacity_knm": capacity["radial_capacity_kNm"],
             "axial_range_kn": capacity["axial_range_kN"], "v2_over_vr": shear / vr,
+            "v3_kn": shear_v3, "v3_over_vr": shear_v3 / vr,
             "v2_over_solid_strut": shear / detail["solid_strut_limit_kn"],
             "v2_over_coupled_strut": shear / detail["coupled_strut_limit_kn"]}
 
