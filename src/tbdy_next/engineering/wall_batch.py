@@ -44,10 +44,16 @@ def _reference_friction(cut, area, material):
 
 def _reference_web(cut, area, material, angle):
     """In-plane resultant check on parallel web concrete with two proposed Ø12/200 curtains."""
-    if not isfinite(angle) or not isclose(angle/90, round(angle/90), abs_tol=1e-7, rel_tol=0):
+    if not isfinite(angle):
         raise ValueError("DIRECTIONAL_SHEAR_WEB_REQUIRES_ALIGNED_PIER")
-    axis = "X" if round(angle/90) % 2 == 0 else "Y"
-    web = area["directional_webs"][axis]
+    if isclose(angle/90, round(angle/90), abs_tol=1e-7, rel_tol=0):
+        axis = "X" if round(angle/90) % 2 == 0 else "Y"
+        web = area["directional_webs"][axis]
+    else:
+        web = (area.get("directional_webs") or {}).get("LOCAL_2")
+        if not web or not isfinite(web.get("net_m2", 0.0)) or web["net_m2"] <= 0.0:
+            raise ValueError("DIRECTIONAL_SHEAR_WEB_REQUIRES_ALIGNED_PIER")
+        axis = f"LOCAL_2({round(angle, 2)}deg)"
     mat, _ = material
     ac = web["net_m2"]*1e6
     rho = 2*(pi*12**2/4)/(200*web["maximum_thickness_m"]*1000)
@@ -152,8 +158,8 @@ def wall_batch(source, stages, boundaries, sections, bound, scope):
         rows.append(row)
         if context is not None:
             try:
-                columns, _ = _column_footprints(context, story)
-                row["physical_profile"] = panel_profile(context, columns, ids)
+                columns, _ = _column_footprints(context, story, allow_oblique=True)
+                row["physical_profile"] = panel_profile(context, columns, ids, material_strengths=strengths, allow_oblique=True)
             except (KeyError, ValueError, TypeError) as exc:
                 row["profile_reason"] = str(exc)
         try:
@@ -171,9 +177,9 @@ def wall_batch(source, stages, boundaries, sections, bound, scope):
         try:
             if context is None:
                 raise ValueError("PHYSICAL_WALL_FOOTPRINT_SOURCE_REQUIRED")
-            columns, _ = _column_footprints(context, story)
+            columns, _ = _column_footprints(context, story, allow_oblique=True)
             for face in ("Bottom","Top"):
-                row["faces"][face] = cut_web_area(context, columns, native, ids, face)
+                row["faces"][face] = cut_web_area(context, columns, native, ids, face, material_strengths=strengths, allow_oblique=True)
         except (KeyError, TypeError, ValueError) as exc:
             row["area_reason"] = str(exc)
         try:
