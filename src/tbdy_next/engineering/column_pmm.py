@@ -1,6 +1,7 @@
 """One-column PMM replay over signed forces in a combined ETABS capture."""
 
 from collections import Counter, defaultdict
+from decimal import Decimal, InvalidOperation
 from math import isfinite, isclose
 from typing import Mapping
 
@@ -215,7 +216,21 @@ def _analysis_joint_coordinates(source):
     return coordinates, "CAPTURED" if coordinates else "NO_VALID_NATIVE_COORDINATES"
 
 
-def _mesh_cut_positions(mesh, member, coordinates, length, end):
+def _display_half_ulp_m(raw_value) -> float:
+    """Half-ULP rounding bound for ETABS fixed 4/5/6-decimal display tables (0.0 otherwise)."""
+    if isinstance(raw_value, bool) or raw_value is None:
+        return 0.0
+    try:
+        dec = Decimal(str(raw_value).strip())
+    except (InvalidOperation, ValueError):
+        return 0.0
+    exp = dec.as_tuple().exponent
+    if isinstance(exp, int) and -6 <= exp <= -4:
+        return 0.5 * (10.0 ** exp)
+    return 0.0
+
+
+def _mesh_cut_positions(mesh, member, coordinates, length, end, *, display_rounding_m: float = 0.0):
     chain = _oriented_element_chain(mesh["expected_analysis_element_ids"], mesh["analysis_element_end_joints"],
                                    member["UniquePtI"], member["UniquePtJ"])
     if chain is None:
@@ -229,17 +244,18 @@ def _mesh_cut_positions(mesh, member, coordinates, length, end):
     direction = 1 if z1 > z0 else -1
     stations = [(z - z0) * direction for _, _, z in points]
     tolerance = station_budget(0.0, length, length)
+    length_tol = tolerance + display_rounding_m
     if (any(abs(x - x0) > station_budget(x, x0, length) or abs(y - y0) > station_budget(y, y0, length)
             for x, y, _ in points)
             or any(not isfinite(station) for station in stations)
-            or abs(stations[-1] - length) > tolerance
+            or abs(stations[-1] - length) > length_tol
             or any(b - a <= 2 * tolerance for a, b in zip(stations, stations[1:]))):
         return [], [], "VERTICAL_ANALYSIS_MESH_GEOMETRY_UNVERIFIED"
     if any(abs(end - position) <= 2 * tolerance for position in stations[1:-1]):
         return [], [], "J_OFFSET_REACHES_INTERIOR_ANALYSIS_JOINT"
     last_idx = next(
         (index for index in range(len(elements))
-         if stations[index] + 2 * tolerance < end <= stations[index + 1] + tolerance),
+         if stations[index] + 2 * tolerance < end <= stations[index + 1] + length_tol),
         None,
     )
     if last_idx is None:
@@ -303,6 +319,7 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
         reason = None
         cuts = []
         active_elements = list(elem_ids)
+        display_rounding_m = 0.0
         if (assignment.get("StationOpt") != "Min Stations" or _station_count(assignment.get("MinStations")) != 3
                 or assignment.get("MaxSpacing") not in ("None", "")):
             reason = "THREE_STATION_ASSIGNMENT_UNVERIFIED"
@@ -328,13 +345,16 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
                     reason = "NONZERO_I_OFFSET_OUTSIDE_VERIFIED_CUT_BRANCH"
                 else:
                     end = length - offset_j
+                    display_rounding_m = _display_half_ulp_m(member["Length"]) + _display_half_ulp_m(offset["OffsetJ"])
                     if end / 2 <= 2 * station_budget(0.0, end / 2, length):
                         reason = "CONFIGURED_CUT_POSITIONS_UNRESOLVABLE"
                     elif meshed:
                         if coordinates is None:
                             reason = "ANALYSIS_JOINT_COORDINATE_SOURCE_UNAVAILABLE"
                         else:
-                            cuts, active_elements, reason = _mesh_cut_positions(mesh, member, coordinates, length, end)
+                            cuts, active_elements, reason = _mesh_cut_positions(
+                                mesh, member, coordinates, length, end, display_rounding_m=display_rounding_m
+                            )
                     else:
                         cuts = [(value, elem_ids[0], value) for value in (0.0, end / 2, end)]
         result[uid] = {
@@ -354,6 +374,8 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
                 active_analysis_element_ids=list(active_elements),
                 rigid_zone_omitted_analysis_element_ids=[e for e in elem_ids if e not in active_set],
             )
+            if display_rounding_m > 0.0:
+                result[uid]["display_rounding_m"] = display_rounding_m
     return result
 
 
@@ -362,12 +384,13 @@ def _required_cut_coverage(rows, grid):
     missing, ambiguous = [], []
     matched = set()
     length = grid["length_m"]
+    rounding = float(grid.get("display_rounding_m") or 0.0)
     for cut in grid["cuts"]:
         elm = cut["analysis_element_id"]
         obj_sta, elm_sta = cut["object_station_m"], cut["element_station_m"]
         candidates = [row for row in observed if row[2] == elm
-                      and abs(row[1] - obj_sta) <= station_budget(row[1], obj_sta, length)
-                      and abs(row[3] - elm_sta) <= station_budget(row[3], elm_sta, length)]
+                      and abs(row[1] - obj_sta) <= station_budget(row[1], obj_sta, length) + rounding
+                      and abs(row[3] - elm_sta) <= station_budget(row[3], elm_sta, length) + rounding]
         if not candidates:
             missing.append(cut)
         elif len(candidates) != 1 or candidates[0] in matched:

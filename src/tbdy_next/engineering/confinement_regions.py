@@ -1,5 +1,5 @@
 """Detailing schedules on the final selected frame cages, measured from the clear I face."""
-from math import ceil, isclose, isfinite
+from math import ceil, cos, hypot, isclose, isfinite, radians, sin
 
 from ..etabs_geometry import FRAME_INSERTION
 from .column_clear_length import (_FRAME_TRANSLATION, _index, _no_translation, _records,
@@ -113,7 +113,23 @@ def _face_geometry(source):
         return {}, {}
 
 
-def _beam(beam, column_joints, square_half_sides, xyz, centered):
+def _column_half_width_along_beam(column_geom, uid, ux, uy):
+    """Return column half-width along beam unit vector (ux, uy) if aligned with CSI local 2/3."""
+    geom = column_geom.get(uid)
+    if geom is None:
+        return None
+    t2_mm, t3_mm, angle_deg = geom
+    rad = radians(angle_deg)
+    e2_x, e2_y = cos(rad), sin(rad)
+    e3_x, e3_y = -sin(rad), cos(rad)
+    if abs(ux * e2_x + uy * e2_y) >= 1.0 - 1e-5:
+        return t2_mm / 2.0
+    if abs(ux * e3_x + uy * e3_y) >= 1.0 - 1e-5:
+        return t3_mm / 2.0
+    return None
+
+
+def _beam(beam, column_joints, column_geom, xyz, centered):
     ties = beam.get("engineer_stirrups") or {}
     offsets = beam.get("end_offsets_mm") or {}
     clear = beam.get("clear_span_mm")
@@ -121,17 +137,24 @@ def _beam(beam, column_joints, square_half_sides, xyz, centered):
         return {"status": "HOLD", "reason": "SELECTED_TIES_AND_NATIVE_CLEAR_SPAN_REQUIRED"}
     end, mid = ties["confinement"], ties["span"]
     p, q = (xyz.get(beam["point_" + side]) for side in ("i", "j"))
-    aligned = (p and q and isclose(p[2], q[2], abs_tol=1e-8)
-               and ((abs(p[0] - q[0]) < 1e-8) != (abs(p[1] - q[1]) < 1e-8))
-               and beam.get("horizontal_local2_up") and centered.get(beam["member_id"]) in
-               {"5 (Middle Center)", "8 (Top Center)", "10 (Centroid)"})
+    span = hypot(q[0] - p[0], q[1] - p[1]) if (p and q) else 0.0
+    aligned = bool(
+        p and q and isclose(p[2], q[2], abs_tol=1e-8) and span > 1e-8
+        and beam.get("horizontal_local2_up")
+        and centered.get(beam["member_id"]) in {"5 (Middle Center)", "8 (Top Center)", "10 (Centroid)"}
+    )
+    ux, uy = ((q[0] - p[0]) / span, (q[1] - p[1]) / span) if aligned else (0.0, 0.0)
     faces = {}
     for side in ("I", "J"):
         joint = beam["point_" + side.lower()]
         station = beam["ends"].get(side, {}).get("target_station_m")
         expected = offsets[side] if side == "I" else beam["length_mm"] - offsets[side]
         supports = sorted(column_joints.get(joint, ()))
-        widths = [square_half_sides.get(uid) for uid in supports]
+        widths = (
+            [_column_half_width_along_beam(column_geom, uid, ux, uy) for uid in supports]
+            if aligned
+            else [None for _ in supports]
+        )
         bound = (aligned and widths and all(w is not None and isclose(w, offsets[side], abs_tol=0.1) for w in widths)
                  and station is not None
                  and isclose(station * 1000, expected, abs_tol=0.1))
@@ -164,16 +187,17 @@ def frame_confinement(source, columns, beams, stages):
     beam_records = {b["member_id"]: b for b in (stages.get("beam_r10") or {}).get("beams", ())}
     column_joints, col_rows, beam_rows = {}, [], []
     xyz, centered = _face_geometry(source)
-    half_sides = {}
+    column_geom = {}
     for uid, item in (columns or {}).items():
         member = members.get(uid, {})
         sides = (member.get("engineer_column_selection") or {}).get("section_sides_mm") or []
         angle = member.get("local_axis_angle_deg")
         i, j = (xyz.get(item.get("UniquePt" + end)) for end in ("I", "J"))
-        if (i and j and i[:2] == j[:2] and i[2] < j[2] and len(sides) == 2 and sides[0] == sides[1]
-                and isinstance(angle, (int, float)) and isclose(angle, round(angle / 90) * 90, abs_tol=1e-7)
+        if (i and j and i[:2] == j[:2] and i[2] < j[2] and len(sides) == 2
+                and all(isinstance(s, (int, float)) and isfinite(s) and s > 0 for s in sides)
+                and isinstance(angle, (int, float)) and isfinite(angle)
                 and centered.get(uid) in {"5 (Middle Center)", "10 (Centroid)"}):
-            half_sides[uid] = sides[0] / 2
+            column_geom[uid] = (float(sides[0]), float(sides[1]), float(angle))
         for end in ("I", "J"):
             column_joints.setdefault(item.get("UniquePt" + end), set()).add(uid)
         col_rows.append({"member_id": uid, "label": item["ColumnBay"], "story": item["Story"],
@@ -181,7 +205,7 @@ def frame_confinement(source, columns, beams, stages):
                             {"status": "HOLD", "reason": "COLUMN_R10_SCHEDULE_UNAVAILABLE"})})
     for uid, item in (beams or {}).items():
         beam_rows.append({"member_id": uid, "label": item["BeamBay"], "story": item["Story"],
-                          **_beam(beam_records.get(uid, {}), column_joints, half_sides, xyz, centered)})
+                          **_beam(beam_records.get(uid, {}), column_joints, column_geom, xyz, centered)})
     return {"columns": col_rows, "beams": beam_rows,
             "scope": "High-ductility rectangular frame proposal. Column faces use floor top and upper support soffit. "
                      "The two-end beam layout extends to model cuts at other supports. Infill short-column effects, "
