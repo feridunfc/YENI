@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "512c1307e8821b1541ccf1f5c6395bbda7c4976c",
+    "inspected_base_commit": "a90a6aee6e7ee182b4be4900bd90944249a00920",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ5-1-RELEASE-GATE-HARDENING-DOCX-SLS-20261226",
+    "evidence_id": "EV-VS1-GAP012-BEAM-FCK-NATIVE-END-FALLBACK-SLS-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24179,6 +24179,39 @@
       "log_path_private": ".receipts/faz5_1_docx_20261226/",
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-VS1-GAP012-BEAM-FCK-NATIVE-END-FALLBACK-SLS-20261226",
+      "date": "2026-12-26",
+      "commit": "a90a6aee6e7ee182b4be4900bd90944249a00920",
+      "branch": "work/vs1-gap012-beam-fck-native-end-fallback-sls",
+      "kind": "vs1_gap012_beam_fck_k1_native_end_fallback_and_sls_reconciliation",
+      "work_commits": [
+        "a90a6aee6e7ee182b4be4900bd90944249a00920"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "10ea27069aec6d39566d22ac0d363a913014f7f619b7788b11c638e21ad7e711",
+      "diff_sha256": "1bcb6281f5cf40700f502e2d6f0d2d3aa7bda0b99b8f5be7f535c667fba248d6",
+      "tested_files": [
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "tests/test_vs1_gap012_beam_fck_native_fallback_and_sls.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #1 (GAP-012, 0/17 G2 files touched, GAP-012 remains PARTIAL): replaced hardcoded fck=35.0/k1=0.79 with dynamic per-beam fck and TS 500 Table 7.1 k1(fck) in beam_independent_design.py; added fail-closed non-mutating _select_missing_beam_end_from_native_forces gated by coverage['complete']; wired evaluate_beam_serviceability into evaluate_beam_independent_design via building_design.py (single eval + updated torsion_reason). Offline replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 .docx tables, tpl SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): MESA_G1FIX (RUN-28ae5702ed3a4886916390a4c6da7aea, result_sha256=0e93fe12bdd3458ff2ff3c8cee5b5c719a85396f23a4cc2d5a80546ae7626619) evaluated 2/39 -> 34/39 (32 fallback, C30 fck=30.0/k1=0.82, 18 ULS_QUALIFIED, 2 SPECTRAL_BOUND_REVIEW_REQUIRED, 14 EXCEEDANCE_DETECTED, 5 sloped-ramp DEMAND_SCOPE_INCOMPLETE incl. beam 60 missing station grid, 14,540 native vectors, SLS_EXCEEDANCE_DETECTED 39/39, stir_exc=15/box_exc=5/web_exc=4/long_exc=4); TDV_RV17_G1FIX (RUN-19dbb349a28e4b5bb65fe6aa2e21ffd1, result_sha256=a1cc6dada2bf1a042b10c59cb7382745dd61fc553b62690a57ef6ff8060a9db5) evaluated 272/307 -> 298/307 (26 fallback, C35 fck=35.0/k1=0.79, 237 ULS_QUALIFIED, 29 SPECTRAL_BOUND_REVIEW_REQUIRED, 32 EXCEEDANCE_DETECTED, 9 sloped DEMAND_SCOPE_INCOMPLETE, 168,062 native vectors, SLS_EXCEEDANCE_DETECTED 307/307, long_exc=36/box_exc=28/web_exc=14/stir_exc=0). Focused tests: 26/26 PASS (0.243 s). Full solo offline suite: 2,380/2,380 Python (321.159 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs1_gap012_beam_fck_native_fallback_and_sls tests.test_faz3_beams_coupling_g6 tests.test_faz3_2_real_world_wall_slab_beam_coverage -v",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project ... (MESA_G1FIX & TDV_RV17_G1FIX offline replays with --docx-template)",
+        ".\\.venv\\Scripts\\python.exe -B tools\\test_offline.py"
+      ],
+      "results": {
+        "focused_python": "26/26 PASS (0.243 s)",
+        "offline_python": "2,380/2,380 PASS (321.159 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -24203,7 +24236,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-25T00:00:00+00:00",
+  "updated_at_utc": "2026-12-26T08:06:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
