@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "cd9c6b4c346af08ea3acbaf29188926d8097088d",
+    "inspected_base_commit": "c6ef7edde6076530e7bbef5951d34abed70f0bab",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS3-GAP009-STORY-SWAY-INDEX-WIRING-20261226",
+    "evidence_id": "EV-VS4-GAP006-CUT-CENSUS-ULP-AND-RECT-FACES-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24279,6 +24279,39 @@
         "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-VS4-GAP006-CUT-CENSUS-ULP-AND-RECT-FACES-20261226",
+      "date": "2026-12-26",
+      "commit": "c6ef7edde6076530e7bbef5951d34abed70f0bab",
+      "branch": "work/vs4-gap006-cut-census-ulp-and-rect-faces",
+      "kind": "vs4_gap006_display_half_ulp_cut_census_and_rectangular_face_binding",
+      "work_commits": [
+        "c6ef7edde6076530e7bbef5951d34abed70f0bab"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "4f504da3fc979805ceeab4aff277797a0c2e2998fd83f706beae50b5a2a2f8d2",
+      "diff_sha256": "3a9fa610aa6b603dc25d59cb7fbda79f0c8bac51808929c2c941642abd352f3f",
+      "tested_files": [
+        "src/tbdy_next/engineering/column_pmm.py",
+        "src/tbdy_next/engineering/confinement_regions.py",
+        "tests/test_vs4_gap006_display_ulp_cut_census_and_rect_faces.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #4 (GAP-006, 0/17 G2 files touched, GAP-006 remains PARTIAL): added _display_half_ulp_m (strictly 4/5/6-decimal ETABS display tables only; 0.0 for 1/2/3-decimal values) in column_pmm.py preserving exact Mode A keys and 1-to-1 cut uniqueness; added _column_half_width_along_beam using verified CSI local-axis convention (t2 along e2, t3 along e3) in confinement_regions.py for rectangular and rotated-grid columns (skewed angles stay MODEL_CUT_ONLY). Offline replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 .docx tables, tpl SHA unchanged 18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e): MESA_G1FIX (RUN-b0998c76733e47f583d7d8dfe544214a, result_sha256=f7322bb591f3ab45813c969b13fef02e0ffb8cea2ddd3b5ad7287d486cc8ad24) column_pmm NUMERICAL_COMPLETE 18/47 -> 36/47 (BLOCKED 29 -> 11, 2-decimal Length/OffsetJ strictly fail-closed), COLUMN_JOINT_AND_NATIVE_FACE_CUT 0/68 -> 7/68, column failed 16 -> 27 / hold 31 -> 20; TDV_RV17_G1FIX (RUN-5bbcd017e410447fa02cfba8d9dc1760, result_sha256=7a7ee1b8e6aa1d5c1dadfbc26682da92bff4d280ca88db9af5a4b82cd320c1ea) column_pmm BLOCKED 9 -> 0 (115/129 -> 124/129 NUMERICAL_COMPLETE, 5 NUMERICAL_PARTIAL preserved), COLUMN_JOINT_AND_NATIVE_FACE_CUT 7/596 -> 34/596, column failed 39 -> 48 / hold 90 -> 81. VS1/VS2/VS3 metrics fully preserved. Focused tests: 74/74 PASS (7.009 s). Full solo offline suite: 2,391/2,391 Python (265.061 s, skipped=2) + 12/12 CJS + Golden (44: 36/4/4) PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs4_gap006_display_ulp_cut_census_and_rect_faces tests.test_audit_hardening tests.test_axial_idealization -v",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli run-project ... (MESA_G1FIX & TDV_RV17_G1FIX offline replays with --docx-template)",
+        ".\\.venv\\Scripts\\python.exe -B tools\\test_offline.py"
+      ],
+      "results": {
+        "focused_python": "74/74 PASS (7.009 s)",
+        "offline_python": "2,391/2,391 PASS (265.061 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
+      },
+      "engineering_release": "NOT_READY"
     }
   ],
   "new_record_template": {
@@ -24303,7 +24336,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-26T09:57:00+00:00",
+  "updated_at_utc": "2026-12-26T11:07:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
