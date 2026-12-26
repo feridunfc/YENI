@@ -276,7 +276,10 @@ class TestVs5Gap011(unittest.TestCase):
         self.assertIn("HEADED_BAR_REQUIRED_IN_COLUMN", html)
         self.assertIn("Foundation continuation (TBDY 7.3.4.1)", html)
 
-        from docx import Document
+        try:
+            from docx import Document
+        except ModuleNotFoundError:
+            self.skipTest("optional python-docx extra not installed")
 
         with tempfile.TemporaryDirectory() as tmp:
             tpl = Path(tmp) / "tpl.docx"
