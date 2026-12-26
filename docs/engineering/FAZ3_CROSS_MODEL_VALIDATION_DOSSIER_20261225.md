@@ -102,6 +102,8 @@ Executed via `src/tbdy_next/engineering/release_gate.py` against pre-Faz-3.2 sea
 
 *Faz 7 (`e3a502c`, `EV-FAZ7-STOREY-CUT-ULP-INIT-SIGNOFF-AND-REBAR65-20261226`, `0/17` G2 files touched): Reused `_display_half_ulp_m` in `frame_storey_design.py::storey_compression` and added fail-closed `init-signoff` CLI (`EXIT=0` draft → `EXIT=3` untouched gate). `65 mm` confinement replays (`EXIT=0`, `G1–G4 PASS`, `held_gates=[]`, `10/10` S8 `.docx`): **`MESA_G1FIX` (`RUN-cee7dec3`)** col fail `27→11→3` (`0` transverse exc); **`TDV_RV17_G1FIX` (`RUN-6762abd6`)** col fail `48→12` (`-75%`, `0` col-`410` cut errors, `0` transverse exc; `11` `Ve>Vr` + `1` beam `393`). Offline: `2,405/2,405` Python (`319.8 s`, `skipped=2`) + `12/12` CJS + Golden (`44`) PASS. Wheel (`sha256=3417f6f1…3e96`): `665/665` PASS (`skipped=2`).*
 
+*Faz 8 (`fa24719`, `EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226`, `0/17` G2 files touched): Added `GET /api/release-gate`, `GET /api/signoff-draft`, and `POST /api/release-gate` to `web.py` (`21/21` HTTP tests PASS). Cross-validated 3rd project family **`B-BLOK_Revised_Rev1` (`RUN-841d9eed`)** post-VS1–VS7: exact `RUN-8a7cb91b` parity + VS3 `φ_Q` `8/8` (`max 0.01344`), VS5 radye `54/54` & ankraj `48/1,316`, VS6 `GAP-018` `total=1`, S8 `.docx` `11/11` tables, live HTTP `200` on all 3 endpoints. Offline: `2,407/2,407` Python (`313.4 s`, `skipped=2`) + `12/12` CJS + Golden (`44`) PASS. Wheel (`sha256=614277fd…da2f`): `667/667` PASS (`skipped=2`).*
+
 *\*Note: `G3_PHYSICAL_STORY_SCOPE` was `HOLD` on these pre-Faz-3.2 sealed JSON snapshots; post-Faz-3.2 `review_physical_story_scope` reports `PHYSICAL_SOURCE_CENSUS_COMPLETE` on both `MESA` (`3` stories) and `TDV` (`10` stories).*
 
 ---

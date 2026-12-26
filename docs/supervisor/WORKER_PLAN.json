@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "e3a502cda1aa70b8aa34903050b8d7d066b3115d",
+  "inspected_base": "fa247198a9b32a0faa43e0e968a3dc234142464f",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ7-STOREY-CUT-ULP-INIT-SIGNOFF-AND-REBAR65-20261226",
+  "evidence_id": "EV-FAZ8-WEB-RELEASE-GATE-AND-BBLOK-CROSSVAL-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
