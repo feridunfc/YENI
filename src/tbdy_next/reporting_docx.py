@@ -603,6 +603,18 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
         ))
     if wj.get("c29_joint_detail_status"):
         wj_rows.append(("Birleşim 3B Detay Durumu", str(wj["c29_joint_detail_status"])))
+    end_anch = _m(_m(summary.get("beams")).get("end_anchorage_counts"))
+    if end_anch:
+        total_ends = sum(int(v) for v in end_anch.values() if isinstance(v, (int, float)))
+        special_ends = int(_m(summary.get("beams")).get("special_anchorage_required_ends") or 0)
+        wj_rows.append(("Özel Mesnet Ankrajı / Donatı Detayı Gereken Uç", f"{special_ends} / {total_ends}"))
+    fc_cont = _m(_m(summary.get("slabs_and_supports")).get("foundation_continuation"))
+    if (fc_cont.get("evaluated_columns") or 0) > 0:
+        wj_rows.append((
+            "Temel Sürekliliği (TBDY 7.3.4.1)",
+            f"{fc_cont.get('sufficient_columns', 0)} / {fc_cont['evaluated_columns']} kolon "
+            f"({fc_cont.get('failed_columns', 0)} aşım, {fc_cont.get('total_interfaces', 0)} arayüz)",
+        ))
     if wj_rows:
         document.add_heading("Perde ve Birleşim Özeti", level=2)
         table = document.add_table(rows=1 + len(wj_rows), cols=2)

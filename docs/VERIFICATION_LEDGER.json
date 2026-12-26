@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "c6ef7edde6076530e7bbef5951d34abed70f0bab",
+    "inspected_base_commit": "123a04de858998d713fe7960ccc4ae8acc9d829a",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VS4-GAP006-CUT-CENSUS-ULP-AND-RECT-FACES-20261226",
+    "evidence_id": "EV-VS5-GAP011-DETAILING-ANCHORAGE-FOUNDATION-20261226",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24312,6 +24312,48 @@
         "docx_template_sha256_unchanged": "18889fbbd558a55cfb576da9c1b7d1e430e8e04f0899fef614b4afd8a0c16b0e"
       },
       "engineering_release": "NOT_READY"
+    },
+    {
+      "id": "EV-VS5-GAP011-DETAILING-ANCHORAGE-FOUNDATION-20261226",
+      "date": "2026-12-26",
+      "commit": "123a04de858998d713fe7960ccc4ae8acc9d829a",
+      "branch": "work/vs5-gap011-detailing-anchorage-foundation",
+      "kind": "vs5_gap011_c29_applicability_independent_mat_continuation_and_detailing_projection",
+      "work_commits": [
+        "123a04de858998d713fe7960ccc4ae8acc9d829a"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "6d7282fd1431c43e0cf7ab12dd0430eb73540aa708c580e632950a649feb9907",
+      "diff_sha256": "09fa9c6df0c50e32fffed6a4dda3c4e9d40ad6430f3bc2ad1dd9d4dbc9a5a425",
+      "tested_files": [
+        "src/tbdy_next/engineering/c29_joint_detail.py",
+        "src/tbdy_next/engineering/confinement_regions.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_vs5_gap011_detailing_anchorage_and_foundation_continuation.py"
+      ],
+      "g2_files_touched": 0,
+      "summary": "Vertical Slice #5 (GAP-011, 0/17 G2 files touched, GAP-011 remains PARTIAL): tightened evaluate_c29_joint_detail to eliminate false-positive C29 stack triggers on unrelated buildings; added fail-closed independent TBDY 2018 §7.3.4.1 column-to-mat continuation in frame_confinement (strict horizontal _floor_at_joint check, preserving wall-coupled skips and HOLDs); projected beam end_anchorage_counts and foundation_continuation in engineer_summary_report.py and reporting_docx.py. Replays (EXIT=0, G1-G4 PASS, held_gates=[], 10/10 S8 DOCX, tpl SHA unchanged 18889fbb...6b0e): MESA_G1FIX (RUN-5e2c1e2a) c29=NOT_APPLICABLE_OUTSIDE_C29_STACK, 22/47 mat cols (22 OK/0 fail/60 ifaces, min +100.0 mm), supports HOLD 60, special anchorage 57/68; TDV_RV17_G1FIX (RUN-95c3fcfe) c29=NOT_APPLICABLE_OUTSIDE_C29_STACK, 0 Mat slabs, special anchorage 295/596. Offline: 2,398/2,398 Python (306.044 s, skipped=2) + 12/12 CJS + Golden 44 PASS.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_vs5_gap011_detailing_anchorage_and_foundation_continuation tests.test_c29_fail_closed tests.test_c29_calibration tests.test_support_disposition tests.test_faz3_beams_coupling_g6 tests.test_engineer_summary_report tests.test_faz3_1_productization_cli_docx_scope tests.test_vs4_gap006_display_ulp_cut_census_and_rect_faces",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_offline.py"
+      ],
+      "results": {
+        "focused_tests": "56/56 PASS (1.202 s)",
+        "offline_python": "2398/2398 PASS (306.044 s, skipped=2)",
+        "offline_cjs": "12/12 PASS",
+        "golden_44": {
+          "NUMERICAL_MATCH": 36,
+          "ENGINEERING_INTERPRETATION_DIFFERENCE": 4,
+          "INSUFFICIENT_SOURCE": 4
+        },
+        "mesa_run_id": "RUN-5e2c1e2a684640d0baffae66bc324a4c",
+        "mesa_release_gate_sha256": "803d7782c86faf115499eac6016a4c4795f725ca36124ca756eb73968dca3c46",
+        "tdv_run_id": "RUN-95c3fcfe850f42a0a029b80c2c7456dd",
+        "tdv_release_gate_sha256": "c165e81631b025db347e295a06822c4c5276d5d1a7b1539c4deffc159c1f5149",
+        "docx_template_sha256": "18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E",
+        "engineering_release": "NOT_READY"
+      }
     }
   ],
   "new_record_template": {

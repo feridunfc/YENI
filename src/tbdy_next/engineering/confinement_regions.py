@@ -1,9 +1,10 @@
 """Detailing schedules on the final selected frame cages, measured from the clear I face."""
 from math import ceil, cos, hypot, isclose, isfinite, radians, sin
 
-from ..etabs_geometry import FRAME_INSERTION
-from .column_clear_length import (_FRAME_TRANSLATION, _index, _no_translation, _records,
-                                  _translation_fields, proven_clear_length_m)
+from ..etabs_geometry import AREA_ELEMENTS, FLOOR_CONNECTIVITY, FRAME_INSERTION, SLAB_PROPERTIES
+from .column_clear_length import (_FRAME_TRANSLATION, _floor_at_joint, _group, _index,
+                                  _no_translation, _records, _translation_fields, _xyz,
+                                  proven_clear_length_m)
 
 
 def tie_schedule(length, zone, end_spacing, middle_spacing, *, minimum_pitch=0.0):
@@ -181,12 +182,140 @@ def _beam(beam, column_joints, column_geom, xyz, centered):
     return {**row, "status": "SCHEDULE_CALCULATED", "schedule": schedule}
 
 
+def _independent_mat_continuations(source, columns, members):
+    """Evaluate TBDY 2018 §7.3.4.1 column-to-mat depth continuation from native mesh contact."""
+    if not columns or not isinstance(source, dict):
+        return {}
+    r10_tables = ((source.get("column_axial") or {}).get("r10_source") or {}).get("table_reads") or {}
+    geom_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
+    gc_tables = (source.get("geometry_capture") or {}).get("tables") or {}
+    try:
+        points = _index(_records(geom_tables, "Point Object Connectivity", "UniqueName Story X Y Z", "XYZ"),
+                        "UniqueName")
+        assignments = _index(_records(geom_tables, "Area Assignments - Section Properties",
+                                      "UniqueName Story Label PropType SectProp"), "UniqueName")
+        slabs = _index(_records(r10_tables, SLAB_PROPERTIES, "Name PropType ModelType Thickness", ("Thickness",)),
+                       "Name")
+        floors = _group(_records(r10_tables, FLOOR_CONNECTIVITY,
+                                 "UniqueName Story FloorBay UniquePt1 UniquePt2 UniquePt3"), "UniqueName")
+        area_elements = _records(r10_tables, AREA_ELEMENTS,
+                                 "Story ElmName ObjType ObjName ObjLabel ElmJt1 ElmJt2 ElmJt3")
+    except (KeyError, TypeError, ValueError):
+        return {}
+
+    fallback_sides = {}
+    try:
+        frame_ass = _index(_records(gc_tables, "FRAME_ASSIGNMENTS", "UniqueName AnalysisSect"), "UniqueName")
+        rect_secs = _index(_records(gc_tables, "RECTANGULAR_SECTIONS", "Name t2 t3", ("t2", "t3")), "Name")
+        for uid, frow in frame_ass.items():
+            srow = rect_secs.get(frow.get("AnalysisSect"))
+            if srow is not None:
+                t2_mm = float(srow["t2"]) * 1000.0
+                t3_mm = float(srow["t3"]) * 1000.0
+                if isfinite(t2_mm) and isfinite(t3_mm) and t2_mm > 0 and t3_mm > 0:
+                    fallback_sides[uid] = (t2_mm, t3_mm)
+    except (KeyError, TypeError, ValueError):
+        fallback_sides = {}
+
+    node_to_mat_floors = {}
+    for row in area_elements:
+        if row.get("ObjType") != "Floor":
+            continue
+        fid = row.get("ObjName")
+        assignment = assignments.get(fid)
+        if not assignment or assignment.get("PropType") != "Slab":
+            continue
+        slab_def = slabs.get(assignment.get("SectProp"))
+        if not slab_def or slab_def.get("PropType") != "Mat":
+            continue
+        if assignment.get("Story") != row.get("Story"):
+            continue
+        try:
+            thk_m = float(slab_def["Thickness"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (isfinite(thk_m) and thk_m > 0):
+            continue
+        entry = (fid, assignment.get("Story"), assignment.get("Label"), thk_m)
+        for key in ("ElmJt1", "ElmJt2", "ElmJt3", "ElmJt4"):
+            jt = row.get(key)
+            if jt not in (None, "", "None"):
+                node_to_mat_floors.setdefault(jt, set()).add(entry)
+
+    out = {}
+    for uid, item in columns.items():
+        pt_i = item.get("UniquePtI")
+        pt_j = item.get("UniquePtJ")
+        if pt_i not in points or pt_j not in points:
+            continue
+        try:
+            xyz_i = _xyz(points[pt_i], "XYZ")
+            xyz_j = _xyz(points[pt_j], "XYZ")
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (xyz_i[2] < xyz_j[2]):
+            continue
+        member_sides = ((members.get(uid) or {}).get("engineer_column_selection") or {}).get("section_sides_mm")
+        if (isinstance(member_sides, (list, tuple)) and len(member_sides) == 2
+                and all(isinstance(s, (int, float)) and isfinite(s) and s > 0 for s in member_sides)):
+            sides_mm = (float(member_sides[0]), float(member_sides[1]))
+        elif uid in fallback_sides:
+            sides_mm = fallback_sides[uid]
+        else:
+            continue
+        pt_story = points[pt_i].get("Story")
+        candidates = sorted(
+            (fid, label, thk_m)
+            for fid, story, label, thk_m in node_to_mat_floors.get(pt_i, ())
+            if story == pt_story
+        )
+        if not candidates:
+            continue
+        valid_mats = []
+        failed_poly = False
+        for fid, label, thk_m in candidates:
+            polys = floors.get(fid)
+            if not polys:
+                failed_poly = True
+                break
+            try:
+                _floor_at_joint(polys, xyz_i, points)
+            except (KeyError, TypeError, ValueError):
+                failed_poly = True
+                break
+            valid_mats.append((fid, label, thk_m))
+        if failed_poly or not valid_mats:
+            continue
+        required_mm = min(sides_mm)
+        min_depth_mm = min(thk_m * 1000.0 for _, _, thk_m in valid_mats)
+        out[uid] = {
+            "required_mm": required_mm,
+            "model_depth_mm": min_depth_mm,
+            "gross_depth_sufficient": min_depth_mm >= required_mm,
+            "basis": "INDEPENDENT_MAT_MESH_CONTACT",
+            "interfaces": [
+                {
+                    "joint": pt_i,
+                    "end": "I",
+                    "mat_id": fid,
+                    "mat_label": label,
+                    "available_mm": thk_m * 1000.0,
+                    "required_mm": required_mm,
+                    "sufficient": thk_m * 1000.0 >= required_mm,
+                }
+                for fid, label, thk_m in valid_mats
+            ],
+        }
+    return out
+
+
 def frame_confinement(source, columns, beams, stages):
     r10 = stages.get("r10_live") or {}
     members = r10.get("per_member", {})
     beam_records = {b["member_id"]: b for b in (stages.get("beam_r10") or {}).get("beams", ())}
     column_joints, col_rows, beam_rows = {}, [], []
     xyz, centered = _face_geometry(source)
+    mat_continuations = _independent_mat_continuations(source, columns, members)
     column_geom = {}
     for uid, item in (columns or {}).items():
         member = members.get(uid, {})
@@ -200,9 +329,20 @@ def frame_confinement(source, columns, beams, stages):
             column_geom[uid] = (float(sides[0]), float(sides[1]), float(angle))
         for end in ("I", "J"):
             column_joints.setdefault(item.get("UniquePt" + end), set()).add(uid)
-        col_rows.append({"member_id": uid, "label": item["ColumnBay"], "story": item["Story"],
-                         **(member.get("confinement_regions") or
-                            {"status": "HOLD", "reason": "COLUMN_R10_SCHEDULE_UNAVAILABLE"})})
+        col_row = {"member_id": uid, "label": item["ColumnBay"], "story": item["Story"],
+                   **(member.get("confinement_regions") or
+                      {"status": "HOLD", "reason": "COLUMN_R10_SCHEDULE_UNAVAILABLE"})}
+        if ("foundation_continuation" not in col_row
+                and col_row.get("reason") != "ETABS_WALL_COUPLED_COLUMN_MESH"
+                and uid in mat_continuations):
+            cont = mat_continuations[uid]
+            col_row["foundation_continuation"] = cont
+            if not cont["gross_depth_sufficient"]:
+                if col_row.get("reason") is not None:
+                    col_row["tie_schedule_hold_reason"] = col_row.get("reason")
+                col_row["status"] = "NUMERICAL_EXCEEDANCE"
+                col_row["reason"] = "FOUNDATION_DEPTH_BELOW_CONTINUATION"
+        col_rows.append(col_row)
     for uid, item in (beams or {}).items():
         beam_rows.append({"member_id": uid, "label": item["BeamBay"], "story": item["Story"],
                           **_beam(beam_records.get(uid, {}), column_joints, column_geom, xyz, centered)})
