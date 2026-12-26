@@ -10,11 +10,12 @@ from typing import Any, Mapping
 
 from ..column_engine.source_bank import native_frame_force_rows
 from .analysis_archive import _archive_bytes
-from .column_r10_live import BEAM_DESIGN_SUMMARY
+from .column_r10_live import BEAM_DESIGN_SUMMARY, _materials_fck
 from .column_pmm import _oriented_element_chain, _source_rows, bind_pmm_mesh_source
 from .confinement_regions import beam_tie_zone
 from .coupling_beam_design import _ts500_bond_lengths_mm, _wall_geometries
 from .design_scenario import _digest
+from .rebar_selection import normalize_beam_selection_policy, select_beam_station_rebar
 
 SCHEMA = "tbdy.next.beam-independent-design.v1"
 
@@ -128,6 +129,141 @@ def _assigned_beam_rows(uid, force, grid, steps):
     return rows, coverage
 
 
+def _ts500_k1(fck_mpa: float) -> float:
+    """TS 500 Table 7.1 rectangular stress-block factor k1 (0.85 <=C25, -0.006/MPa, floor 0.64)."""
+    return max(0.64, min(0.85, 0.85 - 0.006 * max(0.0, float(fck_mpa) - 25.0)))
+
+
+def _beam_fck_by_uid(
+    source: Mapping[str, Any],
+    stages: Mapping[str, Any] | None = None,
+) -> dict[str, float]:
+    """Resolve concrete characteristic strength fck (MPa) per beam from native section & material tables."""
+    fck_map = _materials_fck((stages or {}).get("extra"))
+    if not fck_map:
+        fck_map = _materials_fck(source.get("extra"))
+    if not fck_map:
+        return {}
+    geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
+    rect_mat = {
+        r["Name"]: r["Material"]
+        for r in ((geom_tables.get("RECTANGULAR_SECTIONS") or {}).get("rows") or ())
+        if isinstance(r, Mapping) and r.get("Name") and r.get("Material")
+    }
+    f_assign = {
+        r["UniqueName"]: r["AnalysisSect"]
+        for r in ((geom_tables.get("FRAME_ASSIGNMENTS") or {}).get("rows") or ())
+        if isinstance(r, Mapping) and r.get("UniqueName") and r.get("AnalysisSect")
+    }
+    resolved: dict[str, float] = {}
+    for uid, sect in f_assign.items():
+        mat = rect_mat.get(sect)
+        if mat in fck_map:
+            val = float(fck_map[mat])
+            if math.isfinite(val) and val > 0.0:
+                resolved[uid] = val
+    return resolved
+
+
+def _select_missing_beam_end_from_native_forces(
+    *,
+    b: Mapping[str, Any],
+    side: str,
+    rows: list[Any],
+    fck_mpa: float,
+    policy: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Conservatively select missing end rebar from complete native Results.FrameForce M3 rows."""
+    bw = float(b["width_mm"])
+    h = float(b["height_mm"])
+    fyk = float(b["fyk_mpa"])
+    fyd = fyk / 1.15
+    fcd = fck_mpa / 1.5
+    fctd = 0.35 * math.sqrt(fck_mpa) / 1.5
+    ties = b.get("engineer_stirrups") or {}
+    d_eff = float(ties["effective_depth_mm"])
+    zone_len_m = float(ties["confinement"]["zone_length_mm"]) / 1000.0
+    end_offsets = b.get("end_offsets_mm") or {}
+    if "I" not in end_offsets or "J" not in end_offsets or b.get("length_mm") is None:
+        return None
+    off_i_m = float(end_offsets["I"]) / 1000.0
+    off_j_m = (float(b["length_mm"]) - float(end_offsets["J"])) / 1000.0
+    if side == "I":
+        end_rows = [r for r in rows if off_i_m - 1e-4 <= r[1] <= off_i_m + zone_len_m + 1e-4]
+    else:
+        end_rows = [r for r in rows if off_j_m - zone_len_m - 1e-4 <= r[1] <= off_j_m + 1e-4]
+    if not end_rows:
+        end_rows = [r for r in rows if off_i_m - 1e-4 <= r[1] <= off_j_m + 1e-4] or rows
+    if not end_rows:
+        return None
+
+    m_neg_knm = max((max(0.0, -float(r[12])) for r in end_rows), default=0.0)
+    m_pos_knm = max((max(0.0, float(r[12])) for r in end_rows), default=0.0)
+    top_req = _req_flexural_steel_mm2(m_neg_knm, bw, d_eff, fcd, fyd)
+    bot_req = _req_flexural_steel_mm2(m_pos_knm, bw, d_eff, fcd, fyd)
+    if top_req >= 1e8 or bot_req >= 1e8:
+        return None
+
+    mid = b.get("engineer_midspan") or {}
+    cov_candidates = [
+        h - d_eff,
+        float(mid.get("effective_top_centroid_mm") or 0.0),
+        float(mid.get("effective_bottom_centroid_mm") or 0.0),
+    ]
+    cov = max((c for c in cov_candidates if math.isfinite(c) and c > 0.0), default=50.0)
+    profile = {
+        "section_name": b.get("section_name") or "",
+        "local2_height_mm": h,
+        "local3_width_mm": bw,
+        "cover_top_centroid_mm": cov,
+        "cover_bottom_centroid_mm": cov,
+        "material": {
+            "fck": fck_mpa,
+            "fcd": fcd,
+            "fyd": fyd,
+            "es": 200000.0,
+            "ecu": 0.003,
+        },
+    }
+    rho_bounds = {
+        "fctd_mpa": fctd,
+        "rho_min": 0.8 * fctd / fyd,
+        "rho_max": 0.02,
+    }
+    sel = select_beam_station_rebar(
+        profile=profile,
+        top_req_mm2=top_req,
+        bot_req_mm2=bot_req,
+        rho_bounds=rho_bounds,
+        policy=policy,
+        is_support=True,
+    )
+    if sel.get("selection_status") != "ENGINEER_REBAR_SELECTED_NOT_PROVEN" or not sel.get("bars"):
+        return None
+    return {
+        **sel,
+        "selection_origin": "INDEPENDENT_NATIVE_FORCE_FALLBACK",
+    }
+
+
+def _resolve_serviceability_status(beam_serviceability: Mapping[str, Any] | None) -> str:
+    if not isinstance(beam_serviceability, Mapping):
+        return "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED"
+    if int(beam_serviceability.get("evaluated_deflection") or 0) <= 0:
+        return "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED"
+    counts = beam_serviceability.get("counts") or {}
+    if int(counts.get("Exceeds limit") or 0) > 0:
+        return "SLS_EXCEEDANCE_DETECTED"
+    for row in beam_serviceability.get("rows") or ():
+        if isinstance(row, Mapping) and (
+            row.get("deflection_status") == "Exceeds limit"
+            or row.get("crack_status") == "Exceeds limit"
+            or row.get("status") == "Exceeds limit"
+        ):
+            return "SLS_EXCEEDANCE_DETECTED"
+    return "SLS_EVALUATED_WITHIN_LIMIT"
+
+
 @lru_cache(maxsize=16384)
 def _beam_mr_at_axial(
     bw_mm: float,
@@ -138,8 +274,9 @@ def _beam_mr_at_axial(
     es_mpa: float,
     nd_kn: float,
     positive_bending: bool,
+    k1: float = 0.79,
 ) -> float:
-    """Exact C35 rectangular stress block (k1=0.79) + displaced bar circular segments at fixed Nd (kN)."""
+    """TS 500 rectangular stress block (k1(fck)) + displaced bar circular segments at fixed Nd (kN)."""
     # For negative bending, mirror x2 -> -x2 so compression face is always +h/2.
     sign = 1.0 if positive_bending else -1.0
     oriented = tuple((sign * x2, radius, area) for x2, radius, area in layers)
@@ -150,7 +287,7 @@ def _beam_mr_at_axial(
     moment = 0.0
     for _ in range(52):
         neutral = 0.5 * (low + high)
-        thickness = min(h_mm, 0.79 * neutral)
+        thickness = min(h_mm, k1 * neutral)
         line = 0.5 * h_mm - thickness
         force = stress * bw_mm * thickness
         moment = force * (0.5 * h_mm - 0.5 * thickness)
@@ -210,6 +347,7 @@ def _concurrent_longitudinal_flexure_torsion_ratio(
     fcd_mpa: float,
     fyd_mpa: float,
     es_mpa: float = 200000.0,
+    k1: float = 0.79,
 ) -> float:
     """TS 500 §7.1 + §8.2.2/§8.2.3 doubly-reinforced longitudinal flexure-torsion ratio."""
     if area_top_mm2 <= 1e-9 or area_bot_mm2 <= 1e-9:
@@ -241,14 +379,14 @@ def _concurrent_longitudinal_flexure_torsion_ratio(
     neg_ratio = 0.0
     if m_neg_knm > 1e-9:
         mr_neg = _beam_mr_at_axial(
-            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, False
+            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, False, k1=k1
         )
         neg_ratio = m_neg_knm / mr_neg if mr_neg > 1e-9 else 999.0
 
     pos_ratio = 0.0
     if m_pos_knm > 1e-9:
         mr_pos = _beam_mr_at_axial(
-            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, True
+            bw_mm, h_mm, net_layers, fcd_mpa, fyd_mpa, es_mpa, 0.0, True, k1=k1
         )
         pos_ratio = m_pos_knm / mr_pos if mr_pos > 1e-9 else 999.0
 
@@ -338,13 +476,17 @@ def _verify_e2k_beam_modifiers_and_releases(source, stages, physical, beam_map):
 def evaluate_beam_independent_design(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
+    *,
+    beam_serviceability: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate assigned native demands against the frozen physical beam population."""
+    sls_status = _resolve_serviceability_status(beam_serviceability)
     geom_tables = (source.get("geometry_capture") or {}).get("tables") or {}
     c_conn = (geom_tables.get("COLUMN_CONNECTIVITY") or {}).get("rows") or []
     vs06_tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     pt_tbl = vs06_tables.get("Point Object Connectivity") or {}
-    beam_r10 = (stages.get("beam_r10") or {}).get("beams") or []
+    beam_stage = stages.get("beam_r10") or {}
+    beam_r10 = beam_stage.get("beams") or []
     force = ((source.get("column_axial") or {}).get("r10_source") or {}).get("beam_force_source") or {}
     roster = geom_tables.get("BEAM_CONNECTIVITY") or {}
     physical = {r["UniqueName"]: r for r in roster.get("rows", ()) if r.get("UniqueName")}
@@ -354,7 +496,7 @@ def evaluate_beam_independent_design(
             "schema": SCHEMA,
             "beam_count": len(physical), "qualified_beam_count": 0, "native_force_vectors_checked": 0,
             "uls_axial_flexure_torsion_status": "DEMAND_SCOPE_INCOMPLETE",
-            "serviceability_status": "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED",
+            "serviceability_status": sls_status,
             "beams": [],
         }
     pt_rows = pt_tbl.get("rows") or []
@@ -362,11 +504,14 @@ def evaluate_beam_independent_design(
     walls = _wall_geometries(source, points)
     semantics, steps = _assigned_case_steps(source, stages)
     grids = _expected_beam_cuts(source, physical)
+    fck_by_uid = _beam_fck_by_uid(source, stages)
+    beam_policy = normalize_beam_selection_policy(beam_stage.get("beam_selection_policy"))
     stage_counts = Counter(b.get("member_id") for b in beam_r10)
     stage_members = {b["member_id"]: b for b in beam_r10}
     beam_map = {}
     coverage_by_id = {}
     selected_by_id = {}
+    fallback_sides_by_uid: dict[str, list[str]] = {}
     for uid, member in sorted(physical.items()):
         b = stage_members.get(uid, {})
         rows, coverage = _assigned_beam_rows(uid, force, grids.get(uid, {}), steps)
@@ -374,13 +519,36 @@ def evaluate_beam_independent_design(
         ties = b.get("engineer_stirrups") or {}
         def positive(value):
             return type(value) in (int, float) and math.isfinite(value) and value > 0
-        if (stage_counts[uid] != 1 or not positive((ties.get("confinement") or {}).get("zone_length_mm"))
-                or not all(positive((ties.get(zone) or {}).get(k)) for zone in ("confinement", "span")
-                           for k in ("diameter_mm", "asw_mm2", "spacing_mm"))
-                or not (b.get("engineer_midspan") or {}).get("bars")
-                or not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars")
-                           and b.get("point_" + side.lower()) == member.get("UniquePt" + side)
-                           and member.get("UniquePt" + side) in points for side in ("I", "J"))):
+        base_ok = (
+            stage_counts[uid] == 1
+            and positive((ties.get("confinement") or {}).get("zone_length_mm"))
+            and all(positive((ties.get(zone) or {}).get(k)) for zone in ("confinement", "span")
+                    for k in ("diameter_mm", "asw_mm2", "spacing_mm"))
+            and bool((b.get("engineer_midspan") or {}).get("bars"))
+            and all(b.get("point_" + side.lower()) == member.get("UniquePt" + side)
+                    and member.get("UniquePt" + side) in points for side in ("I", "J"))
+        )
+        if base_ok and not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars") for side in ("I", "J")):
+            if coverage["complete"] and b.get("end_offsets_mm"):
+                fck_b = fck_by_uid.get(uid, 35.0)
+                ends_clone = dict(b.get("ends") or {})
+                fb_sides: list[str] = []
+                for side in ("I", "J"):
+                    if (ends_clone.get(side, {}).get("engineer_selection") or {}).get("bars"):
+                        continue
+                    sel_fb = _select_missing_beam_end_from_native_forces(
+                        b=b, side=side, rows=rows, fck_mpa=fck_b, policy=beam_policy,
+                    )
+                    if sel_fb is None:
+                        fb_sides = []
+                        break
+                    ends_clone[side] = {**dict(ends_clone.get(side) or {}), "engineer_selection": sel_fb}
+                    fb_sides.append(side)
+                if fb_sides:
+                    b = {**b, "ends": ends_clone}
+                    fallback_sides_by_uid[uid] = fb_sides
+        if (not base_ok
+                or not all((b.get("ends", {}).get(side, {}).get("engineer_selection") or {}).get("bars") for side in ("I", "J"))):
             coverage["issues"].append("BEAM_STAGE_SELECTION_OR_IDENTITY_UNAVAILABLE")
             coverage["complete"] = False
             coverage["missing"] = coverage["expected"]
@@ -438,10 +606,6 @@ def evaluate_beam_independent_design(
                     girders_with_secondary[ouid].append(uid)
                     secondary_support[(uid, side)] = (ouid, obw)
 
-    fck = 35.0
-    fcd = fck / 1.5
-    fctd = 0.35 * math.sqrt(fck) / 1.5
-
     beam_rows: list[dict[str, Any]] = []
     end_topology_counts: Counter[str] = Counter()
     anchorage_counts: Counter[str] = Counter()
@@ -458,6 +622,10 @@ def evaluate_beam_independent_design(
 
     for uid in sorted(beam_map):
         b = beam_map[uid]
+        fck = fck_by_uid.get(uid, 35.0)
+        fcd = fck / 1.5
+        fctd = 0.35 * math.sqrt(fck) / 1.5
+        k1 = _ts500_k1(fck)
         bw = float(b["width_mm"])
         h = float(b["height_mm"])
         fyk = float(b["fyk_mpa"])
@@ -532,7 +700,7 @@ def evaluate_beam_independent_design(
             beam_stirrup_comb_max = max(beam_stirrup_comb_max, stir_ratio)
             long_ratio = _concurrent_longitudinal_flexure_torsion_ratio(
                 bw, h, layers, sel["area_top_mm2"], sel["area_bottom_mm2"],
-                max(0.0, -min(m3s)), max(0.0, max(m3s)), (b1/ue)*asl, fcd, fyd,
+                max(0.0, -min(m3s)), max(0.0, max(m3s)), (b1/ue)*asl, fcd, fyd, k1=k1,
             )
             beam_long_comb_max = max(beam_long_comb_max, long_ratio)
             signed = semantics.get(lc) == "STATIC_SIGNED_VECTOR"
@@ -542,8 +710,8 @@ def evaluate_beam_independent_design(
                 if abs(m_val) <= 1e-9:
                     continue
                 pos_flag = m_val > 0
-                mr0 = _beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, 0.0, pos_flag)
-                mr_box = min(_beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, nd_b, pos_flag) for nd_b in nd_bounds)
+                mr0 = _beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, 0.0, pos_flag, k1=k1)
+                mr_box = min(_beam_mr_at_axial(bw, h, layers, fcd, fyd, 200000.0, nd_b, pos_flag, k1=k1) for nd_b in nd_bounds)
                 beam_u_n0 = max(beam_u_n0, abs(m_val) / mr0 if mr0 > 0 else 999.0)
                 box_ratio = abs(m_val) / mr_box if mr_box > 0 else 999.0
                 beam_u_box = max(beam_u_box, box_ratio)
@@ -700,6 +868,10 @@ def evaluate_beam_independent_design(
             "label": b["label"],
             "story": b["story"],
             "section_name": b["section_name"],
+            "fck_mpa": fck,
+            "ts500_k1": k1,
+            **({"independent_native_end_fallback_sides": fallback_sides_by_uid[uid]}
+               if uid in fallback_sides_by_uid else {}),
             "demand_coverage": coverage,
             "uls_status": ("EXCEEDANCE_DETECTED" if signed_failure or p_ratio > 1.0+1e-9
                            else "SPECTRAL_BOUND_REVIEW_REQUIRED" if failed else "DEMAND_SCOPE_INCOMPLETE" if not coverage["complete"]
@@ -760,6 +932,8 @@ def evaluate_beam_independent_design(
         "end_topology_counts": dict(sorted(end_topology_counts.items())),
         "end_anchorage_counts": dict(sorted(anchorage_counts.items())),
         "uls_axial_flexure_torsion_status": verdict,
-        "serviceability_status": "SLS_DEFLECTION_AND_CRACK_WIDTH_COMBINATIONS_NOT_CAPTURED",
+        "serviceability_status": sls_status,
+        **({"independent_native_end_fallback_beams": len(fallback_sides_by_uid)}
+           if fallback_sides_by_uid else {}),
         "beams": beam_rows,
     }

@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-26",
-  "inspected_base": "512c1307e8821b1541ccf1f5c6395bbda7c4976c",
+  "inspected_base": "a90a6aee6e7ee182b4be4900bd90944249a00920",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ5-1-RELEASE-GATE-HARDENING-DOCX-SLS-20261226",
+  "evidence_id": "EV-VS1-GAP012-BEAM-FCK-NATIVE-END-FALLBACK-SLS-20261226",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
