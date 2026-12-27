@@ -917,10 +917,42 @@ def _check_generic_combinations(
     return _check("combination_coefficients", status, reasons, details)
 
 
+# TBDY 2018 §4.5.9 Table 4.3 seismic live-load mass participation factors (n).
+# Separate from TS 498 Table 8 vertical live-load reduction factors for columns/walls/foundations.
+TBDY_TABLE_4_3_LIVE_PARTICIPATION: dict[str, float] = {
+    "residential": 0.30,
+    "office": 0.30,
+    "hotel": 0.30,
+    "hospital": 0.30,
+    "parking": 0.30,
+    "school": 0.60,
+    "dormitory": 0.60,
+    "sports": 0.60,
+    "cinema": 0.60,
+    "worship": 0.60,
+    "restaurant": 0.60,
+    "shop": 0.60,
+    "warehouse": 0.80,
+    "depot": 0.80,
+    "archive": 0.80,
+}
+
+
+def tbdy_table_4_3_min_n(occupancy_class: str) -> float:
+    """Return TBDY 2018 §4.5.9 Table 4.3 seismic live-load participation factor n."""
+    if not isinstance(occupancy_class, str):
+        raise ValueError(f"UNKNOWN_TBDY_TABLE_4_3_OCCUPANCY:{occupancy_class}")
+    key = occupancy_class.strip().lower()
+    if key not in TBDY_TABLE_4_3_LIVE_PARTICIPATION:
+        raise ValueError(f"UNKNOWN_TBDY_TABLE_4_3_OCCUPANCY:{occupancy_class}")
+    return TBDY_TABLE_4_3_LIVE_PARTICIPATION[key]
+
+
 def _check_generic_mass_source(
     snapshot: Mapping[str, Any],
     *,
     occupancy_min_n: float = 0.3,
+    occupancy_class: str | None = None,
 ) -> dict[str, Any]:
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     ms = pre.get("mass_source")
@@ -951,6 +983,7 @@ def _check_generic_mass_source(
         {
             "dead_factor": dead_f,
             "live_factor": live_f,
+            "occupancy_class": occupancy_class,
             "occupancy_min_n": occupancy_min_n,
             "weight_includes_live": ms.get("weight_includes_live"),
         },
@@ -963,12 +996,18 @@ def audit_tbdy_model_by_coefficients(
     sds: float | None = None,
     sd1: float | None = None,
     declared_d: float | None = None,
-    occupancy_min_n: float = 0.3,
+    occupancy_min_n: float | None = None,
+    occupancy_class: str | None = None,
     scope: str = "upper",
 ) -> dict[str, Any]:
     """Model-independent TBDY-2018 pre-flight audit using numerical coefficients only."""
     if not isinstance(snapshot, Mapping):
         raise TypeError("snapshot must be a mapping")
+    eff_min_n = (
+        float(occupancy_min_n)
+        if occupancy_min_n is not None
+        else (tbdy_table_4_3_min_n(occupancy_class) if occupancy_class is not None else 0.3)
+    )
     spec_check, spec_x, spec_y = _check_generic_spectrum(snapshot, sds=sds, sd1=sd1)
     checks = [
         _check_lock_units_generation(snapshot),
@@ -976,7 +1015,7 @@ def audit_tbdy_model_by_coefficients(
         _check_modal_mass_participation(snapshot),
         spec_check,
         _check_generic_combinations(snapshot, spec_x=spec_x, spec_y=spec_y, sds=sds, declared_d=declared_d),
-        _check_generic_mass_source(snapshot, occupancy_min_n=occupancy_min_n),
+        _check_generic_mass_source(snapshot, occupancy_min_n=eff_min_n, occupancy_class=occupancy_class),
         _check_story_and_basement_topology(snapshot),
     ]
     counts = dict(sorted(Counter(c["status"] for c in checks).items()))

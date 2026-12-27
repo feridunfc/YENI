@@ -284,20 +284,32 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertAlmostEqual(b767["physical_clear_span_mm"], 3000.0)
         self.assertGreater(b767["ln_over_h_physical"], 4.28)
 
-        # Counterexample 1: short coupling beam (L = 1.6 m -> ln_phys = 1.2 m, ln/h = 1.714 <= 2.0) requires diagonal cage
-        src_short, stg_short = self._with_c35(*_synthetic_wall_beam_fixture(length_m=1.6, v2_kn=120.0))
-        res_short = evaluate_coupling_beams(src_short, stg_short)
-        self.assertEqual(res_short["failed_count"], 1)
-        b_short = next(r for r in res_short["beams"] if r["member_id"] == "767")
-        self.assertEqual(b_short["status"], "NUMERICAL_EXCEEDANCE")
-        self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_short["failures"])
+        # TBDY 2018 §7.6.8.2 Eq. (7.20): ln/h > 2.0 OR V <= 1.5 * bw * d * fctd qualifies for Chapter 7.4 rules.
+        # Short span with low shear (ln/h <= 2.0, V <= limit) does NOT require diagonal cage.
+        src_short_low, stg_short_low = self._with_c35(*_synthetic_wall_beam_fixture(length_m=1.6, v2_kn=120.0))
+        res_short_low = evaluate_coupling_beams(src_short_low, stg_short_low)
+        b_short_low = next(r for r in res_short_low["beams"] if r["member_id"] == "767")
+        self.assertTrue(b_short_low["qualifies_for_tbdy_7_4_ductile_beam"])
+        self.assertFalse(b_short_low["diagonal_reinforcement_required"])
+        self.assertNotIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_short_low["failures"])
 
-        # Counterexample 2: shear Vd > 1.5 * bw * d * fctd (~795 kN) rejects frame-beam rule
-        src_shear, stg_shear = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=850.0))
-        res_shear = evaluate_coupling_beams(src_shear, stg_shear)
-        self.assertEqual(res_shear["failed_count"], 1)
-        b_shear = next(r for r in res_shear["beams"] if r["member_id"] == "767")
-        self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_shear["failures"])
+        # Long span with high shear (ln/h > 2.0, V > limit) does NOT require diagonal cage.
+        src_long_high, stg_long_high = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=850.0))
+        res_long_high = evaluate_coupling_beams(src_long_high, stg_long_high)
+        b_long_high = next(r for r in res_long_high["beams"] if r["member_id"] == "767")
+        self.assertTrue(b_long_high["qualifies_for_tbdy_7_4_ductile_beam"])
+        self.assertFalse(b_long_high["diagonal_reinforcement_required"])
+        self.assertNotIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_long_high["failures"])
+
+        # Counterexample: BOTH fail (short span ln/h <= 2.0 AND high shear V > limit) -> diagonal cage required.
+        src_both, stg_both = self._with_c35(*_synthetic_wall_beam_fixture(length_m=1.6, v2_kn=850.0))
+        res_both = evaluate_coupling_beams(src_both, stg_both)
+        self.assertEqual(res_both["failed_count"], 1)
+        b_both = next(r for r in res_both["beams"] if r["member_id"] == "767")
+        self.assertEqual(b_both["status"], "NUMERICAL_EXCEEDANCE")
+        self.assertTrue(b_both["diagonal_reinforcement_required"])
+        self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_both["failures"])
+        self.assertEqual(b_both["diagonal_reinforcement"]["tbdy_clause"], "TBDY 2018 §7.6.8.2 / Eq. 7.21")
 
     def test_beam_independent_design_catches_axial_torsion_crushing_and_e2k_release(self):
         src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0, p_kn=100.0, t_knm=10.0))

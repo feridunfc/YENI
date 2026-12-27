@@ -36,7 +36,7 @@ def size_coupling_beam_diagonal_rebar(
     ):
         return {
             "required": True,
-            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.21",
             "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
             "status": "HOLD_INVALID_DIAGONAL_GEOMETRY",
             "formal_compliance": "NOT_PROVEN",
@@ -55,7 +55,7 @@ def size_coupling_beam_diagonal_rebar(
     if bundle_label is None:
         return {
             "required": True,
-            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+            "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.21",
             "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
             "ve_design_kn": float(ve_kn),
             "ln_mm": float(ln_mm),
@@ -70,7 +70,7 @@ def size_coupling_beam_diagonal_rebar(
         }
     return {
         "required": True,
-        "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.18",
+        "tbdy_clause": "TBDY 2018 §7.6.8.2 / Eq. 7.21",
         "formula": "Asd = Ve / (2 * fyd * sin(gamma))",
         "ve_design_kn": float(ve_kn),
         "ln_mm": float(ln_mm),
@@ -359,13 +359,16 @@ def evaluate_coupling_beams(
         vdy = float(b["engineer_shear_ve"]["gravity_shear_vdy_kn"])
         ve_phys = max(ve_sway_r, ve_sway_l) + vdy
 
-        # TBDY 2018 §7.6.8.1 threshold: ln/h > 2.0 AND V <= 1.5 * bw * d * fctd -> Chapter 7.4 ductile beam rules apply!
+        # TBDY 2018 §7.6.8.2 Eq. (7.20): ln/h > 2.0 OR V <= 1.5 * bw * d * fctd allows Chapter 7.4 ductile beam rules.
+        # Diagonal reinforcement (Eq. 7.21) is required only when BOTH conditions fail.
         tbdy_7_6_8_shear_limit_kn = 1.5 * bw * d_eff * fctd / 1000.0
-        qualifies_7_4_beam_rules = (ln_over_h_phys > 2.0) and (max(vd_max, ve_phys) <= tbdy_7_6_8_shear_limit_kn)
+        eq_7_22_shear_upper_limit_kn = 0.85 * bw * d_eff * math.sqrt(fck) / 1000.0
+        gov_shear_kn = max(vd_max, ve_phys)
+        qualifies_7_4_beam_rules = (ln_over_h_phys > 2.0) or (gov_shear_kn <= tbdy_7_6_8_shear_limit_kn)
         diagonal_bundle_required = not qualifies_7_4_beam_rules
         diagonal_reinforcement = (
             size_coupling_beam_diagonal_rebar(
-                ve_kn=max(vd_max, ve_phys),
+                ve_kn=gov_shear_kn,
                 ln_mm=ln_phys_mm,
                 h_mm=h,
                 bw_mm=bw,
@@ -387,6 +390,8 @@ def evaluate_coupling_beams(
             failures.append("NONPOSITIVE_PHYSICAL_CLEAR_SPAN")
         if diagonal_bundle_required:
             failures.append("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED")
+        if gov_shear_kn > eq_7_22_shear_upper_limit_kn:
+            failures.append("TBDY_7_6_8_2_EQ_7_22_SHEAR_UPPER_LIMIT_EXCEEDED")
         if ve_phys > min(vr_conf, vr_span, vr_web):
             failures.append("PHYSICAL_CLEAR_SPAN_VE_EXCEEDS_VR")
         if p_max > axial_limit_kn:
@@ -419,7 +424,8 @@ def evaluate_coupling_beams(
             "vd_seismic_max_kn": vd_seis,
             "ve_physical_kn": ve_phys,
             "tbdy_7_6_8_1_shear_threshold_kn": tbdy_7_6_8_shear_limit_kn,
-            "tbdy_7_6_8_1_shear_ratio": max(vd_max, ve_phys) / tbdy_7_6_8_shear_limit_kn,
+            "eq_7_22_shear_upper_limit_kn": eq_7_22_shear_upper_limit_kn,
+            "tbdy_7_6_8_1_shear_ratio": gov_shear_kn / tbdy_7_6_8_shear_limit_kn,
             "qualifies_for_tbdy_7_4_ductile_beam": qualifies_7_4_beam_rules,
             "diagonal_reinforcement_required": diagonal_bundle_required,
             "diagonal_reinforcement": diagonal_reinforcement,
