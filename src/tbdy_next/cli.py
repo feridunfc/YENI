@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from .source import SourceError, artifact_sha256, parse_modal_capture, read_json, review_preflight
@@ -276,7 +277,18 @@ def main(argv: list[str] | None = None) -> int:
     gate_src.add_argument("--run-id", help="Sealed RUN-* identifier (requires --out)")
     gate_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
     gate_cmd.add_argument("--signoff", type=Path, help="Optional hash-bound engineer sign-off JSON")
+    gate_cmd.add_argument("--oracle-json", type=Path, help="Optional Stage-4 oracle reconciliation JSON")
+    gate_cmd.add_argument("--secret-env", type=str, default=None, help="Environment variable holding detached HMAC signing secret")
+    gate_cmd.add_argument("--secret-file", type=Path, default=None, help="Path to file holding detached HMAC signing secret")
     gate_cmd.add_argument("--json", type=Path, dest="json_path", help="Optional output path for release-gate JSON receipt")
+    sign_sig_cmd = actions.add_parser(
+        "sign-signoff",
+        help="Attach a detached HMAC-SHA256 signature to a completed engineer sign-off JSON")
+    sign_sig_cmd.add_argument("--signoff", type=Path, required=True, help="Completed engineer sign-off JSON path")
+    sign_sig_cmd.add_argument("--out-signed", type=Path, help="Optional output path for signed JSON")
+    sign_sig_cmd.add_argument("--key-id", default="engineer-key-1", help="Signing key identifier")
+    sign_sig_cmd.add_argument("--secret-env", type=str, default=None, help="Environment variable holding HMAC secret (default: YENI_SIGNOFF_SECRET)")
+    sign_sig_cmd.add_argument("--secret-file", type=Path, default=None, help="Path to file holding HMAC secret")
     init_sig_cmd = actions.add_parser(
         "init-signoff",
         help="Generate a fail-closed hash-bound engineer sign-off JSON draft from a sealed summary or run ID")
@@ -309,12 +321,56 @@ def main(argv: list[str] | None = None) -> int:
             args.out_signoff.write_text(json.dumps(draft, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(json.dumps(draft, ensure_ascii=False, indent=2))
         return 0
+    def _load_signing_secret(secret_env: str | None, secret_file: Path | None, *, default_env: str | None = None) -> str | None:
+        if secret_env is not None and secret_file is not None:
+            raise ValueError("SPECIFY_AT_MOST_ONE_OF_SECRET_ENV_OR_FILE")
+        if secret_file is not None:
+            if secret_file.is_symlink() or not secret_file.is_file():
+                raise ValueError("SIGNING_SECRET_FILE_MISSING_OR_UNSAFE")
+            text = secret_file.read_text(encoding="utf-8").strip()
+            if not text:
+                raise ValueError("SIGNING_SECRET_FILE_EMPTY")
+            return text
+        env_name = secret_env if secret_env is not None else default_env
+        if env_name is not None:
+            text = os.environ.get(env_name, "").strip()
+            if not text:
+                raise ValueError(f"SIGNING_SECRET_ENV_MISSING:{env_name}")
+            return text
+        return None
+
+    if args.action == "sign-signoff":
+        from .engineering.release_gate import sign_engineer_signoff
+        try:
+            doc = read_json(args.signoff)
+            if not isinstance(doc, dict):
+                raise ValueError("SIGNOFF_JSON_MUST_BE_OBJECT")
+            req_str_fields = ("engineer_name", "license_id", "signed_at_utc", "run_id", "input_sha256", "results_sha256")
+            missing_fields = [k for k in req_str_fields if not (isinstance(doc.get(k), str) and doc.get(k).strip())]
+            if missing_fields:
+                raise ValueError("SIGNOFF_FIELDS_INCOMPLETE:" + ",".join(missing_fields))
+            if doc.get("approved_model_profile") is not True or doc.get("load_case_roles_approved") is not True:
+                raise ValueError("SIGNOFF_APPROVAL_FLAGS_REQUIRED")
+            secret = _load_signing_secret(args.secret_env, args.secret_file, default_env="YENI_SIGNOFF_SECRET")
+            assert secret is not None
+            signed_doc = sign_engineer_signoff(doc, secret, key_id=args.key_id)
+        except (SourceError, OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        if args.out_signed is not None:
+            args.out_signed.parent.mkdir(parents=True, exist_ok=True)
+            args.out_signed.write_text(json.dumps(signed_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(signed_doc, ensure_ascii=False, indent=2))
+        return 0
     if args.action == "evaluate-release-gate":
         from .engineer_summary_report import build_engineer_summary
         from .engineering.release_gate import (
             DECISION_READY_FOR_SIGNOFF,
             DECISION_SIGNED_CANDIDATE,
+            STAGE4_SIGNED_CANDIDATE,
             evaluate_release_gate,
+            evaluate_stage4_signoff_readiness,
         )
         from .reporting import ReportUnavailable, build_complete_report
         try:
@@ -326,10 +382,19 @@ def main(argv: list[str] | None = None) -> int:
                 summary_doc = build_engineer_summary(build_complete_report(args.out, args.run_id))
             if not isinstance(summary_doc, dict):
                 raise ValueError("SUMMARY_JSON_MUST_BE_OBJECT")
-            signoff_doc = None
-            if args.signoff is not None:
-                signoff_doc = read_json(args.signoff)
-            result = evaluate_release_gate(summary_doc, signoff=signoff_doc)
+            signoff_doc = read_json(args.signoff) if args.signoff is not None else None
+            secret = _load_signing_secret(args.secret_env, args.secret_file)
+            if args.oracle_json is not None:
+                oracle_doc = read_json(args.oracle_json)
+                result = evaluate_stage4_signoff_readiness(
+                    summary_doc,
+                    oracle_reconciliation=oracle_doc,
+                    signoff=signoff_doc,
+                    signing_secret=secret,
+                    require_detached_signature=(secret is not None),
+                )
+            else:
+                result = evaluate_release_gate(summary_doc, signoff=signoff_doc, signing_secret=secret)
         except (SourceError, ReportUnavailable, OSError, ValueError, KeyError, RuntimeError) as exc:
             print(json.dumps({"status": "REJECTED", "reason": str(exc),
                               "engineering_release": "NOT_READY"}, ensure_ascii=False))
@@ -338,6 +403,8 @@ def main(argv: list[str] | None = None) -> int:
             args.json_path.parent.mkdir(parents=True, exist_ok=True)
             args.json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.oracle_json is not None:
+            return 0 if result["stage4_status"] == STAGE4_SIGNED_CANDIDATE else 3
         if result["decision"] == DECISION_SIGNED_CANDIDATE:
             return 0
         if result["decision"] == DECISION_READY_FOR_SIGNOFF:
