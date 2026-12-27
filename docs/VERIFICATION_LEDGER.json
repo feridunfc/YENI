@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "33ec9b22b8982dd4dc72a17720159aad9e451048",
+    "inspected_base_commit": "d627b36427cb648e57775f2dc61ccd3cb8e80b4e",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ16-V33-AND-BASEMENT-RESTRAINT-CAPTURE-20261227",
+    "evidence_id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25012,6 +25012,39 @@
         "g2_files_touched": 0
       },
       "limits": "Capture adapters and fail-closed audits verified with synthetic ETABS tables/stubs; live re-capture of Joint Assignments - Restraints and Joint Reactions on real models remains pending. No HOLD count is lowered when tables are absent, and basement sway policy is never relaxed automatically. formal_compliance stays NOT_PROVEN and engineering_release stays NOT_READY."
+    },
+    {
+      "id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
+      "date": "2026-12-27",
+      "commit": "d627b36427cb648e57775f2dc61ccd3cb8e80b4e",
+      "branch": "work/faz17-stage4-signoff-and-oracle-gate",
+      "kind": "faz17_stage4_signoff_and_oracle_gate",
+      "work_commits": [
+        "d627b36427cb648e57775f2dc61ccd3cb8e80b4e"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "4569aff43c94d0af2f2b0103e0be7fa348e5cf1d579495d44edbe50b6863f7b7",
+      "diff_sha256": "5be5d72d915c02b04acdf0be447b2160e1d4d9fdbbd3c1bb7841ce6978152e2f",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "tests/test_faz17_stage4_signoff_and_oracle_gate.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 17 (0/17 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, formal_compliance=NOT_PROVEN, engineering_release=NOT_READY, signing is never auto-release): added evaluate_stage4_signoff_readiness(), _eval_oracle_closure() (supports flat & nested wall_oracle_reconciliation dicts), audit_stage4_evidence_pack() (E0-E4 class taxonomy requiring E4 independent evidence), and additive stage4_oracle_closure field on build_closure_dashboard() in release_gate.py; added sign-signoff CLI subcommand (reads secrets exclusively via --secret-env/--secret-file, rejects incomplete drafts) and extended evaluate-release-gate with --oracle-json / --secret-env / --secret-file in cli.py; added zero-literal tests/test_faz17_stage4_signoff_and_oracle_gate.py (5/5 tests) and registered it in WHEEL_TESTS.",
+      "verification": {
+        "focused_unittest": "46/46 PASS across 8 modules (5/5 in test_faz17_stage4_signoff_and_oracle_gate)",
+        "offline_python": "2505/2505 PASS (skipped=2, 344.297s)",
+        "offline_cjs": "12/12 PASS",
+        "golden_regression": "44 (36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "feecc4eb3a25b2afe65fb2e411e7905b498620304547a44e2b4f07419445dd4e",
+        "wheel_tests": "765/765 PASS (skipped=3, 131.186s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "Stage-4 workflow plumbing only; no formal compliance or engineering release granted. Live re-capture of Joint Assignments - Restraints / Joint Reactions, external oracle steel/Ve closure, remaining 6 PARTIAL GAPs, and real independent E4 engineer review & detached signature remain required before any release decision."
     }
   ],
   "new_record_template": {
@@ -25036,7 +25069,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T06:21:00Z",
+  "updated_at_utc": "2026-12-27T06:34:00Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

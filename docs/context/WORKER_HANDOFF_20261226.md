@@ -1,12 +1,12 @@
-# Worker handoff — 27 December 2026 (Post-Faz 16)
+# Worker handoff — 27 December 2026 (Post-Faz 17)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 33ec9b2` (Faz 16 implementation),
-`evidence_id = EV-FAZ16-V33-AND-BASEMENT-RESTRAINT-CAPTURE-20261227`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`23,945 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`288` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = d627b36` (Faz 17 implementation),
+`evidence_id = EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`24,882 / 25,000` bytes).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`289` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `33ec9b22b8982dd4dc72a17720159aad9e451048` (branched from `99255a84ccf71c4d07d2e1e62b344b25d517af53`)
-- **Offline regression (`tools/test_offline.py`):** **`2,500/2,500` Python (`326.355 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=0ce32f83b65c9085821b1a34545146d147251d500d4b3b1d201ec73f56c163c8`):** **`760/760` PASS (`skipped=3`, `131.673 s`)**
+- **Code baseline commit:** `d627b36427cb648e57775f2dc61ccd3cb8e80b4e` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
+- **Offline regression (`tools/test_offline.py`):** **`2,505/2,505` Python (`344.297 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
+- **Clean isolated wheel gate (`sha256=feecc4eb3a25b2afe65fb2e411e7905b498620304547a44e2b4f07419445dd4e`):** **`765/765` PASS (`skipped=3`, `131.186 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -79,6 +79,7 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 14B (Dec 27) | `44e1e82` | Official PDF normative fixes: TBDY §7.6.8.2 Eq. (7.20) `OR` / Eq. (7.21) / Eq. (7.22), TS 500 Table 13.3 `(480, 240)`, §4.3.2.4 + §§4.3.4.5–4.3.4.6 overturning, Table 4.3 `n=0.30/0.60/0.80`, zero-literal Table C synthetic oracles (`6/6` tests) |
 | Faz 15 (Dec 27) | `3b6014c` | Stage-3 unrelated office E2E: `derive_generic_runtime_profile()`, `coefficient`/`auto` unmatched fallback, `--occupancy-class` CLI, unmocked `audit-model` → `run-project` → `build_complete_report` (`5/5` tests) |
 | Faz 16 (Dec 27) | `33ec9b2` | Capture gaps only: optional `Joint Assignments - Restraints`, direct `V33 JointReact FZ` extractor (Winkler mat separation, zero HOLD relaxation), `audit_basement_restraint_evidence()` (`5/5` tests) |
+| Faz 17 (Dec 27) | `d627b36` | Stage-4 sign-off CLI (`sign-signoff` via env/file secret), oracle closure gate (`evaluate_stage4_signoff_readiness`), `E0–E4` evidence audit (`5/5` tests) |
 
 ---
 

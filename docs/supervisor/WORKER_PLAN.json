@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-27",
-  "inspected_base": "33ec9b22b8982dd4dc72a17720159aad9e451048",
+  "inspected_base": "d627b36427cb648e57775f2dc61ccd3cb8e80b4e",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ16-V33-AND-BASEMENT-RESTRAINT-CAPTURE-20261227",
+  "evidence_id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

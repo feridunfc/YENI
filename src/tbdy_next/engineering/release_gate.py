@@ -20,6 +20,10 @@ SIGNOFF_SCHEMA = "tbdy.next.engineer-signoff.v1"
 DECISION_NOT_READY = "NOT_READY"
 DECISION_READY_FOR_SIGNOFF = "READY_FOR_ENGINEER_SIGNOFF"
 DECISION_SIGNED_CANDIDATE = "SIGNED_ENGINEER_RELEASE_CANDIDATE"
+STAGE4_SCHEMA = "tbdy.next.stage4-readiness.v1"
+STAGE4_NOT_READY = "NOT_READY"
+STAGE4_SIGNED_CANDIDATE = "STAGE4_SIGNED_CANDIDATE_NOT_AUTO_RELEASED"
+EVIDENCE_CLASSES = frozenset(("E0", "E1", "E2", "E3", "E4"))
 
 
 def _m(value: Any) -> Mapping[str, Any]:
@@ -775,10 +779,145 @@ def build_engineer_signoff_draft(summary: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _eval_oracle_closure(oracle_reconciliation: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Evaluate Stage-4 oracle reconciliation closure from flat or wall_oracle_reconciliation dicts."""
+    if not isinstance(oracle_reconciliation, Mapping):
+        return {
+            "closed": False,
+            "status": "HOLD_ORACLE_RECONCILIATION_MISSING",
+            "source_status": None,
+            "matched_pairs": 0,
+            "discrepancy_count": 0,
+            "steel_mismatch_count": 0,
+        }
+    src_status = str(oracle_reconciliation.get("status") or "").strip().upper() or None
+    shear_m = _m(oracle_reconciliation.get("shear"))
+    axial_m = _m(oracle_reconciliation.get("axial"))
+    if shear_m or axial_m:
+        matched_pairs = (
+            (_nonneg_int(shear_m.get("matched_count")) or 0)
+            + (_nonneg_int(axial_m.get("matched_count")) or 0)
+        )
+        discrepancy_count = (
+            (_nonneg_int(shear_m.get("discrepancy_count")) or 0)
+            + (_nonneg_int(axial_m.get("discrepancy_count")) or 0)
+        )
+        steel_mismatch_count = _nonneg_int(shear_m.get("steel_mismatch_count")) or 0
+    else:
+        matched_pairs = (
+            _nonneg_int(oracle_reconciliation.get("matched_pairs"))
+            if "matched_pairs" in oracle_reconciliation
+            else (_nonneg_int(oracle_reconciliation.get("matched_count")) or 0)
+        ) or 0
+        if "discrepancy_count" in oracle_reconciliation:
+            discrepancy_count = _nonneg_int(oracle_reconciliation.get("discrepancy_count")) or 0
+        else:
+            discrepancy_count = len(_seq(oracle_reconciliation.get("discrepancies")))
+        if "steel_mismatch_count" in oracle_reconciliation:
+            steel_mismatch_count = _nonneg_int(oracle_reconciliation.get("steel_mismatch_count")) or 0
+        else:
+            steel_mismatch_count = len(_seq(oracle_reconciliation.get("steel_mismatches")))
+
+    if src_status == "ORACLE_STEEL_MISMATCH" or steel_mismatch_count > 0:
+        closed = False
+        status = "FAIL_ORACLE_STEEL_MISMATCH"
+    elif src_status == "ORACLE_DISCREPANCY_DOCUMENTED" or discrepancy_count > 0:
+        closed = False
+        status = "FAIL_ORACLE_DISCREPANCY_OPEN"
+    elif src_status == "ORACLE_VERIFIED" and matched_pairs > 0 and discrepancy_count == 0 and steel_mismatch_count == 0:
+        closed = True
+        status = "ORACLE_VERIFIED"
+    else:
+        closed = False
+        status = "HOLD_ORACLE_PENDING"
+
+    return {
+        "closed": closed,
+        "status": status,
+        "source_status": src_status,
+        "matched_pairs": matched_pairs,
+        "discrepancy_count": discrepancy_count,
+        "steel_mismatch_count": steel_mismatch_count,
+    }
+
+
+def evaluate_stage4_signoff_readiness(
+    summary: Mapping[str, Any],
+    *,
+    oracle_reconciliation: Mapping[str, Any] | None = None,
+    signoff: Any = None,
+    signing_secret: str | bytes | None = None,
+    require_detached_signature: bool = True,
+) -> dict[str, Any]:
+    """Combine G1–G7 technical gates, oracle closure, and detached engineer sign-off.
+
+    Never auto-promotes ``formal_compliance`` or ``engineering_release``: even when all
+    checks pass and the detached HMAC-SHA256 signature verifies, release remains an
+    external human decision.
+    """
+    src = _m(summary)
+    gate = evaluate_release_gate(src, signoff=signoff, signing_secret=signing_secret)
+    oracle = _eval_oracle_closure(oracle_reconciliation)
+    blockers: list[str] = []
+    if not gate["technical_gates_clear"]:
+        blockers.append("TECHNICAL_GATES_NOT_CLEAR")
+    if not oracle["closed"]:
+        blockers.append(f"ORACLE_NOT_CLOSED:{oracle['status']}")
+    if not gate["signoff"]["valid"]:
+        blockers.append("SIGNOFF_INVALID_OR_MISSING")
+    if require_detached_signature and not gate["signoff"].get("detached_signature_verified"):
+        blockers.append("DETACHED_SIGNATURE_NOT_VERIFIED")
+    stage4_ready = not blockers
+    record: dict[str, Any] = {
+        "schema": STAGE4_SCHEMA,
+        "run_id": str(src.get("run_id") or ""),
+        "model": str(src.get("model") or ""),
+        "stage4_status": STAGE4_SIGNED_CANDIDATE if stage4_ready else STAGE4_NOT_READY,
+        "stage4_ready_for_external_release": stage4_ready,
+        "blockers": blockers,
+        "release_gate": gate,
+        "oracle_closure": oracle,
+        "detached_signature_required": bool(require_detached_signature),
+        "software_self_certification": False,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**record, "result_sha256": _digest(record)}
+
+
+def audit_stage4_evidence_pack(evidence_items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Audit E0–E4 evidence class distribution; E4 independent verification never auto-releases."""
+    counts: dict[str, int] = {cls: 0 for cls in sorted(EVIDENCE_CLASSES)}
+    invalid_count = 0
+    for item in _seq(evidence_items):
+        rec = _m(item)
+        cls = str(rec.get("evidence_class") or "").strip().upper()
+        if cls in EVIDENCE_CLASSES:
+            counts[cls] += 1
+        else:
+            invalid_count += 1
+    has_independent_e4 = counts["E4"] > 0
+    status = (
+        "E4_INDEPENDENT_EVIDENCE_PRESENT_NOT_RELEASED"
+        if (has_independent_e4 and invalid_count == 0)
+        else "HOLD_E4_INDEPENDENT_EVIDENCE_REQUIRED"
+    )
+    return {
+        "schema": "tbdy.next.stage4-evidence-audit.v1",
+        "status": status,
+        "counts_by_class": counts,
+        "invalid_count": invalid_count,
+        "has_independent_e4": has_independent_e4,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
 def build_closure_dashboard(
     summary: Mapping[str, Any],
     *,
     gate_result: Mapping[str, Any] | None = None,
+    oracle_reconciliation: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a structured walls/foundations/holds closure status dashboard (read-only)."""
     src = _m(summary)
@@ -839,6 +978,7 @@ def build_closure_dashboard(
                 "failed_columns": _nonneg_int(fc_cont.get("failed_columns")) or 0,
             },
         },
+        "stage4_oracle_closure": _eval_oracle_closure(oracle_reconciliation),
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }
@@ -848,11 +988,17 @@ __all__ = [
     "DECISION_NOT_READY",
     "DECISION_READY_FOR_SIGNOFF",
     "DECISION_SIGNED_CANDIDATE",
+    "EVIDENCE_CLASSES",
     "SCHEMA",
     "SIGNOFF_SCHEMA",
+    "STAGE4_NOT_READY",
+    "STAGE4_SCHEMA",
+    "STAGE4_SIGNED_CANDIDATE",
+    "audit_stage4_evidence_pack",
     "build_closure_dashboard",
     "build_engineer_signoff_draft",
     "evaluate_release_gate",
+    "evaluate_stage4_signoff_readiness",
     "sign_engineer_signoff",
     "validate_engineer_signoff",
     "verify_detached_signoff_signature",
