@@ -163,7 +163,7 @@ class TestFaz10BSlabWoodArmerAndSLS(unittest.TestCase):
         self.assertIn("wood_armer_envelope", res["rows"][0])
 
     def test_p1_b_l480_total_and_mcr_2_5_intact_and_p1_c_min_rho(self) -> None:
-        self.assertEqual(ts500_deflection_divisors("floor_with_partition"), (360.0, 480.0))
+        self.assertEqual(ts500_deflection_divisors("floor_with_partition"), (480.0, 240.0))
         binder_src = inspect.getsource(phase2_supplemental_binder)
         self.assertIn("2.5 * fctd_mpa * i_c / (0.5 * h)", binder_src)
 

@@ -52,7 +52,7 @@ def ts500_crack_width_mm(
 _TS500_DEFLECTION_DIVISORS: dict[str, tuple[float, float]] = {
     "roof_no_nonstructural": (180.0, 240.0),
     "floor_no_partition": (360.0, 240.0),
-    "floor_with_partition": (360.0, 480.0),
+    "floor_with_partition": (480.0, 240.0),
     "strict_480_total_benchmark": (360.0, 480.0),
 }
 

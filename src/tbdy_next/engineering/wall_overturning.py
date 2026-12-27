@@ -116,3 +116,95 @@ def storey_reference(source, storey, direction, case):
     if not isfinite(value) or value <= 0:
         raise ValueError("POSITIVE_STOREY_MOMENT_REQUIRED")
     return value
+
+
+def evaluate_wall_overturning_rules(
+    *,
+    m_dev_by_wall_knm: dict[str, float],
+    m_o_knm: float,
+    edge_axis_wall_ids: dict[str, list[str]] | None = None,
+    ductility_class: str = "HIGH_DUAL",
+    compound_pier_hold_count: int = 0,
+) -> dict[str, object]:
+    """Evaluate TBDY 2018 §4.3.2.4 (1/3, 1/6) and §§4.3.4.5–4.3.4.6 (0.40/0.75 α_S) rules.
+
+    Separates single-wall and edge-axis tipping-moment distribution checks (§4.3.2.4,
+    which multiply R by 4/5 without modifying D) from high-ductile dual-system band
+    checks (§4.3.4.5 Eq. 4.2: 0.40 < α_S < 0.75) and mixed-system checks
+    (§4.3.4.6 Eq. 4.3: α_S >= 0.75). Fail-closed when compound piers remain unresolved.
+    """
+    if compound_pier_hold_count > 0:
+        return {
+            "status": "HOLD_COMPOUND_PIER_UNRESOLVED",
+            "compound_pier_hold_count": int(compound_pier_hold_count),
+            "r_factor_multiplier": None,
+            "d_unchanged": True,
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+    if isinstance(m_o_knm, bool) or not isinstance(m_o_knm, (int, float)) or not isfinite(float(m_o_knm)) or float(m_o_knm) <= 0.0:
+        raise ValueError("POSITIVE_FINITE_M_O_REQUIRED")
+    if not isinstance(m_dev_by_wall_knm, dict) or not m_dev_by_wall_knm:
+        raise ValueError("NON_EMPTY_M_DEV_BY_WALL_REQUIRED")
+    if ductility_class not in ("HIGH_DUAL", "MIXED_LIMITED"):
+        raise ValueError(f"UNKNOWN_DUCTILITY_CLASS:{ductility_class}")
+
+    cleaned: dict[str, float] = {}
+    for wid, val in m_dev_by_wall_knm.items():
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not isfinite(float(val)) or float(val) < 0.0:
+            raise ValueError(f"INVALID_M_DEV_VALUE:{wid}")
+        cleaned[str(wid)] = float(val)
+
+    mo = float(m_o_knm)
+    sum_m_dev = sum(cleaned.values())
+    alpha_s = sum_m_dev / mo
+    max_single_ratio = max(cleaned.values()) / mo
+    single_wall_le_one_third = max_single_ratio <= (1.0 / 3.0) + 1e-9
+
+    edge_axis_ratios: dict[str, float] | None = None
+    edge_axis_ge_one_sixth: bool | None = None
+    if edge_axis_wall_ids is not None:
+        edge_axis_ratios = {}
+        for axis_name, wids in edge_axis_wall_ids.items():
+            missing = [str(w) for w in wids if str(w) not in cleaned]
+            if missing:
+                raise ValueError(f"UNKNOWN_EDGE_AXIS_WALL_IDS:{axis_name}:{','.join(missing)}")
+            edge_axis_ratios[str(axis_name)] = sum(cleaned[str(w)] for w in wids) / mo
+        edge_axis_ge_one_sixth = all(r >= (1.0 / 6.0) - 1e-9 for r in edge_axis_ratios.values())
+
+    penalty_4_3_2_4 = (not single_wall_le_one_third) or (edge_axis_ge_one_sixth is False)
+    r_factor_multiplier = 0.8 if penalty_4_3_2_4 else 1.0
+
+    if ductility_class == "HIGH_DUAL":
+        if alpha_s >= 0.75 - 1e-9:
+            band_status = "EXCEEDS_0_75_USE_WALL_ONLY_R_D_BYS"
+        elif alpha_s <= 0.40 + 1e-9:
+            band_status = "BELOW_0_40_BYS_STEP_PENALTY"
+        else:
+            band_status = "WITHIN_DUAL_BAND_4_3_4_5"
+    else:
+        if alpha_s >= 0.75 - 1e-9:
+            band_status = "SATISFIES_MIXED_MIN_0_75_4_3_4_6"
+        else:
+            band_status = "FAIL_MIXED_BELOW_0_75_4_3_4_6"
+
+    return {
+        "status": "EVALUATED_NUMERIC_REFERENCE",
+        "clause_4_3_2_4": {
+            "single_wall_max_ratio": max_single_ratio,
+            "single_wall_le_one_third": single_wall_le_one_third,
+            "edge_axis_ratios": edge_axis_ratios,
+            "edge_axis_ge_one_sixth": edge_axis_ge_one_sixth,
+            "penalty_applied": penalty_4_3_2_4,
+        },
+        "r_factor_multiplier": r_factor_multiplier,
+        "d_unchanged": True,
+        "ductility_class": ductility_class,
+        "sum_m_dev_knm": sum_m_dev,
+        "m_o_knm": mo,
+        "alpha_s": alpha_s,
+        "system_band_status": band_status,
+        "compound_pier_hold_count": 0,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
