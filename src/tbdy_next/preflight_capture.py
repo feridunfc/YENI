@@ -867,7 +867,8 @@ def capture_preflight_on_sap(
     sds: float | None = None,
     sd1: float | None = None,
     declared_d: float | None = None,
-    occupancy_min_n: float = 0.3,
+    occupancy_min_n: float | None = None,
+    occupancy_class: str | None = None,
 ) -> dict[str, Any]:
     """Run read-only pre-flight capture & audit on an already-connected SapModel."""
     use_coeff = (mode == "coefficient") or (prof is None)
@@ -1063,6 +1064,7 @@ def capture_preflight_on_sap(
             sd1=sd1,
             declared_d=declared_d,
             occupancy_min_n=occupancy_min_n,
+            occupancy_class=occupancy_class,
             scope=scope,
         )
     else:
@@ -1120,7 +1122,8 @@ def capture_live_preflight_snapshot(
     sds: float | None = None,
     sd1: float | None = None,
     declared_d: float | None = None,
-    occupancy_min_n: float = 0.3,
+    occupancy_min_n: float | None = None,
+    occupancy_class: str | None = None,
 ) -> dict[str, Any]:
     """Read-only live ETABS pre-flight capture, audit and sealed receipt."""
     is_auto_profile = isinstance(profile, str) and profile.strip().casefold() == "auto"
@@ -1160,6 +1163,7 @@ def capture_live_preflight_snapshot(
                     sd1=sd1,
                     declared_d=declared_d,
                     occupancy_min_n=occupancy_min_n,
+                    occupancy_class=occupancy_class,
                 )
             if det["status"] == "UNMATCHED" and mode == "auto":
                 return capture_preflight_on_sap(
@@ -1174,6 +1178,7 @@ def capture_live_preflight_snapshot(
                     sd1=sd1,
                     declared_d=declared_d,
                     occupancy_min_n=occupancy_min_n,
+                    occupancy_class=occupancy_class,
                 )
             raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
         prof = resolve_model_profile(profile)

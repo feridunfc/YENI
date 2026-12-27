@@ -76,6 +76,7 @@ WHEEL_TESTS = (
     "test_faz13_walls_foundations_and_closure_ui",
     "test_faz14a_stage4_synthetic_oracles",
     "test_faz14b_pdf_normative_oracles",
+    "test_faz15_stage3_unrelated_office_e2e",
 )
 
 

@@ -288,3 +288,205 @@ def detect_model_profile(
     if len(winners) > 1:
         return {"status": "AMBIGUOUS", "profile_id": None, "candidates": candidates}
     return {"status": "MATCHED", "profile_id": winners[0], "candidates": candidates}
+
+
+GENERIC_RUNTIME_PROFILE_ID = "GENERIC_TBDY2018_COEFFICIENT_V1"
+
+
+def _flatten_linear_add_combinations(
+    combo_rows: Sequence[Mapping[str, Any]],
+) -> dict[str, dict[str, float]]:
+    """Flatten Linear Add load combinations into {name: {load_name: sf}}."""
+    combo_ops: dict[str, str] = {}
+    raw_terms: dict[str, list[tuple[str, float]]] = {}
+    for row in combo_rows:
+        if not isinstance(row, Mapping):
+            continue
+        name = row.get("Name")
+        if not name:
+            continue
+        nm = str(name).strip()
+        if not nm:
+            continue
+        op = row.get("Type")
+        if op not in (None, "", "None"):
+            combo_ops[nm] = str(op).strip()
+        load_name = row.get("LoadName")
+        sf_raw = row.get("SF")
+        if load_name in (None, "", "None") or sf_raw in (None, "", "None"):
+            continue
+        try:
+            sf_val = float(sf_raw)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(sf_val):
+            continue
+        raw_terms.setdefault(nm, []).append((str(load_name).strip(), sf_val))
+
+    linear_names = {nm for nm, op in combo_ops.items() if op == "Linear Add"}
+    memo: dict[str, dict[str, float]] = {}
+
+    def _expand(name: str, seen: frozenset[str]) -> dict[str, float]:
+        if name in memo:
+            return memo[name]
+        if name in seen:
+            return {}
+        out: dict[str, float] = {}
+        nxt = seen | {name}
+        for ref, sf in raw_terms.get(name, ()):
+            if ref in linear_names:
+                for sub_ref, sub_sf in _expand(ref, nxt).items():
+                    out[sub_ref] = out.get(sub_ref, 0.0) + sf * sub_sf
+            elif ref in combo_ops:
+                # Non-Linear-Add nested combo cannot be flattened linearly.
+                return {}
+            else:
+                out[ref] = out.get(ref, 0.0) + sf
+        cleaned = {k: v for k, v in out.items() if abs(v) > 1e-12}
+        memo[name] = cleaned
+        return cleaned
+
+    return {nm: _expand(nm, frozenset()) for nm in sorted(linear_names) if _expand(nm, frozenset())}
+
+
+def derive_generic_runtime_profile(preflight_snapshot: Mapping[str, Any]) -> dict[str, Any]:
+    """Derive a validated Mode B runtime profile purely from TBDY coefficients & axes.
+
+    Zero hardcoded project/combination names. Fails closed when horizontal
+    spectrum axes, dead/live patterns, or gravity combinations cannot be
+    identified unambiguously from ``preflight_snapshot['preflight_inputs']``.
+    """
+    from fractions import Fraction
+    from .earthquake_combinations import coefficient_subcondition
+    from .engineering.design_assignments import validate_combo_book_profile
+    from .source_control_bundle import MET
+
+    if not isinstance(preflight_snapshot, Mapping):
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_SNAPSHOT_INVALID")
+    pre = preflight_snapshot.get("preflight_inputs")
+    if not isinstance(pre, Mapping):
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_INPUTS_MISSING")
+
+    spec_defs = pre.get("spectrum_definitions")
+    if not isinstance(spec_defs, Mapping) or not spec_defs:
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_SPECTRUM_AXES_UNRESOLVED")
+    u1_cases: list[str] = []
+    u2_cases: list[str] = []
+    for name, entry in sorted(spec_defs.items()):
+        if not isinstance(entry, Mapping):
+            continue
+        axis = str(entry.get("axis") or "").strip().upper()
+        if axis == "U1":
+            u1_cases.append(str(name).strip())
+        elif axis == "U2":
+            u2_cases.append(str(name).strip())
+    if len(u1_cases) != 1 or len(u2_cases) != 1 or u1_cases[0] == u2_cases[0]:
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_SPECTRUM_AXES_UNRESOLVED")
+    spec_x, spec_y = u1_cases[0], u2_cases[0]
+
+    dead_patterns = sorted({str(p).strip() for p in (pre.get("dead_patterns") or ()) if str(p).strip()})
+    live_patterns = sorted({str(p).strip() for p in (pre.get("live_patterns") or ()) if str(p).strip()})
+    if not dead_patterns or not live_patterns:
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_LOAD_PATTERNS_UNRESOLVED")
+
+    combo_rows = pre.get("combination_rows")
+    if not isinstance(combo_rows, Sequence) or not combo_rows:
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_GRAVITY_COMBOS_UNRESOLVED")
+    flat_combos = _flatten_linear_add_combinations(combo_rows)
+
+    non_spec = {
+        nm: terms
+        for nm, terms in flat_combos.items()
+        if spec_x not in terms and spec_y not in terms
+    }
+    dead_set = set(dead_patterns)
+    live_set = set(live_patterns)
+
+    def _has_dead_scale(terms: Mapping[str, float], target: float, tol: float = 0.05) -> bool:
+        return all(d in terms and abs(terms[d] - target) <= tol for d in dead_set)
+
+    grav_ult: str | None = None
+    weight_combo: str | None = None
+    grav_svc: str | None = None
+    for nm in sorted(non_spec):
+        terms = non_spec[nm]
+        if grav_ult is None and _has_dead_scale(terms, 1.4):
+            if any(lv in terms and abs(terms[lv] - 1.6) <= 0.05 for lv in live_set):
+                grav_ult = nm
+        if weight_combo is None and _has_dead_scale(terms, 1.0):
+            live_vals = [terms[lv] for lv in live_set if lv in terms]
+            if live_vals and all(any(abs(v - n) <= 0.05 for n in (0.3, 0.6, 0.8)) for v in live_vals):
+                weight_combo = nm
+    for nm in sorted(non_spec):
+        if nm == grav_ult:
+            continue
+        terms = non_spec[nm]
+        if _has_dead_scale(terms, 1.0) and all(lv in terms and abs(terms[lv] - 1.0) <= 0.05 for lv in live_set):
+            grav_svc = nm
+            break
+    if grav_svc is None and weight_combo is not None and weight_combo != grav_ult:
+        grav_svc = weight_combo
+
+    if not grav_ult or not weight_combo or not grav_svc or grav_svc == grav_ult:
+        raise ModelProfileError("GENERIC_RUNTIME_PROFILE_GRAVITY_COMBOS_UNRESOLVED")
+
+    seismic_100_30: list[str] = []
+    for nm in sorted(flat_combos):
+        terms = flat_combos[nm]
+        if spec_x not in terms and spec_y not in terms:
+            continue
+        fx = Fraction(str(terms.get(spec_x, 0.0))).limit_denominator(1000)
+        fy = Fraction(str(terms.get(spec_y, 0.0))).limit_denominator(1000)
+        if fx == 0 and fy == 0:
+            continue
+        if coefficient_subcondition(fx, fy)["status"] == MET:
+            seismic_100_30.append(nm)
+
+    families: dict[str, dict[str, Any]] = {
+        "gravity": {"spectrum": False, "names": [grav_ult]},
+    }
+    groups: list[dict[str, Any]] = [
+        {"id": "gravity", "title": "Gravity ULS", "family": "gravity", "scopes": ["upper", "lower"], "checks": ["4.3"]},
+    ]
+    if seismic_100_30:
+        families["ductile"] = {"spectrum": True, "names": seismic_100_30}
+        groups.append({
+            "id": "ductile",
+            "title": "Seismic 100/30",
+            "family": "ductile",
+            "scopes": ["upper", "lower"],
+            "checks": ["4.3", "4.4", "4.7", "4.8", "6.2", "6.3"],
+        })
+
+    inline_book = validate_combo_book_profile({
+        "id": GENERIC_RUNTIME_PROFILE_ID,
+        "families": families,
+        "groups": groups,
+    })
+
+    return validate_model_profile({
+        "id": GENERIC_RUNTIME_PROFILE_ID,
+        "mode": "MODE_B_GENERAL",
+        "case_roles": {
+            "live_load_pattern": live_patterns[0],
+            "spectrum_case_x": spec_x,
+            "spectrum_case_y": spec_y,
+            "gravity_service_combination": grav_svc,
+            "gravity_ultimate_combination": grav_ult,
+        },
+        "dead_load_patterns": dead_patterns,
+        "weight_dead_patterns": dead_patterns,
+        "weight_combination": weight_combo,
+        "equivalent_static_cases": None,
+        "vertical_seismic_case": None,
+        "combo_book_profile": inline_book,
+        "two_stage_basement_spectrum": None,
+        "table_4_2_modifiers": {
+            "column": 0.70,
+            "beam": 0.35,
+            "wall_in_plane": 0.50,
+            "wall_out_of_plane": 0.25,
+            "slab": 0.25,
+        },
+        "basement_wall_modifiers": None,
+    })

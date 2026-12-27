@@ -197,7 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     audit_cmd.add_argument("--sds", type=float, default=None, help="Optional DD-2 SDS for spectrum/Ez coefficient checks")
     audit_cmd.add_argument("--sd1", type=float, default=None, help="Optional DD-2 SD1 for spectrum coefficient checks")
     audit_cmd.add_argument("--declared-d", type=float, default=None, help="Optional declared overstrength factor D for seismic combos")
-    audit_cmd.add_argument("--occupancy-min-n", type=float, default=0.3, help="Minimum live-load mass participation factor n (default 0.3)")
+    audit_cmd.add_argument("--occupancy-class", type=str, default=None, help="Optional TBDY Table 4.3 occupancy class (e.g. office, school, warehouse)")
+    audit_cmd.add_argument("--occupancy-min-n", type=float, default=None, help="Minimum live-load mass participation factor n (defaults via occupancy-class or 0.3)")
     audit_cmd.add_argument("--case", default=None, help="Optional modal load case name (auto-derived from spectrum ModalCase if omitted)")
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
     audit_cmd.add_argument("--out", type=Path, required=True, help="JSON receipt output path")
@@ -238,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--with-supplemental", action="store_true", help="Capture Phase 2 supplemental beam SLS and shell/diaphragm tables in the same live ETABS session")
     proj_cmd.add_argument("--strict-preflight", dest="strict_preflight", action="store_true", default=True, help="Stop with exit 2/3 when pre-flight audit does not qualify (default)")
     proj_cmd.add_argument("--allow-unqualified-preflight", dest="strict_preflight", action="store_false", help="Explicitly bypass fail-closed pre-flight blocking for diagnostics only")
+    proj_cmd.add_argument("--occupancy-class", type=str, default=None, help="Optional TBDY Table 4.3 occupancy class (e.g. office, school, warehouse)")
+    proj_cmd.add_argument("--occupancy-min-n", type=float, default=None, help="Minimum live-load mass participation factor n (defaults via occupancy-class or 0.3)")
     proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
     proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
     proj_cmd.add_argument("--sls-shell-source", type=Path, help="Optional sealed phase2_sls_shell_inputs.json for offline whole-building SLS/shell replay")
@@ -377,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
                 include_soil_gravity=args.include_soil_gravity,
                 with_supplemental=args.with_supplemental,
                 strict_preflight=args.strict_preflight,
+                occupancy_class=args.occupancy_class,
+                occupancy_min_n=args.occupancy_min_n,
                 pier_forces_path=args.pier_forces,
                 analysis_archive_path=args.analysis_archive,
                 sls_shell_source_path=args.sls_shell_source,
@@ -568,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
                     sd1=args.sd1,
                     declared_d=args.declared_d,
                     occupancy_min_n=args.occupancy_min_n,
+                    occupancy_class=args.occupancy_class,
                 )
                 audit = record["preflight_audit"]
                 model_name = record.get("model_filename")
@@ -585,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
                         sd1=args.sd1,
                         declared_d=args.declared_d,
                         occupancy_min_n=args.occupancy_min_n,
+                        occupancy_class=args.occupancy_class,
                         scope=args.scope,
                     )
                 elif args.mode == "auto" or (isinstance(offline_profile, str) and offline_profile.strip().casefold() == "auto"):
@@ -606,6 +613,7 @@ def main(argv: list[str] | None = None) -> int:
                             sd1=args.sd1,
                             declared_d=args.declared_d,
                             occupancy_min_n=args.occupancy_min_n,
+                            occupancy_class=args.occupancy_class,
                             scope=args.scope,
                         )
                     else:

@@ -32,7 +32,11 @@ from .live_etabs import (
     _with_etabs,
     read_quick_suite_from_running_etabs,
 )
-from .model_profile import resolve_model_profile
+from .model_profile import (
+    GENERIC_RUNTIME_PROFILE_ID,
+    derive_generic_runtime_profile,
+    resolve_model_profile,
+)
 from .phase2_supplemental_capture import capture_phase2_supplemental_bundle
 from .receipts import ReceiptRun
 from .wall_modal_capture import _native
@@ -354,17 +358,45 @@ def run_phase2_capture(
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     is_auto = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
-    prof = None if (model_profile is None or is_auto) else resolve_model_profile(model_profile)
+    is_coeff = isinstance(model_profile, str) and model_profile.strip().casefold() in (
+        "coefficient",
+        GENERIC_RUNTIME_PROFILE_ID.casefold(),
+    )
+    prof = None if (model_profile is None or is_auto or is_coeff) else resolve_model_profile(model_profile)
 
     def _preprobe(sap: Any) -> dict[str, Any]:
+        from .preflight_capture import capture_preflight_on_sap, detect_live_model_profile
+
         filename, _, _ = _prepare_etabs_session(sap, etabs_pid)
         active_prof = prof
-        if is_auto:
-            from .preflight_capture import detect_live_model_profile
+        if is_coeff:
+            pf_generic = capture_preflight_on_sap(
+                sap,
+                prof=None,
+                mode="coefficient",
+                scope=design_scope if design_scope in ("upper", "lower") else "upper",
+                include_response_tables=False,
+                process_id=etabs_pid,
+                modal_case=modal_case,
+            )
+            active_prof = derive_generic_runtime_profile(pf_generic["snapshot"])
+        elif is_auto:
             det = detect_live_model_profile(sap)
-            if det["status"] != "MATCHED" or not det.get("profile_id"):
+            if det["status"] == "MATCHED" and det.get("profile_id"):
+                active_prof = resolve_model_profile(det["profile_id"])
+            elif det["status"] == "UNMATCHED":
+                pf_generic = capture_preflight_on_sap(
+                    sap,
+                    prof=None,
+                    mode="coefficient",
+                    scope=design_scope if design_scope in ("upper", "lower") else "upper",
+                    include_response_tables=False,
+                    process_id=etabs_pid,
+                    modal_case=modal_case,
+                )
+                active_prof = derive_generic_runtime_profile(pf_generic["snapshot"])
+            else:
                 raise ValueError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
-            active_prof = resolve_model_profile(det["profile_id"])
         probe = capture_basis_probe(sap)
         spec_cases = (
             {
@@ -404,7 +436,9 @@ def run_phase2_capture(
     if r08_parameters is not None:
         quick_kwargs["r08_parameters"] = dict(r08_parameters)
     if prof is not None:
-        quick_kwargs["model_profile"] = prof["id"]
+        quick_kwargs["model_profile"] = (
+            prof if prof["id"] == GENERIC_RUNTIME_PROFILE_ID else prof["id"]
+        )
         quick_kwargs["include_preflight"] = True
 
     payload = read_quick_suite_from_running_etabs(modal_case, **quick_kwargs)
