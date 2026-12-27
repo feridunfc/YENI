@@ -1,12 +1,12 @@
-# Worker handoff — 27 December 2026 (Post-Faz 19)
+# Worker handoff — 27 December 2026 (Post-VS-A)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 4794081` (Faz 19 implementation),
-`evidence_id = EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`24,485 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`291` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = 1fc209c` (VS-A implementation),
+`evidence_id = EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`22,123 / 25,000` bytes).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`292` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `47940813c65c83a1fdafeeebc90878d061ce54f8` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
+- **Code baseline commit:** `1fc209c35b58bbcae6c50ad0e95ccee6df9857e2` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
 - **Offline regression (`tools/test_offline.py`):** **`2,510/2,510` Python (`330.315 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=830c713f55e5b79565188e2a69a381781f363c5f0a110051d5f216449074b70f`):** **`775/775` PASS (`skipped=3`, `121.764 s`)**
+- **Clean isolated wheel gate (`sha256=0c3e18d6d2ea57248ad7fac0b8dcb026e1b14cbe945554bd0d7f4f4772bbb0ee`):** **`780/780` PASS (`skipped=3`, `86.611 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -82,6 +82,7 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 17 (Dec 27) | `d627b36` | Stage-4 sign-off CLI (`sign-signoff` via env/file secret), oracle closure gate (`evaluate_stage4_signoff_readiness`), `E0–E4` evidence audit (`5/5` tests) |
 | Faz 18 (Dec 27) | `f76e71a` | Same-basis wall oracle (`reconcile-wall-oracle` CLI, `ORACLE_INPUT_MISMATCH` fail-closed gate, Faz 6–8 archived, local E4 receipt locked with no steel equalization, `5/5` tests) |
 | Faz 19 (Dec 27) | `4794081` | Single-model live restraints (`129`), reactions (`23,842`), float64 column precision (`129/129`, `0` err) & HOLD histogram (`NO_FAIL_RELAXATION`, `5/5` tests) |
+| VS-A (Dec 27) | `1fc209c` | Slab FE corner singularity fail-closed HOLD (`54` ULS, `63` defl, `144` crack; `G7` HOLD blockers, `5/5` tests) |
 
 ---
 

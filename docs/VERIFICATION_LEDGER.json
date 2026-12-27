@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "47940813c65c83a1fdafeeebc90878d061ce54f8",
+    "inspected_base_commit": "1fc209c35b58bbcae6c50ad0e95ccee6df9857e2",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227",
+    "evidence_id": "EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25177,6 +25177,53 @@
         "g2_files_touched": 0
       },
       "limits": "Single-model capture only; no engineering release or sway-policy relaxation performed. Zero UZ-restrained column supports exist in the model (V33 stays HOLD_NO_COLUMN_SUPPORTS). Next step is Faz 20: unrelated 3rd-party .EDB with zero code changes."
+    },
+    {
+      "id": "EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227",
+      "date": "2026-12-27",
+      "commit": "1fc209c35b58bbcae6c50ad0e95ccee6df9857e2",
+      "branch": "work/vsa-slab-fe-singularity-hold",
+      "kind": "vsa_slab_fe_singularity_hold",
+      "work_commits": [
+        "1fc209c35b58bbcae6c50ad0e95ccee6df9857e2"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "1df2e209f73945bf63eda0b0db998593319fd6dda055852e3725224f9dc9750a",
+      "diff_sha256": "31e21046675bafe7cf71120aa54a0480c443ae245523b22f3e6f5e5a498e556c",
+      "tested_files": [
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineering/serviceability_checks.py",
+        "src/tbdy_next/engineering/slab_flexure.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "tests/test_faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics.py",
+        "tests/test_vsa_slab_fe_singularity_hold.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "VS-A (0/17 G2 files touched, zero project literals, Mcr=2.5*fctd*Ic/yt intact, formal_compliance=NOT_PROVEN, engineering_release=NOT_READY, zero silent PASS): isolated unphysical raw-shell FE corner singularities into fail-closed HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED across ULS slab flexure (peak/p95>2.0 or twisting-dominated SECTION_COMPRESSION_LIMIT_EXCEEDED) and SLS deflection/crack (peak/p95>2.0 or sigma_s > fyk), separated top_fe_singularity_holds in HTML/JSON summary, and wired G7 release-gate HOLD blockers. Updated 3 pre-VS-A assertions in test_faz4_6_slab_polygon_wall_exclusion_and_sls_diagnostics.py; archived Faz 9-10A verbatim to docs/archive/CURRENT_STATE_20261226_part3.md.",
+      "real_model_vsa_split": {
+        "local_receipt_gitignored": ".receipts/vsa_slab_verify/vsa_before_after.json",
+        "uls_panels_total": 1026,
+        "uls_satisfied": 735,
+        "uls_genuine_exceedances": 237,
+        "uls_fe_singularity_holds": 54,
+        "sls_panels_total": 1026,
+        "sls_deflection_fe_singularity_holds": 63,
+        "sls_deflection_genuine_exceedances": 0,
+        "sls_crack_fe_singularity_holds": 144,
+        "sls_crack_genuine_exceedances": 0,
+        "old_packet_defl_exceedances_with_sigma_s_gt_fyk": "42/42"
+      },
+      "verification": {
+        "focused_unittest": "53/53 PASS + 9/9 PASS (test_faz4_6 + test_vsa)",
+        "wheel_sha256": "0c3e18d6d2ea57248ad7fac0b8dcb026e1b14cbe945554bd0d7f4f4772bbb0ee",
+        "wheel_tests": "780/780 PASS (skipped=3, 86.611s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "FE corner singularities remain fail-closed HOLD until ETABS design strips are captured. Next surgical slice: VS-B (column KPI breakdown, 61 coupling beam double-count separation, Blood Panel area_ok(1/7), and DSG2 Ve investigation)."
     }
   ],
   "new_record_template": {
@@ -25201,7 +25248,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T07:41:45Z",
+  "updated_at_utc": "2026-12-27T07:59:55Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

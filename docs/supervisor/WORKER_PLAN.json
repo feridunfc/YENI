@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-27",
-  "inspected_base": "47940813c65c83a1fdafeeebc90878d061ce54f8",
+  "inspected_base": "1fc209c35b58bbcae6c50ad0e95ccee6df9857e2",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227",
+  "evidence_id": "EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
