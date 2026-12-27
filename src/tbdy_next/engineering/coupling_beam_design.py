@@ -213,6 +213,7 @@ def evaluate_coupling_beams(
     failed_count = 0
     blocked_count = 0
 
+    b_conn_by_uid = {str(r.get("UniqueName")): r for r in b_conn if isinstance(r, Mapping) and r.get("UniqueName")}
     for uid in sorted(roles):
         role = roles[uid]
         if role["status"] != "WALL_TO_WALL_ROLE_REVIEW":
@@ -230,8 +231,36 @@ def evaluate_coupling_beams(
                 or not seismic_cases.intersection(rs.get("LoadCase", ()))
                 or b.get("selected_design", {}).get("status") != "CONDITIONAL_DESIGN_CALCULATED"):
             blocked_count += 1
+            b_row = b_conn_by_uid.get(uid) or {}
+            sect_name = str(b.get("section") or f_assign.get(uid) or "").strip() if b else str(f_assign.get(uid) or "").strip()
+            w_mm = float(b["width_mm"]) if (b and b.get("width_mm")) else (rect_sects[sect_name][1] if sect_name in rect_sects else None)
+            h_mm = float(b["height_mm"]) if (b and b.get("height_mm")) else (rect_sects[sect_name][0] if sect_name in rect_sects else None)
+            ln_over_h_geom: float | None = None
+            ln_basis: str | None = None
+            if h_mm and h_mm > 0.0:
+                if uid in beam_vectors:
+                    pi_g, pj_g, _, _ = beam_vectors[uid]
+                    cl_mm = math.dist(pi_g, pj_g) * 1000.0
+                    offs = (b.get("end_offsets_mm") if b else None) or {}
+                    ln_geom_mm = cl_mm - float(offs.get("I") or 0.0) - float(offs.get("J") or 0.0)
+                    if ln_geom_mm > 0.0:
+                        ln_over_h_geom = ln_geom_mm / h_mm
+                        ln_basis = "GEOMETRIC_CENTERLINE_MINUS_OFFSETS"
+                elif b_row.get("UniquePtI") in points and b_row.get("UniquePtJ") in points:
+                    cl_mm = math.dist(points[b_row["UniquePtI"]], points[b_row["UniquePtJ"]]) * 1000.0
+                    if cl_mm > 0.0:
+                        ln_over_h_geom = cl_mm / h_mm
+                        ln_basis = "GEOMETRIC_CENTERLINE_UNADJUSTED"
             records.append({
                 "member_id": uid,
+                "label": str((b.get("label") if b else None) or b_row.get("BeamBay") or b_row.get("Label") or "").strip(),
+                "story": str((b.get("story") if b else None) or b_row.get("Story") or "").strip(),
+                "section": sect_name,
+                "width_mm": w_mm,
+                "height_mm": h_mm,
+                "end_wall_ids": {"I": list(role["ends"][0]), "J": list(role["ends"][1])},
+                "ln_over_h_physical": ln_over_h_geom,
+                "ln_over_h_basis": ln_basis,
                 "applicability": role["status"],
                 "status": "HOLD",
                 "reason": "SELECTED_BEAM_DESIGN_OR_FORCES_UNAVAILABLE",
@@ -452,11 +481,15 @@ def evaluate_coupling_beams(
         if blocked_count
         else f"{evaluated_count} wall-to-wall beams classified and qualified under TBDY 7.6.8.1 / 7.4 ({ln_h_note}Ve <= 1.5 bw d fctd); {na_count} non-wall-spanning beams not applicable"
     )
+    coupling_ids = sorted(
+        uid for uid, r in roles.items() if r.get("status") == "WALL_TO_WALL_ROLE_REVIEW"
+    )
     return {
         "schema": SCHEMA,
         "expected_beam_population": len(records),
         "not_applicable_count": na_count,
-        "role_review_count": sum(r["applicability"] == "WALL_TO_WALL_ROLE_REVIEW" for r in records),
+        "role_review_count": len(coupling_ids),
+        "coupling_beam_member_ids": coupling_ids,
         "evaluated_count": total_calculated,
         "satisfied_count": evaluated_count,
         "failed_count": failed_count,

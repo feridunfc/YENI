@@ -379,6 +379,33 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             "selection_status": _text(row.get("selection_status")),
         })
 
+    pmm_exc_cnt = 0
+    shear_exc_cnt = 0
+    det_fail_cnt = 0
+    casc_beam_cnt = 0
+    clear_or_mesh_cnt = 0
+    for fc in failed_columns:
+        rs = _text(fc.get("reason"))
+        u_vals = [v for v in (_num(fc.get("pmm_max_utilization")), _num(fc.get("magnified_pmm_utilization"))) if v is not None]
+        if u_vals and max(u_vals) > 1.0:
+            pmm_exc_cnt += 1
+        if "COLUMN_CAPACITY_SHEAR_VE_EXCEEDS_TS500_VR" in rs:
+            shear_exc_cnt += 1
+        if "COLUMN_TRANSVERSE_AND_CROSSTIE_TBDY_RULES_NOT_MET" in rs:
+            det_fail_cnt += 1
+        if "CONNECTED_BEAM_" in rs:
+            casc_beam_cnt += 1
+        if "MODEL_CLEAR_LENGTH_UNRESOLVED" in rs or "ETABS_WALL_COUPLED_COLUMN_MESH" in rs:
+            clear_or_mesh_cnt += 1
+    failed_columns_breakdown = {
+        "total": len(failed_columns),
+        "pmm_exceeded": pmm_exc_cnt,
+        "shear_exceeded": shear_exc_cnt,
+        "detailing_crosstie": det_fail_cnt,
+        "cascaded_connected_beam": casc_beam_cnt,
+        "clear_length_or_mesh": clear_or_mesh_cnt,
+    }
+
     return {
         "expected_count": expected,
         "evaluated_count": evaluated_count,
@@ -388,6 +415,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "by_storey": by_storey,
         "hold_reason_counts": dict(sorted(hold_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
         "failed_columns": failed_columns,
+        "failed_columns_breakdown": failed_columns_breakdown,
         "critical_schedule_rows": critical_rows,
         "total_schedule_rows": len(schedule_rows),
     }
@@ -462,8 +490,10 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
             "member_id": _text(beam.get("member_id")),
             "label": _text(beam.get("label")),
             "story": _text(beam.get("story")),
-            "section": sec_txt,
+            "section": _text(beam.get("section")) or sec_txt,
             "ln_over_h": _num(beam.get("ln_over_h_physical")),
+            "ln_over_h_basis": _text(beam.get("ln_over_h_basis")),
+            "end_wall_ids": dict(_m(beam.get("end_wall_ids"))) if isinstance(beam.get("end_wall_ids"), Mapping) else None,
             "ve_physical_kn": _num(beam.get("ve_physical_kn")),
             "v_768_threshold_kn": _num(beam.get("tbdy_7_6_8_1_shear_threshold_kn")),
             "tbdy_7_6_8_1_shear_ratio": _num(beam.get("tbdy_7_6_8_1_shear_ratio")),
@@ -527,6 +557,15 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "hold": sum(1 for b in fc_beams if _text(b.get("status")) == "HOLD"),
     }
 
+    cb_ids_raw = coupling_source.get("coupling_beam_member_ids")
+    if isinstance(cb_ids_raw, Sequence) and not isinstance(cb_ids_raw, (str, bytes)):
+        cb_id_set = {_text(x) for x in cb_ids_raw if _text(x)}
+    else:
+        cb_id_set = {_text(cb_r.get("member_id")) for cb_r in coupling_beams if _text(cb_r.get("member_id"))}
+    nonq_all_ids = {_text(item.get("member_id")) for item in non_qualified if _text(item.get("member_id"))}
+    cb_uls_overlap_count = len(cb_id_set & nonq_all_ids)
+    regular_frame_nonq_count = max(0, non_qualified_total - cb_uls_overlap_count)
+
     return {
         "beam_count": beam_count,
         "status_counts": _count_map(design.get("beam_status_counts")),
@@ -549,6 +588,8 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
         "non_qualified_status_counts": dict(sorted(nonq_status_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         "non_qualified_beams": non_qualified[:_MAX_NON_QUALIFIED_BEAMS],
         "non_qualified_total": non_qualified_total,
+        "coupling_beam_uls_overlap_count": cb_uls_overlap_count,
+        "regular_frame_beam_uls_exceedances": regular_frame_nonq_count,
         "top_governing_beams": governing,
         "serviceability": {
             "expected": _int(beam_sls_raw.get("expected")),
@@ -568,6 +609,7 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
             "satisfied_count": _int(coupling_source.get("satisfied_count")),
             "failed_count": _int(coupling_source.get("failed_count")),
             "blocked_count": _int(coupling_source.get("blocked_count")),
+            "coupling_beam_member_ids": sorted(cb_id_set),
             "outcome": _text(coupling_source.get("outcome")),
             "beams": coupling_beams,
         },
@@ -1142,7 +1184,15 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     coupling = _m(beams.get("coupling_beams"))
     pmm_failed = len(_seq(columns.get("failed_columns")))
     shear_failed = _int(_m(_m(columns.get("column_engineering")).get("shear_confinement")).get("exceedances"))
-    col_fail_label = f"{pmm_failed} PMM / {shear_failed} Shear" if shear_failed > 0 else str(pmm_failed)
+    brk = _m(columns.get("failed_columns_breakdown"))
+    if brk and pmm_failed > 0:
+        col_fail_label = (
+            f"{pmm_failed} ({_int(brk.get('pmm_exceeded'))} PMM · "
+            f"{shear_failed} Shear · {_int(brk.get('detailing_crosstie'))} Det · "
+            f"{_int(brk.get('cascaded_connected_beam'))} Beam-Casc)"
+        )
+    else:
+        col_fail_label = f"{pmm_failed} PMM / {shear_failed} Shear" if shear_failed > 0 else str(pmm_failed)
     sup_failed = _int(supports.get("failed_support_count"))
     sup_held = _int(supports.get("held_support_count"))
     sup_sat = _int(supports.get("satisfied_support_count"))
@@ -1298,12 +1348,32 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
             f'<p class="muted">Basis note: {_esc(mp_basis.get("formula") or "Mp = 1.4 * Mr")} ({_esc(mp_basis.get("tbdy_clause") or "TBDY 2018 §7.3.7.2")}). {_esc(mp_basis.get("scwb_basis_distinct") or "")}</p>',
         ]
 
+    grav_ve_review = 0
+    for tm in _seq(shear_eng.get("top_members")):
+        tm_m = _m(tm)
+        combo_u = _text(tm_m.get("combination")).upper()
+        ve_v = _num(tm_m.get("ve_kn"))
+        vd_v = _num(tm_m.get("vd_floor_kn"))
+        ratio_v = _num(tm_m.get("max_ve_vr"))
+        is_grav = ("G+" in combo_u or "GRAV" in combo_u or "1.4G" in combo_u) and not any(
+            tok in combo_u for tok in ("EQ", "SPEC", "EX", "EY", "SEIS")
+        )
+        if is_grav and ratio_v is not None and ratio_v > 1.0 and ve_v and vd_v is not None and vd_v < 0.25 * ve_v:
+            grav_ve_review += 1
+    grav_ve_note: list[str] = []
+    if grav_ve_review > 0:
+        grav_ve_note = [
+            f'<p class="muted"><strong>Gravity-combo Ve &gt;&gt; Vd review ({grav_ve_review} shown in top shear rows):</strong> '
+            "Capacity-shear Ve significantly exceeds raw gravity shear Vd on a non-seismic combination; verify beam ΣMp capping and wall-pier modeling before increasing transverse steel.</p>"
+        ]
+
     body = [
         _kv([
             ("Expected columns", columns.get("expected_count")),
             ("Scheduled rows", columns.get("total_schedule_rows")),
         ]),
         *render_column_engineering_html(col_eng),
+        *grav_ve_note,
         *rot_block,
         "<h3>Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)</h3>",
         _table(["Kontrol Ailesi", "Aşım Sayısı", "Etkilenen Kolon ID'leri"], unified_rows),

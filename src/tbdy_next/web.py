@@ -661,6 +661,39 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+            elif url.path == "/api/project-basis":
+                from .engineering.project_basis import infer_project_basis_hints
+                ids = parse_qs(url.query).get("run_id", [])
+                if not ids:
+                    self.reply(200, {
+                        "run_id": "",
+                        "hints": infer_project_basis_hints({}),
+                        "verified_basis": None,
+                    })
+                    return
+                if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                rid = ids[0]
+                try:
+                    from .engineer_summary_report import build_engineer_summary
+                    report = build_complete_report(output_root, rid)
+                    summary = build_engineer_summary(report)
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                verified_doc = None
+                vb_path = output_root / rid / "project_basis.verified.json"
+                if vb_path.is_file() and not vb_path.is_symlink():
+                    try:
+                        verified_doc = json.loads(vb_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        verified_doc = None
+                self.reply(200, {
+                    "run_id": rid,
+                    "hints": infer_project_basis_hints(summary),
+                    "verified_basis": verified_doc,
+                })
             elif url.path == "/api/closure-status":
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
@@ -857,6 +890,49 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
 
         def do_POST(self) -> None:
             url = urlsplit(self.path)
+            if url.path == "/api/project-basis":
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
+                    self._drain_rejected_body()
+                    self.reply(403, {"error": "CROSS_ORIGIN_DENIED"})
+                    return
+                if self.headers.get("Transfer-Encoding"):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except ValueError:
+                    length = -1
+                if not (0 <= length <= 262_144):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except (UnicodeError, ValueError):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                if not isinstance(body, dict):
+                    self.reply(400, {"error": "JSON_OBJECT_REQUIRED"})
+                    return
+                from .engineering.project_basis import validate_and_seal_project_basis
+                rid = str(body.get("run_id") or "").strip()
+                if rid and _RUN_ID_PATTERN.fullmatch(rid) is None:
+                    self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                try:
+                    sealed = validate_and_seal_project_basis(body, run_id=rid)
+                except (TypeError, ValueError) as exc:
+                    self.reply(400, {"error": str(exc), "status": "REJECTED"})
+                    return
+                if rid:
+                    run_dir = output_root / rid
+                    if run_dir.is_dir() and not run_dir.is_symlink():
+                        target = run_dir / "project_basis.verified.json"
+                        tmp = run_dir / ".project_basis.verified.json.tmp"
+                        tmp.write_text(json.dumps(sealed, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+                        tmp.replace(target)
+                self.reply(200, sealed)
+                return
             if url.path == "/api/audit-model":
                 if not _is_allowed_local_origin(self.headers, self.server.server_port):
                     self._drain_rejected_body()

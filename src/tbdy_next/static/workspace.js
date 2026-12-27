@@ -1847,6 +1847,98 @@
     drawTable(host, {headers: ['Domain', 'Status / Count', 'Details'], rows});
   }
 
+  function renderProjectBasisPanel(payload) {
+    const statusEl = byId('deskProjectBasisStatus');
+    const host = byId('deskProjectBasisHints');
+    if (!statusEl || !host) return;
+    const hints = (payload && payload.hints) || {};
+    const fields = hints.fields || {};
+    const vb = payload && payload.verified_basis;
+    const setVal = (id, v) => {
+      const el = byId(id);
+      if (!el || v === undefined || v === null || v === '') return;
+      if (el.type === 'checkbox') el.checked = Boolean(v);
+      else el.value = String(v);
+    };
+    const pick = (key, ppKey) => {
+      if (vb && vb.project_parameters && vb.project_parameters[ppKey] !== undefined) return vb.project_parameters[ppKey];
+      return fields[key] ? fields[key].value : null;
+    };
+    setVal('pbSs', pick('ss', 'Ss'));
+    setVal('pbS1', pick('s1', 'S1'));
+    setVal('pbSds', pick('sds', 'SDS'));
+    setVal('pbSd1', pick('sd1', 'SD1'));
+    setVal('pbSoil', pick('soil_class', 'site_class'));
+    setVal('pbBks', pick('bks', 'BKS'));
+    setVal('pbOcc', pick('occupancy_class', 'occupancy_class'));
+    setVal('pbHn', pick('hn_m', 'H_N'));
+    setVal('pbRx', pick('rx', 'R_X'));
+    setVal('pbRy', pick('ry', 'R_Y'));
+    setVal('pbDx', pick('dx', 'D_X'));
+    setVal('pbDy', pick('dy', 'D_Y'));
+    setVal('pbLambda', pick('lambda_drift', 'lambda_drift'));
+    setVal('pbDriftClass', pick('drift_limit_class', 'drift_limit_class') || '0.008');
+    setVal('pbFlexCert', pick('flexible_infill_certified', 'flexible_infill_certified'));
+    if (vb && vb.verified_by) setVal('pbVerifiedBy', vb.verified_by);
+    if (vb && vb.derived) {
+      statusEl.textContent = 'Doğrulandı & Mühürlendi: ' + String(vb.verified_by || '') +
+        ' · I=' + String(vb.derived.i_factor ?? '—') +
+        ' · DTS=' + String(vb.derived.dts ?? '—') +
+        ' · BYS=' + String(vb.derived.bys ?? '—') +
+        ' · SHA=' + String(vb.result_sha256 || '').slice(0, 12) + '…';
+    } else {
+      const miss = Array.isArray(hints.missing_required_fields) ? hints.missing_required_fields.length : 0;
+      statusEl.textContent = 'Spektrum: ' + String(hints.spectrum_source || 'UNKNOWN') +
+        ' · Eksik zorunlu alan: ' + String(miss) +
+        ' · Tahminler doğrulanmamıştır (onaylayın).';
+    }
+    const rows = Object.entries(fields).map(([k, f]) => [
+      k,
+      f && f.value !== null && f.value !== undefined && f.value !== '' ? String(f.value) : '—',
+      String((f && f.provenance) || '—'),
+      vb && vb.basis_status === 'ENGINEER_VERIFIED_INPUT' ? 'VERIFIED' : 'UNVERIFIED',
+    ]);
+    drawTable(host, {headers: ['Parametre', 'Değer', 'Kaynak', 'Durum'], rows});
+  }
+
+  async function saveProjectBasis() {
+    const statusEl = byId('deskProjectBasisStatus');
+    const body = {
+      run_id: (state.bundle && state.bundle.runId) || '',
+      ss: byId('pbSs')?.value || null,
+      s1: byId('pbS1')?.value || null,
+      sds: byId('pbSds')?.value || null,
+      sd1: byId('pbSd1')?.value || null,
+      soil_class: byId('pbSoil')?.value || '',
+      bks: byId('pbBks')?.value || null,
+      occupancy_class: byId('pbOcc')?.value || '',
+      hn_m: byId('pbHn')?.value || null,
+      rx: byId('pbRx')?.value || null,
+      ry: byId('pbRy')?.value || null,
+      dx: byId('pbDx')?.value || null,
+      dy: byId('pbDy')?.value || null,
+      lambda_drift: byId('pbLambda')?.value || null,
+      drift_limit_class: byId('pbDriftClass')?.value || '0.008',
+      flexible_infill_certified: Boolean(byId('pbFlexCert')?.checked),
+      verified_by: byId('pbVerifiedBy')?.value || '',
+    };
+    try {
+      const res = await fetch('/api/project-basis', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = 'Doğrulama reddedildi: ' + String(data.error || ('HTTP ' + res.status));
+        return;
+      }
+      renderProjectBasisPanel({hints: {fields: {}}, verified_basis: data});
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Kaydetme hatası: ' + err.message;
+    }
+  }
+
   async function loadGatesForRun(runId) {
     if (!runId || typeof fetch !== 'function') return;
     const pfStatus = byId('deskPreflightStatus');
@@ -1877,7 +1969,15 @@
     } catch (err) {
       if (clStatus) clStatus.textContent = 'Could not load closure status: ' + err.message;
     }
+    try {
+      const pbRes = await fetch('/api/project-basis?run_id=' + q, {cache: 'no-store'});
+      if (pbRes.ok) renderProjectBasisPanel(await pbRes.json());
+    } catch (_err) {
+      // Keep existing form state on transient fetch errors.
+    }
   }
+
+  byId('deskSaveProjectBasis')?.addEventListener('click', saveProjectBasis);
 
   byId('deskRefreshPreflight')?.addEventListener('click', () => {
     if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
