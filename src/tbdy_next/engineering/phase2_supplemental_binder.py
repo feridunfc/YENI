@@ -990,9 +990,52 @@ def build_mat_foundation_inputs(
         "joint_displacements": joint_displacements,
         "source_shell_raft_sha256": shell_diaphragm_raft.get("payload_sha256"),
     }
+    restraint_rows = _rows(table_reads, "Joint Assignments - Restraints")
+    if restraint_rows:
+        norm_restraints: list[dict[str, Any]] = []
+        for row in restraint_rows:
+            nid = _canonical_joint_id(row)
+            if not nid:
+                continue
+            def _rb(val: Any) -> bool:
+                if isinstance(val, bool):
+                    return val
+                if isinstance(val, (int, float)):
+                    return bool(val)
+                return isinstance(val, str) and val.strip().casefold() in ("yes", "true", "1", "y")
+            norm_restraints.append({
+                "joint_id": nid,
+                "ux": _rb(row.get("UX")),
+                "uy": _rb(row.get("UY")),
+                "uz": _rb(row.get("UZ")),
+                "rx": _rb(row.get("RX")),
+                "ry": _rb(row.get("RY")),
+                "rz": _rb(row.get("RZ")),
+            })
+        if norm_restraints:
+            norm_restraints.sort(key=lambda item: item["joint_id"])
+            result["joint_restraints"] = norm_restraints
     if isinstance(slab_rebar_map, Mapping):
         result["mat_rebar_policy"] = dict(slab_rebar_map)
     return result
+
+
+def build_v33_joint_reaction_packet(
+    shell_diaphragm_raft: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Extract direct V33 Joint Reactions & optional Joint Restraints from a raft capture."""
+    from .raft_joint_transfer import extract_v33_direct_joint_reactions
+
+    if not isinstance(shell_diaphragm_raft, Mapping):
+        return extract_v33_direct_joint_reactions({})
+    tables_root = shell_diaphragm_raft.get("tables")
+    if isinstance(tables_root, Mapping) and isinstance(tables_root.get("table_reads"), Mapping):
+        table_reads = tables_root["table_reads"]
+    elif isinstance(shell_diaphragm_raft.get("table_reads"), Mapping):
+        table_reads = shell_diaphragm_raft["table_reads"]
+    else:
+        return extract_v33_direct_joint_reactions({})
+    return extract_v33_direct_joint_reactions(table_reads)
 
 
 def attach_mat_foundation_on_sls_packet(

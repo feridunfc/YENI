@@ -62,6 +62,7 @@ SHELL_DIAPHRAGM_RAFT_TABLES = (
     "Element Forces - Area Shells",
     "Joint Displacements",
     "Joint Reactions",
+    "Joint Assignments - Restraints",
     "Element Joint Forces - Areas",
     "Diaphragm Definitions",
     "Area Assignments - Diaphragms",
