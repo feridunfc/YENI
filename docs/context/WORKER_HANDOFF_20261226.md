@@ -1,12 +1,12 @@
-# Worker handoff — 27 December 2026 (Post-Faz 18)
+# Worker handoff — 27 December 2026 (Post-Faz 19)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = f76e71a` (Faz 18 implementation),
-`evidence_id = EV-FAZ18-SAME-BASIS-WALL-ORACLE-20261227`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`23,277 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`290` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = 4794081` (Faz 19 implementation),
+`evidence_id = EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`24,485 / 25,000` bytes).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`291` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `f76e71ac38e0cb101108e97b3bf05c5ae5908bda` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
+- **Code baseline commit:** `47940813c65c83a1fdafeeebc90878d061ce54f8` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
 - **Offline regression (`tools/test_offline.py`):** **`2,510/2,510` Python (`330.315 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=a64bb78fc4fae448355adffc09cc770c10d95a04d23567899ad800be9f8e5958`):** **`770/770` PASS (`skipped=3`, `127.582 s`)**
+- **Clean isolated wheel gate (`sha256=830c713f55e5b79565188e2a69a381781f363c5f0a110051d5f216449074b70f`):** **`775/775` PASS (`skipped=3`, `121.764 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -81,6 +81,7 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 16 (Dec 27) | `33ec9b2` | Capture gaps only: optional `Joint Assignments - Restraints`, direct `V33 JointReact FZ` extractor (Winkler mat separation, zero HOLD relaxation), `audit_basement_restraint_evidence()` (`5/5` tests) |
 | Faz 17 (Dec 27) | `d627b36` | Stage-4 sign-off CLI (`sign-signoff` via env/file secret), oracle closure gate (`evaluate_stage4_signoff_readiness`), `E0–E4` evidence audit (`5/5` tests) |
 | Faz 18 (Dec 27) | `f76e71a` | Same-basis wall oracle (`reconcile-wall-oracle` CLI, `ORACLE_INPUT_MISMATCH` fail-closed gate, Faz 6–8 archived, local E4 receipt locked with no steel equalization, `5/5` tests) |
+| Faz 19 (Dec 27) | `4794081` | Single-model live restraints (`129`), reactions (`23,842`), float64 column precision (`129/129`, `0` err) & HOLD histogram (`NO_FAIL_RELAXATION`, `5/5` tests) |
 
 ---
 
@@ -128,8 +129,8 @@ Open / `PARTIAL` (6):
 
 ### Faz 18–21 — Revised Closure Strategy (Active)
 - **Faz 18 (DONE — 2026-12-27, `f76e71a`):** Same-basis wall oracle reconciliation (`reconcile-wall-oracle` CLI) with `ORACLE_INPUT_MISMATCH` fail-closed lock (`2xD10/200` vs `Ø12/200` never equalized), Faz 6–8 archived from `CURRENT_STATE.md` (do NOT split `engineer_summary_report.py`), local E4 receipt locked (`EXIT=3`, `GAP-015` stays `PARTIAL`).
-- **Faz 19 (NEXT):** Single live ETABS session on single open model (`Joint Assignments - Restraints`, `Joint Reactions FZ`, full-precision column length/offset). Success metric = HOLD histogram; STOP if physical FAIL count drops. Do not touch `GAP-009` `k≈4` policy until restraint table arrives.
-- **Faz 20:** Unrelated 3rd-party `.EDB`, zero code changes: `audit-model --mode coefficient` → `run-project --profile auto`. `REJECTED` or `HOLD` is a valid success; zero new `if name ==`.
+- **Faz 19 (DONE — 2026-12-27, `4794081`):** Single live read-only session on single open model (`129/129` restraints `UX/UY/RZ=Yes, UZ=No`, `23,842` reactions, `129/129` float64 cols). HOLD histogram: `NO_FAIL_RELAXATION` (`col 47→47/82→82`, `sway policy unchanged`).
+- **Faz 20 (NEXT):** Unrelated 3rd-party `.EDB`, zero code changes: `audit-model --mode coefficient` → `run-project --profile auto`. `REJECTED` or `HOLD` is a valid success; zero new `if name ==`.
 - **Faz 21 (LAST):** Engineer decisions (continuation, SLS, wall shear, basement restraint) & final detached sign-off (`init-signoff` → review → `sign-signoff` → `evaluate-release-gate --oracle-json`). No auto-release flag.
 
 ### Faz 15–17 — Modularization, Stage-3 Unrelated Office Model & Stage-4 Release Gate
