@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-27",
-  "inspected_base": "d627b36427cb648e57775f2dc61ccd3cb8e80b4e",
+  "inspected_base": "f76e71ac38e0cb101108e97b3bf05c5ae5908bda",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
+  "evidence_id": "EV-FAZ18-SAME-BASIS-WALL-ORACLE-20261227",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

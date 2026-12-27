@@ -79,6 +79,7 @@ WHEEL_TESTS = (
     "test_faz15_stage3_unrelated_office_e2e",
     "test_faz16_v33_and_basement_restraint_capture",
     "test_faz17_stage4_signoff_and_oracle_gate",
+    "test_faz18_same_basis_wall_oracle",
 )
 
 

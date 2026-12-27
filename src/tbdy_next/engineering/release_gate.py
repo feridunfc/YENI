@@ -818,13 +818,30 @@ def _eval_oracle_closure(oracle_reconciliation: Mapping[str, Any] | None) -> dic
         else:
             steel_mismatch_count = len(_seq(oracle_reconciliation.get("steel_mismatches")))
 
-    if src_status == "ORACLE_STEEL_MISMATCH" or steel_mismatch_count > 0:
+    basis_parity = _m(oracle_reconciliation.get("basis_parity"))
+    input_mismatch_count = (
+        _nonneg_int(shear_m.get("input_mismatch_count"))
+        or _nonneg_int(basis_parity.get("input_mismatch_count"))
+        or _nonneg_int(oracle_reconciliation.get("input_mismatch_count"))
+        or 0
+    )
+
+    if src_status == "ORACLE_INPUT_MISMATCH" or (input_mismatch_count > 0 and src_status != "ORACLE_STEEL_MISMATCH"):
+        closed = False
+        status = "FAIL_ORACLE_INPUT_MISMATCH"
+    elif src_status == "ORACLE_STEEL_MISMATCH" or steel_mismatch_count > 0:
         closed = False
         status = "FAIL_ORACLE_STEEL_MISMATCH"
     elif src_status == "ORACLE_DISCREPANCY_DOCUMENTED" or discrepancy_count > 0:
         closed = False
         status = "FAIL_ORACLE_DISCREPANCY_OPEN"
-    elif src_status == "ORACLE_VERIFIED" and matched_pairs > 0 and discrepancy_count == 0 and steel_mismatch_count == 0:
+    elif (
+        src_status in ("ORACLE_VERIFIED", "SATISFIED_ORACLE_VERIFIED")
+        and matched_pairs > 0
+        and discrepancy_count == 0
+        and steel_mismatch_count == 0
+        and input_mismatch_count == 0
+    ):
         closed = True
         status = "ORACLE_VERIFIED"
     else:
@@ -838,6 +855,7 @@ def _eval_oracle_closure(oracle_reconciliation: Mapping[str, Any] | None) -> dic
         "matched_pairs": matched_pairs,
         "discrepancy_count": discrepancy_count,
         "steel_mismatch_count": steel_mismatch_count,
+        "input_mismatch_count": input_mismatch_count,
     }
 
 

@@ -22,7 +22,7 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "d627b36427cb648e57775f2dc61ccd3cb8e80b4e",
+    "inspected_base_commit": "f76e71ac38e0cb101108e97b3bf05c5ae5908bda",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
     "evidence_id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
@@ -25045,6 +25045,66 @@
         "g2_files_touched": 0
       },
       "limits": "Stage-4 workflow plumbing only; no formal compliance or engineering release granted. Live re-capture of Joint Assignments - Restraints / Joint Reactions, external oracle steel/Ve closure, remaining 6 PARTIAL GAPs, and real independent E4 engineer review & detached signature remain required before any release decision."
+    },
+    {
+      "id": "EV-FAZ18-SAME-BASIS-WALL-ORACLE-20261227",
+      "date": "2026-12-27",
+      "commit": "f76e71ac38e0cb101108e97b3bf05c5ae5908bda",
+      "branch": "work/faz18-same-basis-wall-oracle",
+      "kind": "faz18_same_basis_wall_oracle",
+      "work_commits": [
+        "f76e71ac38e0cb101108e97b3bf05c5ae5908bda"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "d4055e376853de3ea815fafbe5fb2bd51e8ef86c881d2b43bee504a886a9e676",
+      "diff_sha256": "805abb39112a46e6b34b2bba8825168aa2fd5fe7d4b9ff2251c4e03bb26e7a51",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/engineering/wall_oracle_reconciliation.py",
+        "tests/test_faz18_same_basis_wall_oracle.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E4",
+      "summary": "Faz 18 (0/17 G2 files touched, zero project literals, GAP-015 stays PARTIAL, formal_compliance=NOT_PROVEN, engineering_release=NOT_READY, no steel equalization): added same-basis wall oracle reconciliation (reconcile_wall_same_basis_oracle, tbdy.next.wall-same-basis-oracle.v1) checking (rho_h/Vr, beta_v, Mp/Md, 1.2D/1.4D cap) with strict ORACLE_INPUT_MISMATCH classification and diagnostic same-basis Ve telemetry; extended parse_etex_wall_shear_xlsx with pre-header void/beta_v flags and optional Mp/Md, Hw/Lw, Kol/Cap/Aralik -> rho_h parsing; updated release_gate._eval_oracle_closure to fail-closed on ORACLE_INPUT_MISMATCH and accept SATISFIED_ORACLE_VERIFIED only when all mismatch/discrepancy counts are zero; added reconcile-wall-oracle CLI subcommand (reading building_design.wall_sections); archived Faz 6-8 verbatim from CURRENT_STATE.md to docs/archive/CURRENT_STATE_20261226_part3.md. Executed local read-only E4 external workbook comparison into gitignored .receipts/faz18_oracle/oracle.json (zero private rows committed) and piped into evaluate-release-gate --oracle-json.",
+      "e4_local_oracle_receipt": {
+        "local_receipt_gitignored": ".receipts/faz18_oracle/oracle.json",
+        "schema": "tbdy.next.wall-same-basis-oracle.v1",
+        "result_sha256": "47aee72e9ff58fa765e5bcadf9601a64a6f129963791d6cdf5baf211899df52c",
+        "cli_exit_code": 3,
+        "status": "ORACLE_INPUT_MISMATCH",
+        "steel_equalization_applied": false,
+        "silent_pass_forbidden": true,
+        "yeni_pier_story_count": 23,
+        "shear_oracle_rows": 32,
+        "shear_matched": 23,
+        "steel_mismatch_count": 17,
+        "input_mismatch_count": 17,
+        "vr_max_rel_diff": 0.214708844151185,
+        "vr_median_rel_diff": 0.21470884415118388,
+        "external_workbook_ve_equals_vd_rows": 32,
+        "same_basis_ve_median_rel_diff": 1.0,
+        "axial_oracle_rows": 32,
+        "axial_matched": 23,
+        "axial_discrepancy_count": 4,
+        "axial_median_rel_diff": 0.030901337230180643,
+        "axial_max_rel_diff": 0.11634229735813088,
+        "release_gate_exit_code": 3,
+        "release_gate_oracle_status": "FAIL_ORACLE_INPUT_MISMATCH",
+        "gap_015_status": "PARTIAL"
+      },
+      "verification": {
+        "focused_unittest": "29/29 PASS (test_faz18, test_faz17, test_faz14a, test_faz10c)",
+        "offline_python": "2510/2510 PASS (skipped=2, 330.315s)",
+        "offline_cjs": "12/12 PASS",
+        "golden_regression": "44 (36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "a64bb78fc4fae448355adffc09cc770c10d95a04d23567899ad800be9f8e5958",
+        "wheel_tests": "770/770 PASS (skipped=3, 127.582s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "E4 external comparison executed and locked as ORACLE_INPUT_MISMATCH (not releasing). Web horizontal steel mismatch (2xD10/200 vs Ø12/200), external workbook Ve==Vd vs βv·Mp/Md·Vd, axial gravity envelope deltas, and 6 PARTIAL GAPs remain open. formal_compliance=NOT_PROVEN and engineering_release=NOT_READY remain unchanged."
     }
   ],
   "new_record_template": {
@@ -25069,7 +25129,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T06:34:00Z",
+  "updated_at_utc": "2026-12-27T06:59:15Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

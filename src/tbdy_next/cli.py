@@ -297,7 +297,98 @@ def main(argv: list[str] | None = None) -> int:
     init_sig_src.add_argument("--run-id", help="Sealed RUN-* identifier (requires --out)")
     init_sig_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
     init_sig_cmd.add_argument("--out-signoff", type=Path, help="Optional output path for the sign-off draft JSON")
+    oracle_cmd = actions.add_parser(
+        "reconcile-wall-oracle",
+        help="Reconcile wall shear/axial results on an explicit same-basis oracle without equalizing steel or basis flags")
+    oracle_src = oracle_cmd.add_mutually_exclusive_group(required=True)
+    oracle_src.add_argument("--wall-sections-json", type=Path, help="JSON file containing wall_sections or full report payload")
+    oracle_src.add_argument("--run-id", help="Sealed RUN-* identifier (requires --out)")
+    oracle_cmd.add_argument("--out", type=Path, help="Receipt root directory when using --run-id")
+    oracle_cmd.add_argument("--shear-xlsx", type=Path, help="External wall shear control .xlsx workbook")
+    oracle_cmd.add_argument("--axial-xlsx", type=Path, help="External wall axial control .xlsx workbook")
+    oracle_cmd.add_argument("--shear-json", type=Path, help="Optional pre-parsed wall shear oracle rows JSON list")
+    oracle_cmd.add_argument("--axial-json", type=Path, help="Optional pre-parsed wall axial oracle rows JSON list")
+    oracle_cmd.add_argument("--d-overstrength", type=float, default=None, help="Explicit overstrength factor D for 1.2D/1.4D cap check")
+    oracle_wall_type = oracle_cmd.add_mutually_exclusive_group()
+    oracle_wall_type.add_argument("--coupled", dest="coupled", action="store_true", default=None, help="Declare coupled wall system (1.4D cap basis)")
+    oracle_wall_type.add_argument("--solid", dest="coupled", action="store_false", default=None, help="Declare solid wall system (1.2D cap basis)")
+    oracle_cmd.add_argument("--rel-tol", type=float, default=0.05)
+    oracle_cmd.add_argument("--steel-rel-tol", type=float, default=0.02)
+    oracle_cmd.add_argument("--basis-rel-tol", type=float, default=0.02)
+    oracle_cmd.add_argument("--out-json", type=Path, help="Optional output path for sealed oracle.json receipt")
     args = parser.parse_args(argv)
+    if args.action == "reconcile-wall-oracle":
+        from .engineering.wall_oracle_reconciliation import (
+            parse_etex_wall_axial_xlsx,
+            parse_etex_wall_shear_xlsx,
+            reconcile_wall_same_basis_oracle,
+        )
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            if args.wall_sections_json is not None:
+                raw_doc = read_json(args.wall_sections_json)
+                if not isinstance(raw_doc, dict):
+                    raise ValueError("WALL_SECTIONS_JSON_MUST_BE_OBJECT")
+                if "piers" in raw_doc:
+                    ws_doc = raw_doc
+                elif isinstance(raw_doc.get("wall_sections"), dict):
+                    ws_doc = raw_doc["wall_sections"]
+                elif isinstance(raw_doc.get("building_design"), dict) and isinstance(raw_doc["building_design"].get("wall_sections"), dict):
+                    ws_doc = raw_doc["building_design"]["wall_sections"]
+                elif isinstance(raw_doc.get("engine_results"), dict) and isinstance(raw_doc["engine_results"].get("wall_sections"), dict):
+                    ws_doc = raw_doc["engine_results"]["wall_sections"]
+                else:
+                    raise ValueError("WALL_SECTIONS_PAYLOAD_NOT_FOUND")
+            else:
+                if args.out is None:
+                    raise ValueError("OUT_REQUIRED_WITH_RUN_ID")
+                rep = build_complete_report(args.out, args.run_id)
+                ws_doc = (
+                    ((rep.get("building_design") or {}).get("wall_sections"))
+                    or ((rep.get("engine_results") or {}).get("wall_sections"))
+                )
+                if not isinstance(ws_doc, dict):
+                    raise ValueError("WALL_SECTIONS_NOT_PRESENT_IN_RUN")
+            shear_rows: list[dict[str, object]] = []
+            axial_rows: list[dict[str, object]] = []
+            if args.shear_xlsx is not None:
+                shear_rows.extend(parse_etex_wall_shear_xlsx(args.shear_xlsx))
+            if args.shear_json is not None:
+                sr = read_json(args.shear_json)
+                if not isinstance(sr, list):
+                    raise ValueError("SHEAR_JSON_MUST_BE_LIST")
+                shear_rows.extend(sr)
+            if args.axial_xlsx is not None:
+                axial_rows.extend(parse_etex_wall_axial_xlsx(args.axial_xlsx))
+            if args.axial_json is not None:
+                ar = read_json(args.axial_json)
+                if not isinstance(ar, list):
+                    raise ValueError("AXIAL_JSON_MUST_BE_LIST")
+                axial_rows.extend(ar)
+            result = reconcile_wall_same_basis_oracle(
+                ws_doc,
+                shear_oracle_rows=shear_rows,
+                axial_oracle_rows=axial_rows,
+                d_overstrength=args.d_overstrength,
+                coupled=args.coupled,
+                rel_tol=args.rel_tol,
+                steel_rel_tol=args.steel_rel_tol,
+                basis_rel_tol=args.basis_rel_tol,
+            )
+        except (SourceError, ReportUnavailable, OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "formal_compliance": "NOT_PROVEN",
+                              "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if result["status"] == "ORACLE_VERIFIED":
+            return 0
+        if result["status"] in ("ORACLE_INPUT_MISMATCH", "ORACLE_STEEL_MISMATCH", "ORACLE_DISCREPANCY_DOCUMENTED"):
+            return 3
+        return 2
     if args.action == "init-signoff":
         from .engineer_summary_report import build_engineer_summary
         from .engineering.release_gate import build_engineer_signoff_draft
