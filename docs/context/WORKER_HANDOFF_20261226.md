@@ -1,12 +1,12 @@
-# Worker handoff — 27 December 2026 (Post-VS-A)
+# Worker handoff — 27 December 2026 (Post-VS-E / VS-C)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 1fc209c` (VS-A implementation),
-`evidence_id = EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`22,123 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`292` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = 99ae0dd` (VS-E implementation),
+`evidence_id = EV-VSB-VSP-VSD-VSE-VSC-BATCH-CLOSURE-20261227`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`293` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `1fc209c35b58bbcae6c50ad0e95ccee6df9857e2` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
-- **Offline regression (`tools/test_offline.py`):** **`2,510/2,510` Python (`330.315 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=0c3e18d6d2ea57248ad7fac0b8dcb026e1b14cbe945554bd0d7f4f4772bbb0ee`):** **`780/780` PASS (`skipped=3`, `86.611 s`)**
+- **Code baseline commit:** `99ae0ddeba436ca286abeef572293e3e99089945` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
+- **Offline regression (`tools/test_offline.py`):** **`2,536/2,536` Python (`328.341 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
+- **Clean isolated wheel gate (`sha256=5d31d10611f93275e1aec1294c9286633551b38a3ea6362c867511133aff2c07`):** **`796/796` PASS (`skipped=3`, `91.756 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -83,6 +83,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 18 (Dec 27) | `f76e71a` | Same-basis wall oracle (`reconcile-wall-oracle` CLI, `ORACLE_INPUT_MISMATCH` fail-closed gate, Faz 6–8 archived, local E4 receipt locked with no steel equalization, `5/5` tests) |
 | Faz 19 (Dec 27) | `4794081` | Single-model live restraints (`129`), reactions (`23,842`), float64 column precision (`129/129`, `0` err) & HOLD histogram (`NO_FAIL_RELAXATION`, `5/5` tests) |
 | VS-A (Dec 27) | `1fc209c` | Slab FE corner singularity fail-closed HOLD (`54` ULS, `63` defl, `144` crack; `G7` HOLD blockers, `5/5` tests) |
+| VS-B / VS-P (Dec 27) | `bac6ad5` | Exact KPI/Blood Panel/coupling-beam diagnostics (`V26` `61/61`, `failed_columns_breakdown`, gravity `Ve>>Vd`), `project_basis.py` hints + `GET/POST /api/project-basis` + `deskProjectBasisCard` UI (`6/6` tests) |
+| VS-D (Dec 27) | `bec6d5e` | Collinear slab rectangle simplification (`103→10` non-rect), TBDY Table 3.2/3.3 fixes, `--project-basis` CLI/runner wiring, Ch. 4 `clear_length_reason_breakdown` & Ch. 6 `slab_thickness_reason_categories` (`5/5` tests) |
+| VS-E / VS-C (Dec 27) | `99ae0dd` | Exact TBDY 2018 Table 4.2 `basement_wall` (`0.80/0.50 & 0.50`), `MASS_SOURCE_SELF_MASS_DOUBLE_COUNT`, `γE` (§4.8.4.1), 2-stage basement modal `%95` (§4.8.5), `±5%` separation, `P-Delta/βII` conflict (`5/5` tests); live VS-C (`RUN-dc86dcf4`, `area_ok=True(7)`, `G4` `HOLD→PASS`, `held_gates=[]`, `64/64` rect pier cuts) & Faz 20 coeff audit receipt (`f57b78e1…22d4`) |
 
 ---
 

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "1fc209c35b58bbcae6c50ad0e95ccee6df9857e2",
+    "inspected_base_commit": "99ae0ddeba436ca286abeef572293e3e99089945",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-VSA-SLAB-FE-SINGULARITY-HOLD-20261227",
+    "evidence_id": "EV-VSB-VSP-VSD-VSE-VSC-BATCH-CLOSURE-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25224,6 +25224,60 @@
         "g2_files_touched": 0
       },
       "limits": "FE corner singularities remain fail-closed HOLD until ETABS design strips are captured. Next surgical slice: VS-B (column KPI breakdown, 61 coupling beam double-count separation, Blood Panel area_ok(1/7), and DSG2 Ve investigation)."
+    },
+    {
+      "id": "EV-VSB-VSP-VSD-VSE-VSC-BATCH-CLOSURE-20261227",
+      "date": "2026-12-27",
+      "commit": "99ae0ddeba436ca286abeef572293e3e99089945",
+      "branch": "baseline/local_import",
+      "kind": "vs_batch_and_vse_preflight_closure",
+      "work_commits": [
+        "bac6ad54f983e758fdcc2def532dfd28ec343008",
+        "bec6d5e6cc35a59768c551a04299db1bc1cf6071",
+        "99ae0ddeba436ca286abeef572293e3e99089945"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "3ccf5e6e18396fa5e3d1be9364b97f94d09a6d8d1b6e4dcee58e062d7509d2d8",
+      "diff_sha256": "58b873b68c0ef6875cdba6adb911e9c3dcf2e038b0bb06e21efbc0348f87ca88",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/coupling_beam_design.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/preflight_diagnostics.py",
+        "src/tbdy_next/engineering/project_basis.py",
+        "src/tbdy_next/engineering/slab_thickness.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "src/tbdy_next/web.py",
+        "tests/test_engineer_summary_report.py",
+        "tests/test_faz10a_p0_gates_and_hardening.py",
+        "tests/test_vsb_vsp_kpis_coupling_and_project_basis.py",
+        "tests/test_vsd_slab_thickness_clearlen_and_basis_runner.py",
+        "tests/test_vse_preflight_hardening.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_AND_LOCAL_LIVE_VERIFICATION",
+      "summary": "Batch closure of VS-B/VS-P (bac6ad5), VS-D (bec6d5e), and VS-E (99ae0dd) with local read-only VS-C live verification (project_basis CLI + --no-wall-modes + --with-supplemental) and Faz 20 coefficient-mode audit receipt on open reference model (gitignored .receipts/). G1 area_ok=True(7) with exact TBDY 2018 Table 4.2 basement wall (0.80/0.50 & 0.50); G4 unlocked HOLD->PASS via verified project_basis; held_gates=[]; V26 coupling beams 61/61 populated; rectangular pier cuts 64/64; slab_sls 0 genuine exc with 144 FE-singularity HOLDs; slab_thickness non_rectangular_or_multibay 103->10 (93 moved to cardinal_point_not_top_or_offset). 0/17 G2 files touched; 0 project literals in added src/tbdy_next or new test files.",
+      "verification": {
+        "offline_python_tests": "2536/2536 PASS (skipped=2, 328.341s)",
+        "offline_cjs_tests": "12/12 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "5d31d10611f93275e1aec1294c9286633551b38a3ea6362c867511133aff2c07",
+        "wheel_tests": "796/796 PASS (skipped=3, 91.756s)",
+        "vsc_live_receipt_local_only": "RUN-dc86dcf4aa8a4f0e87f5e9db22b16ea1 (gitignored, EXIT=0, project_basis_sha256=17536c9ed6c805497960bc6843815be8dfc128687aaa36c15f97e642f6be8f90)",
+        "faz20_coeff_audit_local_only": "coeff_audit_open_model.json (gitignored, EXIT=3, sha256=f57b78e115522ee3d084b797988543e9e30fbacd5e0e2339e6a4f6fa955522d4)"
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "Unrelated 3rd-party .EDB Stage-3 live check remains open pending model availability",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
+      ]
     }
   ],
   "new_record_template": {
@@ -25248,7 +25302,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T07:59:55Z",
+  "updated_at_utc": "2026-12-27T09:15:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
