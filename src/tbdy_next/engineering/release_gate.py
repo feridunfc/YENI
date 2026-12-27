@@ -562,6 +562,9 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         fails.append(f"SLAB_FLEXURE_EXCEEDANCES:{slab_flex_exc_raw}")
     elif sf_expected > 0 and slab_flex_exc_raw is None:
         holds.append("SLAB_FLEXURE_EXCEEDANCE_COUNT_MISSING")
+    sf_fe_sing_held = _nonneg_int(sf.get("fe_singularity_held_count")) or 0
+    if sf_fe_sing_held > 0:
+        holds.append(f"SLAB_FLEXURE_FE_SINGULARITY_HOLD:{sf_fe_sing_held}")
     if sf_expected > 0:
         if sf_eval == 0:
             holds.append("SLAB_FLEXURE_NOT_EVALUATED")
@@ -571,6 +574,9 @@ def _eval_walls_slabs_supports(summary: Mapping[str, Any]) -> dict[str, Any]:
         holds.append("SLAB_SLS_EXCEEDANCE_COUNTS_MISSING")
     elif slab_def_exc_raw or slab_crk_exc_raw:
         fails.append(f"SLAB_SLS_EXCEEDANCES:{slab_def_exc_raw + slab_crk_exc_raw}")
+    ssls_fe_sing_held = _nonneg_int(ssls.get("fe_singularity_held_count")) or 0
+    if ssls_fe_sing_held > 0:
+        holds.append(f"SLAB_SLS_FE_SINGULARITY_HOLD:{ssls_fe_sing_held}")
     if wall_axial_exc_raw is None:
         holds.append("WALL_AXIAL_EXCEEDANCE_COUNT_MISSING")
     elif wall_axial_exc_raw > 0:

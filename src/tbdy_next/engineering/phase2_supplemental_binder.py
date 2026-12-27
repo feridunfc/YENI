@@ -428,6 +428,7 @@ def bind_phase2_sls_shell_inputs(
 
     uls_governing: dict[str, tuple[float, Mapping[str, Any]]] = {}
     uls_wa_env: dict[str, dict[str, float]] = {}
+    uls_wa_samples: dict[str, list[float]] = defaultdict(list)
     max_m_ser: dict[str, float] = {}
     ser_m_samples: dict[str, list[float]] = defaultdict(list)
     max_m_q: dict[str, float] = {}
@@ -470,6 +471,7 @@ def bind_phase2_sls_shell_inputs(
                     if wv > prev_wa[wk]:
                         prev_wa[wk] = wv
             score = max(wa["mx_bot_knm_m"], wa["my_bot_knm_m"], wa["mx_top_knm_m"], wa["my_top_knm_m"])
+            uls_wa_samples[uid].append(score)
             previous = uls_governing.get(uid)
             if previous is None or score > previous[0]:
                 uls_governing[uid] = (score, row)
@@ -494,6 +496,7 @@ def bind_phase2_sls_shell_inputs(
     slab_flexure_panels: dict[str, dict[str, Any]] = {}
     slab_serviceability_panels: dict[str, dict[str, Any]] = {}
     fe_singularity_suspected_count = 0
+    uls_fe_singularity_suspected_count = 0
     ts500_min_rho_violated_count = 0
 
     for uid in sorted(slab_uids):
@@ -526,12 +529,34 @@ def bind_phase2_sls_shell_inputs(
 
         governing = uls_governing.get(uid)
         if governing is not None:
-            row = governing[1]
+            governing_score, row = governing
             m11 = _float(row, ("M11",), 0.0) or 0.0
             m22 = _float(row, ("M22",), 0.0) or 0.0
             m12 = _float(row, ("M12",), 0.0) or 0.0
             shell_elm = str(_field(row, ("ShellElm", "ShellElmName", "Element"), ""))
             joint = str(_field(row, ("Joint", "JointName"), ""))
+            uls_samples = sorted(uls_wa_samples.get(uid) or [])
+            uls_node_count = len(uls_samples)
+            uls_wa_p95 = (
+                uls_samples[min(uls_node_count - 1, int(uls_node_count * 0.95))]
+                if uls_node_count > 0
+                else None
+            )
+            uls_peak_to_p95 = (
+                (governing_score / uls_wa_p95)
+                if (uls_wa_p95 is not None and uls_wa_p95 > 0.0)
+                else None
+            )
+            uls_fe_singularity_suspected = bool(
+                uls_node_count >= 16
+                and uls_peak_to_p95 is not None
+                and uls_peak_to_p95 > 2.0
+            )
+            m12_twisting_dominated = bool(
+                abs(m12) > 100.0 and abs(m12) > 2.0 * max(abs(m11), abs(m22), 1.0)
+            )
+            if uls_fe_singularity_suspected:
+                uls_fe_singularity_suspected_count += 1
             slab_flexure_panels[uid] = {
                 "combination_id": uls_combo,
                 "strip_or_cut": f"{shell_elm}/J{joint}",
@@ -553,6 +578,12 @@ def bind_phase2_sls_shell_inputs(
                 "top_steel_provided": True,
                 "wood_armer_envelope": uls_wa_env[uid],
                 "cage_revision": slab_rebar_basis,
+                "shell_node_count": uls_node_count,
+                "uls_wa_peak_knm_m": governing_score,
+                "uls_wa_p95_knm_m": uls_wa_p95,
+                "uls_wa_peak_to_p95_ratio": uls_peak_to_p95,
+                "fe_singularity_suspected": uls_fe_singularity_suspected,
+                "m12_twisting_dominated": m12_twisting_dominated,
             }
 
         polygon_ids = floor_polygons.get(uid)
@@ -607,6 +638,7 @@ def bind_phase2_sls_shell_inputs(
                     crack_c_mm = 20.0
                     crack_at_mm2 = 2.0 * 25.0 * s
                     crack_sigma_s_mpa = m_ser_nmm / (0.87 * d * as_area)
+                    fyk_ref_mpa = round(fyd_mpa * 1.15, 2)
                     slab_entry: dict[str, Any] = {
                         "combination_id": sls_combo,
                         "combination_role": "SLS",
@@ -622,6 +654,8 @@ def bind_phase2_sls_shell_inputs(
                         "crack_c_mm": crack_c_mm,
                         "crack_at_mm2": crack_at_mm2,
                         "crack_sigma_s_mpa": crack_sigma_s_mpa,
+                        "fyk_mpa": fyk_ref_mpa,
+                        "unrealistic_sls_steel_stress": bool(crack_sigma_s_mpa > fyk_ref_mpa),
                         "deflection_method": "MOMENT_CURVATURE_FROM_ETABS_SHELL_MOMENTS",
                         "rebar_basis": slab_rebar_basis,
                         "shell_node_count": shell_node_count,
@@ -842,6 +876,7 @@ def bind_phase2_sls_shell_inputs(
         "diaphragm_transfer_interface_count": len((diaphragm_transfer_inputs or {}).get("interfaces") or {}),
         "skipped_error_beams": sorted(str(k) for k in errors),
         "fe_singularity_suspected_panel_count": fe_singularity_suspected_count,
+        "uls_fe_singularity_suspected_panel_count": uls_fe_singularity_suspected_count,
         "ts500_min_rho_violated_panel_count": ts500_min_rho_violated_count,
     }
     if mat_foundation_inputs is not None:
@@ -1161,6 +1196,11 @@ def rebind_slab_rebar_on_sls_packet(
                 sp["lambda_delta_ig_mm"] = slab_lambda_lt * delta_ig_mm
                 sp["crack_at_mm2"] = 2.0 * 25.0 * s
                 sp["crack_sigma_s_mpa"] = m_ser_nmm / (0.87 * d * as_area)
+                fyk_ref = _float(sp, ("fyk_mpa",), None)
+                if fyk_ref is None:
+                    fyk_ref = round(fyd_mpa * 1.15, 2)
+                    sp["fyk_mpa"] = fyk_ref
+                sp["unrealistic_sls_steel_stress"] = bool(sp["crack_sigma_s_mpa"] > fyk_ref)
                 sp["rebar_basis"] = "DESIGN_SLAB_MESH"
                 sp["ts500_min_rho_violated"] = bool((as_area / (1000.0 * thickness_mm)) < 0.002 - 1e-12)
 
