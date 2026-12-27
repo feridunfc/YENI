@@ -15,7 +15,7 @@ from typing import Any, Mapping
 
 from .basis_linkage import _rounding_bound
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES, resolve_case_roles
-from .model_profile import load_model_profile, resolve_model_profile
+from .model_profile import GENERIC_RUNTIME_PROFILE_ID, load_model_profile, resolve_model_profile
 from .physical_story_scope import verified_excluded_stories
 from .story_delta import dec, tbl, DeltaSourceError
 from .story_geometry import STORIES, read_source_table, read_story_levels
@@ -527,7 +527,15 @@ def bind_story_second_order(capture: Mapping | None, *,
         declared_profile = capture.get("model_profile")
         if declared_profile is None and isinstance(snapshot, Mapping):
             declared_profile = snapshot.get("model_profile")
-        prof = resolve_model_profile(declared_profile)
+        if declared_profile == GENERIC_RUNTIME_PROFILE_ID:
+            runtime_prof = capture.get("generic_runtime_profile")
+            if runtime_prof is None and isinstance(snapshot, Mapping):
+                runtime_prof = snapshot.get("generic_runtime_profile")
+            if not isinstance(runtime_prof, Mapping):
+                raise DeltaSourceError("GENERIC_RUNTIME_PROFILE_REQUIRED_FOR_R08")
+            prof = resolve_model_profile(runtime_prof)
+        else:
+            prof = resolve_model_profile(declared_profile)
         weight_combo = prof["weight_combination"]
         roles = resolve_case_roles(
             capture.get("case_roles") if capture.get("case_roles") is not None

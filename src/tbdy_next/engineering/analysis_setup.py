@@ -706,7 +706,23 @@ def project_analysis_setup_reconciliation(
 
             preflight_snap = {**snapshot, "analysis_setup": analysis_setup}
             if snapshot.get("model_profile") == GENERIC_PROFILE_ID:
-                preflight_block["preflight_model_audit"] = audit_tbdy_model_by_coefficients(preflight_snap)
+                pp = snapshot.get("project_parameters") if isinstance(snapshot.get("project_parameters"), Mapping) else {}
+                opts = snapshot.get("preflight_audit_options") if isinstance(snapshot.get("preflight_audit_options"), Mapping) else {}
+
+                def _opt_f(val: Any) -> float | None:
+                    if isinstance(val, bool) or not isinstance(val, (int, float)):
+                        return None
+                    fv = float(val)
+                    return fv if math.isfinite(fv) else None
+
+                preflight_block["preflight_model_audit"] = audit_tbdy_model_by_coefficients(
+                    preflight_snap,
+                    sds=_opt_f(pp.get("SDS")),
+                    sd1=_opt_f(pp.get("SD1")),
+                    declared_d=_opt_f(pp.get("Dx") if "Dx" in pp else pp.get("D")),
+                    occupancy_class=opts.get("occupancy_class") if isinstance(opts.get("occupancy_class"), str) else None,
+                    occupancy_min_n=_opt_f(opts.get("occupancy_min_n")),
+                )
             else:
                 preflight_block["preflight_model_audit"] = audit_tbdy_model_preflight(
                     preflight_snap, profile=snapshot.get("model_profile")

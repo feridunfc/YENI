@@ -22,7 +22,11 @@ from .engineering.model_audit_gate import (
 )
 from .engineering.pipeline import EnginePipelineRunner
 from .etabs_modal import ModalCaptureError
-from .model_profile import ModelProfileError, detect_model_profile
+from .model_profile import (
+    ModelProfileError,
+    derive_generic_runtime_profile,
+    detect_model_profile,
+)
 from .receipts import ReceiptRun
 from .source import SourceError, read_json
 
@@ -160,6 +164,7 @@ def _emit_outputs(
     docx_template: Path | None,
     docx_out: Path | None,
     signoff_doc: Mapping[str, Any] | None = None,
+    preflight_audit_fallback: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
     from .engineering.release_gate import evaluate_release_gate
@@ -202,7 +207,7 @@ def _emit_outputs(
         )
 
     recon = stages.get("analysis_setup_reconciliation") or {}
-    preflight = recon.get("preflight_model_audit") or summary.get("preflight_model_audit") or {}
+    preflight = recon.get("preflight_model_audit") or summary.get("preflight_model_audit") or preflight_audit_fallback or {}
     r08 = stages.get("r08_second_order") or {}
     drift = stages.get("story_drift") or {}
     gate = evaluate_release_gate(summary, signoff=signoff_doc)
@@ -268,6 +273,8 @@ def _resolve_offline_preflight(
     profile_id: str | None,
     scope: str,
     project_parameters: Mapping[str, Any] | None = None,
+    occupancy_class: str | None = None,
+    occupancy_min_n: float | None = None,
 ) -> dict[str, Any] | None:
     snap = dict(payload)
     if not isinstance(snap.get("analysis_setup"), Mapping) and isinstance(snap.get("vs04_basis_probe"), Mapping):
@@ -281,6 +288,8 @@ def _resolve_offline_preflight(
             sds=_optional_float(pp.get("SDS")),
             sd1=_optional_float(pp.get("SD1")),
             declared_d=_optional_float(pp.get("Dx") if "Dx" in pp else pp.get("D")),
+            occupancy_class=occupancy_class,
+            occupancy_min_n=occupancy_min_n,
             scope=audit_scope,
         )
     if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
@@ -301,6 +310,8 @@ def run_project(
     include_soil_gravity: bool = False,
     with_supplemental: bool = False,
     strict_preflight: bool = True,
+    occupancy_class: str | None = None,
+    occupancy_min_n: float | None = None,
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
     sls_shell_source_path: Path | None = None,
@@ -383,12 +394,15 @@ def run_project(
             if isinstance(profile, str) and profile.strip().casefold() == "auto" and profile_id is None:
                 profile_id = GENERIC_PROFILE_ID
 
+        audit = None
         if strict_preflight:
             audit = _resolve_offline_preflight(
                 payload,
                 profile_id=profile_id,
                 scope=scope,
                 project_parameters=proj_params,
+                occupancy_class=occupancy_class,
+                occupancy_min_n=occupancy_min_n,
             )
             if audit is not None and audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
                 return _preflight_exit_code(audit), {
@@ -401,6 +415,42 @@ def run_project(
                     "formal_compliance": "NOT_PROVEN",
                     "engineering_release": "NOT_READY",
                 }
+
+        if profile_id == GENERIC_PROFILE_ID and "design_scenario" not in payload:
+            needs_enrich = (
+                payload.get("model_profile") != GENERIC_PROFILE_ID
+                or occupancy_class is not None
+                or occupancy_min_n is not None
+                or (isinstance(payload.get("preflight_inputs"), Mapping) and "generic_runtime_profile" not in payload)
+            )
+            if needs_enrich:
+                enriched = dict(payload)
+                enriched["model_profile"] = GENERIC_PROFILE_ID
+                if occupancy_class is not None or occupancy_min_n is not None:
+                    opts: dict[str, Any] = dict(enriched.get("preflight_audit_options") or {})
+                    if occupancy_class is not None:
+                        opts["occupancy_class"] = occupancy_class
+                    if occupancy_min_n is not None:
+                        opts["occupancy_min_n"] = float(occupancy_min_n)
+                    enriched["preflight_audit_options"] = opts
+                if "generic_runtime_profile" not in enriched and isinstance(enriched.get("preflight_inputs"), Mapping):
+                    try:
+                        derived_prof = derive_generic_runtime_profile(enriched)
+                    except ModelProfileError:
+                        derived_prof = None
+                    if derived_prof is not None:
+                        enriched["generic_runtime_profile"] = derived_prof
+                        enriched.setdefault("case_roles", dict(derived_prof["case_roles"]))
+                        enriched.setdefault("combo_book_profile", derived_prof["combo_book_profile"])
+                        if isinstance(enriched.get("r08_second_order_source"), Mapping):
+                            r08_copy = dict(enriched["r08_second_order_source"])
+                            r08_copy.setdefault("model_profile", GENERIC_PROFILE_ID)
+                            r08_copy.setdefault("generic_runtime_profile", derived_prof)
+                            r08_copy.setdefault("case_roles", dict(derived_prof["case_roles"]))
+                            enriched["r08_second_order_source"] = r08_copy
+                payload = enriched
+                raw = (json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                  separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
 
         pier_forces = (
             _read_json_file_safe(effective_pier_path)
@@ -488,6 +538,7 @@ def run_project(
             docx_template=docx_template,
             docx_out=docx_out,
             signoff_doc=signoff_doc,
+            preflight_audit_fallback=audit,
         )
         return 0, manifest
 
@@ -515,6 +566,8 @@ def run_project(
             sds=_optional_float(proj_params.get("SDS")),
             sd1=_optional_float(proj_params.get("SD1")),
             declared_d=_optional_float(proj_params.get("Dx") if "Dx" in proj_params else proj_params.get("D")),
+            occupancy_class=occupancy_class,
+            occupancy_min_n=occupancy_min_n,
         )
         audit = snap.get("preflight_audit") or {}
         if audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":

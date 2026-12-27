@@ -285,20 +285,54 @@ def read_quick_suite_from_running_etabs(
     if column_axial_request is not None and not with_vs04:
         raise ModalCaptureError("Column axial capture requires the combined source run.")
     from .etabs_geometry import capture_geometry
-    from .model_profile import ModelProfileError, resolve_model_profile
+    from .model_profile import (
+        GENERIC_RUNTIME_PROFILE_ID,
+        ModelProfileError,
+        derive_generic_runtime_profile,
+        resolve_model_profile,
+    )
     from .next_capture import capture_next_facts
 
     is_auto_profile = isinstance(model_profile, str) and model_profile.strip().casefold() == "auto"
-    prof = None if (model_profile is None or is_auto_profile) else resolve_model_profile(model_profile)
+    is_coeff_profile = isinstance(model_profile, str) and model_profile.strip().casefold() in (
+        "coefficient",
+        GENERIC_RUNTIME_PROFILE_ID.casefold(),
+    )
+    prof = None if (model_profile is None or is_auto_profile or is_coeff_profile) else resolve_model_profile(model_profile)
 
     def capture(sap):
+        from .preflight_capture import capture_preflight_on_sap, detect_live_model_profile
+
         active_prof = prof
-        if is_auto_profile:
-            from .preflight_capture import detect_live_model_profile
+        pf_generic = None
+        if is_coeff_profile:
+            pf_generic = capture_preflight_on_sap(
+                sap,
+                prof=None,
+                mode="coefficient",
+                scope="upper",
+                include_response_tables=False,
+                process_id=process_id,
+                modal_case=case,
+            )
+            active_prof = derive_generic_runtime_profile(pf_generic["snapshot"])
+        elif is_auto_profile:
             det = detect_live_model_profile(sap)
-            if det["status"] != "MATCHED" or not det.get("profile_id"):
+            if det["status"] == "MATCHED" and det.get("profile_id"):
+                active_prof = resolve_model_profile(det["profile_id"])
+            elif det["status"] == "UNMATCHED":
+                pf_generic = capture_preflight_on_sap(
+                    sap,
+                    prof=None,
+                    mode="coefficient",
+                    scope="upper",
+                    include_response_tables=False,
+                    process_id=process_id,
+                    modal_case=case,
+                )
+                active_prof = derive_generic_runtime_profile(pf_generic["snapshot"])
+            else:
                 raise ModelProfileError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
-            active_prof = resolve_model_profile(det["profile_id"])
         roles = active_prof["case_roles"] if active_prof is not None else REFERENCE_FAMILY_CASE_ROLES
         x_case = roles["spectrum_case_x"]
         y_case = roles["spectrum_case_y"]
@@ -308,6 +342,8 @@ def read_quick_suite_from_running_etabs(
             payload["model_profile"] = active_prof["id"]
             payload["case_roles"] = dict(roles)
             payload["combo_book_profile"] = active_prof["combo_book_profile"]
+            if active_prof["id"] == GENERIC_RUNTIME_PROFILE_ID:
+                payload["generic_runtime_profile"] = active_prof
         payload["geometry_capture"] = capture_geometry(sap, include_wall_materials=True)
         payload["next_capture"] = capture_next_facts(
             sap, x_case=x_case, y_case=y_case)
@@ -402,21 +438,25 @@ def read_quick_suite_from_running_etabs(
                 if active_prof is not None:
                     r08_source["model_profile"] = active_prof["id"]
                     r08_source["case_roles"] = dict(roles)
+                    if active_prof["id"] == GENERIC_RUNTIME_PROFILE_ID:
+                        r08_source["generic_runtime_profile"] = active_prof
                 payload["r08_second_order_source"] = r08_source
             except Exception as exc:
                 payload["r08_second_order_capture_error"] = (
                     f"{type(exc).__name__}: {exc}")
         if run_preflight:
-            from .preflight_capture import capture_preflight_on_sap
-            pf_prof = active_prof if active_prof is not None else resolve_model_profile(None)
-            pf = capture_preflight_on_sap(
-                sap,
-                prof=pf_prof,
-                scope="upper",
-                include_response_tables=False,
-                process_id=process_id,
-                modal_case=case,
-            )
+            if pf_generic is not None:
+                pf = pf_generic
+            else:
+                pf_prof = active_prof if active_prof is not None else resolve_model_profile(None)
+                pf = capture_preflight_on_sap(
+                    sap,
+                    prof=pf_prof,
+                    scope="upper",
+                    include_response_tables=False,
+                    process_id=process_id,
+                    modal_case=case,
+                )
             payload["preflight_inputs"] = pf["snapshot"]["preflight_inputs"]
             payload["capture_metadata"].update(
                 model_locked=pf["model_locked_after"],
