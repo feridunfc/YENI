@@ -44,8 +44,18 @@ def parse_story_breakdown(spec: str) -> dict[str, int]:
     return {"basement_stories": b, "normal_stories": n, "roof_stories": c}
 
 
+def load_project_basis_bundle(project_basis_path: Path | None) -> dict[str, Any] | None:
+    """Load and cryptographically verify a sealed project_basis.verified.json."""
+    if project_basis_path is None:
+        return None
+    from .engineering.project_basis import extract_runner_inputs_from_project_basis
+    loaded = read_json(project_basis_path)
+    return extract_runner_inputs_from_project_basis(loaded)
+
+
 def merge_project_parameters(
     *,
+    project_basis_path: Path | None = None,
     project_parameters_path: Path | None = None,
     project_i: float | None = None,
     project_hn: float | None = None,
@@ -56,6 +66,9 @@ def merge_project_parameters(
     r08_ch: float | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     merged: dict[str, Any] = {}
+    basis_bundle = load_project_basis_bundle(project_basis_path)
+    if basis_bundle is not None:
+        merged.update(basis_bundle["seismic_parameters"])
     if project_parameters_path is not None:
         loaded = read_json(project_parameters_path)
         if not isinstance(loaded, dict):
@@ -165,6 +178,7 @@ def _emit_outputs(
     docx_out: Path | None,
     signoff_doc: Mapping[str, Any] | None = None,
     preflight_audit_fallback: Mapping[str, Any] | None = None,
+    project_basis_sha256: str | None = None,
 ) -> dict[str, Any]:
     from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
     from .engineering.release_gate import evaluate_release_gate
@@ -218,6 +232,7 @@ def _emit_outputs(
         "run_dir": str(run_dir),
         "profile_id": profile_id,
         "input_sha256": input_sha,
+        **({"project_basis_sha256": project_basis_sha256} if project_basis_sha256 else {}),
         "preflight_gate_decision": preflight.get("gate_decision"),
         "preflight_status_counts": preflight.get("status_counts"),
         "physical_story_count": (summary.get("physical_scope") or {}).get("story_count"),
@@ -319,6 +334,7 @@ def run_project(
     column_selection_path: Path | None = None,
     beam_selection_path: Path | None = None,
     slab_selection_path: Path | None = None,
+    project_basis_path: Path | None = None,
     project_parameters: Mapping[str, Any] | None = None,
     report_metadata: Mapping[str, Any] | None = None,
     docx_template: Path | None = None,
@@ -342,6 +358,19 @@ def run_project(
     slab_applied_live = False
     proj_params = dict(project_parameters or {})
     meta = dict(report_metadata or {})
+    basis_sha: str | None = None
+    if project_basis_path is not None:
+        basis_bundle = load_project_basis_bundle(project_basis_path)
+        if basis_bundle is not None:
+            proj_params = {**basis_bundle["seismic_parameters"], **proj_params}
+            if r08_parameters is None and basis_bundle["r08_parameters"]:
+                r08_parameters = basis_bundle["r08_parameters"]
+            if occupancy_class is None:
+                occupancy_class = basis_bundle["occupancy_class"]
+            if occupancy_min_n is None:
+                occupancy_min_n = basis_bundle["occupancy_min_n"]
+            meta["project_basis"] = basis_bundle["drift_basis"]
+            basis_sha = basis_bundle["drift_basis"]["result_sha256"]
     effective_source = source_path
     effective_pier_path = pier_forces_path
     effective_archive_path = analysis_archive_path
@@ -539,6 +568,7 @@ def run_project(
             docx_out=docx_out,
             signoff_doc=signoff_doc,
             preflight_audit_fallback=audit,
+            project_basis_sha256=basis_sha,
         )
         return 0, manifest
 
@@ -615,12 +645,14 @@ def run_project(
         docx_template=docx_template,
         docx_out=docx_out,
         signoff_doc=signoff_doc,
+        project_basis_sha256=basis_sha,
     )
     return 0, manifest
 
 
 __all__ = [
     "MANIFEST_SCHEMA",
+    "load_project_basis_bundle",
     "merge_project_parameters",
     "merge_report_metadata",
     "parse_story_breakdown",

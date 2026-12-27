@@ -252,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--r08-r", type=float)
     proj_cmd.add_argument("--r08-d", type=float)
     proj_cmd.add_argument("--r08-ch", type=float)
+    proj_cmd.add_argument("--project-basis", type=Path, default=None, help="Optional SHA-256-sealed project_basis.verified.json from Engineer Desk")
     proj_cmd.add_argument("--project-parameters", type=Path, help="Optional JSON object of project seismic parameters")
     proj_cmd.add_argument("--project-i", type=float)
     proj_cmd.add_argument("--project-hn", type=float)
@@ -509,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
         from .reporting import ReportUnavailable
         try:
             proj_params, r08_params = merge_project_parameters(
+                project_basis_path=args.project_basis,
                 project_parameters_path=args.project_parameters,
                 project_i=args.project_i,
                 project_hn=args.project_hn,
@@ -547,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
                 column_selection_path=args.column_selection,
                 beam_selection_path=args.beam_selection,
                 slab_selection_path=args.slab_selection,
+                project_basis_path=args.project_basis,
                 project_parameters=proj_params or None,
                 report_metadata=rep_meta or None,
                 docx_template=args.docx_template,

@@ -350,7 +350,11 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
                 "used_over_cap": (t_used / cap) if (t_used is not None and cap > 0) else None,
             }
     diap_raw = _m(r.get("diaphragm_transfer_table"))
-    return {
+    pb_raw = _m(r.get("project_basis"))
+    pb_pp = _m(pb_raw.get("project_parameters"))
+    lam_verified = _num(pb_raw.get("lambda_drift")) or _num(pb_pp.get("lambda_drift"))
+    drift_cls_verified = _text(pb_raw.get("drift_limit_class") or pb_pp.get("drift_limit_class")).strip()
+    out: dict[str, Any] = {
         "Rx": rx,
         "Ry": ry,
         "I": imp,
@@ -368,6 +372,11 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
             "note": _text(diap_raw.get("note")),
         },
     }
+    if lam_verified is not None:
+        out["lambda_drift_verified"] = lam_verified
+    if drift_cls_verified:
+        out["drift_limit_class_verified"] = drift_cls_verified
+    return out
 
 
 def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
@@ -391,9 +400,18 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
             ["Kat", "Yük / Yön", "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
             rows,
         ))
+        verified_note = ""
+        if data.get("lambda_drift_verified") is not None:
+            cls_txt = _text(data.get("drift_limit_class_verified"))
+            verified_note = (
+                f" Mühendis onaylı girdi: λ={_fmt(data.get('lambda_drift_verified'), 3)}"
+                + (f", sınır sınıfı={cls_txt}" if cls_txt else "")
+                + "."
+            )
         out.append(
             f'<p class="muted">Not: (R/I)·Δ/h değerleri λ(DD-3/DD-2) katsayısı öncesi üst sınır referansıdır '
-            f'(Rx={_esc(_fmt(data.get("Rx"), 1))}, Ry={_esc(_fmt(data.get("Ry"), 1))}, I={_esc(_fmt(data.get("I"), 1))}).</p>'
+            f'(Rx={_esc(_fmt(data.get("Rx"), 1))}, Ry={_esc(_fmt(data.get("Ry"), 1))}, I={_esc(_fmt(data.get("I"), 1))}).'
+            f'{_esc(verified_note)}</p>'
         )
 
     period = _m(data.get("period_table"))

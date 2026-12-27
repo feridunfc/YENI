@@ -58,13 +58,14 @@ def compute_dts(sds: float, bks: int) -> str:
     """TBDY 2018 Table 3.2 Earthquake Design Class (DTS)."""
     if bks not in BKS_TO_I:
         raise ValueError("INVALID_BKS")
+    suffix = "a" if bks == 1 else ""
     if sds < 0.33:
-        return "4" if bks == 3 else "4a"
+        return "4" + suffix
     if sds < 0.50:
-        return "3" if bks == 3 else "3a"
+        return "3" + suffix
     if sds < 0.75:
-        return "2" if bks == 3 else "2a"
-    return "1" if bks == 3 else "1a"
+        return "2" + suffix
+    return "1" + suffix
 
 
 def compute_bys(dts: str, hn_m: float) -> int:
@@ -77,7 +78,7 @@ def compute_bys(dts: str, hn_m: float) -> int:
     elif d in ("3", "3a"):
         thresholds = (91.0, 70.0, 56.0, 42.0, 28.0, 17.5, 10.5)
     elif d in ("4", "4a"):
-        thresholds = (105.0, 91.0, 70.0, 56.0, 42.0, 28.0, 17.5)
+        thresholds = (105.0, 91.0, 56.0, 42.0, 28.0, 17.5, 10.5)
     else:
         raise ValueError(f"INVALID_DTS:{dts}")
     for idx, limit in enumerate(thresholds, start=1):
@@ -305,3 +306,71 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
         "engineering_release": "NOT_READY",
     }
     return {**record, "result_sha256": digest(record)}
+
+
+def verify_project_basis_record(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """Fail-closed verification of a SHA-256-sealed engineer-verified project basis."""
+    if not isinstance(doc, Mapping):
+        raise ValueError("PROJECT_BASIS_MUST_BE_OBJECT")
+    if doc.get("schema") != SCHEMA:
+        raise ValueError("PROJECT_BASIS_SCHEMA_INVALID")
+    if doc.get("basis_status") != "ENGINEER_VERIFIED_INPUT":
+        raise ValueError("PROJECT_BASIS_NOT_ENGINEER_VERIFIED")
+    verified_by = str(doc.get("verified_by") or "").strip()
+    if not verified_by:
+        raise ValueError("PROJECT_BASIS_VERIFIED_BY_MISSING")
+    given_sha = doc.get("result_sha256")
+    if not (
+        isinstance(given_sha, str)
+        and len(given_sha) == 64
+        and all(ch in "0123456789abcdef" for ch in given_sha)
+    ):
+        raise ValueError("PROJECT_BASIS_SEAL_MISMATCH")
+    unsigned = {k: v for k, v in doc.items() if k != "result_sha256"}
+    if digest(unsigned) != given_sha:
+        raise ValueError("PROJECT_BASIS_SEAL_MISMATCH")
+    if not isinstance(doc.get("project_parameters"), Mapping):
+        raise ValueError("PROJECT_BASIS_PARAMETERS_MISSING")
+    return dict(doc)
+
+
+def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """Map a verified project basis record to primary seismic_profile.FIELDS and runner inputs."""
+    verified = verify_project_basis_record(doc)
+    pp = verified["project_parameters"]
+    seismic_params: dict[str, Any] = {}
+    key_map = (
+        ("I", ("I",)),
+        ("HN", ("H_N", "HN")),
+        ("SDS", ("SDS",)),
+        ("SD1", ("SD1",)),
+        ("Ss", ("Ss",)),
+        ("S1", ("S1",)),
+        ("SiteClass", ("site_class", "SiteClass")),
+        ("Rx", ("R_X", "Rx")),
+        ("Ry", ("R_Y", "Ry")),
+        ("Dx", ("D_X", "Dx")),
+        ("Dy", ("D_Y", "Dy")),
+    )
+    for target, candidates in key_map:
+        for cand in candidates:
+            if pp.get(cand) is not None:
+                seismic_params[target] = pp[cand]
+                break
+    rx = seismic_params.get("Rx")
+    dx = seismic_params.get("Dx")
+    r08_params = {k: v for k, v in (("R", rx), ("D", dx)) if v is not None}
+    return {
+        "seismic_parameters": seismic_params,
+        "r08_parameters": r08_params,
+        "occupancy_class": pp.get("occupancy_class"),
+        "occupancy_min_n": pp.get("n_live"),
+        "drift_basis": {
+            "lambda_drift": pp.get("lambda_drift"),
+            "drift_limit_class": pp.get("drift_limit_class"),
+            "flexible_infill_certified": bool(pp.get("flexible_infill_certified", False)),
+            "verified_by": verified.get("verified_by"),
+            "verified_at_utc": verified.get("verified_at_utc"),
+            "result_sha256": verified.get("result_sha256"),
+        },
+    }
