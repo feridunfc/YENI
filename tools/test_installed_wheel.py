@@ -84,6 +84,7 @@ WHEEL_TESTS = (
     "test_vsa_slab_fe_singularity_hold",
     "test_vsb_vsp_kpis_coupling_and_project_basis",
     "test_vsd_slab_thickness_clearlen_and_basis_runner",
+    "test_vse_preflight_hardening",
 )
 
 

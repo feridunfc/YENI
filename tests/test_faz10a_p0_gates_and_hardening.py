@@ -296,27 +296,26 @@ class TestFaz10APreflightAndMatHardening(unittest.TestCase):
         res_pure = audit_tbdy_model_preflight(_preflight_snap(None, extra_pre={"pure_frame_no_area_elements": True}))
         self.assertEqual(res_pure["gate_decision"], "QUALIFIED_FOR_CALCULATION")
 
-        # Strict Table 4.2 basement wall passes
+        # Conservative shear-wall Table 4.2 basement wall passes
         bw_t42 = [{"name": "BW", "role": "basement_wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25}]
         self.assertEqual(audit_tbdy_model_preflight(_preflight_snap(bw_t42))["gate_decision"], "QUALIFIED_FOR_CALCULATION")
 
-        # Split 0.8/0.8/0.5 fails both with and without exception
-        bw_split = [{"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.5, "m11": 0.5, "m22": 0.5, "m12": 0.5}]
-        self.assertEqual(audit_tbdy_model_preflight(_preflight_snap(bw_split))["gate_decision"], "REJECTED_MODEL_DEFECT")
+        # Exact TBDY 2018 Table 4.2 Bodrum Perdesi row (f11=f22=0.80, f12=0.50, m=0.50) passes directly
+        bw_tbdy = [{"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.5, "m11": 0.5, "m22": 0.5, "m12": 0.5}]
+        res_tbdy = audit_tbdy_model_preflight(_preflight_snap(bw_tbdy))
+        self.assertEqual(res_tbdy["gate_decision"], "QUALIFIED_FOR_CALCULATION")
+        mc_tbdy = next(c for c in res_tbdy["checks"] if c["id"] == "cracked_section_modifiers")
+        self.assertEqual(mc_tbdy["details"]["basement_wall_modifier_basis"], "TBDY_TABLE_4_2_BASEMENT_WALL")
+
+        # Wrong in-plane shear f12=0.80 fails even with exception note (Table 4.2 requires f12=0.50)
+        bw_bad_f12 = [{"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.8, "m11": 0.5, "m22": 0.5, "m12": 0.5}]
+        self.assertEqual(audit_tbdy_model_preflight(_preflight_snap(bw_bad_f12))["gate_decision"], "REJECTED_MODEL_DEFECT")
         self.assertEqual(
             audit_tbdy_model_preflight(
-                _preflight_snap(bw_split, extra_pre={"basement_wall_modifier_exception": {"justification": "test"}})
+                _preflight_snap(bw_bad_f12, extra_pre={"basement_wall_modifier_exception": {"justification": "attempt"}})
             )["gate_decision"],
             "REJECTED_MODEL_DEFECT",
         )
-
-        # Consistent 0.8/0.8/0.8/0.5/0.5/0.5 passes ONLY with documented exception
-        bw_cons = [{"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.8, "m11": 0.5, "m22": 0.5, "m12": 0.5}]
-        self.assertEqual(audit_tbdy_model_preflight(_preflight_snap(bw_cons))["gate_decision"], "REJECTED_MODEL_DEFECT")
-        res_exc = audit_tbdy_model_preflight(
-            _preflight_snap(bw_cons, extra_pre={"basement_wall_modifier_exception": {"justification": "Engineer approved uncracked basement wall"}})
-        )
-        self.assertEqual(res_exc["gate_decision"], "QUALIFIED_FOR_CALCULATION")
 
     def test_p0_3_strict_preflight_is_default_in_runner_and_cli(self) -> None:
         self.assertIs(inspect.signature(run_project).parameters["strict_preflight"].default, True)

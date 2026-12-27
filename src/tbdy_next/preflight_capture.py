@@ -114,6 +114,8 @@ def _parse_mass_source(
     dead_patterns: Sequence[str],
     live_patterns: Sequence[str],
     combo_rows: Sequence[Mapping[str, Any]],
+    *,
+    load_pattern_rows: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     if not mass_source_rows:
         return None
@@ -193,7 +195,7 @@ def _parse_mass_source(
                     weight_includes_live = True
                     break
 
-    return {
+    out: dict[str, Any] = {
         "name": sel_name,
         "source_self": source_self,
         "source_loads": source_loads,
@@ -202,6 +204,30 @@ def _parse_mass_source(
         "weight_includes_live": weight_includes_live,
         "multipliers": multipliers,
     }
+    if load_pattern_rows is not None:
+        sw_patterns: list[str] = []
+        for lp_row in load_pattern_rows:
+            if not isinstance(lp_row, Mapping):
+                continue
+            lp_name = lp_row.get("Name")
+            if lp_name in (None, "", "None"):
+                continue
+            sw_raw = (
+                lp_row.get("SelfWtMult")
+                if "SelfWtMult" in lp_row
+                else lp_row.get("SelfWtMultiplier")
+                if "SelfWtMultiplier" in lp_row
+                else lp_row.get("Self Weight Multiplier")
+            )
+            sw_val = _to_float_or_none(sw_raw)
+            if sw_val is not None and sw_val > 1e-9:
+                sw_patterns.append(str(lp_name))
+        sw_sorted = sorted(set(sw_patterns))
+        out["self_weight_patterns"] = sw_sorted
+        out["self_mass_double_count_patterns"] = sorted(
+            p for p in sw_sorted if source_self is True and multipliers.get(p, 0.0) > 1e-9
+        )
+    return out
 
 
 def _parse_spectrum_curves(
@@ -643,7 +669,13 @@ def build_preflight_snapshot_from_tables(
         spectrum_defs[str(nm)] = entry
 
     dead_patterns, live_patterns = _classify_load_patterns(load_pattern_rows)
-    mass_source = _parse_mass_source(mass_source_rows, dead_patterns, live_patterns, combo_rows)
+    mass_source = _parse_mass_source(
+        mass_source_rows,
+        dead_patterns,
+        live_patterns,
+        combo_rows,
+        load_pattern_rows=load_pattern_rows,
+    )
     area_mods = _build_area_modifiers_list(
         wall_property_rows,
         slab_property_rows,
