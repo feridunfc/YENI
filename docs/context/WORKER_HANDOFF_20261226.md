@@ -1,12 +1,12 @@
-# Worker handoff — 26 December 2026 (Post-Faz 14A)
+# Worker handoff — 27 December 2026 (Post-Faz 14B)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 4460c64` (Faz 14A implementation),
-`evidence_id = EV-FAZ14A-STAGE4-ORACLES-V33-SIGNOFF-20261226`.
-Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`22,631 / 25,000` bytes).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`285` records).
+`formal_compliance = NOT_PROVEN`, `inspected_base = 44e1e82` (Faz 14B implementation),
+`evidence_id = EV-FAZ14B-PDF-NORMATIVE-FIXES-AND-ORACLES-20261227`.
+Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) (`23,802 / 25,000` bytes).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`286` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `4460c6409c1b03ef045ea9ea5a62400048333246` (branched from `b42dd43b5444db67889a3b25b3949f55c723f794`)
-- **Offline regression (`tools/test_offline.py`):** **`2,484/2,484` Python (`326.666 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=f5d8863196845f5828ced1157adbaa5bbac6ba404db3ade941469c761bccc553`):** **`744/744` PASS (`skipped=3`, `129.806 s`)**
+- **Code baseline commit:** `44e1e82fcedc9eb3fdfefbb72063cfb254903bb6` (branched from `c904757b3e377e0b36038b94d7c6907c8748ff18`)
+- **Offline regression (`tools/test_offline.py`):** **`2,490/2,490` Python (`342.111 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
+- **Clean isolated wheel gate (`sha256=22c123704c868a84b08b94ceaecc99022d8df5459f8a5f66ca06005be6b90778`):** **`750/750` PASS (`skipped=3`, `131.486 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
@@ -76,6 +76,7 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 | Faz 12 (Dec 26) | `4d626ef` | `column_shear_audit.py` (`P1-3`), `F-06` core protection unification, coupling-beam `Asd`, `story_sway_index` key fix, slab-steel SCWB/V22 HOLDs, Faz 10–12 Blood Panel & Gates UI parity |
 | Faz 13 (Dec 26) | `f15c141` | Compound pier `UNSUPPORTED_COMPOUND_PIER_GEOMETRY`, clear-face `strong_wall` offset, `βv` sensitivity audit, `P1-E` J-end forces, TS 500 §8.3 edge/corner punching, Wood–Armer mat flexure `As`, closure dashboard UI |
 | Faz 14A (Dec 26) | `4460c64` | Wall `ORACLE_STEEL_MISMATCH` & dual `βv`, `V33` `JointReact FZ` equilibrium, detached HMAC-SHA256 sign-off (`F-07`), zero-literal Stage-4 synthetic oracle suite (`8/8` tests) |
+| Faz 14B (Dec 27) | `44e1e82` | Official PDF normative fixes: TBDY §7.6.8.2 Eq. (7.20) `OR` / Eq. (7.21) / Eq. (7.22), TS 500 Table 13.3 `(480, 240)`, §4.3.2.4 + §§4.3.4.5–4.3.4.6 overturning, Table 4.3 `n=0.30/0.60/0.80`, zero-literal Table C synthetic oracles (`6/6` tests) |
 
 ---
 
@@ -114,7 +115,7 @@ Open / `PARTIAL` (6):
 - Extend mat foundation checks: edge/corner/seismic punching, J-end column support forces (`P1-E`), mat flexural `As`, and TBDY §7.3.4.1 continuation closures.
 
 
-### Faz 14B — Official PDF Normative Fixes (queued after Faz 14A)
+### Faz 14B — Official PDF Normative Fixes (DONE — 2026-12-27, `44e1e82`)
 - TBDY 2018 §7.6.8.2 Eq. (7.20) `AND` → `OR` in `coupling_beam_design.py`, Eq. (7.21) label & Eq. (7.22) upper limit.
 - TS 500 Table 13.3 `floor_with_partition` `(360, 480)` → `(480, 240)` verification in `serviceability_checks.py` (`Mcr 2.5` preserved).
 - TBDY 2018 §4.3.2.4 (`1/3`, `1/6` → `(4/5)R`) + §4.3.4.5/6 (`0.40 / 0.75` `α_S`) in `wall_overturning.py`.
