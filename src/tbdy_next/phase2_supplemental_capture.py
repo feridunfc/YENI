@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .engineering.analysis_archive import _archive_bytes
+from .etabs_geometry import capture_column_full_precision_geometry
 from .etabs_source_gateway_windows import (
     DisplaySelectionRestoreError,
     SourceError,
@@ -72,6 +73,7 @@ SHELL_DIAPHRAGM_RAFT_TABLES = (
 BEAM_SLS_SCHEMA = "tbdy.next.phase2-beam-sls-forces.v1"
 SHELL_RAFT_SCHEMA = "tbdy.next.phase2-shell-diaphragm-raft.v1"
 MANIFEST_SCHEMA = "tbdy.next.phase2-supplemental-manifest.v1"
+TARGETED_CAPTURE_SCHEMA = "tbdy.next.phase2-targeted-restraints-reactions-precision.v1"
 
 _SHA256_HEX_LENGTH = 64
 
@@ -801,3 +803,150 @@ def capture_phase2_raft_bundle(
             "column": len(column_pkt.get("joints", {})),
         },
     }
+
+
+def extract_column_ids(parent_payload: Mapping[str, Any]) -> tuple[str, ...]:
+    """Extract unique column member names from the parent geometry capture."""
+    try:
+        rows = parent_payload["geometry_capture"]["tables"]["COLUMN_CONNECTIVITY"]["rows"]
+    except (KeyError, TypeError) as exc:
+        raise SourceError("PARENT_COLUMN_CONNECTIVITY_MISSING") from exc
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
+        raise SourceError("PARENT_COLUMN_CONNECTIVITY_MISSING")
+    col_ids: set[str] = set()
+    for row in rows:
+        if not isinstance(row, MappingABC):
+            continue
+        nm = str(row.get("UniqueName") or "").strip()
+        if nm:
+            col_ids.add(nm)
+    if not col_ids:
+        raise SourceError("PARENT_COLUMN_CONNECTIVITY_MISSING")
+    return tuple(sorted(col_ids))
+
+
+def capture_targeted_live_precision_and_restraints(
+    sap: Any,
+    parent_payload: Mapping[str, Any],
+    parent_input_sha256: str,
+    analysis_archive: Mapping[str, Any],
+    *,
+    max_rows: int = 500_000,
+    capture_fn: Any = capture,
+    precision_fn: Any = capture_column_full_precision_geometry,
+) -> dict[str, Any]:
+    """Capture ONLY restraints, static joint reactions, and float64 column geometry in one read-only session."""
+    if sap.GetModelIsLocked() is not True:
+        raise SourceError("MODEL_NOT_LOCKED")
+    if sap.GetPresentUnits() != 6:
+        raise SourceError("ETABS_UNITS_NOT_KN_M_C")
+
+    generation = generation_from_archive(analysis_archive)
+    if _live_edb_sha256(sap) != generation["edb_sha256"]:
+        raise SourceError("LIVE_MODEL_SHA256_MISMATCH")
+
+    defined_combos = _catalog_names(sap.RespCombo.GetNameList(0, []))
+    col_ids = extract_column_ids(parent_payload)
+
+    # Prefer static/gravity combinations for direct V33 joint reactions (never Max/Min envelopes).
+    candidate_combos: list[str] = []
+    plan_groups = (
+        ((parent_payload.get("column_axial") or {}).get("combination_plan") or {})
+        .get("design_assignment", {})
+        .get("groups", {})
+    )
+    if isinstance(plan_groups, MappingABC):
+        for nm in plan_groups.get("gravity") or ():
+            s = str(nm or "").strip()
+            if s and s in defined_combos and s not in candidate_combos:
+                candidate_combos.append(s)
+    if not candidate_combos:
+        prof = resolve_model_profile(parent_payload.get("model_profile"))
+        roles = (
+            resolve_case_roles(parent_payload.get("case_roles"))
+            if parent_payload.get("case_roles") is not None
+            else prof["case_roles"]
+        )
+        for key in ("gravity_ultimate_combination", "gravity_service_combination"):
+            nm = str(roles.get(key) or "").strip()
+            if nm and nm in defined_combos and nm not in candidate_combos:
+                candidate_combos.append(nm)
+    reaction_combos = tuple(candidate_combos)
+
+    db = sap.DatabaseTables
+    restraints_capture = capture_fn(
+        sap,
+        action="capture",
+        exact=("Joint Assignments - Restraints",),
+        cases=(),
+        max_rows=max_rows,
+    )
+    if reaction_combos:
+        reactions_capture = _with_combinations(
+            db,
+            reaction_combos,
+            lambda: capture_fn(
+                sap,
+                action="capture",
+                exact=("Joint Reactions",),
+                cases=(),
+                max_rows=max_rows,
+            ),
+        )
+    else:
+        reactions_capture = capture_fn(
+            sap,
+            action="capture",
+            exact=("Joint Reactions",),
+            cases=(),
+            max_rows=max_rows,
+        )
+
+    precision_geom = precision_fn(sap, col_ids)
+
+    if sap.GetModelIsLocked() is not True:
+        raise SourceError("MODEL_UNLOCKED_AFTER_CAPTURE")
+    if sap.GetPresentUnits() != 6:
+        raise SourceError("ETABS_UNITS_CHANGED_AFTER_CAPTURE")
+
+    # Compute aggregate display-vs-native delta stats (no raw member IDs in summary)
+    disp_lengths: dict[str, float] = {}
+    for row in parent_payload["geometry_capture"]["tables"]["COLUMN_CONNECTIVITY"]["rows"]:
+        if isinstance(row, MappingABC) and row.get("UniqueName") and row.get("Length") not in (None, ""):
+            try:
+                disp_lengths[str(row["UniqueName"]).strip()] = float(row["Length"])
+            except (TypeError, ValueError):
+                pass
+    length_deltas: list[float] = []
+    for uid, obs in (precision_geom.get("observations") or {}).items():
+        if uid in disp_lengths and isinstance(obs, MappingABC):
+            try:
+                length_deltas.append(abs(float(obs["length_m"]) - disp_lengths[uid]))
+            except (KeyError, TypeError, ValueError):
+                pass
+
+    r_table_reads = restraints_capture.get("table_reads") or restraints_capture.get("tables") or {}
+    jr_table_reads = reactions_capture.get("table_reads") or reactions_capture.get("tables") or {}
+    summary = {
+        "restraints_row_count": _row_count(r_table_reads.get("Joint Assignments - Restraints")),
+        "reactions_row_count": _row_count(jr_table_reads.get("Joint Reactions")),
+        "reaction_combination_count": len(reaction_combos),
+        "column_count": precision_geom.get("column_count", 0),
+        "column_precision_captured_count": precision_geom.get("captured_count", 0),
+        "column_precision_error_count": precision_geom.get("error_count", 0),
+        "max_length_delta_vs_display_m": max(length_deltas) if length_deltas else None,
+        "nonzero_length_delta_count": sum(1 for d in length_deltas if d > 0.0),
+    }
+
+    return seal({
+        "schema": TARGETED_CAPTURE_SCHEMA,
+        "parent_input_sha256": str(parent_input_sha256).lower(),
+        "generation": generation,
+        "reaction_combinations": list(reaction_combos),
+        "restraints_capture": restraints_capture,
+        "reactions_capture": reactions_capture,
+        "column_full_precision_geometry": precision_geom,
+        "summary": summary,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    })

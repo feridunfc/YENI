@@ -5,8 +5,9 @@ There are no setters, analysis runs, model writes, or unit changes.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 import logging
-from math import isfinite
+from math import dist, isfinite
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +27,86 @@ FLOOR_CONNECTIVITY = "Floor Object Connectivity"
 AREA_ELEMENTS = "Objects and Elements - Areas"
 PHYSICAL_FACE_TABLES = (FRAME_INSERTION, AREA_INSERTION, SLAB_PROPERTIES, FLOOR_CONNECTIVITY, AREA_ELEMENTS)
 POINT_RESTRAINT_SCHEMA = "tbdy.next.etabs.point-restraints.v1"
+COLUMN_FULL_PRECISION_SCHEMA = "tbdy.next.etabs.column-full-precision-geometry.v1"
+
+
+def capture_column_full_precision_geometry(sap: Any, column_uids: Sequence[str]) -> dict[str, Any]:
+    """Read native float64 column end coordinates, Euclidean length, and end length offsets."""
+    before = sap.GetPresentUnits()
+    unique_uids = sorted({str(u).strip() for u in column_uids if str(u or "").strip()})
+    point_cache: dict[str, tuple[float, float, float]] = {}
+    observations: dict[str, dict[str, Any]] = {}
+    errors: dict[str, str] = {}
+
+    def _point_xyz(pt_id: str) -> tuple[float, float, float]:
+        if pt_id in point_cache:
+            return point_cache[pt_id]
+        raw = sap.PointObj.GetCoordCartesian(pt_id, 0.0, 0.0, 0.0, "Global")
+        if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+            raise ValueError("GetCoordCartesian output ABI not recognized")
+        x, y, z, ret = raw
+        if type(ret) is not int or ret != 0:
+            raise ValueError(f"GetCoordCartesian ret_code={ret!r}")
+        if any(type(v) not in (int, float) or not isfinite(v) for v in (x, y, z)):
+            raise ValueError("GetCoordCartesian returned non-finite coordinate")
+        xyz = (float(x), float(y), float(z))
+        point_cache[pt_id] = xyz
+        return xyz
+
+    for uid in unique_uids:
+        try:
+            pts_raw = sap.FrameObj.GetPoints(uid, "", "")
+            if not isinstance(pts_raw, (list, tuple)) or len(pts_raw) != 3:
+                raise ValueError("GetPoints output ABI not recognized")
+            pt_i, pt_j, pts_ret = pts_raw
+            if type(pts_ret) is not int or pts_ret != 0:
+                raise ValueError(f"GetPoints ret_code={pts_ret!r}")
+            pt_i_s = str(pt_i or "").strip()
+            pt_j_s = str(pt_j or "").strip()
+            if not pt_i_s or not pt_j_s:
+                raise ValueError("GetPoints returned empty joint identifier")
+            coord_i = _point_xyz(pt_i_s)
+            coord_j = _point_xyz(pt_j_s)
+            length_m = dist(coord_i, coord_j)
+            dz_m = coord_j[2] - coord_i[2]
+
+            off_raw = sap.FrameObj.GetEndLengthOffset(uid, False, 0.0, 0.0, 0.0)
+            if not isinstance(off_raw, (list, tuple)) or len(off_raw) != 5:
+                raise ValueError("GetEndLengthOffset output ABI not recognized")
+            auto_off, len1, len2, rz, off_ret = off_raw
+            if type(off_ret) is not int or off_ret != 0:
+                raise ValueError(f"GetEndLengthOffset ret_code={off_ret!r}")
+            if any(type(v) not in (int, float) or not isfinite(v) for v in (len1, len2, rz)):
+                raise ValueError("GetEndLengthOffset returned non-finite value")
+            observations[uid] = {
+                "pt_i": pt_i_s,
+                "pt_j": pt_j_s,
+                "coord_i_m": list(coord_i),
+                "coord_j_m": list(coord_j),
+                "length_m": float(length_m),
+                "dz_m": float(dz_m),
+                "auto_offset": bool(auto_off),
+                "offset_i_m": float(len1),
+                "offset_j_m": float(len2),
+                "rigid_zone_factor": float(rz),
+            }
+        except Exception as exc:
+            msg = f"{type(exc).__name__}: {exc}"[:300]
+            errors[uid] = msg
+            _LOGGER.warning("Column full-precision capture failed for %s: %s", uid, msg)
+
+    after = sap.GetPresentUnits()
+    return {
+        "schema": COLUMN_FULL_PRECISION_SCHEMA,
+        "present_units": before if type(before) is int else None,
+        "present_units_after": after if type(after) is int else None,
+        "unit_state_unchanged": type(before) is int and before == after,
+        "column_count": len(unique_uids),
+        "captured_count": len(observations),
+        "error_count": len(errors),
+        "observations": observations,
+        "errors": errors,
+    }
 
 
 def capture_point_restraints(sap: Any, joint_ids: tuple[str, ...]) -> dict:
@@ -153,7 +234,12 @@ def _capture_used_material_types(
             "source_api": "PropMaterial.GetTypeOAPI", "facts": facts,
             "used_material_count": len(names)}
 
-def capture_geometry(sap: Any, *, include_wall_materials: bool = False) -> dict:
+def capture_geometry(
+    sap: Any,
+    *,
+    include_wall_materials: bool = False,
+    include_column_full_precision: bool = False,
+) -> dict:
     """Snapshot all relevant structural-frame geometry once, within one COM session."""
     before = sap.GetPresentUnits()
     db = sap.DatabaseTables
@@ -184,4 +270,12 @@ def capture_geometry(sap: Any, *, include_wall_materials: bool = False) -> dict:
               "tables": tables, "material_types": material_types}
     if wall_material_capture_error is not None:
         result["wall_material_capture_error"] = wall_material_capture_error
+    if include_column_full_precision:
+        col_rows = (tables.get("COLUMN_CONNECTIVITY") or {}).get("rows") or ()
+        col_uids = [
+            str(r.get("UniqueName") or "").strip()
+            for r in col_rows
+            if isinstance(r, dict) and str(r.get("UniqueName") or "").strip()
+        ]
+        result["column_full_precision_geometry"] = capture_column_full_precision_geometry(sap, col_uids)
     return result

@@ -284,6 +284,46 @@ def _mesh_cut_positions(mesh, member, coordinates, length, end, *, display_round
     return sorted(cuts), active_elements, None
 
 
+def _verified_full_precision_column_geom(
+    geometry: Mapping,
+    uid: str,
+    display_length: float,
+    display_oi: float,
+    display_oj: float,
+    *,
+    max_delta_m: float = 1e-3,
+) -> tuple[float, float, float] | None:
+    """Return verified native COM float64 (length, offset_i, offset_j) when consistent with table display values."""
+    fp = geometry.get("column_full_precision_geometry")
+    if not isinstance(fp, Mapping):
+        return None
+    if (
+        fp.get("schema") != "tbdy.next.etabs.column-full-precision-geometry.v1"
+        or fp.get("unit_state_unchanged") is not True
+        or fp.get("present_units") != 6
+        or fp.get("present_units_after") != 6
+    ):
+        return None
+    obs_map = fp.get("observations")
+    obs = obs_map.get(uid) if isinstance(obs_map, Mapping) else None
+    if not isinstance(obs, Mapping):
+        return None
+    try:
+        vals = (float(obs["length_m"]), float(obs["offset_i_m"]), float(obs["offset_j_m"]))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not all(isfinite(v) for v in vals):
+        return None
+    length_fp, oi_fp, oj_fp = vals
+    if (
+        abs(length_fp - display_length) > max_delta_m
+        or abs(oi_fp - display_oi) > max_delta_m
+        or abs(oj_fp - display_oj) > max_delta_m
+    ):
+        return None
+    return length_fp, oi_fp, oj_fp
+
+
 def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Mapping]) -> dict[str, dict]:
     """Derive required ETABS nominal and mesh-end cuts before inspecting forces."""
     from .column_r10_live import ANALYSIS_JOINT_ELEMENTS, END_OFFSETS
@@ -320,6 +360,7 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
         cuts = []
         active_elements = list(elem_ids)
         display_rounding_m = 0.0
+        precision_source = None
         if (assignment.get("StationOpt") != "Min Stations" or _station_count(assignment.get("MinStations")) != 3
                 or assignment.get("MaxSpacing") not in ("None", "")):
             reason = "THREE_STATION_ASSIGNMENT_UNVERIFIED"
@@ -344,8 +385,14 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
                 elif offset_i != 0.0:
                     reason = "NONZERO_I_OFFSET_OUTSIDE_VERIFIED_CUT_BRANCH"
                 else:
+                    fp_geom = _verified_full_precision_column_geom(geometry, uid, length, offset_i, offset_j)
+                    if fp_geom is not None:
+                        length, offset_i, offset_j = fp_geom
+                        display_rounding_m = 0.0
+                        precision_source = "NATIVE_COM_FLOAT64"
+                    else:
+                        display_rounding_m = _display_half_ulp_m(member["Length"]) + _display_half_ulp_m(offset["OffsetJ"])
                     end = length - offset_j
-                    display_rounding_m = _display_half_ulp_m(member["Length"]) + _display_half_ulp_m(offset["OffsetJ"])
                     if end / 2 <= 2 * station_budget(0.0, end / 2, length):
                         reason = "CONFIGURED_CUT_POSITIONS_UNRESOLVABLE"
                     elif meshed:
@@ -376,6 +423,8 @@ def bind_configured_output_cuts(snapshot: Mapping, mesh_members: Mapping[str, Ma
             )
             if display_rounding_m > 0.0:
                 result[uid]["display_rounding_m"] = display_rounding_m
+            if precision_source is not None:
+                result[uid]["precision_source"] = precision_source
     return result
 
 

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "f76e71ac38e0cb101108e97b3bf05c5ae5908bda",
+    "inspected_base_commit": "47940813c65c83a1fdafeeebc90878d061ce54f8",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ17-STAGE4-SIGNOFF-AND-ORACLE-GATE-20261227",
+    "evidence_id": "EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25105,6 +25105,78 @@
         "g2_files_touched": 0
       },
       "limits": "E4 external comparison executed and locked as ORACLE_INPUT_MISMATCH (not releasing). Web horizontal steel mismatch (2xD10/200 vs Ø12/200), external workbook Ve==Vd vs βv·Mp/Md·Vd, axial gravity envelope deltas, and 6 PARTIAL GAPs remain open. formal_compliance=NOT_PROVEN and engineering_release=NOT_READY remain unchanged."
+    },
+    {
+      "id": "EV-FAZ19-SINGLE-MODEL-LIVE-PRECISION-RESTRAINTS-20261227",
+      "date": "2026-12-27",
+      "commit": "47940813c65c83a1fdafeeebc90878d061ce54f8",
+      "branch": "work/faz19-live-precision-restraints-histogram",
+      "kind": "faz19_single_model_live_precision_restraints",
+      "work_commits": [
+        "47940813c65c83a1fdafeeebc90878d061ce54f8"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "7b80f8d7dbc08b39a9416de07b7e9bf5386018c7126281b864d92f590176eaa0",
+      "diff_sha256": "ea1513d22aefba01e95ddd36f8c9fd297a6d6499957f91846899b77a53b6692c",
+      "tested_files": [
+        "src/tbdy_next/etabs_geometry.py",
+        "src/tbdy_next/engineering/column_pmm.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/engineering/hold_histogram.py",
+        "tests/test_faz19_live_precision_and_restraints_capture.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 19 (0/17 G2 files touched, zero project literals, GAP-006/009/011 stay PARTIAL, motor_sway_policy_changed=False, hold_released=False, formal_compliance=NOT_PROVEN, engineering_release=NOT_READY): added read-only capture_column_full_precision_geometry() (etabs_geometry.py), verified <1 mm native COM float64 override in column_pmm.bind_configured_output_cuts(), single-session capture_targeted_live_precision_and_restraints() (phase2_supplemental_capture.py), and hold_histogram.py (flags relaxation_suspected=True if ANY physical FAIL drops). Executed ONE single read-only live COM session against the single open model matching its sealed parent .EDB SHA-256 and ran matched BEFORE/AFTER offline replays (gitignored under .receipts/faz19_live_single_model/, zero private rows committed). Also synced local_checkpoint.evidence_id to fix the Faz 18 ledger field mismatch.",
+      "live_single_model_capture": {
+        "local_capture_gitignored": ".receipts/faz19_live_single_model/targeted_capture.json",
+        "targeted_capture_sha256": "8a9b44b8a73cb71e17a67377aded86e0fea7deef15d249c7edf7120e66cc5ece",
+        "histogram_comparison_sha256": "74262f703242650fd7f8f311e9573fa78392e690ddc3d712606cb1300e5ee69f",
+        "restraints_rows": 129,
+        "restraints_profile": "UX=Yes, UY=Yes, UZ=No, RX=No, RY=No, RZ=Yes",
+        "fixed_base_joints": 0,
+        "pinned_base_joints": 0,
+        "reactions_rows": 23842,
+        "reaction_combinations": 2,
+        "v33_status": "HOLD_NO_COLUMN_SUPPORTS",
+        "column_precision_captured": "129/129",
+        "column_precision_errors": 0,
+        "max_length_delta_m": 3.939999999724719e-05,
+        "nonzero_length_deltas": 21,
+        "max_offset_j_delta_m": 4.751689744286747e-06,
+        "nonzero_offset_j_deltas": 1,
+        "column_cuts_native_float64_before": 0,
+        "column_cuts_native_float64_after": 129,
+        "comparison_status": "HISTOGRAM_COMPARISON_VALID_NO_FAIL_RELAXATION",
+        "relaxation_suspected": false,
+        "physical_fail_deltas": {
+          "columns": "47->47 (0)",
+          "beams_longitudinal": "35->35 (0)",
+          "beams_stirrup": "171->171 (0)",
+          "beams_web_crushing": "14->14 (0)",
+          "walls_axial": "0->0 (0)",
+          "supports_failed": "0->0 (0)"
+        },
+        "hold_deltas": {
+          "columns_hold_total": "82->82 (0)",
+          "columns_clear_length_unresolved": "74->74 (0)",
+          "columns_wall_coupled_mesh": "8->8 (0)",
+          "walls_strong_wall_held": "32->32 (0)",
+          "release_gates_hold": "1->1 (0)"
+        },
+        "motor_sway_policy_changed": false,
+        "hold_released": false
+      },
+      "verification": {
+        "focused_unittest": "16/16 PASS (test_faz19, test_faz16, test_vs4, test_faz7)",
+        "offline_python": "2514/2515 PASS (1 pre-existing Faz 18 local_checkpoint.evidence_id mismatch fixed here; skipped=2, 339.785s)",
+        "wheel_sha256": "830c713f55e5b79565188e2a69a381781f363c5f0a110051d5f216449074b70f",
+        "wheel_tests": "775/775 PASS (skipped=3, 121.764s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "Single-model capture only; no engineering release or sway-policy relaxation performed. Zero UZ-restrained column supports exist in the model (V33 stays HOLD_NO_COLUMN_SUPPORTS). Next step is Faz 20: unrelated 3rd-party .EDB with zero code changes."
     }
   ],
   "new_record_template": {
@@ -25129,7 +25201,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T06:59:15Z",
+  "updated_at_utc": "2026-12-27T07:41:45Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
