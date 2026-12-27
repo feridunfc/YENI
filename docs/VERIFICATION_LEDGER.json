@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "3b6014cb442c2d360a66264aa2f99171aabe6d64",
+    "inspected_base_commit": "33ec9b22b8982dd4dc72a17720159aad9e451048",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ15-STAGE3-UNRELATED-OFFICE-E2E-20261227",
+    "evidence_id": "EV-FAZ16-V33-AND-BASEMENT-RESTRAINT-CAPTURE-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24975,6 +24975,43 @@
         "g2_files_touched": 0
       },
       "limits": "Stage-3 offline suite E2E executed on synthetic unrelated office payload (no live 3rd-party ETABS model attached yet; whole-building reopen-pipeline still requires a full Phase 2 PMM/column_axial capture). formal_compliance stays NOT_PROVEN and engineering_release stays NOT_READY."
+    },
+    {
+      "id": "EV-FAZ16-V33-AND-BASEMENT-RESTRAINT-CAPTURE-20261227",
+      "date": "2026-12-27",
+      "commit": "33ec9b22b8982dd4dc72a17720159aad9e451048",
+      "branch": "work/faz16-v33-and-basement-restraint-capture",
+      "kind": "faz16_v33_and_basement_restraint_capture",
+      "work_commits": [
+        "33ec9b22b8982dd4dc72a17720159aad9e451048"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "c7cc65fbcdb2b7b99b1525db096bc1aceb81a9c47abbaaed9f6df7898512ff2d",
+      "diff_sha256": "f8b055d6a943522b7627cf7ee1aca008c025e6e5b751299440b5146b8f6d947e",
+      "tested_files": [
+        "src/tbdy_next/engineering/mat_foundation_eval.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineering/raft_joint_transfer.py",
+        "src/tbdy_next/engineering/story_sway_index.py",
+        "src/tbdy_next/phase2_supplemental_capture.py",
+        "src/tbdy_next/preflight_capture.py",
+        "tests/test_faz16_v33_and_basement_restraint_capture.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 16 (0/17 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, zero HOLD relaxation, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN): added optional read-only 'Joint Assignments - Restraints' capture to preflight_capture.py (without altering 7/7 biomarkers) and SHELL_DIAPHRAGM_RAFT_TABLES (phase2_supplemental_capture.py); added combination-name-blind extract_v33_direct_joint_reactions() and evaluate_v33_from_tables() in raft_joint_transfer.py (filters out Max/Min spectral envelopes, keeps HOLD_MISSING_DIRECT_JOINTREACT when absent, separates distributed Winkler mat spring nodes as NOT_APPLICABLE_DISTRIBUTED_MAT_SPRINGS without false discrepancies); wired build_v33_joint_reaction_packet() and optional joint_restraints into phase2_supplemental_binder.py and additive v33_equilibrium summary into mat_foundation_eval.py (escalating DISCREPANCY_DETECTED only on directly UZ-restrained base nodes); added audit_basement_restraint_evidence() wired into evaluate_building_story_sway_index() (story_sway_index.py, motor_sway_policy_changed=False and hold_released=False even when restraint table is present); added zero-literal tests/test_faz16_v33_and_basement_restraint_capture.py (5/5 tests) and registered it in WHEEL_TESTS.",
+      "verification": {
+        "focused_unittest": "63/63 PASS across 8 modules (5/5 in test_faz16_v33_and_basement_restraint_capture)",
+        "offline_python": "2500/2500 PASS (skipped=2, 326.355s)",
+        "offline_cjs": "12/12 PASS",
+        "golden_regression": "44 (36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "0ce32f83b65c9085821b1a34545146d147251d500d4b3b1d201ec73f56c163c8",
+        "wheel_tests": "760/760 PASS (skipped=3, 131.673s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "Capture adapters and fail-closed audits verified with synthetic ETABS tables/stubs; live re-capture of Joint Assignments - Restraints and Joint Reactions on real models remains pending. No HOLD count is lowered when tables are absent, and basement sway policy is never relaxed automatically. formal_compliance stays NOT_PROVEN and engineering_release stays NOT_READY."
     }
   ],
   "new_record_template": {
@@ -24999,7 +25036,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T06:02:00Z",
+  "updated_at_utc": "2026-12-27T06:21:00Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
