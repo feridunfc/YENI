@@ -170,7 +170,23 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
         if cb_cnt:
             parts.append(f"cb_0.15={details.get('all_coupling_beams_match_0_15')}({cb_cnt})")
         if details.get("wall_slab_modifiers_audited") is True:
-            parts.append(f"area_ok={details.get('all_area_properties_match_table_4_2')}({details.get('area_properties_checked')})")
+            checked = details.get("area_properties_checked")
+            mismatched = details.get("mismatched_area_properties")
+            if (
+                details.get("all_area_properties_match_table_4_2") is False
+                and isinstance(mismatched, Sequence)
+                and not isinstance(mismatched, (str, bytes))
+                and len(mismatched) > 0
+            ):
+                names = [
+                    str(m.get("name") or "?")
+                    for m in mismatched
+                    if isinstance(m, Mapping)
+                ]
+                shown = ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "")
+                parts.append(f"area_ok=False({len(mismatched)}/{checked}: {shown})")
+            else:
+                parts.append(f"area_ok={details.get('all_area_properties_match_table_4_2')}({checked})")
         ov_cnt = details.get("area_assignment_overrides_checked")
         if ov_cnt:
             parts.append(f"overrides={ov_cnt}")

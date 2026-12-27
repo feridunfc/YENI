@@ -1,0 +1,307 @@
+"""Project seismic basis inference hints and engineer-verified input sealer.
+
+Separates model-extracted/inferred hints (always ``verified=False``) from
+engineer-verified, SHA-256-sealed project seismic inputs required when custom
+spectra or unmodeled occupancy/system parameters prevent full TBDY 2018
+derivation from ETABS alone. Never auto-releases engineering approval.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timezone
+import math
+from typing import Any
+
+from ..canonical import digest
+
+SCHEMA = "tbdy.next.project-seismic-basis.v1"
+
+BKS_TO_I: dict[int, float] = {1: 1.5, 2: 1.2, 3: 1.0}
+OCCUPANCY_TO_N: dict[str, float] = {
+    "residential_office": 0.30,
+    "school_public": 0.60,
+    "warehouse": 0.80,
+}
+VALID_SOIL_CLASSES = frozenset({"ZA", "ZB", "ZC", "ZD", "ZE", "ZF"})
+VALID_DRIFT_LIMIT_CLASSES = frozenset({"0.008", "0.016"})
+
+_MASS_LIVE_TO_HINT: tuple[tuple[float, str, int, float], ...] = (
+    (0.30, "residential_office", 3, 1.0),
+    (0.60, "school_public", 2, 1.2),
+    (0.80, "warehouse", 3, 1.0),
+)
+
+
+def _m(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _pos_float(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        try:
+            value = float(str(value).strip().replace(",", "."))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"INVALID_PROJECT_BASIS_{name.upper()}") from exc
+    f = float(value)
+    if not math.isfinite(f) or f <= 0.0:
+        raise ValueError(f"INVALID_PROJECT_BASIS_{name.upper()}")
+    return f
+
+
+def _opt_pos_float(value: Any, name: str) -> float | None:
+    if value is None or value == "":
+        return None
+    return _pos_float(value, name)
+
+
+def compute_dts(sds: float, bks: int) -> str:
+    """TBDY 2018 Table 3.2 Earthquake Design Class (DTS)."""
+    if bks not in BKS_TO_I:
+        raise ValueError("INVALID_BKS")
+    if sds < 0.33:
+        return "4" if bks == 3 else "4a"
+    if sds < 0.50:
+        return "3" if bks == 3 else "3a"
+    if sds < 0.75:
+        return "2" if bks == 3 else "2a"
+    return "1" if bks == 3 else "1a"
+
+
+def compute_bys(dts: str, hn_m: float) -> int:
+    """TBDY 2018 Table 3.3 Building Height Class (BYS 1–8)."""
+    if not math.isfinite(hn_m) or hn_m <= 0.0:
+        raise ValueError("INVALID_HN_M")
+    d = str(dts).strip().lower()
+    if d in ("1", "1a", "2", "2a"):
+        thresholds = (70.0, 56.0, 42.0, 28.0, 17.5, 10.5, 7.0)
+    elif d in ("3", "3a"):
+        thresholds = (91.0, 70.0, 56.0, 42.0, 28.0, 17.5, 10.5)
+    elif d in ("4", "4a"):
+        thresholds = (105.0, 91.0, 70.0, 56.0, 42.0, 28.0, 17.5)
+    else:
+        raise ValueError(f"INVALID_DTS:{dts}")
+    for idx, limit in enumerate(thresholds, start=1):
+        if hn_m > limit:
+            return idx
+    return 8
+
+
+def _field_entry(value: Any, provenance: str, *, note: str = "", required: bool = True) -> dict[str, Any]:
+    return {
+        "value": value,
+        "provenance": provenance,
+        "verified": False,
+        "required": required,
+        "note": note,
+    }
+
+
+def infer_project_basis_hints(source_or_summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Infer unverified project seismic basis hints from a sealed summary or capture payload."""
+    src = _m(source_or_summary)
+    pma = _m(src.get("preflight_model_audit"))
+    checks = {
+        str(c.get("id") or ""): _m(c)
+        for c in (pma.get("checks") or ())
+        if isinstance(c, Mapping) and c.get("id")
+    }
+    proj = _m(src.get("project_parameters"))
+    phys = _m(src.get("physical_scope"))
+    gb = _m(src.get("global_behavior"))
+    pre_in = _m(src.get("preflight_inputs"))
+
+    # Inspect Mass Source live load factor
+    ms_details = _m(_m(checks.get("mass_source_and_weight")).get("details"))
+    live_factor = ms_details.get("live_factor")
+    if live_factor is None:
+        ms_pre = _m(pre_in.get("mass_source"))
+        live_factor = ms_pre.get("live_factor")
+    live_f: float | None = None
+    if not isinstance(live_factor, bool) and isinstance(live_factor, (int, float)) and math.isfinite(float(live_factor)):
+        live_f = float(live_factor)
+
+    # Inspect spectrum curve / SDS
+    spec_details = _m(_m(checks.get("spectrum_axis_and_scaling")).get("details"))
+    curves = _m(spec_details.get("spectrum_curves"))
+    peak_sa: float | None = None
+    for cinfo in curves.values():
+        cm = _m(cinfo)
+        for k in ("peak_sa", "max_sa"):
+            v = cm.get(k)
+            if not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(float(v)) and float(v) > 0:
+                peak_sa = float(v) if peak_sa is None else max(peak_sa, float(v))
+    has_custom_curve = bool(curves) and proj.get("Ss") is None and proj.get("S1") is None
+    spectrum_source = "CUSTOM_USER_CURVE" if has_custom_curve else ("DECLARED_PARAMETERS" if (proj.get("Ss") is not None and proj.get("S1") is not None) else "UNKNOWN")
+
+    # Infer occupancy / BKS / I from mass source live load factor (NEVER auto-verified!)
+    occ_hint = _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Select TBDY Table 4.3 occupancy class.")
+    n_hint = _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Confirm live-load mass participation n.")
+    bks_hint = _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Confirm TBDY Table 3.1 Building Importance Class (BKS).")
+    i_hint = _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Derived from BKS (1→1.5, 2→1.2, 3→1.0).")
+    if live_f is not None:
+        for ref_n, occ, bks_val, i_val in _MASS_LIVE_TO_HINT:
+            if math.isclose(live_f, ref_n, abs_tol=1e-3):
+                occ_hint = _field_entry(occ, "INFERRED_FROM_MASS_SOURCE", note=f"Mass Source live factor ≈ {ref_n:.2f}; confirm building purpose.")
+                n_hint = _field_entry(ref_n, "INFERRED_FROM_MASS_SOURCE", note="From Mass Source live multiplier.")
+                bks_hint = _field_entry(bks_val, "INFERRED_FROM_MASS_SOURCE", note=f"Suggested default for {occ}; confirm BKS.")
+                i_hint = _field_entry(i_val, "INFERRED_FROM_MASS_SOURCE", note=f"Follows suggested BKS={bks_val}.")
+                break
+
+    # SDS / Ss / S1 / soil_class
+    sds_val = proj.get("SDS")
+    if sds_val is not None:
+        sds_hint = _field_entry(float(sds_val), "MODEL_EXTRACTED", note="From project_parameters.SDS; verify against AFAD.")
+    elif peak_sa is not None:
+        sds_hint = _field_entry(round(peak_sa, 4), "INFERRED_FROM_SPECTRUM_CURVE", note="Peak Sa from ETABS spectrum curve; confirm SDS.")
+    else:
+        sds_hint = _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Custom spectrum or missing SDS — enter AFAD SDS.")
+
+    ss_hint = _field_entry(proj.get("Ss"), "MODEL_EXTRACTED" if proj.get("Ss") is not None else "REQUIRED_ENGINEER_INPUT", note="Optional if SDS entered directly; required for AFAD traceability." if has_custom_curve else "", required=False)
+    s1_hint = _field_entry(proj.get("S1"), "MODEL_EXTRACTED" if proj.get("S1") is not None else "REQUIRED_ENGINEER_INPUT", required=False)
+    sd1_hint = _field_entry(proj.get("SD1"), "MODEL_EXTRACTED" if proj.get("SD1") is not None else "REQUIRED_ENGINEER_INPUT", required=False)
+    soil_hint = _field_entry(proj.get("site_class") or proj.get("soil_class"), "MODEL_EXTRACTED" if (proj.get("site_class") or proj.get("soil_class")) else "REQUIRED_ENGINEER_INPUT", note="ZA..ZF per TBDY Table 2.1.")
+
+    # HN
+    hn_val = proj.get("H_N") or proj.get("hn_m")
+    if hn_val is not None:
+        hn_hint = _field_entry(float(hn_val), "MODEL_EXTRACTED", note="From project_parameters.H_N; verify base-to-roof height.")
+    else:
+        total_h = phys.get("total_height_m")
+        hn_hint = (
+            _field_entry(float(total_h), "INFERRED_FROM_STORIES", note="Sum of story heights; confirm basement inclusion.")
+            if isinstance(total_h, (int, float)) and not isinstance(total_h, bool) and float(total_h) > 0
+            else _field_entry(None, "REQUIRED_ENGINEER_INPUT", note="Enter total building height HN (m).")
+        )
+
+    # R / D / lambda / drift class
+    def _opt_param(keys: tuple[str, ...], label: str) -> dict[str, Any]:
+        for k in keys:
+            if proj.get(k) is not None:
+                return _field_entry(proj[k], "MODEL_EXTRACTED", note=f"From project_parameters.{k}.")
+        return _field_entry(None, "REQUIRED_ENGINEER_INPUT", note=f"Enter verified {label}.")
+
+    fields = {
+        "ss": ss_hint,
+        "s1": s1_hint,
+        "sds": sds_hint,
+        "sd1": sd1_hint,
+        "soil_class": soil_hint,
+        "bks": bks_hint,
+        "i_factor": i_hint,
+        "occupancy_class": occ_hint,
+        "n_live": n_hint,
+        "hn_m": hn_hint,
+        "rx": _opt_param(("R_X", "rx"), "Rx (2.5–8.0)"),
+        "ry": _opt_param(("R_Y", "ry"), "Ry (2.5–8.0)"),
+        "dx": _opt_param(("D_X", "dx"), "Dx (1.5–3.0)"),
+        "dy": _opt_param(("D_Y", "dy"), "Dy (1.5–3.0)"),
+        "lambda_drift": _opt_param(("lambda_drift", "lambda"), "λ = Sae(DD-3)/Sae(DD-2)"),
+        "drift_limit_class": _field_entry(str(proj.get("drift_limit_class") or "0.008"), "DEFAULT_UNVERIFIED", note="0.008 brittle infill, or 0.016 only with §1.4 test certificate."),
+        "flexible_infill_certified": _field_entry(bool(proj.get("flexible_infill_certified", False)), "DEFAULT_UNVERIFIED", required=False, note="Required true if drift_limit_class = 0.016."),
+    }
+    missing = [k for k, v in fields.items() if v["required"] and v["value"] is None]
+    if gb.get("has_effective_drift") is False and "lambda_drift" not in missing:
+        fields["lambda_drift"]["note"] = "Effective drift unavailable; confirm λ = Sae(DD-3)/Sae(DD-2)."
+    return {
+        "schema": SCHEMA,
+        "basis_status": "UNVERIFIED_HINTS_ONLY",
+        "spectrum_source": spectrum_source,
+        "fields": fields,
+        "missing_required_fields": missing,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
+def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: str = "") -> dict[str, Any]:
+    """Validate engineer-submitted project seismic parameters and return a SHA-256-sealed record."""
+    if not isinstance(raw_inputs, Mapping):
+        raise ValueError("PROJECT_BASIS_MUST_BE_OBJECT")
+    verified_by = str(raw_inputs.get("verified_by") or "").strip()
+    if not verified_by:
+        raise ValueError("VERIFIED_BY_ENGINEER_REQUIRED")
+
+    sds = _pos_float(raw_inputs.get("sds"), "sds")
+    ss = _opt_pos_float(raw_inputs.get("ss"), "ss")
+    s1 = _opt_pos_float(raw_inputs.get("s1"), "s1")
+    sd1 = _opt_pos_float(raw_inputs.get("sd1"), "sd1")
+
+    soil_class = str(raw_inputs.get("soil_class") or "").strip().upper()
+    if soil_class not in VALID_SOIL_CLASSES:
+        raise ValueError(f"INVALID_SOIL_CLASS:{soil_class}")
+
+    try:
+        bks = int(raw_inputs.get("bks"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("INVALID_BKS") from exc
+    if bks not in BKS_TO_I:
+        raise ValueError(f"INVALID_BKS:{bks}")
+    i_expected = BKS_TO_I[bks]
+    if raw_inputs.get("i_factor") not in (None, ""):
+        i_given = _pos_float(raw_inputs.get("i_factor"), "i_factor")
+        if not math.isclose(i_given, i_expected, abs_tol=1e-6):
+            raise ValueError(f"I_FACTOR_BKS_MISMATCH:{i_given}!={i_expected}")
+
+    occ = str(raw_inputs.get("occupancy_class") or "").strip().casefold()
+    if occ not in OCCUPANCY_TO_N:
+        raise ValueError(f"INVALID_OCCUPANCY_CLASS:{occ}")
+    n_live = OCCUPANCY_TO_N[occ]
+
+    hn_m = _pos_float(raw_inputs.get("hn_m"), "hn_m")
+    rx = _pos_float(raw_inputs.get("rx"), "rx")
+    ry = _pos_float(raw_inputs.get("ry"), "ry")
+    if not (2.5 <= rx <= 8.0 and 2.5 <= ry <= 8.0):
+        raise ValueError("R_FACTOR_OUT_OF_TBDY_RANGE_2_5_TO_8_0")
+    dx = _pos_float(raw_inputs.get("dx"), "dx")
+    dy = _pos_float(raw_inputs.get("dy"), "dy")
+    if not (1.5 <= dx <= 3.0 and 1.5 <= dy <= 3.0):
+        raise ValueError("D_FACTOR_OUT_OF_TBDY_RANGE_1_5_TO_3_0")
+    lambda_drift = _pos_float(raw_inputs.get("lambda_drift"), "lambda_drift")
+
+    drift_limit_class = str(raw_inputs.get("drift_limit_class") or "0.008").strip()
+    if drift_limit_class not in VALID_DRIFT_LIMIT_CLASSES:
+        raise ValueError(f"INVALID_DRIFT_LIMIT_CLASS:{drift_limit_class}")
+    flex_cert = raw_inputs.get("flexible_infill_certified") is True
+    if drift_limit_class == "0.016" and not flex_cert:
+        raise ValueError("DRIFT_0_016_REQUIRES_SECTION_1_4_FLEXIBLE_INFILL_CERTIFICATE")
+
+    dts = compute_dts(sds, bks)
+    bys = compute_bys(dts, hn_m)
+
+    record: dict[str, Any] = {
+        "schema": SCHEMA,
+        "run_id": str(run_id or raw_inputs.get("run_id") or "").strip(),
+        "basis_status": "ENGINEER_VERIFIED_INPUT",
+        "verified_by": verified_by,
+        "verified_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "derived": {
+            "i_factor": i_expected,
+            "n_live": n_live,
+            "dts": dts,
+            "bys": bys,
+        },
+        "project_parameters": {
+            "I": i_expected,
+            "H_N": hn_m,
+            "SDS": sds,
+            **({"SD1": sd1} if sd1 is not None else {}),
+            **({"Ss": ss} if ss is not None else {}),
+            **({"S1": s1} if s1 is not None else {}),
+            "site_class": soil_class,
+            "R_X": rx,
+            "R_Y": ry,
+            "D_X": dx,
+            "D_Y": dy,
+            "lambda_drift": lambda_drift,
+            "drift_limit_class": drift_limit_class,
+            "flexible_infill_certified": flex_cert,
+            "BKS": bks,
+            "DTS": dts,
+            "BYS": bys,
+            "occupancy_class": occ,
+            "n_live": n_live,
+        },
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**record, "result_sha256": digest(record)}

@@ -359,6 +359,32 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
             <p id="deskReleaseGateStatus" class="desk-inline-status" role="status">Select a run to evaluate G1–G7 release gates.</p>
             <div id="deskReleaseGateTable" class="desk-table-wrap"></div>
           </section>
+          <section class="desk-card" id="deskProjectBasisCard" style="margin-top:12px">
+            <header class="desk-card-heading">
+              <h2>Proje Deprem Parametreleri &amp; Doğrulama (Project Seismic Basis)</h2>
+              <button class="desk-button" type="button" id="deskSaveProjectBasis">Doğrula ve Mühürle</button>
+            </header>
+            <p id="deskProjectBasisStatus" class="desk-inline-status" role="status">Modelden tahmin edilen değerler doğrulanmamıştır; mühendis onayı gerekir.</p>
+            <div id="deskProjectBasisForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
+              <label>Ss <input id="pbSs" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>S1 <input id="pbS1" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>SDS * <input id="pbSds" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>SD1 <input id="pbSd1" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>Zemin * <select id="pbSoil" style="width:100%"><option value="">—</option><option>ZA</option><option>ZB</option><option>ZC</option><option>ZD</option><option>ZE</option><option>ZF</option></select></label>
+              <label>BKS * <select id="pbBks" style="width:100%"><option value="">—</option><option value="1">1 (I=1.5)</option><option value="2">2 (I=1.2)</option><option value="3">3 (I=1.0)</option></select></label>
+              <label>Kullanım (n) * <select id="pbOcc" style="width:100%"><option value="">—</option><option value="residential_office">Konut/Ofis (n=0.30)</option><option value="school_public">Okul/Kamusal (n=0.60)</option><option value="warehouse">Depo (n=0.80)</option></select></label>
+              <label>HN (m) * <input id="pbHn" type="number" step="0.1" min="0" style="width:100%"></label>
+              <label>Rx * <input id="pbRx" type="number" step="0.5" min="2.5" max="8" style="width:100%"></label>
+              <label>Ry * <input id="pbRy" type="number" step="0.5" min="2.5" max="8" style="width:100%"></label>
+              <label>Dx * <input id="pbDx" type="number" step="0.1" min="1.5" max="3" style="width:100%"></label>
+              <label>Dy * <input id="pbDy" type="number" step="0.1" min="1.5" max="3" style="width:100%"></label>
+              <label>λ (DD3/DD2) * <input id="pbLambda" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>Öteleme Sınırı * <select id="pbDriftClass" style="width:100%"><option value="0.008">0.008 (gevrek dolgu)</option><option value="0.016">0.016 (§1.4 belgeli esnek)</option></select></label>
+              <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbFlexCert" type="checkbox"> Esnek Derz Sertifikalı</label>
+              <label>Doğrulayan Mühendis * <input id="pbVerifiedBy" type="text" placeholder="Ad Soyad / Sicil" style="width:100%"></label>
+            </div>
+            <div id="deskProjectBasisHints" class="desk-table-wrap" style="margin-top:8px"></div>
+          </section>
           <section class="desk-card" id="deskClosureCard" style="margin-top:12px">
             <header class="desk-card-heading">
               <h2>Walls, Foundations &amp; Closure Holds</h2>
