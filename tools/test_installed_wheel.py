@@ -81,6 +81,7 @@ WHEEL_TESTS = (
     "test_faz17_stage4_signoff_and_oracle_gate",
     "test_faz18_same_basis_wall_oracle",
     "test_faz19_live_precision_and_restraints_capture",
+    "test_vsa_slab_fe_singularity_hold",
 )
 
 

@@ -29,9 +29,11 @@ from typing import Any
 from ..etabs_geometry import SLAB_PROPERTIES
 
 SCHEMA = "tbdy.next.slab-flexure.v1"
+SLAB_FE_SINGULARITY_HOLD_STATUS = "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED"
 
 __all__ = [
     "SCHEMA",
+    "SLAB_FE_SINGULARITY_HOLD_STATUS",
     "db212_support_steel_check",
     "principal_strip_flexure",
     "evaluate_slab_flexure",
@@ -694,6 +696,15 @@ def evaluate_slab_flexure(
                         s_2_top_mm=s_2t,
                     )
         except ValueError as exc:
+            raw_reason = str(exc)
+            twist_dom = bool(
+                packet.get("m12_twisting_dominated") is True
+                or (abs(m12) > 100.0 and abs(m12) > 2.0 * max(abs(m11), abs(m22), 1.0))
+            )
+            is_fe_sing = bool(
+                packet.get("fe_singularity_suspected") is True
+                or (raw_reason == "SECTION_COMPRESSION_LIMIT_EXCEEDED" and twist_dom)
+            )
             row = _missing_strip_row(base)
             row.update(
                 {
@@ -704,10 +715,28 @@ def evaluate_slab_flexure(
                     "m11_knm_m": m11,
                     "m22_knm_m": m22,
                     "m12_knm_m": m12,
-                    "status": "Exceeds strip capacity",
-                    "reason": str(exc),
+                    "status": SLAB_FE_SINGULARITY_HOLD_STATUS if is_fe_sing else "Exceeds strip capacity",
+                    "reason": (
+                        f"FE_CORNER_SINGULARITY_STRIP_REQUIRED:{raw_reason}"
+                        if is_fe_sing
+                        else raw_reason
+                    ),
                 }
             )
+            if is_fe_sing:
+                row["raw_status"] = "Exceeds strip capacity"
+                row["raw_reason"] = raw_reason
+                row["fe_singularity_held"] = True
+            for diag_key in (
+                "shell_node_count",
+                "uls_wa_peak_knm_m",
+                "uls_wa_p95_knm_m",
+                "uls_wa_peak_to_p95_ratio",
+                "fe_singularity_suspected",
+                "m12_twisting_dominated",
+            ):
+                if diag_key in packet:
+                    row[diag_key] = packet[diag_key]
             rows.append(row)
             continue
 
@@ -762,6 +791,23 @@ def evaluate_slab_flexure(
                 "reason": reason,
             }
         )
+        for diag_key in (
+            "shell_node_count",
+            "uls_wa_peak_knm_m",
+            "uls_wa_p95_knm_m",
+            "uls_wa_peak_to_p95_ratio",
+            "fe_singularity_suspected",
+            "m12_twisting_dominated",
+        ):
+            if diag_key in packet:
+                row[diag_key] = packet[diag_key]
+        if status == "Exceeds strip capacity" and packet.get("fe_singularity_suspected") is True:
+            row["raw_status"] = status
+            row["raw_reason"] = reason
+            row["fe_singularity_held"] = True
+            row["satisfied"] = None
+            row["status"] = SLAB_FE_SINGULARITY_HOLD_STATUS
+            row["reason"] = f"FE_CORNER_SINGULARITY_STRIP_REQUIRED:{reason or 'PEAK_OVER_P95'}"
         rows.append(row)
 
     counts = dict(Counter(r["status"] for r in rows))
@@ -777,6 +823,9 @@ def evaluate_slab_flexure(
         "counts": counts,
         "rows": rows,
     }
+    fe_sing_held_count = sum(1 for r in rows if r.get("fe_singularity_held") is True)
+    if fe_sing_held_count > 0 or any("fe_singularity_suspected" in r for r in rows):
+        payload["fe_singularity_held_count"] = fe_sing_held_count
     if excluded_wall_count > 0:
         payload["excluded_wall_with_slab_section_count"] = excluded_wall_count
     return payload

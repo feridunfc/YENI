@@ -9,6 +9,14 @@ from ..verification.rule_cards import rule_card_binding
 
 SLAB_SERVICE_SCHEMA = "tbdy.next.slab-serviceability.v1"
 BEAM_SERVICE_SCHEMA = "tbdy.next.beam-serviceability.v1"
+SLAB_FE_SINGULARITY_HOLD_STATUS = "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED"
+
+
+def _finite_or_none(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    f = float(value)
+    return f if math.isfinite(f) else None
 
 
 def _inventory(table: Any, key: str) -> dict[str, Any] | None:
@@ -630,6 +638,35 @@ def evaluate_slab_serviceability(
                 base["reason"] = f"{existing_reason}; TS500_MIN_RHO_VIOLATED"
             else:
                 base["reason"] = "TS500_MIN_RHO_VIOLATED"
+
+        sigma_s = _finite_or_none(packet.get("crack_sigma_s_mpa"))
+        fyk_ref = _finite_or_none(packet.get("fyk_mpa")) or 500.0
+        peak_sing = packet.get("fe_singularity_suspected") is True
+        stress_sing = bool(
+            packet.get("unrealistic_sls_steel_stress") is True
+            or (sigma_s is not None and sigma_s > fyk_ref)
+        )
+        has_sls_exc = (
+            base["deflection_status"] == "Exceeds limit"
+            or base["crack_status"] == "Exceeds limit"
+        )
+        if (peak_sing or stress_sing) and has_sls_exc:
+            base["raw_deflection_status"] = base["deflection_status"]
+            base["raw_crack_status"] = base["crack_status"]
+            base["fe_singularity_held"] = True
+            if base["deflection_status"] == "Exceeds limit":
+                base["deflection_status"] = SLAB_FE_SINGULARITY_HOLD_STATUS
+            if base["crack_status"] == "Exceeds limit":
+                base["crack_status"] = SLAB_FE_SINGULARITY_HOLD_STATUS
+            base["status"] = SLAB_FE_SINGULARITY_HOLD_STATUS
+            sing_reasons: list[str] = []
+            if peak_sing:
+                sing_reasons.append("FE_CORNER_SINGULARITY_PEAK_OVER_P95_DESIGN_STRIP_REQUIRED")
+            if stress_sing:
+                sing_reasons.append("UNPHYSICAL_SLS_ELASTIC_STEEL_STRESS_EXCEEDS_FYK_DESIGN_STRIP_REQUIRED")
+            if packet.get("ts500_min_rho_violated") is True:
+                sing_reasons.append("TS500_MIN_RHO_VIOLATED")
+            base["reason"] = "; ".join(sing_reasons)
         rows.append(base)
 
     expected = len(rows) if complete else None
@@ -652,6 +689,9 @@ def evaluate_slab_serviceability(
         payload["fe_singularity_suspected_count"] = sum(
             1 for r in rows if r.get("fe_singularity_suspected") is True
         )
+    fe_sing_held_count = sum(1 for r in rows if r.get("fe_singularity_held") is True)
+    if fe_sing_held_count > 0 or any("fe_singularity_suspected" in r for r in rows):
+        payload["fe_singularity_held_count"] = fe_sing_held_count
     if any("ts500_min_rho_violated" in r for r in rows):
         payload["ts500_min_rho_violated_count"] = sum(
             1 for r in rows if r.get("ts500_min_rho_violated") is True

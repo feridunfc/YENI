@@ -215,12 +215,14 @@ class Faz46SlabPolygonWallExclusionAndSlsDiagnosticsTests(unittest.TestCase):
         }
         flex = evaluate_slab_flexure(source)
         self.assertEqual(flex["expected"], 2)
-        self.assertEqual(flex["evaluated"], 2)
+        self.assertEqual(flex["evaluated"] + flex.get("fe_singularity_held_count", 0), 2)
+        self.assertEqual(flex["fe_singularity_held_count"], 1)
         self.assertEqual(flex["excluded_wall_with_slab_section_count"], 1)
 
         ssls = evaluate_slab_serviceability(source)
         self.assertEqual(ssls["expected"], 2)
-        self.assertEqual(ssls["evaluated_deflection"], 2)
+        self.assertEqual(ssls["evaluated_deflection"] + ssls.get("fe_singularity_held_count", 0), 2)
+        self.assertEqual(ssls["fe_singularity_held_count"], 1)
         self.assertEqual(ssls["excluded_wall_with_slab_section_count"], 1)
 
         # When zero walls have Slab section, excluded count key MUST be omitted
@@ -270,8 +272,11 @@ class Faz46SlabPolygonWallExclusionAndSlsDiagnosticsTests(unittest.TestCase):
         }
         ssls = evaluate_slab_serviceability(source)
         by_uid = {r["uid"]: r for r in ssls["rows"]}
-        self.assertEqual(by_uid["S4"]["deflection_status"], "Exceeds limit")
-        self.assertEqual(by_uid["S4"]["crack_status"], "Exceeds limit")
+        self.assertEqual(by_uid["S4"]["deflection_status"], "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED")
+        self.assertEqual(by_uid["S4"]["crack_status"], "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED")
+        self.assertEqual(by_uid["S4"]["raw_deflection_status"], "Exceeds limit")
+        self.assertEqual(by_uid["S4"]["raw_crack_status"], "Exceeds limit")
+        self.assertTrue(by_uid["S4"]["fe_singularity_held"])
         self.assertTrue(by_uid["S4"]["fe_singularity_suspected"])
 
         # Uniform high moment sets fe_singularity_suspected=False
@@ -318,10 +323,12 @@ class Faz46SlabPolygonWallExclusionAndSlsDiagnosticsTests(unittest.TestCase):
         self.assertEqual(sf_sum["excluded_wall_with_slab_section_count"], 1)
         self.assertEqual(ss_sum["excluded_wall_with_slab_section_count"], 1)
         self.assertEqual(ss_sum["fe_singularity_suspected_exceedances"], 1)
+        self.assertEqual(ss_sum["fe_singularity_held_count"], 1)
         self.assertIn("ts500_min_rho_violated_exceedances", ss_sum)
-        top0 = ss_sum["top_exceedances"][0]
+        top0 = ss_sum["top_fe_singularity_holds"][0]
         self.assertEqual(top0["uid"], "S4")
         self.assertTrue(top0["fe_singularity_suspected"])
+        self.assertTrue(top0["fe_singularity_held"])
 
 
 if __name__ == "__main__":

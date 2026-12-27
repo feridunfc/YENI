@@ -656,7 +656,12 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     sf_raw = _m(design.get("slab_flexure"))
     sf_rows = [_m(r) for r in _seq(sf_raw.get("rows"))]
     sf_ok = sum(1 for r in sf_rows if _text(r.get("status")) in ("Within capacity", "Satisfied", "Meets demand", "OK") or "SATISF" in _text(r.get("status")).upper() or "WITHIN" in _text(r.get("status")).upper())
-    sf_exc = sum(1 for r in sf_rows if "EXCEED" in _text(r.get("status")).upper() or "FAIL" in _text(r.get("status")).upper())
+    sf_fe_sing_held = sum(1 for r in sf_rows if r.get("fe_singularity_held") is True or _text(r.get("status")) == "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED")
+    sf_exc = sum(
+        1 for r in sf_rows
+        if (r.get("fe_singularity_held") is not True and _text(r.get("status")) != "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED")
+        and ("EXCEED" in _text(r.get("status")).upper() or "FAIL" in _text(r.get("status")).upper())
+    )
     ssls_raw = _m(design.get("slab_serviceability"))
     ssls_rows = [_m(r) for r in _seq(ssls_raw.get("rows"))]
     ssls_def_exc = sum(1 for r in ssls_rows if _text(r.get("deflection_status")) == "Exceeds limit")
@@ -664,11 +669,16 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
     ssls_crk_exc = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Exceeds limit")
     ssls_crk_ok = sum(1 for r in ssls_rows if _text(r.get("crack_status")) == "Within limit")
     ssls_fe_sing_exc = 0
+    ssls_fe_sing_held = 0
     ssls_rho_min_exc = 0
     ssls_worst: list[tuple[float, dict[str, Any]]] = []
+    ssls_fe_holds: list[tuple[float, dict[str, Any]]] = []
     for r in ssls_rows:
-        if _text(r.get("deflection_status")) != "Exceeds limit" and _text(r.get("crack_status")) != "Exceeds limit":
+        is_fe_held = r.get("fe_singularity_held") is True or _text(r.get("status")) == "HOLD_FE_CORNER_SINGULARITY_STRIP_REQUIRED"
+        if not is_fe_held and _text(r.get("deflection_status")) != "Exceeds limit" and _text(r.get("crack_status")) != "Exceeds limit":
             continue
+        if is_fe_held:
+            ssls_fe_sing_held += 1
         if r.get("fe_singularity_suspected") is True:
             ssls_fe_sing_exc += 1
         if r.get("ts500_min_rho_violated") is True:
@@ -688,17 +698,23 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             "crack_limit_mm": _num(r.get("crack_limit_mm")),
             "deflection_status": _text(r.get("deflection_status")),
             "crack_status": _text(r.get("crack_status")),
+            "reason": _text(r.get("reason")),
         }
         for opt_key in (
             "m_ser_p95_knm_m",
             "m_ser_peak_to_p95_ratio",
             "fe_singularity_suspected",
+            "fe_singularity_held",
             "ts500_min_rho_violated",
         ):
             if opt_key in r:
                 entry[opt_key] = r.get(opt_key)
-        ssls_worst.append((ratio, entry))
+        if is_fe_held:
+            ssls_fe_holds.append((ratio, entry))
+        else:
+            ssls_worst.append((ratio, entry))
     ssls_worst.sort(key=lambda x: -x[0])
+    ssls_fe_holds.sort(key=lambda x: -x[0])
 
     failed_supports: list[dict[str, Any]] = []
     held_support_count = 0
@@ -722,6 +738,7 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         "coverage_pct": _coverage_pct(_int(sf_raw.get("evaluated")), _int(sf_raw.get("expected"))),
         "satisfied_count": sf_ok,
         "exceedance_count": sf_exc,
+        "fe_singularity_held_count": sf_fe_sing_held,
         "method": _text(sf_raw.get("method")) or "WOOD_ARMER_TWO_FACE",
     }
     sf_excl = _int(sf_raw.get("excluded_wall_with_slab_section_count"))
@@ -736,7 +753,9 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
         "evaluated_crack": _int(ssls_raw.get("evaluated_crack")),
         "crack_within_limit": ssls_crk_ok,
         "crack_exceedances": ssls_crk_exc,
+        "fe_singularity_held_count": ssls_fe_sing_held,
         "top_exceedances": [row for _, row in ssls_worst[:15]],
+        "top_fe_singularity_holds": [row for _, row in ssls_fe_holds[:10]],
     }
     ssls_excl = _int(ssls_raw.get("excluded_wall_with_slab_section_count"))
     if ssls_excl > 0:
@@ -1544,8 +1563,8 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
     slab_block: list[str] = []
     if _int(sf.get("evaluated")) > 0 or _int(ssls.get("evaluated_deflection")) > 0:
         slab_kv = [
-            ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
-            ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_deflection'))} evaluated"),
+            ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded, {_int(sf.get('fe_singularity_held_count'))} FE-singularity HOLD) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
+            ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES · {_int(ssls.get('fe_singularity_held_count'))} FE-singularity HOLD / {_int(ssls.get('evaluated_deflection'))} evaluated"),
             ("Slab Crack Width (V31)", f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated"),
         ]
         excl_walls = _int(ssls.get("excluded_wall_with_slab_section_count"))
@@ -1585,6 +1604,24 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
                 "No slab SLS exceedances recorded.",
             ),
         ]
+        if _seq(ssls.get("top_fe_singularity_holds")):
+            slab_block.extend([
+                "<h4>FE Corner Singularity HOLDs (Design Strip Required — NOT Physical PASS)</h4>",
+                _table(
+                    ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "Raw δ_tot / Lim (mm)", "Raw ω / Lim (mm)", "Status", "Diag."],
+                    [[
+                        f"{_m(r).get('label')} / {_m(r).get('uid')}",
+                        _m(r).get("story"),
+                        _fmt(_m(r).get("thickness_mm"), 0),
+                        _fmt(_m(r).get("ln_mm"), 0),
+                        f"{_fmt(_m(r).get('delta_total_mm'), 2)} / {_fmt(_m(r).get('total_limit_mm'), 2)}",
+                        f"{_fmt(_m(r).get('crack_width_mm'), 4)} / {_fmt(_m(r).get('crack_limit_mm'), 2)}",
+                        _m(r).get("deflection_status"),
+                        _slab_diag(_m(r)),
+                    ] for r in _seq(ssls.get("top_fe_singularity_holds"))],
+                    "No FE singularity holds recorded.",
+                ),
+            ])
     fc_cont = _m(ss.get("foundation_continuation"))
     fc_cont_kv = []
     if _int(fc_cont.get("evaluated_columns")) > 0:
