@@ -1251,6 +1251,52 @@ def evaluate_mat_foundation(
         rebar_policy=rebar_policy,
     )
 
+    # V33 equilibrium summary: only compare single-node JointReact FZ against column N
+    # for directly UZ-restrained base joints; keep distributed Winkler mat springs separate.
+    raw_restraints = mat_inputs.get("joint_restraints")
+    restraint_table_captured = isinstance(raw_restraints, Sequence) and not isinstance(raw_restraints, (str, bytes))
+    uz_restrained_nodes: set[str] = set()
+    if restraint_table_captured:
+        for jr_item in raw_restraints:
+            if not isinstance(jr_item, Mapping):
+                continue
+            if jr_item.get("uz") is True or (
+                isinstance(jr_item.get("UZ"), str) and jr_item["UZ"].strip().casefold() in ("yes", "true", "1", "y")
+            ):
+                jid = str(jr_item.get("joint_id") or jr_item.get("UniqueName") or jr_item.get("Joint") or "").strip()
+                if jid:
+                    uz_restrained_nodes.add(jid)
+    direct_v33_cols: list[dict[str, Any]] = []
+    for pr in punch_rows:
+        node = str(pr.get("node") or "").strip()
+        fg = pr.get("forces_global_n_mx_my")
+        if node in uz_restrained_nodes and isinstance(fg, (list, tuple)) and fg and _safe_float(fg[0]) is not None:
+            direct_v33_cols.append({
+                "column_id": pr.get("column_id"),
+                "node": node,
+                "case": ultimate_case,
+                "n_compression_kn": float(fg[0]),
+            })
+    if direct_v33_cols:
+        from .raft_joint_transfer import check_v33_column_joint_reaction_equilibrium
+
+        jr_pair_map = {(str(n).strip(), ultimate_case): float(fz) for n, fz in ultimate_jr.items()}
+        v33_equilibrium = check_v33_column_joint_reaction_equilibrium(direct_v33_cols, jr_pair_map)
+        v33_equilibrium["restraint_table_captured"] = True
+    else:
+        v33_equilibrium = {
+            "schema": "tbdy.next.v33-joint-reaction-equilibrium.v1",
+            "status": (
+                "NOT_APPLICABLE_DISTRIBUTED_MAT_SPRINGS"
+                if restraint_table_captured
+                else "HOLD_MISSING_DIRECT_JOINTREACT"
+            ),
+            "restraint_table_captured": restraint_table_captured,
+            "global_joint_react_fz_kn": float(sum(ultimate_jr.values())),
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+
     punch_held = len(punch_rows) - punch_eval
     punch_status = (
         "EXCEEDANCE" if (punch_exc > 0 or seismic_punching.get("exceedance_count", 0) > 0)
@@ -1281,6 +1327,7 @@ def evaluate_mat_foundation(
         or seismic_punching.get("exceedance_count", 0) > 0
         or flexure_result.get("exceedance_count", 0) > 0
         or xc_status == "DISCREPANCY_DETECTED"
+        or v33_equilibrium.get("discrepancy_count", 0) > 0
     ):
         top_status = "EXCEEDANCE_DETECTED"
     elif evaluated_panels and (held_panel_count > 0 or bearing_status != "WITHIN_LIMIT" or punch_held > 0 or comp_only_uplift_detected):
@@ -1299,6 +1346,7 @@ def evaluate_mat_foundation(
         "contact_pressure": contact_pressure,
         "punching": punching,
         "flexure": flexure_result,
+        "v33_equilibrium": v33_equilibrium,
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }

@@ -463,6 +463,51 @@ def _build_area_modifiers_list(
     return entries
 
 
+def _to_restraint_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().casefold() in ("yes", "true", "1", "y")
+    return False
+
+
+def _parse_joint_restraints(
+    rows: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]] | None:
+    """Normalize ETABS 'Joint Assignments - Restraints' rows (optional, read-only)."""
+    if not rows:
+        return None
+    parsed: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        raw_id = row.get("UniqueName")
+        if raw_id in (None, "", "None"):
+            raw_id = row.get("Joint")
+        if raw_id in (None, "", "None"):
+            raw_id = row.get("Name")
+        if raw_id in (None, "", "None"):
+            continue
+        jid = str(raw_id).strip()
+        if not jid:
+            continue
+        parsed.append({
+            "joint_id": jid,
+            "ux": _to_restraint_bool(row.get("UX")),
+            "uy": _to_restraint_bool(row.get("UY")),
+            "uz": _to_restraint_bool(row.get("UZ")),
+            "rx": _to_restraint_bool(row.get("RX")),
+            "ry": _to_restraint_bool(row.get("RY")),
+            "rz": _to_restraint_bool(row.get("RZ")),
+        })
+    if not parsed:
+        return None
+    parsed.sort(key=lambda item: item["joint_id"])
+    return parsed
+
+
 def build_preflight_snapshot_from_tables(
     *,
     load_patterns: Sequence[str],
@@ -493,6 +538,7 @@ def build_preflight_snapshot_from_tables(
     mat_uplift_rows: Sequence[Mapping[str, Any]] = (),
     wall_connectivity_rows: Sequence[Mapping[str, Any]] = (),
     point_coordinates_rows: Sequence[Mapping[str, Any]] = (),
+    joint_restraint_rows: Sequence[Mapping[str, Any]] = (),
     coupling_beam_sections: Sequence[str] = (),
     coupling_beam_uids: Sequence[str] = (),
     model_locked: bool | None = None,
@@ -654,6 +700,9 @@ def build_preflight_snapshot_from_tables(
         preflight_inputs["coupling_beam_uids"] = merged_cb_uids
     if merged_cb_secs:
         preflight_inputs["coupling_beam_sections"] = merged_cb_secs
+    joint_restraints = _parse_joint_restraints(joint_restraint_rows)
+    if joint_restraints is not None:
+        preflight_inputs["joint_restraints"] = joint_restraints
     if combo_rows:
         preflight_inputs["combination_rows"] = [
             {
@@ -921,6 +970,7 @@ def capture_preflight_on_sap(
     t_lc_summary = _read_optional_table(db, "Load Case Definitions - Summary")
     t_wall_conn = _read_optional_table(db, "Wall Object Connectivity")
     t_pt_coords = _read_optional_table(db, "Point Object Connectivity")
+    t_joint_restraints = _read_optional_table(db, "Joint Assignments - Restraints")
 
     if use_coeff:
         active_modal_case, required_modal_cases, required_cases = _resolve_generic_modal_and_cases(
@@ -1052,6 +1102,7 @@ def capture_preflight_on_sap(
         load_case_summary_rows=t_lc_summary,
         wall_connectivity_rows=t_wall_conn,
         point_coordinates_rows=t_pt_coords,
+        joint_restraint_rows=t_joint_restraints,
         model_locked=locked_before,
         units=units_now,
         generation_proof=gen_proof,

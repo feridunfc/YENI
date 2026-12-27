@@ -237,3 +237,198 @@ def check_v33_column_joint_reaction_equilibrium(
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }
+
+
+def _restraint_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().casefold() in ("yes", "true", "1", "y")
+    return False
+
+
+def _table_rows(table_reads, key: str):
+    from collections.abc import Mapping, Sequence
+
+    if not isinstance(table_reads, Mapping):
+        return []
+    entry = table_reads.get(key)
+    if isinstance(entry, Mapping):
+        if entry.get("status") not in (None, "CAPTURED"):
+            return []
+        rows = entry.get("rows")
+        return list(rows) if isinstance(rows, Sequence) and not isinstance(rows, (str, bytes)) else []
+    if isinstance(entry, Sequence) and not isinstance(entry, (str, bytes)):
+        return list(entry)
+    return []
+
+
+def extract_v33_direct_joint_reactions(
+    table_reads,
+    *,
+    restrained_nodes: set[str] | None = None,
+) -> dict:
+    """Extract signed static Joint Reactions and UZ-restrained base nodes from ETABS tables.
+
+    Filters out spectral Max/Min envelope rows so non-simultaneous envelopes are never
+    mixed into static equilibrium checks. Zero hardcoded combination names.
+    """
+    from collections.abc import Mapping
+    from math import isfinite
+
+    restraint_rows = _table_rows(table_reads, "Joint Assignments - Restraints")
+    uz_nodes: set[str] = {str(n).strip() for n in (restrained_nodes or ()) if str(n).strip()}
+    for r in restraint_rows:
+        if not isinstance(r, Mapping):
+            continue
+        raw_id = r.get("joint_id")
+        if raw_id in (None, "", "None"):
+            raw_id = r.get("UniqueName")
+        if raw_id in (None, "", "None"):
+            raw_id = r.get("Joint")
+        if raw_id in (None, "", "None"):
+            raw_id = r.get("Name")
+        if raw_id in (None, "", "None"):
+            continue
+        jid = str(raw_id).strip()
+        uz_val = r["uz"] if "uz" in r else r.get("UZ")
+        if jid and _restraint_bool(uz_val):
+            uz_nodes.add(jid)
+
+    jr_rows = _table_rows(table_reads, "Joint Reactions")
+    if not jr_rows:
+        return {
+            "captured": False,
+            "status": "HOLD_MISSING_DIRECT_JOINTREACT",
+            "reactions": {},
+            "restrained_uz_nodes": sorted(uz_nodes),
+            "restraint_table_captured": bool(restraint_rows),
+            "skipped_envelope_rows": 0,
+        }
+
+    reactions: dict[tuple[str, str], float] = {}
+    skipped_env = 0
+    for r in jr_rows:
+        if not isinstance(r, Mapping):
+            continue
+        step_type = str(r.get("StepType") or "").strip().casefold()
+        if step_type in ("max", "min"):
+            skipped_env += 1
+            continue
+        raw_node = r.get("UniqueName")
+        if raw_node in (None, "", "None"):
+            raw_node = r.get("Joint")
+        if raw_node in (None, "", "None"):
+            raw_node = r.get("Elm")
+        raw_case = r.get("OutputCase")
+        if raw_case in (None, "", "None"):
+            raw_case = r.get("LoadCase")
+        raw_fz = r.get("FZ")
+        if raw_fz is None:
+            raw_fz = r.get("fz_kn")
+        if raw_node in (None, "", "None") or raw_case in (None, "", "None") or isinstance(raw_fz, bool) or raw_fz is None:
+            continue
+        try:
+            fz_val = float(raw_fz)
+        except (TypeError, ValueError):
+            continue
+        if not isfinite(fz_val):
+            continue
+        node = str(raw_node).strip()
+        case = str(raw_case).strip()
+        if node and case:
+            reactions[(node, case)] = fz_val
+
+    if not reactions:
+        return {
+            "captured": False,
+            "status": "HOLD_MISSING_DIRECT_JOINTREACT",
+            "reactions": {},
+            "restrained_uz_nodes": sorted(uz_nodes),
+            "restraint_table_captured": bool(restraint_rows),
+            "skipped_envelope_rows": skipped_env,
+        }
+
+    return {
+        "captured": True,
+        "status": "CAPTURED",
+        "reactions": reactions,
+        "restrained_uz_nodes": sorted(uz_nodes),
+        "restraint_table_captured": bool(restraint_rows),
+        "skipped_envelope_rows": skipped_env,
+    }
+
+
+def evaluate_v33_from_tables(
+    column_forces,
+    table_reads,
+    *,
+    is_distributed_mat_spring_nodes: set[str] | None = None,
+    abs_tol_kn: float = 1.0,
+    rel_tol: float = 0.01,
+) -> dict:
+    """Evaluate V33 equilibrium from raw ETABS tables without false mat-spring failures.
+
+    Distributed Winkler mat spring nodes (without rigid UZ restraint) carry only a
+    tributary share of column axial force and are separated explicitly from direct
+    vertically-restrained column bases. When 'Joint Reactions' is missing, every
+    column remains HOLD so HOLD counts never decrease.
+    """
+    extracted = extract_v33_direct_joint_reactions(table_reads)
+    col_rows = list(column_forces or ())
+    if not extracted["captured"]:
+        res = check_v33_column_joint_reaction_equilibrium(
+            col_rows, {}, abs_tol_kn=abs_tol_kn, rel_tol=rel_tol
+        )
+        res["restraint_table_captured"] = extracted["restraint_table_captured"]
+        res["distributed_mat_spring_count"] = 0
+        res["skipped_envelope_rows"] = extracted["skipped_envelope_rows"]
+        return res
+
+    uz_nodes = set(extracted["restrained_uz_nodes"])
+    spring_nodes = {str(n).strip() for n in (is_distributed_mat_spring_nodes or ()) if str(n).strip()}
+    direct_cols = []
+    distributed_cols = []
+    for item in col_rows:
+        node = str((item or {}).get("node") or "").strip()
+        if node in spring_nodes and node not in uz_nodes:
+            distributed_cols.append(item)
+        else:
+            direct_cols.append(item)
+
+    if col_rows and not direct_cols:
+        global_fz_by_case: dict[str, float] = {}
+        for (_node, case), fz in extracted["reactions"].items():
+            global_fz_by_case[case] = global_fz_by_case.get(case, 0.0) + fz
+        return {
+            "schema": "tbdy.next.v33-joint-reaction-equilibrium.v1",
+            "status": "NOT_APPLICABLE_DISTRIBUTED_MAT_SPRINGS",
+            "abs_tol_kn": float(abs_tol_kn),
+            "rel_tol": float(rel_tol),
+            "expected": len(col_rows),
+            "evaluated": 0,
+            "verified": 0,
+            "discrepancy_count": 0,
+            "held": 0,
+            "max_abs_diff_kn": None,
+            "distributed_mat_spring_count": len(distributed_cols),
+            "restraint_table_captured": extracted["restraint_table_captured"],
+            "skipped_envelope_rows": extracted["skipped_envelope_rows"],
+            "global_joint_react_fz_by_case": global_fz_by_case,
+            "rows": [],
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+
+    res = check_v33_column_joint_reaction_equilibrium(
+        direct_cols,
+        extracted["reactions"],
+        abs_tol_kn=abs_tol_kn,
+        rel_tol=rel_tol,
+    )
+    res["restraint_table_captured"] = extracted["restraint_table_captured"]
+    res["distributed_mat_spring_count"] = len(distributed_cols)
+    res["skipped_envelope_rows"] = extracted["skipped_envelope_rows"]
+    return res

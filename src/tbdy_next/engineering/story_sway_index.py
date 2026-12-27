@@ -479,6 +479,127 @@ def _parse_number(value: Any) -> float | None:
     return None
 
 
+def _restraint_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().casefold() in ("yes", "true", "1", "y")
+    return False
+
+
+def audit_basement_restraint_evidence(
+    joint_restraint_rows: Sequence[Mapping[str, Any]] | None,
+    *,
+    wall_connectivity_rows: Sequence[Mapping[str, Any]] | None = None,
+    column_connectivity_rows: Sequence[Mapping[str, Any]] | None = None,
+    lowest_story: str | None = None,
+) -> dict[str, Any]:
+    """Summarize basement joint-restraint & wall-slab support evidence (zero policy relaxation)."""
+    def _count_for_story(rows: Sequence[Mapping[str, Any]] | None) -> int:
+        if not rows:
+            return 0
+        if lowest_story is None:
+            return sum(1 for r in rows if isinstance(r, Mapping))
+        target = str(lowest_story).strip()
+        return sum(
+            1
+            for r in rows
+            if isinstance(r, Mapping) and str(r.get("Story") or "").strip() == target
+        )
+
+    wall_count = _count_for_story(wall_connectivity_rows)
+    col_count = _count_for_story(column_connectivity_rows)
+
+    if not joint_restraint_rows:
+        return {
+            "schema": "tbdy.next.basement-restraint-evidence.v1",
+            "status": "HOLD_BASEMENT_RESTRAINT_TABLE_MISSING",
+            "restraint_table_captured": False,
+            "lowest_story": lowest_story,
+            "restrained_joint_count": 0,
+            "fixed_base_joint_count": 0,
+            "pinned_base_joint_count": 0,
+            "lowest_story_wall_panel_count": wall_count,
+            "lowest_story_column_count": col_count,
+            "motor_sway_policy_changed": False,
+            "hold_released": False,
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+        }
+
+    restrained_cnt = 0
+    fixed_cnt = 0
+    pinned_cnt = 0
+    for row in joint_restraint_rows:
+        if not isinstance(row, Mapping):
+            continue
+        ux = _restraint_bool(row["ux"] if "ux" in row else row.get("UX"))
+        uy = _restraint_bool(row["uy"] if "uy" in row else row.get("UY"))
+        uz = _restraint_bool(row["uz"] if "uz" in row else row.get("UZ"))
+        rx = _restraint_bool(row["rx"] if "rx" in row else row.get("RX"))
+        ry = _restraint_bool(row["ry"] if "ry" in row else row.get("RY"))
+        rz = _restraint_bool(row["rz"] if "rz" in row else row.get("RZ"))
+        dofs = (ux, uy, uz, rx, ry, rz)
+        if any(dofs):
+            restrained_cnt += 1
+        if all(dofs):
+            fixed_cnt += 1
+        elif ux and uy and uz:
+            pinned_cnt += 1
+
+    return {
+        "schema": "tbdy.next.basement-restraint-evidence.v1",
+        "status": "BASEMENT_RESTRAINT_EVIDENCE_CAPTURED_POLICY_HELD",
+        "restraint_table_captured": True,
+        "lowest_story": lowest_story,
+        "restrained_joint_count": restrained_cnt,
+        "fixed_base_joint_count": fixed_cnt,
+        "pinned_base_joint_count": pinned_cnt,
+        "lowest_story_wall_panel_count": wall_count,
+        "lowest_story_column_count": col_count,
+        "motor_sway_policy_changed": False,
+        "hold_released": False,
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+
+
+def _extract_source_restraint_and_connectivity(
+    source: Mapping[str, Any],
+) -> tuple[list[Mapping[str, Any]] | None, list[Mapping[str, Any]] | None, list[Mapping[str, Any]] | None]:
+    pre = source.get("preflight_inputs") if isinstance(source.get("preflight_inputs"), Mapping) else {}
+    vs06_reads = (
+        (source.get("vs06_b1_geometry_source") or {}).get("table_reads")
+        if isinstance(source.get("vs06_b1_geometry_source"), Mapping)
+        else {}
+    )
+    if not isinstance(vs06_reads, Mapping):
+        vs06_reads = {}
+
+    jr_rows: list[Mapping[str, Any]] | None = None
+    pre_jr = pre.get("joint_restraints")
+    if isinstance(pre_jr, Sequence) and not isinstance(pre_jr, (str, bytes)) and pre_jr:
+        jr_rows = list(pre_jr)
+    else:
+        vs_jr = vs06_reads.get("Joint Assignments - Restraints")
+        if isinstance(vs_jr, Mapping) and vs_jr.get("status") in (None, "CAPTURED"):
+            rlist = vs_jr.get("rows")
+            if isinstance(rlist, Sequence) and not isinstance(rlist, (str, bytes)) and rlist:
+                jr_rows = list(rlist)
+
+    def _conn_rows(key: str) -> list[Mapping[str, Any]] | None:
+        entry = vs06_reads.get(key)
+        if isinstance(entry, Mapping) and entry.get("status") in (None, "CAPTURED"):
+            rlist = entry.get("rows")
+            if isinstance(rlist, Sequence) and not isinstance(rlist, (str, bytes)):
+                return list(rlist)
+        return None
+
+    return jr_rows, _conn_rows("Wall Object Connectivity"), _conn_rows("Column Object Connectivity")
+
+
 def evaluate_building_story_sway_index(
     source: Mapping[str, Any],
     stages: Mapping[str, Any],
@@ -626,11 +747,18 @@ def evaluate_building_story_sway_index(
         if v is not None
     ]
     lowest_phi_max = max(lowest_phi_vals) if lowest_phi_vals else None
+    jr_rows, wall_conn_rows, col_conn_rows = _extract_source_restraint_and_connectivity(source)
     sway_result["basement_sway_policy_audit"] = {
         "story": lowest_story,
         "phi_q_max": lowest_phi_max,
         "below_0_05": (lowest_phi_max <= 0.05) if lowest_phi_max is not None else None,
         "motor_sway_policy_changed": False,
         "physical_restraint_audit_required": True,
+        "restraint_evidence": audit_basement_restraint_evidence(
+            jr_rows,
+            wall_connectivity_rows=wall_conn_rows,
+            column_connectivity_rows=col_conn_rows,
+            lowest_story=lowest_story,
+        ),
     }
     return sway_result
