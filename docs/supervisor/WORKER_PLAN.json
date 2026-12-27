@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-27",
-  "inspected_base": "44e1e82fcedc9eb3fdfefbb72063cfb254903bb6",
+  "inspected_base": "3b6014cb442c2d360a66264aa2f99171aabe6d64",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-FAZ14B-PDF-NORMATIVE-FIXES-AND-ORACLES-20261227",
+  "evidence_id": "EV-FAZ15-STAGE3-UNRELATED-OFFICE-E2E-20261227",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

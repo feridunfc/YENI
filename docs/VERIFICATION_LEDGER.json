@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "44e1e82fcedc9eb3fdfefbb72063cfb254903bb6",
+    "inspected_base_commit": "3b6014cb442c2d360a66264aa2f99171aabe6d64",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-FAZ14B-PDF-NORMATIVE-FIXES-AND-ORACLES-20261227",
+    "evidence_id": "EV-FAZ15-STAGE3-UNRELATED-OFFICE-E2E-20261227",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -24936,6 +24936,45 @@
         "g2_files_touched": 0
       },
       "limits": "Synthetic unit/oracle verification only; formal_compliance stays NOT_PROVEN and engineering_release stays NOT_READY. No live ETABS acquisition or private model replay claimed in Faz 14B. Stage-3 unrelated third-party RC model run (Faz 15) and Stage-4 external/engineer sign-off (Faz 17) remain open."
+    },
+    {
+      "id": "EV-FAZ15-STAGE3-UNRELATED-OFFICE-E2E-20261227",
+      "date": "2026-12-27",
+      "commit": "3b6014cb442c2d360a66264aa2f99171aabe6d64",
+      "branch": "work/faz15-stage3-unrelated-office-e2e",
+      "kind": "faz15_stage3_unrelated_office_e2e",
+      "work_commits": [
+        "3b6014cb442c2d360a66264aa2f99171aabe6d64"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "e932783fe0b1731f69ed31d18e709b7326bb58998e4fe3cf252a6031bfff11e4",
+      "diff_sha256": "c8f8d1ee11f32c307f2cf8e9b75175525161a0d970778bb0f874e4a13005829e",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/live_etabs.py",
+        "src/tbdy_next/model_profile.py",
+        "src/tbdy_next/phase2_capture.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/story_second_order.py",
+        "tests/test_faz15_stage3_unrelated_office_e2e.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "E2",
+      "summary": "Faz 15 (0/17 G2 fingerprinted files touched, zero project literals in added/changed src/tbdy_next lines, engineering_release=NOT_READY, formal_compliance=NOT_PROVEN, Mcr 2.5 and SCWB design Mr preserved): added derive_generic_runtime_profile() in model_profile.py (pure coefficient/axis derivation with zero hardcoded names, fail-closed on ambiguous U1/U2 axes, missing patterns, or missing gravity/weight combos); wired model_profile='coefficient'|GENERIC_PROFILE_ID and unmatched 'auto' fallback with single capture_preflight_on_sap reuse in live_etabs.py and phase2_capture.py; added generic_runtime_profile resolution in story_second_order.py; forwarded sds/sd1/declared_d/occupancy_class/occupancy_min_n in analysis_setup.py, preflight_capture.py, project_runner.py, and cli.py (--occupancy-class); added preflight_audit_fallback to project_runner._emit_outputs so offline suite manifests report QUALIFIED_FOR_CALCULATION accurately; added zero-literal tests/test_faz15_stage3_unrelated_office_e2e.py (5/5 tests incl. unmocked audit-model -> run-project -> build_complete_report on KuzeyOfis_3Kat.EDB, fail-closed school occupancy exit 3 & missing mass source exit 2, stubbed live auto/coefficient derivation) and registered it in WHEEL_TESTS.",
+      "verification": {
+        "focused_unittest": "62/62 PASS across 7 modules (5/5 in test_faz15_stage3_unrelated_office_e2e)",
+        "offline_python": "2495/2495 PASS (skipped=2, 347.353s)",
+        "offline_cjs": "12/12 PASS",
+        "golden_regression": "44 (36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "61016548b7e3b507b6550d7330abf4954555d7687972b3b372be0b397a9b8343",
+        "wheel_tests": "755/755 PASS (skipped=3, 87.114s)",
+        "project_literal_hits_in_added_src": 0,
+        "g2_files_touched": 0
+      },
+      "limits": "Stage-3 offline suite E2E executed on synthetic unrelated office payload (no live 3rd-party ETABS model attached yet; whole-building reopen-pipeline still requires a full Phase 2 PMM/column_axial capture). formal_compliance stays NOT_PROVEN and engineering_release stays NOT_READY."
     }
   ],
   "new_record_template": {
@@ -24960,7 +24999,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-27T05:39:00Z",
+  "updated_at_utc": "2026-12-27T06:02:00Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
