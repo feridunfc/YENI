@@ -201,8 +201,9 @@ class VsbVspTests(unittest.TestCase):
         self.assertAlmostEqual(hints["fields"]["sds"]["value"], 0.85, places=4)
         self.assertEqual(hints["fields"]["sds"]["provenance"], "INFERRED_FROM_SPECTRUM_CURVE")
 
+        self.assertEqual(compute_dts(0.85, 1), "1a")
+        self.assertEqual(compute_dts(0.85, 2), "1")
         self.assertEqual(compute_dts(0.85, 3), "1")
-        self.assertEqual(compute_dts(0.85, 2), "1a")
         self.assertEqual(compute_bys("1", 24.0), 5)
 
         with self.assertRaisesRegex(ValueError, "DRIFT_0_016_REQUIRES_SECTION_1_4"):
@@ -218,7 +219,7 @@ class VsbVspTests(unittest.TestCase):
             "drift_limit_class": "0.008", "verified_by": "A. Engineer",
         })
         self.assertEqual(sealed["schema"], BASIS_SCHEMA)
-        self.assertEqual(sealed["derived"], {"i_factor": 1.2, "n_live": 0.60, "dts": "1a", "bys": 5})
+        self.assertEqual(sealed["derived"], {"i_factor": 1.2, "n_live": 0.60, "dts": "1", "bys": 5})
         self.assertEqual(sealed["formal_compliance"], "NOT_PROVEN")
         self.assertEqual(sealed["engineering_release"], "NOT_READY")
 

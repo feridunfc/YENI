@@ -712,7 +712,7 @@ class EngineerSummaryReportTests(unittest.TestCase):
         html_doc = render_engineer_summary_html(summary)
         self.assertIn("d" * 64, html_doc)
         self.assertIn("e" * 64, html_doc)
-        self.assertIn("1 PMM / 1 Shear", html_doc)
+        self.assertIn("1 (1 PMM · 1 Shear · 0 Det · 0 Beam-Casc)", html_doc)
         self.assertIn("0 fail · 2 HOLD", html_doc)
         self.assertIn("4.580", html_doc)
         self.assertIn("SINIR (BOUNDARY)", html_doc)

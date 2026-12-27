@@ -142,6 +142,69 @@ class _Beam:
     meshes_intersections: bool
 
 
+def _simplify_collinear_ring(nodes, ring):
+    """Collapse strictly collinear interior edge vertices on a closed polygon ring.
+
+    Returns (corner_nodes, corner_ring, side_edge_indices) where
+    side_edge_indices[k] lists the original edge indices along reduced side k.
+    Raises ValueError("Requires one rectangular physical bay") if duplicate nodes
+    exist or the simplified boundary does not have exactly 4 corners.
+    """
+    n = len(nodes)
+    if n < 4 or len(set(nodes)) != n:
+        raise ValueError("Requires one rectangular physical bay")
+    corner_indices = []
+    for i in range(n):
+        p0, p1, p2 = ring[i - 1], ring[i], ring[(i + 1) % n]
+        d1 = _delta(p1, p0)
+        d2 = _delta(p2, p1)
+        cross = d1[0] * d2[1] - d1[1] * d2[0]
+        dot = _dot(d1, d2)
+        # Keep vertex unless it lies strictly between its neighbors on the same line.
+        if cross == 0 and dot > 0:
+            continue
+        corner_indices.append(i)
+    if len(corner_indices) != 4:
+        raise ValueError("Requires one rectangular physical bay")
+    c_nodes = [nodes[i] for i in corner_indices]
+    c_ring = [ring[i] for i in corner_indices]
+    side_edge_indices = []
+    for k in range(4):
+        start = corner_indices[k]
+        end = corner_indices[(k + 1) % 4]
+        span = []
+        idx = start
+        while idx != end:
+            span.append(idx)
+            idx = (idx + 1) % n
+        side_edge_indices.append(tuple(span))
+    return c_nodes, c_ring, tuple(side_edge_indices)
+
+
+def _classify_slab_thickness_reason(row):
+    """Bucket a slab_thickness row into a deterministic diagnostic category."""
+    status = str(row.get("status") or "").strip()
+    if status == "Meets minimum":
+        return "evaluated_meets_minimum"
+    if status == "Below minimum":
+        return "evaluated_below_minimum"
+    if status == "Outside scope":
+        return "outside_scope"
+    reason = str(row.get("reason") or "").strip()
+    low = reason.lower()
+    if reason.startswith("Sloped or vertically offset") or reason.startswith("Overlapping sloped or vertically offset"):
+        return "sloped_or_vertically_offset"
+    if "rectangular" in low:
+        return "non_rectangular_or_multibay"
+    if "unshifted top face" in low:
+        return "cardinal_point_not_top_or_offset"
+    if "interior support" in low or "opening" in low or "interior point loading" in low:
+        return "interior_support_or_opening"
+    if "beam" in low or "continuity" in low or "shared panel corner" in low or "partly continuous" in low:
+        return "incomplete_or_non_beam_edge_support"
+    return "other_missing_input"
+
+
 def _coverage(intervals):
     """An entire continuous side may abut multiple physical slab objects."""
     end = Decimal(0)
@@ -287,15 +350,19 @@ class _Floor:
         if label in self.unresolved_geometry:
             raise ValueError(self.unresolved_geometry[label])
         nodes, ring, released, assignment = self.panels[label]
-        if len(nodes) != 4 or len(set(nodes)) != 4:
-            raise ValueError("Requires one rectangular physical bay")
-        u, v = _delta(ring[1], ring[0]), _delta(ring[3], ring[0])
+        c_nodes, c_ring, side_edge_indices = _simplify_collinear_ring(nodes, ring)
+        u, v = _delta(c_ring[1], c_ring[0]), _delta(c_ring[3], c_ring[0])
         uu, vv = _dot(u, u), _dot(v, v)
-        if not uu or not vv or _dot(u, v) != 0 or _delta(ring[2], ring[3]) != u:
+        if not uu or not vv or _dot(u, v) != 0 or _delta(c_ring[2], c_ring[3]) != u:
             raise ValueError("Requires a rectangular panel")
+        released_sides = {
+            side_idx for side_idx, orig_edges in enumerate(side_edge_indices)
+            if any(e in released for e in orig_edges)
+        }
+        panel_node_set = set(nodes)
 
         def local(p):
-            offset = _delta(p, ring[0])
+            offset = _delta(p, c_ring[0])
             return _dot(offset, u) / uu, _dot(offset, v) / vv
 
         lengths = (uu.sqrt(), vv.sqrt())
@@ -326,7 +393,7 @@ class _Floor:
         widths, beam_ids = [], []
         mesh_at_beams = ("OBJMESHTYPE" in assignment and _value(assignment, "OBJMESHTYPE") == "AUTOMESH"
                          and any(field == "MESHAT" and value == "BEAMS" for field, value in zip(assignment, assignment[1:])))
-        for a, b in pairs(nodes):
+        for a, b in pairs(c_nodes):
             width, ids = self._edge_beams(a, b, mesh_at_beams)
             widths.append(width)
             beam_ids.append(ids)
@@ -339,7 +406,9 @@ class _Floor:
         if aspect > 2:
             binding = require_rule_card("TS500_11_2_2_ONE_WAY_THICKNESS")
             long_edges = (0, 2) if lengths[0] > lengths[1] else (1, 3)
-            continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local, edges=long_edges)
+            continuous_edges, neighbors = self._continuous_edges(
+                label, c_nodes, released_sides, shell, local, edges=long_edges, panel_nodes=panel_node_set
+            )
             continuous_supports = sum(1 for i in long_edges if continuous_edges[i])
             support_length = 2 * max(lengths)
             continuous = continuous_supports * max(lengths)
@@ -356,7 +425,9 @@ class _Floor:
             if shell["ModelType"] == "Membrane":
                 result["model_type"] = "Membrane"
             return
-        continuous_edges, neighbors = self._continuous_edges(label, nodes, released, shell, local)
+        continuous_edges, neighbors = self._continuous_edges(
+            label, c_nodes, released_sides, shell, local, panel_nodes=panel_node_set
+        )
         perimeter = 2 * sum(lengths)
         continuous = sum((lengths[i % 2] for i, is_continuous in enumerate(continuous_edges) if is_continuous), Decimal(0))
         required = minimum_thickness_mm(short_clear * 1000, aspect, continuous / perimeter)
@@ -368,8 +439,9 @@ class _Floor:
         if shell["ModelType"] == "Membrane":
             result["model_type"] = "Membrane"
 
-    def _continuous_edges(self, label, nodes, released, shell, local, edges=(0, 1, 2, 3)):
+    def _continuous_edges(self, label, nodes, released, shell, local, edges=(0, 1, 2, 3), panel_nodes=None):
         """Identify opposite slabs on the same physical edge, preserving moment releases."""
+        allowed_nodes = panel_nodes if panel_nodes is not None else set(nodes)
         intervals = [[], [], [], []]
         neighbors = [[] for _ in intervals]
         # Edge 0 lies at local y=0, then x=1, y=1 and x=0.
@@ -392,7 +464,7 @@ class _Floor:
                     if low < 0 or high > 1:
                         raise ValueError(f"Shared panel corner and continuity at {other} need qualification")
                     for idx, p in ((j, a), ((j + 1) % len(ids), b)):
-                        if p in ((0, 0), (1, 0), (1, 1), (0, 1)) and ids[idx] not in nodes:
+                        if p in ((0, 0), (1, 0), (1, 1), (0, 1)) and ids[idx] not in allowed_nodes:
                             raise ValueError(f"Coincident unjoined corner at {other}")
                     if not self._centred_slab(assign) or _value(assign, "SECTION") != shell["Name"]:
                         raise ValueError(f"Continuity at the interface with {other} needs qualification")
@@ -531,5 +603,9 @@ def slab_thickness(source, archive_order):
         for row in result["rows"]:
             row["reason"] = str(exc)
     result["counts"] = dict(Counter(r["status"] for r in result["rows"]))
+    cat_counts = Counter(_classify_slab_thickness_reason(r) for r in result["rows"])
+    result["reason_category_counts"] = dict(
+        sorted(((k, v) for k, v in cat_counts.items() if v > 0), key=lambda kv: (-kv[1], kv[0]))
+    )
     result["evaluated"] = sum(result["counts"].get(k, 0) for k in ("Meets minimum", "Below minimum"))
     return result

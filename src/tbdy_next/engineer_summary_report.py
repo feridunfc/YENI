@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from typing import Any, Mapping, Sequence
 
 from .case_roles import resolve_case_roles
@@ -406,6 +407,20 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "clear_length_or_mesh": clear_or_mesh_cnt,
     }
 
+    cl_pm = _m(_m(_m(report.get("r10_live")).get("physical_clear_lengths")).get("per_member"))
+    cl_counts: dict[str, int] = {}
+    for _uid, entry in cl_pm.items():
+        em = _m(entry)
+        cl_status = _text(em.get("status")).strip()
+        if not cl_status or cl_status == "MODEL_FACE_CLEAR_LENGTH":
+            continue
+        raw_reason = _text(em.get("reason")).strip()
+        norm_reason = re.sub(r"\b\d+\b", "<ID>", raw_reason)
+        norm_reason = re.sub(r"\([A-Za-z0-9_]+\)", "(<ID>)", norm_reason)
+        key = f"[{cl_status}] {norm_reason}" if norm_reason else f"[{cl_status}]"
+        cl_counts[key] = cl_counts.get(key, 0) + 1
+    clear_length_reason_breakdown = dict(sorted(cl_counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
     return {
         "expected_count": expected,
         "evaluated_count": evaluated_count,
@@ -414,6 +429,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "status_counts": status_counts,
         "by_storey": by_storey,
         "hold_reason_counts": dict(sorted(hold_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "clear_length_reason_breakdown": clear_length_reason_breakdown,
         "failed_columns": failed_columns,
         "failed_columns_breakdown": failed_columns_breakdown,
         "critical_schedule_rows": critical_rows,
@@ -910,9 +926,19 @@ def _build_slabs_and_supports(report: Mapping[str, Any]) -> dict[str, Any]:
             "max_utilization": _num(_m(mf_raw.get("flexure")).get("max_utilization")),
         } if mf_raw.get("flexure") else None,
     }
+    st_raw = _m(design.get("slab_thickness"))
+    slab_thickness_cats = _count_map(st_raw.get("reason_category_counts"))
+    if not slab_thickness_cats and _seq(st_raw.get("rows")):
+        from .engineering.slab_thickness import _classify_slab_thickness_reason
+        cat_acc: dict[str, int] = {}
+        for row_item in _seq(st_raw.get("rows")):
+            cat = _classify_slab_thickness_reason(_m(row_item))
+            cat_acc[cat] = cat_acc.get(cat, 0) + 1
+        slab_thickness_cats = dict(sorted(cat_acc.items(), key=lambda kv: (-kv[1], kv[0])))
     return {
         "slab_thickness_status": _text(slab.get("status")),
         "slab_thickness_note": _short(slab.get("note")),
+        "slab_thickness_reason_categories": slab_thickness_cats,
         "slab_flexure": sf_dict,
         "slab_serviceability": ssls_dict,
         "foundation_continuation": foundation_continuation,
@@ -1393,6 +1419,18 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
             if _m(columns.get("hold_reason_counts"))
             else []
         ),
+        *(
+            [
+                "<h3>Column Clear-Length Atomic Root Causes (r10_live physical_clear_lengths)</h3>",
+                _table(
+                    ["Status / Atomic Root Cause", "Columns"],
+                    [[key, val] for key, val in _m(columns.get("clear_length_reason_breakdown")).items()],
+                ),
+                '<p class="muted">ETABS default slab CARDINALPOINT=MIDDLE or beam non-Top Center insertion points prevent proven clear-length face cuts without changing G2 contracts.</p>',
+            ]
+            if _m(columns.get("clear_length_reason_breakdown"))
+            else []
+        ),
         f"<h3>Failed columns ({len(failed_rows)})</h3>",
         _table(
             ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM 1st", "PMM Mag.", "Failure Reason"],
@@ -1790,6 +1828,17 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         *wall_block,
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
         *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
+        *(
+            [
+                "<h3>Slab Thickness Scope &amp; Geometry Breakdown (TS 500 §11.4.2 / §11.2.2)</h3>",
+                _table(
+                    ["Category", "Panels"],
+                    [[k, v] for k, v in _m(ss.get("slab_thickness_reason_categories")).items()],
+                ),
+            ]
+            if _m(ss.get("slab_thickness_reason_categories"))
+            else []
+        ),
         *slab_block,
         *mat_block,
         f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
