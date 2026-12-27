@@ -35,8 +35,9 @@ _GENERIC_TABLE_4_2_PROFILE: dict[str, Any] = {
         "slab": 0.25,
     },
     "basement_wall_modifiers": {
-        "in_plane": 0.50,
-        "out_of_plane": 0.25,
+        "in_plane_axial": 0.80,
+        "in_plane_shear": 0.50,
+        "out_of_plane": 0.50,
     },
 }
 
@@ -94,6 +95,13 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 reasons.append("ANALYSIS_GENERATION_PROOF_INVALID")
                 status = "HOLD"
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    pdelta_conflict = (
+        pre.get("geometric_pdelta_enabled") is True
+        and pre.get("beta_ii_amplification_applied") is True
+    )
+    if pdelta_conflict:
+        reasons.append("TBDY_4_9_2_PDELTA_AND_BETA_II_DOUBLE_AMPLIFICATION")
+        status = "FAIL"
     uplift = pre.get("mat_compression_only_linear_uplift")
     mat_springs = pre.get("mat_area_springs")
     if uplift is True:
@@ -117,6 +125,8 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     }
     if isinstance(mat_springs, Mapping):
         details["mat_area_springs"] = dict(mat_springs)
+    if pdelta_conflict:
+        details["pdelta_beta_ii_conflict"] = True
     return _check(
         "lock_units_generation",
         status,
@@ -167,17 +177,24 @@ def _check_load_patterns_and_cases(snapshot: Mapping[str, Any], prof: Mapping[st
         reasons.append("MISSING_LOAD_PATTERNS:" + ",".join(missing_patterns))
     if missing_cases:
         reasons.append("MISSING_LOAD_CASES:" + ",".join(missing_cases))
+    details: dict[str, Any] = {
+        "required_patterns": sorted(set(req_patterns)),
+        "required_cases": sorted(set(req_cases)),
+        "missing_patterns": missing_patterns,
+        "missing_cases": missing_cases,
+    }
+    ms = pre.get("mass_source")
+    if isinstance(ms, Mapping):
+        doubled = _detect_self_mass_double_count(ms)
+        if doubled:
+            reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
+            details["self_mass_double_count_patterns"] = doubled
     status = "FAIL" if reasons else "PASS"
     return _check(
         "load_patterns_and_cases",
         status,
         reasons,
-        {
-            "required_patterns": sorted(set(req_patterns)),
-            "required_cases": sorted(set(req_cases)),
-            "missing_patterns": missing_patterns,
-            "missing_cases": missing_cases,
-        },
+        details,
     )
 
 
@@ -260,6 +277,24 @@ def _check_combination_book(snapshot: Mapping[str, Any], prof: Mapping[str, Any]
 
 _AREA_MOD_KEYS = ("f11", "f22", "f12", "m11", "m22", "m12")
 _VALID_AREA_ROLES = frozenset(("wall", "basement_wall", "slab"))
+# TBDY 2018 Table 4.2 Bodrum Perdesi row: in-plane axial 0.80, in-plane shear 0.50, out-of-plane bending 0.50.
+_TBDY_TABLE_4_2_BASEMENT_WALL: dict[str, float] = {
+    "f11": 0.80,
+    "f22": 0.80,
+    "f12": 0.50,
+    "m11": 0.50,
+    "m22": 0.50,
+    "m12": 0.50,
+}
+
+
+def _match_area_target(vals: Mapping[str, float], targets: Sequence[Mapping[str, float]]) -> tuple[int | None, list[str]]:
+    """Return (matched_target_index, bad_keys). First target is reported on mismatch."""
+    for idx, tgt in enumerate(targets):
+        bad = [k for k in _AREA_MOD_KEYS if abs(vals[k] - tgt[k]) > 1e-4]
+        if not bad:
+            return idx, []
+    return None, [k for k in _AREA_MOD_KEYS if abs(vals[k] - targets[0][k]) > 1e-4]
 
 
 def _audit_area_modifiers(
@@ -273,43 +308,21 @@ def _audit_area_modifiers(
             "wall_slab_modifiers_audited": False,
         }
     t42 = prof["table_4_2_modifiers"]
-    exc = (pre or {}).get("basement_wall_modifier_exception")
-    has_exc = isinstance(exc, Mapping) and isinstance(exc.get("justification"), str) and bool(exc["justification"].strip())
-    prof_bsmnt = prof.get("basement_wall_modifiers")
-    if has_exc and isinstance(prof_bsmnt, Mapping):
-        bsmnt_in = float(prof_bsmnt["in_plane"])
-        bsmnt_out = float(prof_bsmnt["out_of_plane"])
-        bsmnt_basis = "DOCUMENTED_EXCEPTION"
-    else:
-        bsmnt_in = float(t42["wall_in_plane"])
-        bsmnt_out = float(t42["wall_out_of_plane"])
-        bsmnt_basis = "TBDY_TABLE_4_2"
-    targets_by_role: dict[str, dict[str, float]] = {
-        "wall": {
-            "f11": float(t42["wall_in_plane"]),
-            "f22": float(t42["wall_in_plane"]),
-            "f12": float(t42["wall_in_plane"]),
-            "m11": float(t42["wall_out_of_plane"]),
-            "m22": float(t42["wall_out_of_plane"]),
-            "m12": float(t42["wall_out_of_plane"]),
-        },
-        "basement_wall": {
-            "f11": bsmnt_in,
-            "f22": bsmnt_in,
-            "f12": bsmnt_in,
-            "m11": bsmnt_out,
-            "m22": bsmnt_out,
-            "m12": bsmnt_out,
-        },
-        "slab": {
-            "f11": float(t42["slab"]),
-            "f22": float(t42["slab"]),
-            "f12": float(t42["slab"]),
-            "m11": float(t42["slab"]),
-            "m22": float(t42["slab"]),
-            "m12": float(t42["slab"]),
-        },
+    wall_target = {
+        "f11": float(t42["wall_in_plane"]),
+        "f22": float(t42["wall_in_plane"]),
+        "f12": float(t42["wall_in_plane"]),
+        "m11": float(t42["wall_out_of_plane"]),
+        "m22": float(t42["wall_out_of_plane"]),
+        "m12": float(t42["wall_out_of_plane"]),
     }
+    slab_target = {k: float(t42["slab"]) for k in _AREA_MOD_KEYS}
+    targets_by_role: dict[str, list[dict[str, float]]] = {
+        "wall": [wall_target],
+        "basement_wall": [dict(_TBDY_TABLE_4_2_BASEMENT_WALL), wall_target],
+        "slab": [slab_target],
+    }
+    used_basement_t42 = False
     mismatched: list[dict[str, Any]] = []
     for entry in area_mods:
         if not isinstance(entry, Mapping):
@@ -324,16 +337,20 @@ def _audit_area_modifiers(
             if fv is None:
                 return "HOLD", ["AREA_MODIFIERS_MALFORMED"], {"wall_slab_modifiers_audited": False}
             vals[k] = fv
-        tgt = targets_by_role[role]
-        bad_keys = [k for k in _AREA_MOD_KEYS if abs(vals[k] - tgt[k]) > 1e-4]
-        if bad_keys:
+        role_targets = targets_by_role[role]
+        matched_idx, bad_keys = _match_area_target(vals, role_targets)
+        if matched_idx is not None:
+            if role == "basement_wall" and matched_idx == 0:
+                used_basement_t42 = True
+        else:
             mismatched.append({
                 "name": name,
                 "role": role,
                 "mismatched_keys": bad_keys,
                 "observed": vals,
-                "expected": tgt,
+                "expected": role_targets[0],
             })
+    bsmnt_basis = "TBDY_TABLE_4_2_BASEMENT_WALL" if used_basement_t42 else "TBDY_TABLE_4_2"
     prop_by_name = {str(entry["name"]): entry for entry in area_mods}
     overrides = (pre or {}).get("area_assignment_modifier_overrides")
     overrides_checked = 0
@@ -406,17 +423,21 @@ def _audit_area_modifiers(
                     "all_area_properties_match_table_4_2": not mismatched,
                 }
             overrides_checked += 1
-            tgt = targets_by_role[role]
-            bad_keys = [k for k in _AREA_MOD_KEYS if abs(eff_vals[k] - tgt[k]) > 1e-4]
-            if bad_keys:
+            role_targets = targets_by_role[role]
+            matched_idx, bad_keys = _match_area_target(eff_vals, role_targets)
+            if matched_idx is not None:
+                if role == "basement_wall" and matched_idx == 0:
+                    used_basement_t42 = True
+            else:
                 mismatched_overrides.append({
                     "unique_name": unique_name,
                     "section": str(sec_name) if sec_name is not None else None,
                     "role": role,
                     "mismatched_keys": bad_keys,
                     "effective": eff_vals,
-                    "expected": tgt,
+                    "expected": role_targets[0],
                 })
+    bsmnt_basis = "TBDY_TABLE_4_2_BASEMENT_WALL" if used_basement_t42 else "TBDY_TABLE_4_2"
 
     base_details: dict[str, Any] = {
         "wall_slab_modifiers_audited": True,
@@ -502,37 +523,75 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
     return _check("cracked_section_modifiers", "FAIL", reasons, details)
 
 
+def _normalize_modal_pair(entry: Mapping[str, Any]) -> tuple[float, float, bool] | None:
+    raw_ux = _finite(entry.get("ux_cumulative"))
+    raw_uy = _finite(entry.get("uy_cumulative"))
+    if raw_ux is None or raw_uy is None:
+        return None
+    unit_raw = str(entry.get("unit") or "").strip().casefold()
+    is_pct = entry.get("is_percent") is True or unit_raw in ("%", "percent", "pct")
+    if is_pct:
+        if not (0.0 <= raw_ux <= 100.0) or not (0.0 <= raw_uy <= 100.0):
+            return None
+        return raw_ux / 100.0, raw_uy / 100.0, True
+    if not (0.0 <= raw_ux <= 1.0) or not (0.0 <= raw_uy <= 1.0):
+        return None
+    return raw_ux, raw_uy, entry.get("normalized_from_percent") is True
+
+
 def _check_modal_mass_participation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     modal = pre.get("modal_participation")
     if not isinstance(modal, Mapping):
         return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_MISSING"])
-    raw_ux = _finite(modal.get("ux_cumulative"))
-    raw_uy = _finite(modal.get("uy_cumulative"))
-    if raw_ux is None or raw_uy is None:
+    two_stage_req = pre.get("rigid_basement_present") is True or modal.get("two_stage_required") is True
+    if two_stage_req:
+        upper_raw = modal.get("upper")
+        bsmnt_raw = modal.get("basement")
+        if not isinstance(upper_raw, Mapping) or not isinstance(bsmnt_raw, Mapping):
+            return _check(
+                "modal_mass_participation",
+                "FAIL",
+                ["TBDY_4_8_5_TWO_STAGE_BASEMENT_MODAL_SEPARATION_REQUIRED"],
+                {"two_stage_basement_verified": False, "threshold": MODAL_MASS_THRESHOLD},
+            )
+        upper_pair = _normalize_modal_pair(upper_raw)
+        bsmnt_pair = _normalize_modal_pair(bsmnt_raw)
+        if upper_pair is None or bsmnt_pair is None:
+            return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
+        u_ux, u_uy, u_pct = upper_pair
+        b_ux, b_uy, b_pct = bsmnt_pair
+        reasons: list[str] = []
+        if u_ux < MODAL_MASS_THRESHOLD or u_uy < MODAL_MASS_THRESHOLD:
+            reasons.append("TBDY_4_8_2_3_UPPER_MODAL_MASS_BELOW_95_PCT")
+        if b_ux < MODAL_MASS_THRESHOLD or b_uy < MODAL_MASS_THRESHOLD:
+            reasons.append("TBDY_4_8_5_BASEMENT_MODAL_MASS_BELOW_95_PCT")
+        details: dict[str, Any] = {
+            "two_stage_basement_verified": not reasons,
+            "upper": {"ux_cumulative": u_ux, "uy_cumulative": u_uy},
+            "basement": {"ux_cumulative": b_ux, "uy_cumulative": b_uy},
+            "ux_cumulative": u_ux,
+            "uy_cumulative": u_uy,
+            "threshold": MODAL_MASS_THRESHOLD,
+        }
+        if u_pct or b_pct:
+            details["normalized_from_percent"] = True
+        return _check("modal_mass_participation", "FAIL" if reasons else "PASS", reasons, details)
+
+    norm = _normalize_modal_pair(modal)
+    if norm is None:
         return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
-    unit_raw = str(modal.get("unit") or "").strip().casefold()
-    is_pct = modal.get("is_percent") is True or unit_raw in ("%", "percent", "pct")
-    if is_pct:
-        if not (0.0 <= raw_ux <= 100.0) or not (0.0 <= raw_uy <= 100.0):
-            return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
-        ux = raw_ux / 100.0
-        uy = raw_uy / 100.0
-    else:
-        if not (0.0 <= raw_ux <= 1.0) or not (0.0 <= raw_uy <= 1.0):
-            return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
-        ux = raw_ux
-        uy = raw_uy
-    reasons: list[str] = []
+    ux, uy, from_pct = norm
+    reasons = []
     if ux < MODAL_MASS_THRESHOLD or uy < MODAL_MASS_THRESHOLD:
         reasons.append("TBDY_4_8_2_3_MODAL_MASS_BELOW_95_PCT")
     status = "FAIL" if reasons else "PASS"
-    details: dict[str, Any] = {
+    details = {
         "ux_cumulative": ux,
         "uy_cumulative": uy,
         "threshold": MODAL_MASS_THRESHOLD,
     }
-    if is_pct or modal.get("normalized_from_percent") is True:
+    if from_pct:
         details["normalized_from_percent"] = True
     return _check(
         "modal_mass_participation",
@@ -615,6 +674,136 @@ def _audit_spectrum_curve_shape(
     return reasons, summaries
 
 
+def _detect_self_mass_double_count(ms: Mapping[str, Any]) -> list[str]:
+    explicit = ms.get("self_mass_double_count_patterns")
+    if isinstance(explicit, Sequence) and not isinstance(explicit, (str, bytes)) and explicit:
+        return sorted({str(p) for p in explicit if str(p).strip()})
+    if (
+        ms.get("source_self") is True
+        and isinstance(ms.get("multipliers"), Mapping)
+        and isinstance(ms.get("self_weight_patterns"), Sequence)
+        and not isinstance(ms.get("self_weight_patterns"), (str, bytes))
+    ):
+        found = []
+        for pat in ms["self_weight_patterns"]:
+            fv = _finite(ms["multipliers"].get(str(pat)))
+            if fv is not None and fv > 1e-9:
+                found.append(str(pat))
+        if found:
+            return sorted(set(found))
+    if ms.get("self_mass_double_counted") is True:
+        return ["SELF_MASS_AND_DEAD"]
+    return []
+
+
+def evaluate_gamma_e_requirement(
+    irregularities: Mapping[str, Any] | None,
+    *,
+    observed_gamma_e: float | None = None,
+    engineer_selected_gamma_e: float | None = None,
+) -> dict[str, Any]:
+    """TBDY 2018 §4.8.4.1 gamma_E requirement from Table 3.6 irregularities."""
+    irr = irregularities if isinstance(irregularities, Mapping) else {}
+    eta_bi = _finite(irr.get("eta_bi_max"))
+    eta_ki = _finite(irr.get("eta_ki_max"))
+    eta_ci = _finite(irr.get("eta_ci_min"))
+    has_a1 = bool(irr.get("a1")) or (eta_bi is not None and eta_bi > 1.2 + 1e-9)
+    has_b2 = bool(irr.get("b2")) or (eta_ki is not None and eta_ki > 2.0 + 1e-9)
+    has_b3 = bool(irr.get("b3"))
+    has_a2 = bool(irr.get("a2"))
+    has_a3 = bool(irr.get("a3"))
+    has_b1 = bool(irr.get("b1")) or (eta_ci is not None and eta_ci < 0.80 - 1e-9)
+
+    reason: str | None = None
+    if has_a1 or has_b2 or has_b3:
+        required: float | None = 0.90
+        basis = "TBDY_4_8_4_1_A1_B2_B3_PRESENT"
+        if observed_gamma_e is not None and observed_gamma_e < 0.90 - 1e-6:
+            status = "FAIL"
+            reason = "TBDY_4_8_4_1_GAMMA_E_BELOW_0_90"
+        else:
+            status = "PASS"
+    elif has_a2 or has_a3 or has_b1:
+        required = None
+        basis = "TBDY_4_8_4_1_ONLY_A2_A3_B1_PRESENT"
+        if engineer_selected_gamma_e is not None and engineer_selected_gamma_e >= 0.80 - 1e-6:
+            if observed_gamma_e is not None and observed_gamma_e < engineer_selected_gamma_e - 1e-6:
+                status = "FAIL"
+                reason = "TBDY_4_8_4_1_GAMMA_E_BELOW_ENGINEER_SELECTION"
+            else:
+                status = "PASS"
+        else:
+            status = "HOLD"
+            reason = "TBDY_4_8_4_1_GAMMA_E_AMBIGUOUS_A2_A3_B1_ENGINEER_CONFIRMATION_REQUIRED"
+    else:
+        required = 0.80
+        basis = "TBDY_4_8_4_1_NO_TABLE_3_6_IRREGULARITY"
+        if observed_gamma_e is not None and observed_gamma_e < 0.80 - 1e-6:
+            status = "FAIL"
+            reason = "TBDY_4_8_4_1_GAMMA_E_BELOW_0_80"
+        else:
+            status = "PASS"
+    return {
+        "status": status,
+        "required_gamma_e": required,
+        "observed_gamma_e": observed_gamma_e,
+        "basis": basis,
+        "reason": reason,
+        "flags": {
+            "A1": has_a1,
+            "A2": has_a2,
+            "A3": has_a3,
+            "B1": has_b1,
+            "B2": has_b2,
+            "B3": has_b3,
+        },
+    }
+
+
+def _audit_scaling_and_eccentricity_pairs(
+    pre: Mapping[str, Any],
+    scaling: Any,
+    details: dict[str, Any],
+) -> tuple[list[str], list[str]]:
+    fail_reasons: list[str] = []
+    hold_reasons: list[str] = []
+    if isinstance(scaling, Mapping):
+        if scaling.get("beta_double_applied") is True:
+            fail_reasons.append("TBDY_4_8_4_1_BETA_DOUBLE_APPLIED")
+        bx = _finite(scaling.get("beta_x")) or 1.0
+        by = _finite(scaling.get("beta_y")) or 1.0
+        if max(bx, by) > 1.0 + 1e-6 and scaling.get("beta_applied_to_drifts") is False:
+            fail_reasons.append("TBDY_4_8_4_1_BETA_NOT_APPLIED_TO_DRIFTS")
+        if isinstance(pre.get("irregularity_flags"), Mapping):
+            ge = evaluate_gamma_e_requirement(
+                pre["irregularity_flags"],
+                observed_gamma_e=_finite(scaling.get("gamma_e")),
+                engineer_selected_gamma_e=_finite(scaling.get("engineer_selected_gamma_e")),
+            )
+            details["gamma_e_audit"] = ge
+            if ge["status"] == "FAIL" and ge["reason"]:
+                fail_reasons.append(ge["reason"])
+            elif ge["status"] == "HOLD" and ge["reason"]:
+                hold_reasons.append(ge["reason"])
+    ecc_pairs = pre.get("eccentricity_response_pairs")
+    if isinstance(ecc_pairs, Mapping) and pre.get("symmetric_plan_verified") is not True:
+        identical_dirs: list[str] = []
+        for d_key, pair in sorted(ecc_pairs.items()):
+            if not isinstance(pair, Mapping):
+                continue
+            p_val = _finite(pair.get("plus_5_pct"))
+            m_val = _finite(pair.get("minus_5_pct"))
+            if p_val is None or m_val is None:
+                continue
+            scale = max(abs(p_val), abs(m_val))
+            if scale > 1e-6 and abs(p_val - m_val) <= 1e-6 * scale:
+                identical_dirs.append(str(d_key))
+        if identical_dirs:
+            details["eccentricity_identical_directions"] = identical_dirs
+            hold_reasons.append("TBDY_4_5_10_ECCENTRICITY_PLUS_MINUS_IDENTICAL:" + ",".join(identical_dirs))
+    return fail_reasons, hold_reasons
+
+
 def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[str, Any]) -> dict[str, Any]:
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     defs = pre.get("spectrum_definitions")
@@ -673,7 +862,16 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         )
     if not isinstance(scaling, Mapping):
         reasons.append("BETA_SCALING_PENDING_V08")
-    status = "FAIL" if reasons else "PASS"
+    sc_fails, sc_holds = _audit_scaling_and_eccentricity_pairs(pre, scaling, details)
+    reasons.extend(sc_fails)
+    if reasons:
+        status = "FAIL"
+        reasons.extend(sc_holds)
+    elif sc_holds:
+        status = "HOLD"
+        reasons.extend(sc_holds)
+    else:
+        status = "PASS"
     return _check("spectrum_axis_and_scaling", status, reasons, details)
 
 
@@ -818,13 +1016,21 @@ def _check_generic_spectrum(
     }
     if curve_details:
         details["spectrum_curves"] = curve_details
-    if reasons and all(r == "SPECTRUM_CURVE_POINTS_MISSING" for r in reasons):
+    sc_fails, sc_holds = _audit_scaling_and_eccentricity_pairs(pre, scaling, details)
+    hard_reasons = list(reasons) + sc_fails
+    if hard_reasons and all(r == "SPECTRUM_CURVE_POINTS_MISSING" for r in hard_reasons):
         status = "HOLD"
-    elif reasons:
+        all_reasons = hard_reasons + sc_holds
+    elif hard_reasons:
         status = "FAIL"
+        all_reasons = hard_reasons + sc_holds
+    elif sc_holds:
+        status = "HOLD"
+        all_reasons = sc_holds
     else:
         status = "PASS"
-    return _check("spectrum_axis_and_scaling", status, reasons, details), spec_x, spec_y
+        all_reasons = []
+    return _check("spectrum_axis_and_scaling", status, all_reasons, details), spec_x, spec_y
 
 
 def _has_gravity_1_4g_1_6q(
@@ -975,18 +1181,24 @@ def _check_generic_mass_source(
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<{occupancy_min_n:g}")
     if ms.get("weight_includes_live") is True or ms.get("live_only_weight_excluded") is False:
         reasons.append("WEIGHT_MUST_EXCLUDE_LIVE")
+    doubled = _detect_self_mass_double_count(ms)
+    if doubled:
+        reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
     status = "FAIL" if reasons else "PASS"
+    details: dict[str, Any] = {
+        "dead_factor": dead_f,
+        "live_factor": live_f,
+        "occupancy_class": occupancy_class,
+        "occupancy_min_n": occupancy_min_n,
+        "weight_includes_live": ms.get("weight_includes_live"),
+    }
+    if doubled:
+        details["self_mass_double_count_patterns"] = doubled
     return _check(
         "mass_source_and_weight",
         status,
         reasons,
-        {
-            "dead_factor": dead_f,
-            "live_factor": live_f,
-            "occupancy_class": occupancy_class,
-            "occupancy_min_n": occupancy_min_n,
-            "weight_includes_live": ms.get("weight_includes_live"),
-        },
+        details,
     )
 
 
