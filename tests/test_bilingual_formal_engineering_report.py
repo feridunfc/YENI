@@ -305,6 +305,233 @@ class BilingualFormalEngineeringReportTests(unittest.TestCase):
         for cid in ("V05", "V33", "V34", "V35", "V36"):
             self.assertEqual(empty_cards[cid]["disposition"], "HOLD_MISSING_INPUT")
 
+    def test_v36_foundation_continuation_r10_and_frame_confinement_fallbacks(self) -> None:
+        from tbdy_next.engineering.report_card_coverage import report_card_coverage
+
+        # 1. r10_live.foundation_continuation fallback when mat_foundation has panels
+        cov_r10 = report_card_coverage(
+            {
+                "building_design": {
+                    "checks": [],
+                    "mat_foundation": {"total_mat_panels": 2},
+                },
+                "r10_live": {
+                    "foundation_continuation": {
+                        "evaluated_columns": 12,
+                        "expected_columns": 14,
+                        "failed_columns": 1,
+                    }
+                },
+            },
+            {},
+            (),
+        )
+        v36_r10 = {c["card"]: c for c in cov_r10["cards"]}["V36"]
+        self.assertEqual(v36_r10["disposition"], "DELIVERED_SCOPED_RESULT")
+        self.assertEqual(v36_r10["result_path"], "r10_live.foundation_continuation")
+        self.assertEqual(v36_r10["source"], "phase2_sls_shell_inputs")
+        self.assertEqual((v36_r10["evaluated"], v36_r10["expected"]), (12, 14))
+        self.assertIn("1 failed", v36_r10["detail"])
+
+        # 2. building_design.frame_confinement.columns.*.foundation_continuation fallback
+        cov_fc = report_card_coverage(
+            {
+                "building_design": {
+                    "checks": [],
+                    "mat_foundation": {
+                        "total_mat_panels": 4,
+                        "contact_pressure": {"evaluated_panel_count": 4},
+                    },
+                    "frame_confinement": {
+                        "columns": [
+                            {"member_id": "10", "foundation_continuation": {"gross_depth_sufficient": True, "model_depth_mm": 900.0, "required_mm": 800.0}},
+                            {"member_id": "11", "foundation_continuation": {"gross_depth_sufficient": False, "model_depth_mm": 600.0, "required_mm": 800.0}},
+                            {"member_id": "12", "foundation_continuation": {}},
+                            {"member_id": "13"},
+                        ]
+                    },
+                },
+            },
+            {},
+            (),
+        )
+        v36_fc = {c["card"]: c for c in cov_fc["cards"]}["V36"]
+        self.assertEqual(v36_fc["disposition"], "DELIVERED_SCOPED_RESULT")
+        self.assertEqual(
+            v36_fc["result_path"],
+            "building_design.frame_confinement.columns.*.foundation_continuation",
+        )
+        self.assertEqual(v36_fc["source"], "phase2_sls_shell_inputs")
+        self.assertEqual((v36_fc["evaluated"], v36_fc["expected"]), (2, 2))
+        self.assertIn("1 failed", v36_fc["detail"])
+
+        # 3. Negative test: 0 mat panels keeps V36 HOLD_MISSING_INPUT even when frame_confinement has entries
+        cov_no_mat = report_card_coverage(
+            {
+                "building_design": {
+                    "checks": [],
+                    "mat_foundation": {"total_mat_panels": 0},
+                    "frame_confinement": {
+                        "columns": [
+                            {"member_id": "10", "foundation_continuation": {"gross_depth_sufficient": True}},
+                        ]
+                    },
+                },
+                "r10_live": {
+                    "foundation_continuation": {"evaluated_columns": 5, "failed_columns": 0},
+                },
+            },
+            {},
+            (),
+        )
+        v36_no_mat = {c["card"]: c for c in cov_no_mat["cards"]}["V36"]
+        self.assertEqual(v36_no_mat["disposition"], "HOLD_MISSING_INPUT")
+
+        # 4. Negative test: mat panel geometry census only (0 evaluated panels/punching) keeps V36 HOLD_MISSING_INPUT
+        cov_geom_only = report_card_coverage(
+            {
+                "building_design": {
+                    "checks": [],
+                    "mat_foundation": {
+                        "total_mat_panels": 1,
+                        "contact_pressure": {"evaluated_panel_count": 0},
+                        "punching": {"evaluated_count": 0},
+                    },
+                    "frame_confinement": {
+                        "columns": [
+                            {"member_id": "10", "foundation_continuation": {"gross_depth_sufficient": True}},
+                        ]
+                    },
+                },
+            },
+            {},
+            (),
+        )
+        v36_geom_only = {c["card"]: c for c in cov_geom_only["cards"]}["V36"]
+        self.assertEqual(v36_geom_only["disposition"], "HOLD_MISSING_INPUT")
+        self.assertIsNone(v36_geom_only["expected"])
+
+    def test_tr_subtable_headings_and_columns_preserve_en_invariants(self) -> None:
+        report = _rich_synthetic_report()
+        report["building_design"]["beam_serviceability"] = {
+            "expected": 2,
+            "evaluated_deflection": 2,
+            "evaluated_crack": 2,
+            "rows": [
+                {
+                    "uid": "10",
+                    "label": "B1",
+                    "story": "S1",
+                    "section_name": "B30X60",
+                    "clear_span_mm": 5000.0,
+                    "combination_id": "G+Q",
+                    "delta_total_mm": 15.0,
+                    "total_limit_mm": 12.0,
+                    "omega_mm": 0.12,
+                    "crack_limit_mm": 0.30,
+                    "deflection_status": "Exceeds limit",
+                    "crack_status": "Within limit",
+                }
+            ],
+        }
+        report["building_design"]["slab_serviceability"] = {
+            "expected": 1,
+            "evaluated_deflection": 1,
+            "evaluated_crack": 1,
+            "rows": [
+                {
+                    "uid": "20",
+                    "label": "F1",
+                    "story": "S1",
+                    "assigned_mm": 180.0,
+                    "ln_mm": 4500.0,
+                    "delta_total_mm": 14.0,
+                    "total_limit_mm": 12.0,
+                    "crack_width_mm": 0.10,
+                    "crack_limit_mm": 0.30,
+                    "deflection_status": "Exceeds limit",
+                    "crack_status": "Within limit",
+                }
+            ],
+        }
+        report["building_design"]["mat_foundation"] = {
+            "status": "EVALUATED",
+            "total_mat_panels": 1,
+            "contact_pressure": {
+                "evaluated_panel_count": 1,
+                "service_qmin_kpa": -50.0,
+                "service_qmax_kpa": -180.0,
+                "bearing_status": "HOLD_BEARING_LIMIT_NOT_DECLARED",
+                "top_panels": [
+                    {
+                        "uid": "M1",
+                        "label": "A1",
+                        "story": "Base",
+                        "sect_prop": "MAT80",
+                        "thickness_m": 0.8,
+                        "area_m2": 100.0,
+                        "service_qmin_kpa": -50.0,
+                        "service_qmax_kpa": -180.0,
+                        "ultimate_qmax_kpa": -240.0,
+                        "service_tension_nodes": 0,
+                    }
+                ],
+            },
+            "punching": {"evaluated_count": 1, "total_interfaces": 1, "within_limit_count": 1, "exceedance_count": 0, "held_count": 0},
+        }
+
+        summary = build_engineer_summary(report)
+        tr_html = render_engineer_summary_html(summary, lang="tr")
+        en_html = render_engineer_summary_html(summary, lang="en")
+        bi_html = render_engineer_summary_html(summary, lang="bilingual")
+
+        # Turkish sub-table headings & column headers across Release Gate, Columns, Beams, Slabs/Supports, V-Cards
+        for tr_tok in (
+            "<th>Kapı</th><th>Başlık</th><th>Durum</th><th>Gerekçeler</th>",
+            "Katlara Göre Kolonlar",
+            "Kalan Kolonlar",
+            "Birleşik Kolon Kontrol Mutabakatı",
+            "<th>Kontrol Ailesi</th><th>Adet</th><th>Etkilenen Kolon ID&#x27;leri</th>",
+            "TS 500 §8.2 Burulma Sınıflandırma Sayıları",
+            "En Kritik Kirişler",
+            "Kiriş Kullanılabilirlik — Sehim ve Çatlak Genişliği",
+            "6.4 · Döşeme Şerit Eğilmesi ve Kullanılabilirlik",
+            "6.5 · Radye Temel Zemin Gerilmesi ve Zımbalama",
+            "Kalan Temel Mesnetleri",
+            "<th>Mesnet</th><th>Donatı Devamı</th><th>Genel</th><th>Gerekçeler</th>",
+            "<th>Kart</th><th>Durum</th><th>İncelenen</th><th>Beklenen</th><th>Kaynak</th><th>Detay</th>",
+        ):
+            self.assertIn(tr_tok, tr_html)
+
+        # Leftover English sub-table headings must NOT leak in lang="tr"
+        for leftover_en in (
+            "<h3>Columns by storey</h3>",
+            "<h3>Failed columns",
+            "<h3>Top governing beams",
+            "<th>Check family</th>",
+            "<th>Affected column IDs</th>",
+            "<th>Classification</th><th>Count</th>",
+            "<th>Card</th><th>Disposition</th>",
+        ):
+            self.assertNotIn(leftover_en, tr_html)
+
+        # lang="en" preserves English sub-table headings & columns
+        for en_tok in (
+            "<h3>Columns by storey</h3>",
+            "<th>Check family</th><th>Count</th><th>Affected column IDs</th>",
+            "<h3>TS 500 §8.2 torsion classification counts</h3>",
+            "<h3>Failed foundation supports",
+            "<th>Card</th><th>Disposition</th><th>Evaluated</th>",
+        ):
+            self.assertIn(en_tok, en_html)
+
+        # Zero medical tokens across all three modes
+        for rendered in (en_html, tr_html, bi_html):
+            self.assertIn("NOT_READY", rendered)
+            self.assertIn("NOT_PROVEN", rendered)
+            for token in _MEDICAL_FORBIDDEN:
+                self.assertNotIn(token, rendered)
+
     def test_project_basis_extended_fields_close_tier1_holds_fail_closed(self) -> None:
         from tbdy_next.engineering.project_basis import (
             extract_runner_inputs_from_project_basis,
@@ -382,6 +609,75 @@ class BilingualFormalEngineeringReportTests(unittest.TestCase):
         self.assertIn("0.2 HOLD Ayrıştırması", html_tr)
         self.assertIn("NOT_READY", html_tr)
         self.assertIn("NOT_PROVEN", html_tr)
+
+    def test_rigid_basement_hold_triage_routes_declared_true_to_tier2(self) -> None:
+        from tbdy_next.engineering.project_basis import validate_and_seal_project_basis
+
+        def _base_summary() -> dict:
+            rep = _rich_synthetic_report()
+            # Generic area audit passed, no dedicated basement-wall property audited
+            details = rep["preflight_model_audit"]["checks"][0]["details"]
+            details["all_area_properties_match_table_4_2"] = True
+            details["area_properties_checked"] = 4
+            details["basement_wall_modifiers_audited"] = False
+            return build_engineer_summary(rep)
+
+        def _seal_with_basement(has_rigid_basement: bool) -> dict:
+            return validate_and_seal_project_basis({
+                "verified_by": "Eng Test",
+                "sds": 0.9,
+                "soil_class": "ZC",
+                "bks": 3,
+                "occupancy_class": "residential_office",
+                "hn_m": 20.0,
+                "rx": 7.0,
+                "ry": 7.0,
+                "dx": 2.5,
+                "dy": 2.5,
+                "lambda_drift": 0.45,
+                "has_rigid_basement": has_rigid_basement,
+            })
+
+        # 1. Undeclared has_rigid_basement -> PB-BASEMENT in Tier 1, matrix HOLD
+        formal_undeclared = build_formal_report_sections(_base_summary())
+        t1_undeclared = {item["code"] for item in formal_undeclared["hold_triage"]["tier1_engineer_inputs"]}
+        t2_undeclared = {item["code"] for item in formal_undeclared["hold_triage"]["tier2_etabs_or_model"]}
+        self.assertIn("PB-BASEMENT", t1_undeclared)
+        self.assertNotIn("ETABS-BASEMENT-T42", t2_undeclared)
+        bwall_rows_u = [
+            r for r in formal_undeclared["table42_full_matrix"]
+            if r["key"].startswith("basement_wall_")
+        ]
+        self.assertEqual([r["status"] for r in bwall_rows_u], ["HOLD_BASEMENT_ROLE_UNVERIFIED"] * 2)
+
+        # 2. Declared has_rigid_basement=True (bwall_audited=False) -> ETABS-BASEMENT-T42 in Tier 2, matrix stays HOLD
+        summary_true = {**_base_summary(), "project_basis": _seal_with_basement(True)}
+        formal_true = build_formal_report_sections(summary_true)
+        t1_true = {item["code"] for item in formal_true["hold_triage"]["tier1_engineer_inputs"]}
+        t2_true = {item["code"] for item in formal_true["hold_triage"]["tier2_etabs_or_model"]}
+        self.assertNotIn("PB-BASEMENT", t1_true)
+        self.assertIn("ETABS-BASEMENT-T42", t2_true)
+        bwall_rows_t = [
+            r for r in formal_true["table42_full_matrix"]
+            if r["key"].startswith("basement_wall_")
+        ]
+        self.assertEqual([r["status"] for r in bwall_rows_t], ["HOLD_BASEMENT_ROLE_UNVERIFIED"] * 2)
+        item_t2 = next(i for i in formal_true["hold_triage"]["tier2_etabs_or_model"] if i["code"] == "ETABS-BASEMENT-T42")
+        self.assertEqual(item_t2["title_en"], "Rigid Basement Wall Modifiers (TBDY Table 4.2)")
+        self.assertIn("2 Table 4.2 rows", item_t2["detail"])
+
+        # 3. Declared has_rigid_basement=False -> neither PB-BASEMENT nor ETABS-BASEMENT-T42 (NOT_APPLICABLE_NO_BASEMENT)
+        summary_false = {**_base_summary(), "project_basis": _seal_with_basement(False)}
+        formal_false = build_formal_report_sections(summary_false)
+        t1_false = {item["code"] for item in formal_false["hold_triage"]["tier1_engineer_inputs"]}
+        t2_false = {item["code"] for item in formal_false["hold_triage"]["tier2_etabs_or_model"]}
+        self.assertNotIn("PB-BASEMENT", t1_false)
+        self.assertNotIn("ETABS-BASEMENT-T42", t2_false)
+        bwall_rows_f = [
+            r for r in formal_false["table42_full_matrix"]
+            if r["key"].startswith("basement_wall_")
+        ]
+        self.assertEqual([r["status"] for r in bwall_rows_f], ["NOT_APPLICABLE_NO_BASEMENT"] * 2)
 
     def test_cli_lang_argument_parses_tr_and_bilingual(self) -> None:
         with TemporaryDirectory() as tmp:

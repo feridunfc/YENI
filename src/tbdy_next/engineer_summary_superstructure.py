@@ -16,6 +16,8 @@ from __future__ import annotations
 import html
 from typing import Any, Mapping, Sequence
 
+from .engineer_summary_formal_report import _lbl, normalize_report_lang
+
 
 def _m(v: Any) -> Mapping[str, Any]:
     return v if isinstance(v, Mapping) else {}
@@ -261,7 +263,8 @@ def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
+def render_table42_modifiers_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    lang = normalize_report_lang(lang)
     d = _m(data)
     bs = _seq(d.get("beam_sections"))
     if not bs:
@@ -284,17 +287,28 @@ def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
     r03_mod = _text(d.get("r03_modifier_status"))
     if r03_st or r03_mod:
         extra = f" (R03 kapı: {r03_st}" + (f", rijitlik kontrolü: {r03_mod}" if r03_mod else "") + ")"
-        out.append(
-            f'<p class="muted"><strong>Kapsam Notu:</strong> Pre-flight stiffness PASS means the Table 4.2 profile is configured. '
-            f'Sealed audit rows above are the object/property evidence already recorded for this run. '
-            f'Families that still say .e2k verification is pending remain HOLD. '
-            f'Overall stiffness compliance is not an engineering release PASS. '
-            f'Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{_esc(extra)}.</p>'
-        )
+        if lang == "tr":
+            note_txt = (
+                f"Analiz öncesi rijitlik PASS sonucu Tablo 4.2 profilinin tanımlı olduğunu gösterir. "
+                f"Yukarıdaki mühürlü denetim satırları bu koşuda kayıtlı olan obje/özellik kanıtlarıdır. "
+                f".e2k doğrulaması bekleyen aileler HOLD olarak kalır. "
+                f"Genel rijitlik uygunluğu mühendislik serbest bırakma PASS'i değildir. "
+                f"Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{extra}."
+            )
+        else:
+            note_txt = (
+                f"Pre-flight stiffness PASS means the Table 4.2 profile is configured. "
+                f"Sealed audit rows above are the object/property evidence already recorded for this run. "
+                f"Families that still say .e2k verification is pending remain HOLD. "
+                f"Overall stiffness compliance is not an engineering release PASS. "
+                f"Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{extra}."
+            )
+        out.append(f'<p class="muted"><strong>Kapsam Notu:</strong> {_esc(note_txt)}</p>')
     return out
 
 
-def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
+def render_seismic_and_modal_html(sec: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
     sec = _m(sec)
     params = _seq(sec.get("seismic_params"))
     materials = _seq(sec.get("materials"))
@@ -319,8 +333,13 @@ def render_seismic_and_modal_html(sec: Mapping[str, Any]) -> str:
         body.append(_table(_seq(modal.get("headers")), m_rows))
         if modal.get("note"):
             body.append(f'<p class="muted">{_esc(modal.get("note"))}</p>')
-    body.extend(render_table42_modifiers_html(t42))
-    return _section("1. Depremsellik, Malzeme ve Modal Analiz (Seismic Design Basis & Modal)", body)
+    body.extend(render_table42_modifiers_html(t42, lang=lang))
+    sec_title = (
+        "1. Depremsellik, Malzeme ve Modal Analiz"
+        if lang == "tr"
+        else "1. Depremsellik, Malzeme ve Modal Analiz (Seismic Design Basis & Modal)"
+    )
+    return _section(sec_title, body)
 
 
 # ---------------- Chapter 2 Additions: Drifts, Max Period & Diaphragm Transfer (V32) ----------------
@@ -423,7 +442,8 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
+def render_drifts_periods_diaphragm_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    lang = normalize_report_lang(lang)
     data = _m(data)
     out: list[str] = []
 
@@ -433,7 +453,7 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
         rows = [[
             d.get("story"),
             f"{d.get('case')} / {d.get('direction')}",
-            "primary" if d.get("primary_direction") else "cross",
+            _lbl(lang, "primary", "ana") if d.get("primary_direction") else _lbl(lang, "cross", "çapraz"),
             _fmt(d.get("height_m"), 2),
             _fmt(d.get("delta_mm"), 3),
             _fmt(d.get("drift_ratio"), 6),
@@ -442,7 +462,7 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
             _fmt(d.get("ratio_0016"), 3),
         ] for d in drift_rows]
         out.append(_table(
-            ["Kat", "Yük / Yön", "Direction role", "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
+            ["Kat", "Yük / Yön", _lbl(lang, "Direction role", "Yön Rolü"), "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
             rows,
         ))
         shown = len(drift_rows)
@@ -452,9 +472,7 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
             if d.get("primary_direction") and _num(d.get("ratio_0008")) is not None and _num(d.get("ratio_0008")) > 1.0
         ]
         out.append(
-            f'<p class="muted">Drift coverage: {shown} source story-case-direction rows shown '
-            f'({primary_n} primary). Source-scenario pre-check observations with (R/I)·Δ/h / 0.008 &gt; 1: '
-            f'{len(source_exc)}. TBDY 4.9 compliance remains NOT_PROVEN; this table is not a proven code violation.</p>'
+            f'<p class="muted">{_esc(_lbl(lang, f"Drift coverage: {shown} source story-case-direction rows shown ({primary_n} primary). Source-scenario pre-check observations with (R/I)·Δ/h / 0.008 > 1: {len(source_exc)}. TBDY 4.9 compliance remains NOT_PROVEN; this table is not a proven code violation.", f"Öteleme kapsamı: {shown} kaynak kat-yük-yön satırı gösteriliyor ({primary_n} ana yön). Kaynak senaryo ön kontrolünde (R/I)·Δ/h / 0.008 > 1 gözlemi: {len(source_exc)}. TBDY 4.9 uygunluğu NOT_PROVEN kalır; bu tablo kanıtlanmış yönetmelik ihlali değildir."))}</p>'
         )
         verified_note = ""
         if data.get("lambda_drift_verified") is not None:
@@ -758,7 +776,8 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def render_column_engineering_html(data: Mapping[str, Any]) -> list[str]:
+def render_column_engineering_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    normalize_report_lang(lang)
     data = _m(data)
     ax = _m(data.get("axial"))
     sh = _m(data.get("shear_confinement"))
@@ -858,7 +877,8 @@ def build_beam_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def render_beam_engineering_html(data: Mapping[str, Any]) -> list[str]:
+def render_beam_engineering_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    normalize_report_lang(lang)
     data = _m(data)
     rs = _m(data.get("rebar_and_shear"))
     et = _m(data.get("end_shear_table"))
@@ -922,7 +942,8 @@ def build_wall_boundaries_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     return {"piers": rows, "count": len(rows)}
 
 
-def render_wall_boundaries_html(data: Mapping[str, Any]) -> list[str]:
+def render_wall_boundaries_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    lang = normalize_report_lang(lang)
     data = _m(data)
     piers = _seq(data.get("piers"))
     if not piers:
@@ -937,10 +958,15 @@ def render_wall_boundaries_html(data: Mapping[str, Any]) -> list[str]:
         f"{p.get('bars_per_end')}Φ{_fmt(p.get('diameter_mm'), 0)}" if p.get("bars_per_end") else "—",
         f"{_fmt(p.get('provided_as_per_end_mm2'), 0)} / {_fmt(p.get('minimum_as_per_end_mm2'), 0)}",
         _fmt(p.get("pitch_limit_mm"), 0),
-        _fmt(p.get("foundation_tie_continuation_min_mm"), 0),
+        _fmt(p.get('foundation_tie_continuation_min_mm'), 0),
     ] for p in piers]
+    heading = (
+        "6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (TBDY 7.6.5)"
+        if lang == "tr"
+        else "6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (Wall Boundary Zone — TBDY 7.6.5)"
+    )
     return [
-        "<h3>6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (Wall Boundary Zone — TBDY 7.6.5)</h3>",
+        f"<h3>{heading}</h3>",
         _table(
             ["Perde", "lw × bw (mm)", "Hw/lw", "H_cr (mm)", "Başlık Gerekli", "u_b (mm)", "Başlık Donatı", "As / As_min (mm²)", "s_max (mm)", "Temel Devamı (mm)"],
             rows,
@@ -1301,7 +1327,8 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
+def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
     sec = _m(sec)
     js = _m(sec.get("joint_shear"))
     sc = _m(sec.get("scwb"))
@@ -1335,30 +1362,37 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
         )
         excl = _m(sc.get("exclusive_disposition_counts"))
         excl_sum = sum(int(excl.get(k) or 0) for k in excl)
+        excl_summary = " · ".join(
+            f"{key}={excl.get(key, 0)}"
+            for key in (
+                "EXEMPT",
+                "CONDITIONAL_SATISFIED",
+                "BELOW_1_0",
+                "BOUNDARY_REVIEW",
+                "BLOCKED_DEPENDENCY",
+                "UNCLASSIFIED",
+            )
+        )
+        overlap_en = (
+            f"{sc.get('exempt_count', 0)} exemptions; {sc.get('exempt_and_satisfied_count', 0)} of those also have reference_satisfied=true. "
+            f"The older overlapping count {sc.get('satisfied_count', 0)} {sat_label} is not a partition of {sc.get('total', 0)}."
+        )
+        overlap_tr = (
+            f"{sc.get('exempt_count', 0)} muafiyet; bunların {sc.get('exempt_and_satisfied_count', 0)} adedinde reference_satisfied=true. "
+            f"Önceki örtüşen sayı ({sc.get('satisfied_count', 0)} {sat_label}), {sc.get('total', 0)} kontrolün ayrık bölüşümü değildir."
+        )
         parts.append(_kv([
-            ("Unique joint-direction checks", f"{sc.get('total', 0)}{dedup_note}"),
-            ("Raw column-end rows", sc.get("raw_entry_count") or sc.get("total", 0)),
+            (_lbl(lang, "Unique joint-direction checks", "Tekil düğüm-yön kontrolleri"), f"{sc.get('total', 0)}{dedup_note}"),
+            (_lbl(lang, "Raw column-end rows", "Ham kolon-ucu satırları"), sc.get("raw_entry_count") or sc.get("total", 0)),
             (
-                "Mutually exclusive disposition",
-                " · ".join(
-                    f"{key}={excl.get(key, 0)}"
-                    for key in (
-                        "EXEMPT",
-                        "CONDITIONAL_SATISFIED",
-                        "BELOW_1_0",
-                        "BOUNDARY_REVIEW",
-                        "BLOCKED_DEPENDENCY",
-                        "UNCLASSIFIED",
-                    )
-                )
-                + f" · sum={excl_sum}",
+                _lbl(lang, "Mutually exclusive disposition", "Karşılıklı dışlayıcı karar dağılımı"),
+                f"{excl_summary} · {_lbl(lang, 'sum', 'toplam')}={excl_sum}",
             ),
             (
-                "Exemption overlap with ratio-satisfied rows",
-                f"{sc.get('exempt_count', 0)} exemptions; {sc.get('exempt_and_satisfied_count', 0)} of those also have reference_satisfied=true. "
-                f"The older overlapping count {sc.get('satisfied_count', 0)} {sat_label} is not a partition of {sc.get('total', 0)}.",
+                _lbl(lang, "Exemption overlap with ratio-satisfied rows", "Muafiyet ve oran sağlayan satır kesişimi"),
+                _lbl(lang, overlap_en, overlap_tr),
             ),
-            ("Minimum ratio among non-exempt checks", _fmt(sc.get("min_ratio_non_exempt"), 3)),
+            (_lbl(lang, "Minimum ratio among non-exempt checks", "Muaf olmayan kontrollerde minimum oran"), _fmt(sc.get("min_ratio_non_exempt"), 3)),
         ]))
         s_rows = []
         for r in _seq(sc.get("bottom_rows")):

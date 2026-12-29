@@ -563,3 +563,41 @@ class Slice1ReaderAndV08Tests(unittest.TestCase):
         self.assertEqual(modifiers["details"]["coupling_beam_role"], "NONE")
         self.assertEqual(modifiers["details"]["coupling_beam_section_count"], 0)
         self.assertTrue(modifiers["details"]["all_beams_match_0_35"])
+
+    def test_complete_load_pattern_definitions_maps_extended_csi_types_and_fails_closed(self) -> None:
+        expected = {
+            "LC_T": (10, "Temperature"),
+            "LC_NOT": (12, "Notional"),
+            "LC_H": (20, "Horizontal Earth Pressure"),
+            "LC_QD": (61, "Quake Drift"),
+        }
+
+        class _ExtendedPatterns:
+            def __init__(self, mapping: dict[str, int]) -> None:
+                self._mapping = mapping
+
+            def GetNameList(self):
+                names = list(self._mapping)
+                return (len(names), names, 0)
+
+            def GetLoadType(self, name):
+                return (self._mapping[name], 0)
+
+            def GetSelfWTMultiplier(self, _name):
+                return (0.0, 0)
+
+        class _Sap:
+            def __init__(self, mapping: dict[str, int]) -> None:
+                self.LoadPatterns = _ExtendedPatterns(mapping)
+
+        rows = _complete_load_pattern_definitions(
+            _Sap({name: code for name, (code, _) in expected.items()}),
+            [],
+        )
+        by_name = {row["Name"]: row for row in rows}
+        for name, (_, label) in expected.items():
+            self.assertEqual(by_name[name]["Type"], label)
+            self.assertEqual(by_name[name]["SelfWtMult"], 0.0)
+
+        with self.assertRaisesRegex(RuntimeError, r"^LOAD_PATTERN_TYPE_UNKNOWN:LC_UNK:999$"):
+            _complete_load_pattern_definitions(_Sap({"LC_UNK": 999}), [])

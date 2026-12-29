@@ -756,6 +756,273 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
     return added
 
 
+def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) -> list[str]:
+    """Append pure-projection formal report tables from sealed formal_report_sections."""
+    formal = _m(summary.get("formal_report_sections"))
+    if not formal:
+        return []
+    added: list[str] = []
+
+    def _txt(val: Any, default: str = "—") -> str:
+        if val is None or isinstance(val, bool):
+            return default
+        s = str(val).strip()
+        return s if s else default
+
+    def _kv_table(heading: str, rows: list[tuple[str, str]]) -> None:
+        document.add_heading(heading, level=2)
+        table = document.add_table(rows=1 + len(rows), cols=2)
+        table.cell(0, 0).text = "Kalem"
+        table.cell(0, 1).text = "Mühürlü Değer"
+        for i, (k, v) in enumerate(rows, start=1):
+            table.cell(i, 0).text = k
+            table.cell(i, 1).text = v
+
+    # 1. Cover & Spectrum
+    cov = _m(formal.get("cover_and_spectrum"))
+    if cov:
+        cov_rows: list[tuple[str, str]] = [
+            ("Yönetmelik Temeli", _txt(cov.get("code_basis"))),
+            (
+                "Deprem Düzeyi / Performans Hedefi",
+                f"{_txt(cov.get('earthquake_level'), 'DD-2')} · {_txt(cov.get('performance_target'))}",
+            ),
+            (
+                "Zemin Sınıfı / Ss / S1",
+                f"{_txt(cov.get('site_class'))} · Ss={_fmt(cov.get('ss'), 3) or '—'} · S1={_fmt(cov.get('s1'), 3) or '—'}",
+            ),
+            (
+                "Zemin Katsayıları ve Tasarım Spektrumu (Fs / F1 / SDS / SD1)",
+                f"Fs={_fmt(cov.get('fs'), 3) or '—'} · F1={_fmt(cov.get('f1'), 3) or '—'} · "
+                f"SDS={_fmt(cov.get('sds'), 3) or '—'} · SD1={_fmt(cov.get('sd1'), 3) or '—'}",
+            ),
+            (
+                "Köşe Periyotları TA / TB / TL (s)",
+                f"TA={_fmt(cov.get('ta_s'), 3) or '—'} s · TB={_fmt(cov.get('tb_s'), 3) or '—'} s · "
+                f"TL={_fmt(cov.get('tl_s'), 2) or '—'} s",
+            ),
+            (
+                "BKS / I / DTS / BYS / HN",
+                f"BKS={_txt(cov.get('bks'))} · I={_fmt(cov.get('importance_i'), 2) or '—'} · "
+                f"DTS={_txt(cov.get('dts'))} · BYS={_txt(cov.get('bys'))} · "
+                f"HN={_fmt(cov.get('hn_m'), 2) or '—'} m",
+            ),
+            (
+                "DD-3 λ Öteleme Katsayısı",
+                f"{_fmt(cov.get('dd3_lambda'), 4) or '—'} ({_txt(cov.get('dd3_lambda_status'))})"
+                + (f" · sınıf={_txt(cov.get('drift_limit_class'))}" if cov.get("drift_limit_class") else ""),
+            ),
+        ]
+        if cov.get("project_basis_verified_by"):
+            cov_rows.append(("Proje Temeli Doğrulayan", _txt(cov.get("project_basis_verified_by"))))
+        cov_rows.append(("Mühendislik Sürüm Durumu", _txt(cov.get("engineering_release"), "NOT_READY")))
+        cov_rows.append(("Resmi Uygunluk", _txt(cov.get("formal_compliance"), "NOT_PROVEN")))
+        _kv_table("Kapak — Yapısal Tasarım Temeli ve Tasarım Spektrumu (TBDY 2018)", cov_rows)
+        added.append("formal_cover_and_spectrum")
+
+    # 2. Entered vs Selected R
+    rcmp = _m(formal.get("r_selection_comparison"))
+    if rcmp:
+        r_rows: list[tuple[str, str]] = [
+            (
+                "Girilen Rx / Ry",
+                f"Rx={_fmt(rcmp.get('entered_rx'), 2) or '—'} · Ry={_fmt(rcmp.get('entered_ry'), 2) or '—'}",
+            ),
+            (
+                "Girilen Dx / Dy",
+                f"Dx={_fmt(rcmp.get('entered_dx'), 2) or '—'} · Dy={_fmt(rcmp.get('entered_dy'), 2) or '—'}",
+            ),
+            (
+                "B1 Zayıf Kat (ηci,min)",
+                f"{_fmt(rcmp.get('b1_eta_ci_min'), 3) or '—'} ({_txt(rcmp.get('b1_status'))})",
+            ),
+        ]
+        if rcmp.get("b1_reduced_rx") is not None or rcmp.get("b1_reduced_ry") is not None:
+            r_rows.append((
+                "B1 Azaltılmış R Referansı (Rx' / Ry')",
+                f"Rx'={_fmt(rcmp.get('b1_reduced_rx'), 3) or '—'} · Ry'={_fmt(rcmp.get('b1_reduced_ry'), 3) or '—'}",
+            ))
+        r_rows.append((
+            "αS Perde Devrilme Oranı",
+            f"{_txt(rcmp.get('alpha_s_classification'))} "
+            f"(min={_fmt(rcmp.get('alpha_s_min_pct'), 1) or '—'}%, "
+            f"max={_fmt(rcmp.get('alpha_s_max_pct'), 1) or '—'}%)",
+        ))
+        r_rows.append(("Seçilen R Kararı", _txt(rcmp.get("selected_r_status"))))
+        _kv_table("Girilen R / Seçilen R Karşılaştırması", r_rows)
+        added.append("formal_r_selection")
+
+    # 3. TS 500 Materials
+    mats = _m(formal.get("material_properties_ts500"))
+    concretes = [_m(c) for c in _seq(mats.get("concrete_grades"))]
+    non_concretes = [_m(s) for s in _seq(mats.get("non_concrete_materials"))]
+    rebar = _m(mats.get("rebar_reference"))
+    if concretes or non_concretes or rebar:
+        document.add_heading("TS 500 Tasarım Malzeme Özellikleri", level=2)
+        if concretes:
+            headers = ["Malzeme", "Üye Grupları", "fck (MPa)", "fcd (MPa)", "fctd (MPa)", "k1", "Ec (MPa)", "TBDY C25"]
+            table = document.add_table(rows=1 + len(concretes), cols=len(headers))
+            for j, h in enumerate(headers):
+                table.cell(0, j).text = h
+            for i, c in enumerate(concretes, start=1):
+                c25_raw = c.get("tbdy_c25_compliant")
+                c25_txt = "Uygun" if c25_raw is True else ("Uygun Değil" if c25_raw is False else "—")
+                vals = [
+                    _txt(c.get("material_name")),
+                    _txt(c.get("member_groups")),
+                    _fmt(c.get("fck_mpa"), 1) or "—",
+                    _fmt(c.get("fcd_mpa"), 2) or "—",
+                    _fmt(c.get("fctd_mpa"), 3) or "—",
+                    _fmt(c.get("k1"), 3) or "—",
+                    _fmt(c.get("ec_mpa"), 0) or "—",
+                    c25_txt,
+                ]
+                for j, v in enumerate(vals):
+                    table.cell(i, j).text = v
+        if non_concretes:
+            nc_headers = ["Malzeme", "Eleman Tipi", "Adet", "Tablo 4.2 Çarpanı", "Betonarme Kapsamı"]
+            nc_table = document.add_table(rows=1 + len(non_concretes), cols=len(nc_headers))
+            for j, h in enumerate(nc_headers):
+                nc_table.cell(0, j).text = h
+            for i, s in enumerate(non_concretes, start=1):
+                vals = [
+                    _txt(s.get("material_name")),
+                    _txt(s.get("member_type")),
+                    _txt(s.get("member_count"), "0"),
+                    _fmt(s.get("table42_modifier"), 2) or "—",
+                    _txt(s.get("rc_design_scope")),
+                ]
+                for j, v in enumerate(vals):
+                    nc_table.cell(i, j).text = v
+        if rebar:
+            document.add_paragraph(
+                f"Donatı çeliği referansı: γs={_fmt(rebar.get('gamma_s'), 2) or '—'}, "
+                f"Es={_fmt(rebar.get('es_mpa'), 0) or '—'} MPa — {_txt(rebar.get('basis'))}"
+            )
+        added.append("formal_materials_ts500")
+
+    # 4. Full 9-row TBDY Table 4.2 Matrix
+    t42 = [_m(r) for r in _seq(formal.get("table42_full_matrix"))]
+    if t42:
+        document.add_heading("TBDY 2018 Tablo 4.2 Etkin Rijitlik Matrisi", level=2)
+        headers = ["Eleman Ailesi", "Eksenel/Eğilme Hedef", "Kesme Hedef", "Gözlenen", "Durum"]
+        table = document.add_table(rows=1 + len(t42), cols=len(headers))
+        for j, h in enumerate(headers):
+            table.cell(0, j).text = h
+        for i, r in enumerate(t42, start=1):
+            vals = [
+                _txt(r.get("family_tr") or r.get("family_en")),
+                _txt(r.get("axial_or_bending_target")),
+                _txt(r.get("shear_target")),
+                _txt(r.get("observed")),
+                _txt(r.get("status")),
+            ]
+            for j, v in enumerate(vals):
+                table.cell(i, j).text = v
+        added.append("formal_table42_matrix")
+
+    # 5. Executive Controls (C01..C12) + γE Reconciliation
+    exec_gates = [_m(r) for r in _seq(formal.get("executive_control_gates"))]
+    ge = _m(formal.get("gamma_e_reconciliation"))
+    if exec_gates or ge:
+        document.add_heading("Özet Kontrol Tablosu (C01–C12) ve γE Mutabakatı", level=2)
+        if exec_gates:
+            headers = ["Kod", "Kontrol", "Madde", "Değerlendirilen / Beklenen", "Aşım", "Bekleyen", "Durum"]
+            table = document.add_table(rows=1 + len(exec_gates), cols=len(headers))
+            for j, h in enumerate(headers):
+                table.cell(0, j).text = h
+            for i, r in enumerate(exec_gates, start=1):
+                vals = [
+                    _txt(r.get("code")),
+                    _txt(r.get("control_tr") or r.get("control_en")),
+                    _txt(r.get("clause")),
+                    f"{_txt(r.get('evaluated'), '0')} / {_txt(r.get('expected'), '0')}",
+                    _txt(r.get("exceedances"), "0"),
+                    _txt(r.get("held"), "0"),
+                    _txt(r.get("status")),
+                ]
+                for j, v in enumerate(vals):
+                    table.cell(i, j).text = v
+        if ge:
+            flags = _m(ge.get("flags"))
+            active_flags = ", ".join(k for k in ("A1", "A2", "A3", "B1", "B2", "B3") if flags.get(k)) or "Yok"
+            theta_sep = ge.get("theta_ii_vs_q_sway_separate")
+            theta_txt = "Ayrı (θII vs Q bağımsız)" if theta_sep is True else _txt(theta_sep)
+            ge_rows: list[tuple[str, str]] = [
+                (
+                    "γE (Gerekli / Gözlenen)",
+                    f"Gerekli={_fmt(ge.get('required_gamma_e'), 2) or '—'} · "
+                    f"Gözlenen={_fmt(ge.get('observed_gamma_e'), 2) or '—'} ({_txt(ge.get('status'))})",
+                ),
+                (
+                    "Taban Kesme Ölçeği βx / βy",
+                    f"βx={_fmt(ge.get('beta_x'), 3) or '—'} · βy={_fmt(ge.get('beta_y'), 3) or '—'}",
+                ),
+                (
+                    "Düzensizlik Bayrakları (A1..B3)",
+                    active_flags + (" (A2 girdisi HOLD)" if ge.get("a2_input_held") else ""),
+                ),
+                ("θII / Q Ötelenme Ayrımı", theta_txt),
+            ]
+            if ge.get("basis") or ge.get("reason"):
+                ge_rows.append(("γE Gerekçe / Dayanak", f"{_txt(ge.get('basis'))} — {_txt(ge.get('reason'))}"))
+            ge_table = document.add_table(rows=1 + len(ge_rows), cols=2)
+            ge_table.cell(0, 0).text = "Kalem"
+            ge_table.cell(0, 1).text = "Mühürlü Değer"
+            for i, (k, v) in enumerate(ge_rows, start=1):
+                ge_table.cell(i, 0).text = k
+                ge_table.cell(i, 1).text = v
+        added.append("formal_executive_controls")
+
+    # 6. 3-Tier HOLD Triage
+    triage = _m(formal.get("hold_triage"))
+    if triage:
+        counts = _m(triage.get("counts"))
+        tiers = [
+            ("Kademe 1 — UI Proje Temeli", _seq(triage.get("tier1_engineer_inputs"))),
+            ("Kademe 2 — ETABS / Model", _seq(triage.get("tier2_etabs_or_model"))),
+            ("Kademe 3 — Normatif / Fiziksel Sınır", _seq(triage.get("tier3_normative_scope"))),
+        ]
+        document.add_heading("HOLD Ayrıştırması (3 Kademe)", level=2)
+        document.add_paragraph(
+            f"Kademe 1: {_txt(counts.get('tier1_engineer_inputs'), str(len(tiers[0][1])))} · "
+            f"Kademe 2: {_txt(counts.get('tier2_etabs_or_model'), str(len(tiers[1][1])))} · "
+            f"Kademe 3: {_txt(counts.get('tier3_normative_scope'), str(len(tiers[2][1])))}"
+        )
+        triage_rows: list[tuple[str, str, str, str]] = []
+        for tier_label, items in tiers:
+            for raw in items:
+                it = _m(raw)
+                detail = _txt(it.get("detail"), "")
+                action = _txt(it.get("action_tr") or it.get("action_en"), "")
+                combined = f"{detail} — Eylem: {action}" if (detail and action) else (detail or action or "—")
+                triage_rows.append((
+                    tier_label,
+                    _txt(it.get("code")),
+                    _txt(it.get("title_tr") or it.get("title_en")),
+                    combined,
+                ))
+        headers = ["Kademe", "Kod", "Başlık", "Detay / Eylem"]
+        if triage_rows:
+            table = document.add_table(rows=1 + len(triage_rows), cols=len(headers))
+            for j, h in enumerate(headers):
+                table.cell(0, j).text = h
+            for i, vals in enumerate(triage_rows, start=1):
+                for j, v in enumerate(vals):
+                    table.cell(i, j).text = v
+        else:
+            table = document.add_table(rows=2, cols=len(headers))
+            for j, h in enumerate(headers):
+                table.cell(0, j).text = h
+            table.cell(1, 0).text = "—"
+            table.cell(1, 1).text = "—"
+            table.cell(1, 2).text = "Açık HOLD kalemi bulunmuyor."
+            table.cell(1, 3).text = "—"
+        added.append("formal_hold_triage")
+
+    return added
+
+
 def render_docx_projection(
     summary: Mapping[str, Any],
     template_path: str | Path,
@@ -799,6 +1066,7 @@ def render_docx_projection(
     if _append_engine_summary_section(document, summary):
         tables_populated.append("preflight_and_sealed_summary")
     tables_populated.extend(_append_element_summary_tables(document, summary))
+    tables_populated.extend(_append_formal_report_sections(document, summary))
 
     document.save(str(out_path))
     return {

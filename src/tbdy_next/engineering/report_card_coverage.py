@@ -1,5 +1,6 @@
 """V01–V36 coverage of one run. Count only the results supplied by the calculation owners."""
 from collections import Counter
+from collections.abc import Mapping
 
 
 def report_card_coverage(stages, evidence, supplemental):
@@ -199,6 +200,10 @@ def report_card_coverage(stages, evidence, supplemental):
     mat_pu = mat_fnd.get("punching") or {}
     fc_cont = building.get("foundation_continuation") or {}
     has_mat_engine = (mat_fnd.get("total_mat_panels") or 0) > 0
+    has_mat_eval = has_mat_engine and (
+        (mat_cp.get("evaluated_panel_count") or 0) > 0
+        or (mat_pu.get("evaluated_count") or 0) > 0
+    )
 
     contact = evidence.get("raft_contact") or {}
     if contact.get("qmax_kpa") is not None and bool(contact.get("reaction_resultant")):
@@ -227,6 +232,25 @@ def report_card_coverage(stages, evidence, supplemental):
             0, 1, source="raft-punching-source")
 
     inventory = evidence.get("raft_column_inventory") or {}
+    r10_fc_cont = r10.get("foundation_continuation") or {}
+    building_fc_cols = (building.get("frame_confinement") or {}).get("columns") or ()
+    r10_fc_cols = (r10.get("frame_confinement") or {}).get("columns") or ()
+    cont_rows = [
+        c["foundation_continuation"]
+        for c in (building_fc_cols or r10_fc_cols)
+        if isinstance(c, Mapping)
+        and isinstance(c.get("foundation_continuation"), Mapping)
+        and c["foundation_continuation"]
+    ]
+    if not cont_rows and building_fc_cols and r10_fc_cols:
+        cont_rows = [
+            c["foundation_continuation"]
+            for c in r10_fc_cols
+            if isinstance(c, Mapping)
+            and isinstance(c.get("foundation_continuation"), Mapping)
+            and c["foundation_continuation"]
+        ]
+
     if (inventory.get("calculated") or 0) > 0:
         add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",
             inventory.get("calculated"), inventory.get("total"), source="raft-column-source")
@@ -234,6 +258,17 @@ def report_card_coverage(stages, evidence, supplemental):
         add("V36", "building_design.foundation_continuation",
             f"TBDY 7.3.4.1 column-to-mat continuation checks ({fc_cont.get('failed_columns', 0)} failed)",
             fc_cont.get("evaluated_columns"), fc_cont.get("expected_columns") or fc_cont.get("evaluated_columns"),
+            source="phase2_sls_shell_inputs")
+    elif has_mat_engine and (r10_fc_cont.get("evaluated_columns") or 0) > 0:
+        add("V36", "r10_live.foundation_continuation",
+            f"TBDY 7.3.4.1 column-to-mat continuation checks ({r10_fc_cont.get('failed_columns', 0)} failed)",
+            r10_fc_cont.get("evaluated_columns"), r10_fc_cont.get("expected_columns") or r10_fc_cont.get("evaluated_columns"),
+            source="phase2_sls_shell_inputs")
+    elif has_mat_eval and cont_rows:
+        failed_cont = sum(1 for fc in cont_rows if fc.get("gross_depth_sufficient") is False)
+        add("V36", "building_design.frame_confinement.columns.*.foundation_continuation",
+            f"TBDY 7.3.4.1 column-to-mat continuation checks ({failed_cont} failed)",
+            len(cont_rows), len(cont_rows),
             source="phase2_sls_shell_inputs")
     else:
         add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",

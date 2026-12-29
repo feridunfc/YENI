@@ -228,12 +228,27 @@ def _emit_outputs(
     signoff_doc: Mapping[str, Any] | None = None,
     preflight_audit_fallback: Mapping[str, Any] | None = None,
     project_basis_sha256: str | None = None,
+    project_basis_record: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
     from .engineering.release_gate import evaluate_release_gate
     from .reporting import build_complete_report, build_printable_html
 
     run_dir = out_dir / run_id
+    if project_basis_record is not None and run_dir.is_dir() and not run_dir.is_symlink():
+        from .engineering.project_basis import verify_project_basis_record
+        verified_pb = verify_project_basis_record(project_basis_record)
+        pb_target = run_dir / "project_basis.verified.json"
+        if pb_target.is_symlink():
+            raise ValueError("PROJECT_BASIS_TARGET_IS_SYMLINK")
+        pb_tmp = run_dir / ".project_basis.verified.json.tmp"
+        if pb_tmp.is_symlink():
+            raise ValueError("PROJECT_BASIS_TEMP_IS_SYMLINK")
+        pb_tmp.write_text(
+            json.dumps(verified_pb, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        pb_tmp.replace(pb_target)
     report = build_complete_report(out_dir, run_id)
     report_html = build_printable_html(report)
     default_html = run_dir / "report.html"
@@ -448,8 +463,14 @@ def run_project(
     proj_params = dict(project_parameters or {})
     meta = dict(report_metadata or {})
     basis_sha: str | None = None
+    basis_record: dict[str, Any] | None = None
     if project_basis_path is not None:
-        basis_bundle = load_project_basis_bundle(project_basis_path)
+        from .engineering.project_basis import (
+            extract_runner_inputs_from_project_basis,
+            verify_project_basis_record,
+        )
+        basis_record = verify_project_basis_record(read_json(project_basis_path))
+        basis_bundle = extract_runner_inputs_from_project_basis(basis_record)
         if basis_bundle is not None:
             recorded_overrides: dict[str, Any] = dict(meta.get("project_basis_overrides") or {})
             sealed_params = dict(basis_bundle["seismic_parameters"])
@@ -690,6 +711,7 @@ def run_project(
             signoff_doc=signoff_doc,
             preflight_audit_fallback=audit,
             project_basis_sha256=basis_sha,
+            project_basis_record=basis_record,
         )
         return 0, manifest
 
@@ -768,6 +790,7 @@ def run_project(
         docx_out=docx_out,
         signoff_doc=signoff_doc,
         project_basis_sha256=basis_sha,
+        project_basis_record=basis_record,
     )
     return 0, manifest
 

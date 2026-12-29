@@ -389,6 +389,242 @@ class Faz18SameBasisWallOracleTests(unittest.TestCase):
             self.assertEqual(g_ok["formal_compliance"], "NOT_PROVEN")
             self.assertEqual(g_ok["engineering_release"], "NOT_READY")
 
+    def test_cli_oracle_json_list_and_rows_wrapper_and_fail_closed(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws_doc = _wall_sections_fixture(
+                beta_v=1.5, vd_kn=500.0, mp_over_md=1.8, ve_kn=1350.0,
+                vr_kn=2200.0, rho_h=0.00377, d_factor=2.5,
+            )
+            ws_path = root / "ws.json"
+            ws_path.write_text(json.dumps(ws_doc), encoding="utf-8")
+            shear_row = {
+                "pier": "W1", "story": "+3.0", "vd_kn": 500.0, "beta_v": 1.5,
+                "mp_over_md": 1.8, "hw_over_lw": 3.0, "ve_kn": 1350.0,
+                "vr_rebar_kn": 2200.0, "rho_h": 0.00377, "coupled": False, "d_cap_factor": 1.2,
+            }
+            axial_row = {"pier": "W1", "story": "+3.0", "axial_kn": 1200.0}
+
+            # Top-level JSON lists -> exit 0, ORACLE_VERIFIED
+            shear_list_path = root / "shear_list.json"
+            axial_list_path = root / "axial_list.json"
+            out_list_path = root / "oracle_list.json"
+            shear_list_path.write_text(json.dumps([shear_row]), encoding="utf-8")
+            axial_list_path.write_text(json.dumps([axial_row]), encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli.main([
+                    "reconcile-wall-oracle",
+                    "--wall-sections-json", str(ws_path),
+                    "--shear-json", str(shear_list_path),
+                    "--axial-json", str(axial_list_path),
+                    "--d-overstrength", "2.5",
+                    "--solid",
+                    "--out-json", str(out_list_path),
+                ])
+            self.assertEqual(rc, 0)
+            payload = json.loads(out_list_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["status"], "ORACLE_VERIFIED")
+            self.assertEqual(payload["formal_compliance"], "NOT_PROVEN")
+            self.assertEqual(payload["engineering_release"], "NOT_READY")
+
+            # Object wrapper {"rows": [...]} -> exit 0, ORACLE_VERIFIED
+            shear_wrapped_path = root / "shear_wrapped.json"
+            axial_wrapped_path = root / "axial_wrapped.json"
+            out_wrapped_path = root / "oracle_wrapped.json"
+            shear_wrapped_path.write_text(json.dumps({"rows": [shear_row]}), encoding="utf-8")
+            axial_wrapped_path.write_text(json.dumps({"rows": [axial_row]}), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                rc_wrap = cli.main([
+                    "reconcile-wall-oracle",
+                    "--wall-sections-json", str(ws_path),
+                    "--shear-json", str(shear_wrapped_path),
+                    "--axial-json", str(axial_wrapped_path),
+                    "--d-overstrength", "2.5",
+                    "--solid",
+                    "--out-json", str(out_wrapped_path),
+                ])
+            self.assertEqual(rc_wrap, 0)
+            self.assertEqual(json.loads(out_wrapped_path.read_text(encoding="utf-8"))["status"], "ORACLE_VERIFIED")
+
+            # Negative cases: non-list object, non-dict elements, malformed JSON -> exit 2
+            bad_shear_obj = root / "bad_shear_obj.json"
+            bad_shear_obj.write_text(json.dumps({"pier": "W1"}), encoding="utf-8")
+            bad_axial_obj = root / "bad_axial_obj.json"
+            bad_axial_obj.write_text(json.dumps({"pier": "W1"}), encoding="utf-8")
+            bad_shear_elem = root / "bad_shear_elem.json"
+            bad_shear_elem.write_text(json.dumps(["not-a-dict"]), encoding="utf-8")
+            bad_axial_elem = root / "bad_axial_elem.json"
+            bad_axial_elem.write_text(json.dumps({"rows": [123]}), encoding="utf-8")
+            bad_json = root / "bad_json.json"
+            bad_json.write_text("{broken", encoding="utf-8")
+
+            cases = (
+                ("--shear-json", bad_shear_obj, "--axial-json", axial_list_path, "SHEAR_JSON_MUST_BE_LIST"),
+                ("--shear-json", shear_list_path, "--axial-json", bad_axial_obj, "AXIAL_JSON_MUST_BE_LIST"),
+                ("--shear-json", bad_shear_elem, "--axial-json", axial_list_path, "SHEAR_JSON_MUST_BE_LIST"),
+                ("--shear-json", shear_list_path, "--axial-json", bad_axial_elem, "AXIAL_JSON_MUST_BE_LIST"),
+                ("--shear-json", bad_json, "--axial-json", axial_list_path, "Could not read oracle JSON"),
+            )
+            for s_flag, s_path, a_flag, a_path, expected_reason in cases:
+                err_buf = io.StringIO()
+                with redirect_stdout(err_buf):
+                    rc_bad = cli.main([
+                        "reconcile-wall-oracle",
+                        "--wall-sections-json", str(ws_path),
+                        s_flag, str(s_path),
+                        a_flag, str(a_path),
+                        "--d-overstrength", "2.5",
+                        "--solid",
+                    ])
+                self.assertEqual(rc_bad, 2)
+                err = json.loads(err_buf.getvalue())
+                self.assertEqual(err["status"], "REJECTED")
+                self.assertIn(expected_reason, err["reason"])
+
+    def test_cli_reconcile_attaches_sealed_run_provenance_and_binds_stage4(self) -> None:
+        from tbdy_next.canonical import digest as _digest
+
+        summary = _clean_summary()
+        run_id = summary["run_id"]
+        input_sha = summary["provenance"]["input_sha256"]
+        results_sha = summary["provenance"]["results_sha256"]
+        ws_doc = _wall_sections_fixture(
+            beta_v=1.5, vd_kn=500.0, mp_over_md=1.8, ve_kn=1350.0,
+            vr_kn=2200.0, rho_h=0.00377, d_factor=2.5,
+        )
+        shear_row = {
+            "pier": "W1", "story": "+3.0", "vd_kn": 500.0, "beta_v": 1.5,
+            "mp_over_md": 1.8, "hw_over_lw": 3.0, "ve_kn": 1350.0,
+            "vr_rebar_kn": 2200.0, "rho_h": 0.00377, "coupled": False, "d_cap_factor": 1.2,
+        }
+        axial_row = {"pier": "W1", "story": "+3.0", "axial_kn": 1200.0}
+        sealed_report = {
+            "run_id": run_id,
+            "source_provenance": {"input_sha256": input_sha},
+            "source_snapshot": {"results_sha256": results_sha},
+            "design_stage_provenance": {"snapshot_results_sha256": results_sha},
+            "engine_results": {"wall_sections": ws_doc},
+        }
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shear_path = root / "shear.json"
+            axial_path = root / "axial.json"
+            out_run_oracle = root / "oracle_run.json"
+            out_bare_oracle = root / "oracle_bare.json"
+            ws_bare_path = root / "ws_bare.json"
+            out_rep_oracle = root / "oracle_rep.json"
+            rep_path = root / "report.json"
+            shear_path.write_text(json.dumps([shear_row]), encoding="utf-8")
+            axial_path.write_text(json.dumps([axial_row]), encoding="utf-8")
+            ws_bare_path.write_text(json.dumps(ws_doc), encoding="utf-8")
+            rep_path.write_text(json.dumps({
+                "run_id": run_id,
+                "provenance": {"input_sha256": input_sha, "results_sha256": results_sha},
+                "building_design": {"wall_sections": ws_doc},
+            }), encoding="utf-8")
+
+            # 1) --run-id path attaches run_id/input_sha256/results_sha256 and recomputes result_sha256
+            with patch("tbdy_next.reporting.build_complete_report", return_value=sealed_report):
+                with redirect_stdout(io.StringIO()):
+                    rc = cli.main([
+                        "reconcile-wall-oracle",
+                        "--run-id", run_id,
+                        "--out", str(root),
+                        "--shear-json", str(shear_path),
+                        "--axial-json", str(axial_path),
+                        "--d-overstrength", "2.5",
+                        "--solid",
+                        "--out-json", str(out_run_oracle),
+                    ])
+            self.assertEqual(rc, 0)
+            oracle_run = json.loads(out_run_oracle.read_text(encoding="utf-8"))
+            self.assertEqual(oracle_run["run_id"], run_id)
+            self.assertEqual(oracle_run["input_sha256"], input_sha)
+            self.assertEqual(oracle_run["results_sha256"], results_sha)
+            unsigned = {k: v for k, v in oracle_run.items() if k != "result_sha256"}
+            self.assertEqual(oracle_run["result_sha256"], _digest(unsigned))
+
+            # Without signoff: oracle closure is closed/ORACLE_VERIFIED, stage4 still NOT_READY
+            s4_unsigned = evaluate_stage4_signoff_readiness(summary, oracle_reconciliation=oracle_run)
+            self.assertTrue(s4_unsigned["oracle_closure"]["closed"])
+            self.assertEqual(s4_unsigned["oracle_closure"]["status"], "ORACLE_VERIFIED")
+            self.assertEqual(s4_unsigned["stage4_status"], STAGE4_NOT_READY)
+            self.assertIn("SIGNOFF_INVALID_OR_MISSING", s4_unsigned["blockers"])
+
+            # With mismatched results_sha256: fails closed
+            oracle_bad = {**oracle_run, "results_sha256": "f" * 64}
+            s4_bad = evaluate_stage4_signoff_readiness(summary, oracle_reconciliation=oracle_bad)
+            self.assertFalse(s4_bad["oracle_closure"]["closed"])
+            self.assertEqual(s4_bad["oracle_closure"]["status"], "FAIL_ORACLE_RUN_BINDING_MISMATCH")
+            self.assertEqual(s4_bad["stage4_status"], STAGE4_NOT_READY)
+
+            # With valid detached signoff: STAGE4_SIGNED_CANDIDATE (still NOT_PROVEN/NOT_READY)
+            signed = sign_engineer_signoff(
+                {
+                    "schema": SIGNOFF_SCHEMA,
+                    "run_id": run_id,
+                    "input_sha256": input_sha,
+                    "results_sha256": results_sha,
+                    "profile_id": "GENERIC_TBDY2018_COEFFICIENT_V1",
+                    "engineer_name": "Jordan Engineer",
+                    "license_id": "LIC-90001",
+                    "signed_at_utc": "2026-12-29T07:30:00Z",
+                    "approved_model_profile": True,
+                    "load_case_roles_approved": True,
+                    "spectral_demand_policy_accepted": True,
+                },
+                "faz18-binding-secret",
+                key_id="k18b",
+            )
+            s4_signed = evaluate_stage4_signoff_readiness(
+                summary,
+                oracle_reconciliation=oracle_run,
+                signoff=signed,
+                signing_secret="faz18-binding-secret",
+            )
+            self.assertEqual(s4_signed["stage4_status"], STAGE4_SIGNED_CANDIDATE)
+            self.assertEqual(s4_signed["formal_compliance"], "NOT_PROVEN")
+            self.assertEqual(s4_signed["engineering_release"], "NOT_READY")
+
+            # 2) --wall-sections-json full report with provenance attaches binding
+            with redirect_stdout(io.StringIO()):
+                rc_rep = cli.main([
+                    "reconcile-wall-oracle",
+                    "--wall-sections-json", str(rep_path),
+                    "--shear-json", str(shear_path),
+                    "--axial-json", str(axial_path),
+                    "--d-overstrength", "2.5",
+                    "--solid",
+                    "--out-json", str(out_rep_oracle),
+                ])
+            self.assertEqual(rc_rep, 0)
+            oracle_rep = json.loads(out_rep_oracle.read_text(encoding="utf-8"))
+            self.assertEqual(oracle_rep["run_id"], run_id)
+            self.assertEqual(oracle_rep["input_sha256"], input_sha)
+            self.assertEqual(oracle_rep["results_sha256"], results_sha)
+            unsigned_rep = {k: v for k, v in oracle_rep.items() if k != "result_sha256"}
+            self.assertEqual(oracle_rep["result_sha256"], _digest(unsigned_rep))
+
+            # 3) --wall-sections-json bare wall_sections never fabricates provenance
+            with redirect_stdout(io.StringIO()):
+                rc_bare = cli.main([
+                    "reconcile-wall-oracle",
+                    "--wall-sections-json", str(ws_bare_path),
+                    "--shear-json", str(shear_path),
+                    "--axial-json", str(axial_path),
+                    "--d-overstrength", "2.5",
+                    "--solid",
+                    "--out-json", str(out_bare_oracle),
+                ])
+            self.assertEqual(rc_bare, 0)
+            oracle_bare = json.loads(out_bare_oracle.read_text(encoding="utf-8"))
+            self.assertNotIn("run_id", oracle_bare)
+            self.assertNotIn("input_sha256", oracle_bare)
+            self.assertNotIn("results_sha256", oracle_bare)
+            unsigned_bare = {k: v for k, v in oracle_bare.items() if k != "result_sha256"}
+            self.assertEqual(oracle_bare["result_sha256"], _digest(unsigned_bare))
+
     def test_faz18_files_outside_g2_fingerprint_list(self) -> None:
         src = inspect.getsource(g2_contract.frame_implementation_sha256)
         for rel in ("engineering/wall_oracle_reconciliation.py", "engineering/release_gate.py", "cli.py"):
