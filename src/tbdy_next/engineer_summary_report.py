@@ -12,6 +12,7 @@ Design rules enforced here:
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import html
 import math
 import re
@@ -199,6 +200,16 @@ def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
     snapshot = _m(report.get("source_snapshot"))
     dsp = _m(report.get("design_stage_provenance"))
     method = _m(dsp.get("method"))
+    raw_pf = _m(
+        report.get("preflight_model_audit")
+        or _m(report.get("analysis_setup_reconciliation")).get("preflight_model_audit")
+    )
+    etabs_ver = _text(
+        provenance.get("etabs_version")
+        or raw_pf.get("etabs_version")
+        or _m(snapshot.get("capture_metadata")).get("etabs_version")
+        or report.get("etabs_version")
+    ).strip()
     return {
         "input_sha256": _text(provenance.get("input_sha256")),
         "results_sha256": _text(snapshot.get("results_sha256") or dsp.get("snapshot_results_sha256")),
@@ -206,6 +217,7 @@ def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
         "configuration_sha256": _text(method.get("configuration_sha256")),
         "method_schema": _text(method.get("schema")),
         "python_version": _text(method.get("python_version")),
+        **({"etabs_version": etabs_ver} if etabs_ver else {}),
     }
 
 
@@ -1079,6 +1091,11 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
             "checks": list(raw_preflight.get("checks") or ()),
             "diagnostic_panel": panel,
             "result_sha256": _text(raw_preflight.get("result_sha256")),
+            **(
+                {"etabs_version": _text(raw_preflight.get("etabs_version")).strip()}
+                if _text(raw_preflight.get("etabs_version")).strip()
+                else {}
+            ),
         }
     seismic_and_modal = build_seismic_and_modal(source)
     dom_periods = source.get("dominant_modal_periods")
@@ -1200,6 +1217,49 @@ def _section(title: str, body: list[str], *, section_id: str | None = None) -> s
     return f'<section{id_attr}><h2>{_esc(title)}</h2>{"".join(body)}</section>'
 
 
+_PREFLIGHT_CHECK_TR: dict[str, str] = {
+    "lock_units_generation": "Model kilidi, birimler ve analiz üretimi",
+    "load_patterns_and_cases": "Yükleme desenleri ve yük durumları",
+    "combination_book": "Yük kombinasyonları (profil)",
+    "combination_coefficients": "Yük kombinasyon katsayıları",
+    "cracked_section_modifiers": "Etkin kesit rijitlik profili (Tablo 4.2)",
+    "modal_mass_participation": "Modal kütle katılımı",
+    "spectrum_axis_and_scaling": "DD-2 spektrum ekseni ve ölçekleme",
+    "mass_source_and_weight": "Kütle kaynağı ve deprem ağırlığı",
+    "story_and_basement_topology": "Kat ve bodrum topolojisi",
+}
+
+
+def _format_timestamp_with_istanbul(ts: Any) -> str:
+    raw = _text(ts).strip()
+    if not raw:
+        return ""
+    norm = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        dt = datetime.fromisoformat(norm)
+    except ValueError:
+        return raw
+    if dt.tzinfo is None:
+        return raw
+    utc_dt = dt.astimezone(timezone.utc)
+    ist_dt = dt.astimezone(timezone(timedelta(hours=3)))
+    return f"{ist_dt.strftime('%Y-%m-%d %H:%M:%S')} Europe/Istanbul ({utc_dt.strftime('%H:%M:%S')} UTC)"
+
+
+def _localize_preflight_check_label(row: Mapping[str, Any], *, lang: str) -> str:
+    remapped = remap_diagnostic_panel_row(row)
+    en_label = _text(remapped.get("biomarker") or row.get("check_id") or row.get("id"))
+    if lang == "en":
+        return en_label
+    cid = _text(row.get("check_id") or row.get("id")).strip()
+    tr_label = _PREFLIGHT_CHECK_TR.get(cid)
+    if not tr_label:
+        return en_label
+    if lang == "tr":
+        return tr_label
+    return f"{tr_label} / {en_label}" if tr_label != en_label else en_label
+
+
 def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     chrome = report_chrome_labels(lang)
     physical = _m(summary.get("physical_scope"))
@@ -1211,7 +1271,7 @@ def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         _kv([
             (_lbl(lang, "Model", "Model"), summary.get("model")),
             (_lbl(lang, "Run ID", "Koşu Kimliği (Run ID)"), summary.get("run_id")),
-            (_lbl(lang, "Captured (UTC)", "Yakalama Zamanı (UTC)"), summary.get("captured_at_utc")),
+            (_lbl(lang, "Captured", "Yakalama Zamanı"), _format_timestamp_with_istanbul(summary.get("captured_at_utc"))),
             (_lbl(lang, "Source mode", "Kaynak Modu"), summary.get("source_mode")),
             (_lbl(lang, "Schema", "Şema"), summary.get("schema")),
             (_lbl(lang, "Physical storeys", "Fiziksel Kat Sayısı"), physical.get("story_count")),
@@ -1240,7 +1300,7 @@ def _render_banner(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             panel = build_diagnostic_panel(pf)
         bp_rows = [
             [
-                remap_diagnostic_panel_row(_m(p)).get("biomarker") or _m(p).get("check_id"),
+                _localize_preflight_check_label(_m(p), lang=lang),
                 _m(p).get("tbdy_clause") or "TBDY 2018",
                 _m(p).get("measured_value") or "—",
                 _m(p).get("reference_range") or "—",
@@ -2487,7 +2547,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
         ]),
         *wall_block,
         *render_wall_boundaries_html(_m(wj.get("wall_boundaries")), lang=lang),
-        *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
+        *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s")), lang=lang),
         *(
             [
                 f'<h3>{_esc(_lbl(lang, "Slab Thickness Scope & Geometry Breakdown (TS 500 §11.4.2 / §11.2.2)", "Döşeme Kalınlığı Kapsam ve Geometri Dağılımı (TS 500 §11.4.2 / §11.2.2)"))}</h3>',
@@ -2587,7 +2647,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
         else ""
     )
     sec1_html = f'<div id="sec-1">{sec1_base}{sec1_extra}</div>'
-    sec3_html = f'<div id="sec-3">{render_irregularities_html(_m(summary.get("irregularities")))}</div>'
+    sec3_html = f'<div id="sec-3">{render_irregularities_html(_m(summary.get("irregularities")), lang=report_lang)}</div>'
     sec7_html = f'<div id="sec-7">{render_joints_and_scwb_html(_m(summary.get("joints_and_scwb")), lang=report_lang)}</div>'
     return (
         "<!DOCTYPE html>\n"

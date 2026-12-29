@@ -14,6 +14,7 @@ Hard invariants:
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import html
 import math
 import re
@@ -21,6 +22,8 @@ from typing import Any, Mapping, Sequence
 
 from .column_engine.section_capacity import k1_factor
 from .engineering.model_audit_gate import evaluate_gamma_e_requirement
+from .engineering.release_gate import evaluate_release_gate
+from .report_projection_labels import display_release_gate_reason
 
 SUPPORTED_REPORT_LANGS: tuple[str, ...] = ("en", "tr", "bilingual")
 
@@ -165,9 +168,30 @@ def _verified_project_basis_params(summary: Mapping[str, Any]) -> tuple[Mapping[
     return pb, _text(pb.get("verified_by"))
 
 
+def _format_timestamp_with_istanbul(ts: Any) -> str:
+    raw = _text(ts).strip()
+    if not raw:
+        return ""
+    norm = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        dt = datetime.fromisoformat(norm)
+    except ValueError:
+        return raw
+    if dt.tzinfo is None:
+        return raw
+    utc_dt = dt.astimezone(timezone.utc)
+    ist_dt = dt.astimezone(timezone(timedelta(hours=3)))
+    return f"{ist_dt.strftime('%Y-%m-%d %H:%M:%S')} Europe/Istanbul ({utc_dt.strftime('%H:%M:%S')} UTC)"
+
+
 def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     smap = _seismic_map(summary)
     pb_pp, pb_by = _verified_project_basis_params(summary)
+    prov = _m(summary.get("provenance"))
+    pf = _m(summary.get("preflight_model_audit"))
+    pb = _m(summary.get("project_basis"))
+    ms_details = _preflight_check_details(summary, "mass_source_and_weight")
+    topo_details = _preflight_check_details(summary, "story_and_basement_topology")
     sds = _num(_m(smap.get("SDS")).get("value")) or _num(pb_pp.get("SDS"))
     sd1 = _num(_m(smap.get("SD1")).get("value")) or _num(pb_pp.get("SD1"))
     tb = (sd1 / sds) if (sds is not None and sds > 0 and sd1 is not None and sd1 > 0) else None
@@ -183,9 +207,35 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     sae_dd3 = _num(pb_pp.get("sae_dd3")) or _num(dpd.get("sae_dd3"))
     drift_limit_class = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or None
     physical = _m(summary.get("physical_scope"))
+    etabs_version = (
+        _text(prov.get("etabs_version")).strip()
+        or _text(pf.get("etabs_version")).strip()
+        or _text(summary.get("etabs_version")).strip()
+        or None
+    )
+    pb_n = _num(pb_pp.get("n_live"))
+    ms_n = _num(ms_details.get("live_factor"))
+    n_live = pb_n if pb_n is not None else ms_n
+    occupancy_class = (
+        _text(pb_pp.get("occupancy_class")).strip()
+        or _text(ms_details.get("occupancy_class")).strip()
+        or None
+    )
+    if pb_n is not None:
+        n_live_status = "VERIFIED_PROJECT_BASIS"
+    elif ms_n is not None:
+        n_live_status = "MODEL_MASS_SOURCE"
+    else:
+        n_live_status = "HOLD_N_LIVE_UNDECLARED"
+    etabs_story_num = _num(topo_details.get("story_count"))
+    etabs_story_count = int(etabs_story_num) if etabs_story_num is not None else None
+    base_story = _text(topo_details.get("base_story")).strip() or ("Base" if etabs_story_count is not None else None)
     return {
         "code_basis": "TBDY 2018 (DD-2, DGT) + TS 500",
         "performance_target": "Controlled Damage (KH)",
+        "etabs_version": etabs_version,
+        "captured_at_utc": _text(summary.get("captured_at_utc")).strip() or None,
+        "project_basis_verified_at_utc": _text(pb.get("verified_at_utc")).strip() or None,
         "earthquake_level": _m(smap.get("DD")).get("value") or "DD-2",
         "site_class": _m(smap.get("SiteClass")).get("value") or pb_pp.get("site_class"),
         "ss": _num(_m(smap.get("Ss")).get("value")) or _num(pb_pp.get("Ss")),
@@ -208,6 +258,9 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
         "dd3_lambda": lambda_dd3,
         "drift_limit_class": drift_limit_class,
         "dd3_lambda_status": "VERIFIED_DD3_LAMBDA" if lambda_dd3 is not None else "HOLD_DD3_LAMBDA_MISSING",
+        "n_live": n_live,
+        "occupancy_class": occupancy_class,
+        "n_live_status": n_live_status,
         "project_basis_verified_by": pb_by or None,
         "bks": _m(smap.get("BKS")).get("value") or pb_pp.get("BKS"),
         "importance_i": _num(_m(smap.get("I")).get("value")) or _num(pb_pp.get("I")),
@@ -216,6 +269,8 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
         "bys": _m(smap.get("BYS")).get("value") or pb_pp.get("BYS"),
         "damping_ratio": _num(_m(smap.get("DampRatio")).get("value")),
         "story_count": physical.get("story_count"),
+        "etabs_story_count": etabs_story_count,
+        "base_story": base_story,
         "engineering_release": _text(summary.get("engineering_release")) or "NOT_READY",
         "formal_compliance": _text(summary.get("formal_compliance")) or "NOT_PROVEN",
     }
@@ -817,8 +872,19 @@ def _build_executive_control_gates(
     )
     modal_st = _text(modal_pf.get("status")) or ("EVALUATED_NO_PREFLIGHT" if modal_modes > 0 else "HOLD_MISSING_INPUT")
 
+    spec_details = _preflight_check_details(summary, "spectrum_axis_and_scaling")
+    pf_bx = _num(spec_details.get("beta_x"))
+    pf_by = _num(spec_details.get("beta_y"))
     beta_eval = _int(mbs.get("evaluated_directions"))
     beta_st = _text(mbs.get("status")) if beta_eval >= 2 else "HOLD_MISSING_INPUT"
+    c03_note = f"γE obs={_fmt(gamma_e.get('observed_gamma_e'), 2)}, req={_fmt(gamma_e.get('required_gamma_e'), 2)}"
+    if beta_st == "HOLD_MISSING_INPUT" and (pf_bx is not None or pf_by is not None):
+        bx_s = f"{pf_bx:g}" if pf_bx is not None else "—"
+        by_s = f"{pf_by:g}" if pf_by is not None else "—"
+        c03_note += (
+            f"; Preflight observed beta_x={bx_s}, beta_y={by_s} (diagnostic read only); "
+            "pipeline V08 requires sealed equivalent-static-source binding -> HOLD_MISSING_INPUT (binding)."
+        )
 
     irr_summary = _seq(irr.get("summary_rows"))
     a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
@@ -849,6 +915,21 @@ def _build_executive_control_gates(
         )
         drift_st = "EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE"
         drift_note = f"DD-3 λ={lam_val:.3f} (limit {drift_lim_cls}, verified{f' by {pb_by}' if pb_by else ''})"
+        if pb_pp.get("lambda_drift") is not None:
+            gate_eval = evaluate_release_gate(summary)
+            g4 = next(
+                (
+                    _m(g)
+                    for g in _seq(gate_eval.get("gates"))
+                    if _text(_m(g).get("id")) == "G4_GLOBAL_SEISMIC_STABILITY"
+                ),
+                {},
+            )
+            g4_status = _text(g4.get("status")).upper()
+            if g4_status in ("FAIL", "HOLD"):
+                g4_reasons = [display_release_gate_reason(rs, summary) for rs in _seq(g4.get("reasons"))]
+                reason_hint = f" [G4={g4_status}: {', '.join(g4_reasons[:2])}]" if g4_reasons else f" [G4={g4_status}]"
+                drift_note += f"; Project Basis lambda verified; G4 / TBDY 4.9 gate remains binding (NOT_PROVEN).{reason_hint}"
     else:
         drift_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
         drift_st = "NOT_PROVEN_DD3_LAMBDA_MISSING"
@@ -913,7 +994,7 @@ def _build_executive_control_gates(
     return [
         _row("C01", "Effective Stiffness Modifiers", "Etkin Kesit Rijitlik Çarpanları", "TBDY §4.5.8 / Tablo 4.2", t42_verified, len(table42_matrix), t42_bad, t42_hold, t42_st, f"{t42_verified}/{len(table42_matrix)} matrix rows verified/scoped"),
         _row("C02", "Modal Mass Participation (≥95%)", "Modal Kütle Katılımı (≥%95)", "TBDY §4.8.2 / Ek 4B", modal_modes, max(modal_modes, 1) if modal_modes else 0, 0, 0 if modal_modes > 0 else 1, modal_st, f"{modal_modes} modes captured"),
-        _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.3.1 / §4.8.4.1", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, f"γE obs={_fmt(gamma_e.get('observed_gamma_e'), 2)}, req={_fmt(gamma_e.get('required_gamma_e'), 2)}"),
+        _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.3.1 / §4.8.4.1", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, c03_note),
         _row("C04", "Irregularities (A1–A3, B1–B3)", "Düzensizlikler (A1–A3, B1–B3)", "TBDY §3.6 / Tablo 3.6", len(irr_summary) - irr_hold, len(irr_summary), irr_obs, irr_hold, irr_st, f"{irr_obs} observed, {irr_hold} HOLD" + (" (A2/A3 engineer-reviewed)" if a2_a3_reviewed else "")),
         _row("C05", "Interstorey Drift (λ·δ/h)", "Göreli Kat Ötelemesi (λ·δ/h)", "TBDY §4.9.1", drift_eval, drift_exp, drift_exc, max(0, drift_exp - drift_eval), drift_st, drift_note),
         _row("C06", "Second-Order Effects (θII)", "İkinci Mertebe Etkileri (θII)", "TBDY §4.9.2", len(theta_rows), len(theta_rows), 0, 0 if theta_rows else 1, theta_st, f"max θII={_fmt(max_theta, 5)}; separate from TS 500 Q sway"),
@@ -1021,11 +1102,30 @@ def build_hold_triage(
 
     # --- Tier 2: Missing ETABS tables or ETABS model fixes ---
     if _int(mbs.get("evaluated_directions")) < 2:
+        spec_details = _preflight_check_details(summary, "spectrum_axis_and_scaling")
+        pf_bx = _num(spec_details.get("beta_x"))
+        pf_by = _num(spec_details.get("beta_y"))
+        if pf_bx is not None or pf_by is not None:
+            bx_s = f"{pf_bx:g}" if pf_bx is not None else "—"
+            by_s = f"{pf_by:g}" if pf_by is not None else "—"
+            v08_detail = (
+                f"Preflight observed beta_x={bx_s}, beta_y={by_s} (diagnostic read only); "
+                "pipeline V08 requires sealed equivalent-static-source binding -> HOLD_MISSING_INPUT (binding)."
+            )
+            v08_action_en = "Capture sealed equivalent-static-source (LinStatic X/Y) for V08 and re-run."
+            v08_action_tr = (
+                f"Ön-denetimde tanısal olarak beta_x={bx_s}, beta_y={by_s} okunmuş olsa da boru hattı V08 için "
+                "mühürlü eşdeğer statik kaynak (equivalent-static-source) bağlaması zorunludur; X/Y statik yüklemelerini yakalayıp yeniden koşun."
+            )
+        else:
+            v08_detail = "Static base reactions / story forces not captured for both X and Y."
+            v08_action_en = "Capture equivalent static cases (LinStatic X/Y) from ETABS and re-run."
+            v08_action_tr = "ETABS'tan X ve Y eşdeğer statik yüklemelerini yakalayıp yeniden koşun."
         tier2_etabs_or_model.append(_item(
             "ETABS-V07V08", "Equivalent Static Forces & Base Shear β (V07/V08)", "Eşdeğer Statik Kat Kuvveti ve Taban Kesme β (V07/V08)",
-            "Static base reactions / story forces not captured for both X and Y.",
-            "Capture equivalent static cases (LinStatic X/Y) from ETABS and re-run.",
-            "ETABS'tan X ve Y eşdeğer statik yüklemelerini yakalayıp yeniden koşun.",
+            v08_detail,
+            v08_action_en,
+            v08_action_tr,
         ))
     if any(r.get("status") == "HOLD_E2K_VERIFICATION_PENDING" for r in table42_matrix):
         tier2_etabs_or_model.append(_item(
@@ -1253,21 +1353,82 @@ def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en"
     if sae2 is not None and sae2 > 0 and sae3 is not None:
         dd3_txt += f" · λ = Sae(DD-3)/Sae(DD-2) = {_fmt(sae3, 4)} / {_fmt(sae2, 4)} = {_fmt(sae3 / sae2, 4)}"
 
+    n_live_val = _num(cov.get("n_live"))
+    occ_cls = _text(cov.get("occupancy_class")).strip()
+    n_live_status = _text(cov.get("n_live_status")).strip() or "HOLD_N_LIVE_UNDECLARED"
+    if n_live_val is not None:
+        n_txt = f"n={_fmt(n_live_val, 2)} ({occ_cls or '—'} · {n_live_status})"
+    else:
+        n_txt = f"— ({n_live_status})"
+
+    phys_cnt = cov.get("story_count")
+    etabs_cnt = cov.get("etabs_story_count")
+    base_name = _text(cov.get("base_story")).strip() or "Base"
+    if (
+        isinstance(phys_cnt, int)
+        and isinstance(etabs_cnt, int)
+        and etabs_cnt == phys_cnt + 1
+    ):
+        story_disp = _lbl(
+            lang,
+            f"{phys_cnt} physical storeys (+ {base_name} = {etabs_cnt} ETABS levels)",
+            f"{phys_cnt} fiziksel kat (+ {base_name} = {etabs_cnt} ETABS katı)",
+        )
+    else:
+        story_disp = _text(phys_cnt if phys_cnt is not None else "—")
+
+    ts_disp = _format_timestamp_with_istanbul(cov.get("captured_at_utc"))
+    pb_ts_disp = _format_timestamp_with_istanbul(cov.get("project_basis_verified_at_utc"))
+
     cover_pairs = [
         (_lbl(lang, "Code Basis", "Yönetmelik Temeli"), cov.get("code_basis")),
+        (_lbl(lang, "ETABS Version", "ETABS Sürümü"), cov.get("etabs_version") or "—"),
+        *(
+            [(_lbl(lang, "Captured", "Yakalama Zamanı"), ts_disp)]
+            if ts_disp
+            else []
+        ),
+        *(
+            [(_lbl(lang, "Project Basis Verified", "Proje Temeli Doğrulama Zamanı"), pb_ts_disp)]
+            if pb_ts_disp
+            else []
+        ),
         (_lbl(lang, "Earthquake Level / Performance", "Deprem Düzeyi / Performans Hedefi"), f"{cov.get('earthquake_level') or 'DD-2'} · {cov.get('performance_target')}"),
         (_lbl(lang, "Site Class / Spectrum (Ss, S1)", "Zemin Sınıfı / Spektrum (Ss, S1)"), f"{cov.get('site_class') or '—'} · Ss={_fmt(cov.get('ss'), 3)} · S1={_fmt(cov.get('s1'), 3)}"),
         (_lbl(lang, "Site Factors & Design Spectrum (Fs, F1, SDS, SD1)", "Zemin Katsayıları ve Tasarım Spektrumu"), f"Fs={_fmt(cov.get('fs'), 3)} · F1={_fmt(cov.get('f1'), 3)} · SDS={sds_txt} · SD1={sd1_txt}"),
         (_lbl(lang, "Corner Periods (TA, TB, TL · TBDY Eq. 2.3)", "Köşe Periyotları (TA, TB, TL · TBDY Denk. 2.3)"), f"TA={ta_txt} · TB={tb_txt} · TL={_fmt(cov.get('tl_s'), 2)} s"),
         (_lbl(lang, "DD-3 / λ Drift Factor (§4.9.1)", "DD-3 / λ Göreli Öteleme Katsayısı (§4.9.1)"), dd3_txt),
-        (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · Storeys={cov.get('story_count') or '—'}"),
+        (_lbl(lang, "Live-Load Participation (n / Occupancy)", "Hareketli Yük Katılımı (n / Kullanım)"), n_txt),
+        (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · Storeys={story_disp}"),
         (_lbl(lang, "Release / Compliance Status", "Serbest Bırakma / Uygunluk Durumu"), f"{cov.get('engineering_release')} · {cov.get('formal_compliance')}"),
     ]
 
+    b1_st_raw = _text(rcmp.get("b1_status"))
+    b1_st_disp = b1_st_raw
+    if lang != "tr":
+        en_b1 = (
+            b1_st_raw
+            .replace("DÜZENSİZLİK YOK (≥0.80)", "NO IRREGULARITY (≥0.80)")
+            .replace("DÜZENSİZLİK YOK", "NO IRREGULARITY")
+            .replace("B1 GÖZLENİYOR", "B1 OBSERVED")
+        )
+        b1_st_disp = f"{b1_st_raw} / {en_b1}" if (lang == "bilingual" and en_b1 != b1_st_raw) else en_b1
+
+    alpha_cls_raw = _text(rcmp.get("alpha_s_classification"))
+    alpha_cls_disp = alpha_cls_raw
+    if lang != "tr":
+        en_alpha = (
+            alpha_cls_raw
+            .replace("≥0.75 Perdeli", "≥0.75 Wall System")
+            .replace("0.40–0.75 Karma", "0.40–0.75 Dual System")
+            .replace("<0.40 Çerçeve Baskın (TBDY 4.3.4.5)", "<0.40 Frame-Dominant (TBDY 4.3.4.5)")
+        )
+        alpha_cls_disp = f"{alpha_cls_raw} / {en_alpha}" if (lang == "bilingual" and en_alpha != alpha_cls_raw) else en_alpha
+
     r_pairs = [
         (_lbl(lang, "Entered R / D (X & Y)", "Girilen R / D (X ve Y)"), f"Rx={_fmt(rcmp.get('entered_rx'), 2)}, Ry={_fmt(rcmp.get('entered_ry'), 2)} · Dx={_fmt(rcmp.get('entered_dx'), 2)}, Dy={_fmt(rcmp.get('entered_dy'), 2)}"),
-        (_lbl(lang, "B1 Weak-Storey Check (ηci,min ≥ 0.80)", "B1 Zayıf Kat Kontrolü (ηci,min ≥ 0.80)"), f"ηci,min={_fmt(rcmp.get('b1_eta_ci_min'), 3)} ({rcmp.get('b1_status')})"),
-        (_lbl(lang, "Wall Overturning Ratio (αS = ΣMDEV / M0 · §4.3.4.5)", "Perde Devrilme Momenti Oranı (αS · §4.3.4.5)"), f"{rcmp.get('alpha_s_classification')} (min={_fmt(rcmp.get('alpha_s_min_pct'), 1)}%, max={_fmt(rcmp.get('alpha_s_max_pct'), 1)}%)"),
+        (_lbl(lang, "B1 Weak-Storey Check (ηci,min ≥ 0.80)", "B1 Zayıf Kat Kontrolü (ηci,min ≥ 0.80)"), f"ηci,min={_fmt(rcmp.get('b1_eta_ci_min'), 3)} ({b1_st_disp})"),
+        (_lbl(lang, "Wall Overturning Ratio (αS = ΣMDEV / M0 · §4.3.4.5)", "Perde Devrilme Momenti Oranı (αS · §4.3.4.5)"), f"{alpha_cls_disp} (min={_fmt(rcmp.get('alpha_s_min_pct'), 1)}%, max={_fmt(rcmp.get('alpha_s_max_pct'), 1)}%)"),
         (_lbl(lang, "Selected R Disposition (Fail-Closed)", "Seçilen R Kararı (Güvenli-Kapalı)"), rcmp.get("selected_r_status")),
     ]
     if rcmp.get("b1_reduced_rx") is not None or rcmp.get("b1_reduced_ry") is not None:

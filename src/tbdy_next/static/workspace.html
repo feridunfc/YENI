@@ -88,6 +88,19 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .desk-run-status.error{color:#a23d30;background:#fff1ef}.desk-audit-box,.desk-table td{overflow-wrap:anywhere}.desk-table td{white-space:pre-line}
 .desk-etabs-connection{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .desk-etabs-connection .desk-button{padding:3px 8px;min-height:26px;font-size:11px}
+.desk-basis-strip{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:7px 24px;background:#f8fafc;border-bottom:1px solid var(--desk-line);font-size:11px;color:var(--ink)}
+.desk-basis-strip-title{font-size:10px;letter-spacing:.45px;font-weight:700;color:var(--desk-muted);text-transform:uppercase;white-space:nowrap}
+.desk-basis-strip-items{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.desk-basis-chip{display:inline-flex;align-items:baseline;gap:4px;padding:2px 7px;border:1px solid #d7e2ec;border-radius:4px;background:#fff;color:#243c52;font-variant-numeric:tabular-nums;white-space:nowrap}
+.desk-basis-chip strong{font-size:10px;font-weight:650;color:#5c7187}
+.desk-basis-chip.is-hold{background:#fff8e6;border-color:#efd89e;color:#855810}
+.desk-basis-chip.is-hold strong{color:#855810}
+.desk-basis-strip .desk-button{padding:3px 9px;min-height:26px;font-size:11px;margin-left:auto;white-space:nowrap}
+#deskBasementBasisSync{margin:0 0 0 8px;display:inline-flex;align-items:center;font-size:11px;padding:2px 7px;border-radius:4px}
+#deskBasementBasisSync.is-ok{color:#1f6954;background:#e7f5ee;border:1px solid #b9dccd}
+#deskBasementBasisSync.is-hold{color:#855810;background:#fff8e6;border:1px solid #efd89e}
+#deskBasementBasisSync.is-warn{color:#a23d30;background:#fff0ee;border:1px solid #ecc8c1}
+@media(max-width:700px){.desk-basis-strip{padding-inline:15px}.desk-basis-strip .desk-button{margin-left:0}}
 .desk-force-filters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .desk-force-filters label{display:grid;gap:4px;font-size:11px;color:var(--desk-muted);min-width:0;max-width:100%}
 .desk-force-filters select{max-width:100%;padding:6px 8px;border:1px solid var(--desk-line);border-radius:5px;background:#f8fafc;color:var(--ink)}
@@ -148,6 +161,12 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   <label id="deskPrivateWallOption" hidden><input id="deskPrivateWall" type="checkbox"> Solve missing wall results on a new private copy</label>
 </form>
 <p id="deskRunStatus" class="desk-run-status" role="status" aria-live="polite">Loading verified runs&hellip;</p>
+<section id="deskProjectBasisStrip" class="desk-basis-strip" aria-label="Sealed Project Basis" hidden>
+  <span class="desk-basis-strip-title">Project Basis</span>
+  <span id="deskBasisStripStatus" class="desk-badge warning">UNVERIFIED / HOLD</span>
+  <div id="deskBasisStripItems" class="desk-basis-strip-items"></div>
+  <button class="desk-button" type="button" id="deskEditProjectBasisBtn">Edit Project Basis</button>
+</section>
 <div class="desk-run-status desk-etabs-connection" id="deskEtabsConnection">
   <span id="deskEtabsUnits" role="status">Required ETABS units kN·m·°C (API code 6)</span>
   <button class="desk-button quiet" type="button" id="deskEtabsProbe">Connect to ETABS</button>
@@ -247,7 +266,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
             <button class="desk-button quiet" id="deskResetStrength" type="button" hidden>Use assigned design combinations</button>
             <p class="desk-label" id="deskStrengthSummary"></p>
           </section>
-          <div class="desk-scope-row"><label class="desk-checkbox"><input type="checkbox" id="deskBasement"> Model has a basement</label><label>Separation elevation (m)<input id="deskBasementLevel" type="number" step="0.01" value="0"></label><label>Assignment scope<select id="deskComboScope"><option value="upper">Superstructure</option><option value="lower">Substructure</option></select></label></div>
+          <div class="desk-scope-row"><label class="desk-checkbox"><input type="checkbox" id="deskBasement"> Model has a basement</label><span id="deskBasementBasisSync" class="desk-inline-status" style="margin-left:8px"></span><label>Separation elevation (m)<input id="deskBasementLevel" type="number" step="0.01" value="0"></label><label>Assignment scope<select id="deskComboScope"><option value="upper">Superstructure</option><option value="lower">Substructure</option></select></label></div>
           <div id="deskComboMatrix" class="desk-table-wrap"></div>
           <div class="desk-combo-editor">
             <section><h3 id="deskRegionTitle">Selected design region</h3><label class="desk-label" for="deskAssigned">Assigned combinations</label><select id="deskAssigned" multiple size="8"></select><button class="desk-button" type="button" id="deskRemoveCombo">Remove from region</button><button class="desk-button quiet" type="button" id="deskResetRegion">Use design defaults</button></section>

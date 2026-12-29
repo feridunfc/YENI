@@ -158,7 +158,7 @@
     selected: '1.0', view: 'check', settingsSection: 'general', region: 'gravity', scope: 'upper',
     bundle: null, settings: defaultSettings(), storageKey: null, pending: false, lastTable: null,
     spectrumName: null, liveBusy: false, forceColumn: '', forceCombination: '', pmmMember: '',
-    pmmChoice: null,
+    pmmChoice: null, projectBasisHasBasement: null, projectBasisRunId: null, projectBasisPayload: null,
   };
   const check = () => checks.get(state.selected);
   const isColumnForceCheck = id => id === '4.3' || id === '4.4';
@@ -1192,6 +1192,7 @@
 
     byId('deskBasement').checked = state.settings.basement;
     byId('deskBasement').disabled = !state.storageKey;
+    renderBasementBasisSync();
     byId('deskBasementLevel').value = state.settings.level;
     byId('deskBasementLevel').disabled = !state.storageKey || !state.settings.basement;
     byId('deskComboScope').value = state.scope;
@@ -1512,6 +1513,17 @@
     }
     if (validRunId && state.view === 'settings' && state.settingsSection === 'gates') {
       loadGatesForRun(validRunId);
+    } else if (validRunId && validRunId !== state.projectBasisRunId) {
+      loadProjectBasisForRun(validRunId);
+    } else if (!validRunId) {
+      state.projectBasisRunId = null;
+      state.projectBasisHasBasement = null;
+      state.projectBasisPayload = null;
+      const strip = byId('deskProjectBasisStrip');
+      if (strip) strip.hidden = true;
+      renderBasementBasisSync();
+    } else if (state.projectBasisPayload) {
+      renderProjectBasisStrip(state.projectBasisPayload);
     }
     renderSection();
     render();
@@ -1698,6 +1710,7 @@
     persistSettings();
     renderSettings();
     renderCombos();
+    renderBasementBasisSync();
   });
   byId('deskBasementLevel').addEventListener('change', event => {
     const value = event.target.valueAsNumber;
@@ -1851,7 +1864,155 @@
     drawTable(host, {headers: ['Domain', 'Status / Count', 'Details'], rows});
   }
 
+  function buildProjectBasisStripModel(payload) {
+    const vb = payload && payload.verified_basis && typeof payload.verified_basis === 'object'
+      ? payload.verified_basis : null;
+    const verified = Boolean(
+      vb && vb.basis_status === 'ENGINEER_VERIFIED_INPUT' &&
+      typeof vb.result_sha256 === 'string' && vb.result_sha256.trim().length > 0
+    );
+    const pp = (vb && vb.project_parameters && typeof vb.project_parameters === 'object')
+      ? vb.project_parameters : {};
+    const derived = (vb && vb.derived && typeof vb.derived === 'object')
+      ? vb.derived : {};
+    const fields = (payload && payload.hints && payload.hints.fields && typeof payload.hints.fields === 'object')
+      ? payload.hints.fields : {};
+    const pick = (hintKey, ppKey, derivedKey) => {
+      if (ppKey && pp[ppKey] !== undefined && pp[ppKey] !== null && pp[ppKey] !== '') return pp[ppKey];
+      if (derivedKey && derived[derivedKey] !== undefined && derived[derivedKey] !== null && derived[derivedKey] !== '') {
+        return derived[derivedKey];
+      }
+      const hint = fields[hintKey];
+      if (hint && hint.value !== undefined && hint.value !== null && hint.value !== '') return hint.value;
+      return null;
+    };
+    const toFiniteNum = v => {
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    const fmtTrim = n => Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+    const cleanStr = v => (v === null || v === undefined) ? '' : String(v).trim();
+    const toTriBool = v => {
+      if (v === true || v === false) return v;
+      if (v === 'true') return true;
+      if (v === 'false') return false;
+      return null;
+    };
+
+    const rx = toFiniteNum(pick('rx', 'R_X'));
+    const ry = toFiniteNum(pick('ry', 'R_Y'));
+    const iVal = toFiniteNum(pick('i_factor', 'I', 'i_factor'));
+    const bksVal = toFiniteNum(pick('bks', 'BKS'));
+    const dx = toFiniteNum(pick('dx', 'D_X'));
+    const dy = toFiniteNum(pick('dy', 'D_Y'));
+    const nVal = toFiniteNum(pick('n_live', 'n_live', 'n_live'));
+    const occ = cleanStr(pick('occupancy_class', 'occupancy_class'));
+    const soil = cleanStr(pick('soil_class', 'site_class'));
+    const ddLevel = cleanStr(pick('dd_level', 'dd_level') || pp.design_earthquake_level || pp.earthquake_level);
+    const basementDeclared = toTriBool(pick('has_rigid_basement', 'has_rigid_basement'));
+    const lam = toFiniteNum(pick('lambda_drift', 'lambda_drift'));
+    const qAllow = toFiniteNum(pick('bearing_limit_kpa', 'bearing_limit_kpa'));
+
+    const holdItem = (key, label) => ({key, label, value: 'HOLD', held: true});
+    const items = [
+      rx !== null && ry !== null
+        ? {key: 'r', label: 'R', value: fmtTrim(rx) + ' / ' + fmtTrim(ry), held: false}
+        : holdItem('r', 'R'),
+      iVal !== null && bksVal !== null
+        ? {key: 'i_bks', label: 'I / BKS', value: 'I=' + iVal.toFixed(2) + ' (BKS ' + Math.round(bksVal) + ')', held: false}
+        : holdItem('i_bks', 'I / BKS'),
+      dx !== null && dy !== null
+        ? {key: 'd', label: 'D', value: fmtTrim(dx) + ' / ' + fmtTrim(dy), held: false}
+        : holdItem('d', 'D'),
+      nVal !== null
+        ? {key: 'n', label: 'n', value: 'n=' + nVal.toFixed(2) + (occ ? ' (' + occ + ')' : ''), held: false}
+        : holdItem('n', 'n'),
+      soil
+        ? {key: 'dd_soil', label: 'DD / Soil', value: ddLevel ? ddLevel + ' · ' + soil : (verified ? 'DD-2 · ' + soil : soil), held: false}
+        : holdItem('dd_soil', 'DD / Soil'),
+      basementDeclared !== null
+        ? {key: 'basement', label: 'Basement', value: basementDeclared ? 'Rigid: Yes' : 'Rigid: No', held: false}
+        : holdItem('basement', 'Basement'),
+      lam !== null
+        ? {key: 'lambda', label: 'λ (DD-3/DD-2)', value: lam.toFixed(4), held: false}
+        : holdItem('lambda', 'λ (DD-3/DD-2)'),
+      qAllow !== null
+        ? {key: 'q_allow', label: 'q_allow', value: fmtTrim(qAllow) + ' kPa', held: false}
+        : holdItem('q_allow', 'q_allow'),
+    ];
+    return {
+      verified,
+      statusText: verified ? 'ENGINEER_VERIFIED_INPUT' : 'UNVERIFIED / HOLD',
+      verifiedBy: verified && vb.verified_by ? String(vb.verified_by).trim() : '',
+      items,
+      basementDeclared,
+    };
+  }
+
+  function describeBasementSync(browserHasBasement, basisHasRigidBasement) {
+    if (basisHasRigidBasement === null || basisHasRigidBasement === undefined) {
+      return {status: 'hold', text: 'Project Basis: Rigid basement UNDECLARED (HOLD)', mismatch: false};
+    }
+    if (Boolean(browserHasBasement) === basisHasRigidBasement) {
+      return {
+        status: 'ok',
+        text: basisHasRigidBasement
+          ? 'Synced with Project Basis (Rigid basement: Yes)'
+          : 'Synced with Project Basis (Rigid basement: No)',
+        mismatch: false,
+      };
+    }
+    return {
+      status: 'warn',
+      text: 'MISMATCH with Project Basis (sealed Rigid basement=' +
+        (basisHasRigidBasement ? 'Yes' : 'No') +
+        '; update combination toggle or Project Basis)',
+      mismatch: true,
+    };
+  }
+
+  function renderBasementBasisSync() {
+    const el = byId('deskBasementBasisSync');
+    if (!el) return;
+    const sync = describeBasementSync(Boolean(state.settings.basement), state.projectBasisHasBasement);
+    el.textContent = sync.text;
+    el.classList.toggle('is-ok', sync.status === 'ok');
+    el.classList.toggle('is-hold', sync.status === 'hold');
+    el.classList.toggle('is-warn', sync.status === 'warn');
+    el.classList.toggle('error', sync.mismatch);
+    el.setAttribute('data-sync-status', sync.status);
+  }
+
+  function renderProjectBasisStrip(payload) {
+    const model = buildProjectBasisStripModel(payload);
+    state.projectBasisHasBasement = model.basementDeclared;
+    state.projectBasisPayload = payload || null;
+    const strip = byId('deskProjectBasisStrip');
+    const statusEl = byId('deskBasisStripStatus');
+    const itemsEl = byId('deskBasisStripItems');
+    if (strip) strip.hidden = !state.bundle?.runId;
+    if (statusEl) {
+      statusEl.textContent = model.statusText;
+      statusEl.classList.toggle('success', model.verified);
+      statusEl.classList.toggle('warning', !model.verified);
+      if (model.verifiedBy) statusEl.setAttribute('title', 'Verified by ' + model.verifiedBy);
+      else if (typeof statusEl.removeAttribute === 'function') statusEl.removeAttribute('title');
+    }
+    if (itemsEl) {
+      itemsEl.replaceChildren(...model.items.map(item => {
+        const chip = node('span', undefined, 'desk-basis-chip' + (item.held ? ' is-hold' : ''));
+        chip.dataset.basisKey = item.key;
+        chip.append(node('strong', item.label), node('span', item.value));
+        return chip;
+      }));
+    }
+    renderBasementBasisSync();
+    return model;
+  }
+
   function renderProjectBasisPanel(payload) {
+    renderProjectBasisStrip(payload);
     const statusEl = byId('deskProjectBasisStatus');
     const host = byId('deskProjectBasisHints');
     if (!statusEl || !host) return;
@@ -1951,9 +2112,24 @@
         if (statusEl) statusEl.textContent = 'Doğrulama reddedildi: ' + String(data.error || ('HTTP ' + res.status));
         return;
       }
+      state.projectBasisRunId = (state.bundle && state.bundle.runId) || state.projectBasisRunId;
       renderProjectBasisPanel({hints: {fields: {}}, verified_basis: data});
     } catch (err) {
       if (statusEl) statusEl.textContent = 'Kaydetme hatası: ' + err.message;
+    }
+  }
+
+  async function loadProjectBasisForRun(runId) {
+    if (!runId || typeof fetch !== 'function') return;
+    try {
+      const pbRes = await fetch('/api/project-basis?run_id=' + encodeURIComponent(runId), {cache: 'no-store'});
+      if (!pbRes.ok || state.bundle?.runId !== runId) return;
+      const pbData = await pbRes.json();
+      if (state.bundle?.runId !== runId) return;
+      state.projectBasisRunId = runId;
+      renderProjectBasisPanel(pbData);
+    } catch (_err) {
+      // Keep existing basis state on transient fetch errors.
     }
   }
 
@@ -1989,13 +2165,31 @@
     }
     try {
       const pbRes = await fetch('/api/project-basis?run_id=' + q, {cache: 'no-store'});
-      if (pbRes.ok) renderProjectBasisPanel(await pbRes.json());
+      if (pbRes.ok) {
+        const pbData = await pbRes.json();
+        if (state.bundle?.runId === runId) {
+          state.projectBasisRunId = runId;
+          renderProjectBasisPanel(pbData);
+        }
+      }
     } catch (_err) {
       // Keep existing form state on transient fetch errors.
     }
   }
 
   byId('deskSaveProjectBasis')?.addEventListener('click', saveProjectBasis);
+  byId('deskEditProjectBasisBtn')?.addEventListener('click', () => {
+    openSettings('gates');
+    const card = byId('deskProjectBasisCard');
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+    const target = byId('pbSds') || card;
+    if (target && typeof target.focus === 'function') {
+      if (target === card && !card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+      target.focus({preventScroll: true});
+    }
+  });
 
   byId('deskRefreshPreflight')?.addEventListener('click', () => {
     if (state.bundle?.runId) loadGatesForRun(state.bundle.runId);
@@ -2013,6 +2207,8 @@
     setLoader(loader) {loadResult = typeof loader === 'function' ? loader : undefined;},
     openCheck: selectCheck,
     openSettings,
+    buildProjectBasisStripModel,
+    describeBasementSync,
     getState() {
       return structuredClone({selectedCheck: state.selected, view: state.view,
         settingsSection: state.settingsSection, assignments: workingSettings(), pmmMember: state.pmmMember});
