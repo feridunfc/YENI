@@ -22,16 +22,17 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "c8dbd6ab7c70d5f26c0665776b38cfb9bf0049b0",
+    "inspected_base_commit": "6e5a4a7712bb8919fcb31ce4c6b1cc74f220972b",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE1-READERS-V08-G2-CLEAN-20261229",
+    "evidence_id": "EV-BILINGUAL-FORMAL-REPORT-AND-HOLD-CLOSURE-20261229",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
     "b_blok_betascaled_run": "RUN-2970286667e9407497534b60be06749e",
     "b_blok_rev1_capture_run": "RUN-04175a5be98941dc8211c517caee985e",
     "b_blok_rev1_replay_run": "RUN-0c81a238497e4c9686e88d413fa5d0da",
-    "b_blok_rev1_rebar_replay_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069"
+    "b_blok_rev1_rebar_replay_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
+    "as_of": "2026-12-29"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -25586,6 +25587,52 @@
         "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
         "wheel_sha256": "928e3d0a7d90fd210ec7b09ae8b87a26343664121f69a0c554c5301f0074e9ce",
         "wheel_tests": "817/817 PASS (skipped=3, 141.447s)",
+        "g2_files_touched": 0,
+        "added_src_project_literals": 0
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
+      ]
+    },
+    {
+      "id": "EV-BILINGUAL-FORMAL-REPORT-AND-HOLD-CLOSURE-20261229",
+      "date": "2026-12-29",
+      "commit": "6e5a4a7712bb8919fcb31ce4c6b1cc74f220972b",
+      "branch": "baseline/local_import",
+      "kind": "bilingual_formal_report_and_hold_closure",
+      "work_commits": [
+        "3e908a6a41d0e1576bbe401fa2224b0b8142e012",
+        "6e5a4a7712bb8919fcb31ce4c6b1cc74f220972b"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "28a1a289b3ad9abc990018b664c8abdfab82db2c4b9834b11b09daf4a3fb5c1f",
+      "diff_sha256": "14c242e955ff77092c8f06844c5bc822f1c1e988b6e56313f66f0c6167581c16",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/project_basis.py",
+        "src/tbdy_next/engineering/report_card_coverage.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "src/tbdy_next/web.py",
+        "tests/test_bilingual_formal_engineering_report.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_AND_LOCAL_SNAPSHOT_VERIFICATION",
+      "summary": "Added bilingual (en/tr/bilingual) formal engineering report projection (Cover & TA/TB/TL spectrum, Entered vs Selected R, 12-row Executive Control Summary with explicit denominators, TS 500 material properties with k1_factor, full 9-row TBDY Table 4.2 matrix incl. basement wall 0.80/0.50 & 0.50/1.00, gamma_E & theta_II/Q reconciliation, and 3-tier HOLD triage), wired CLI --lang, Web ?lang=, dual EN+TR runner output, and UI buttons; extended Project Basis schema & UI (bearing_limit_kpa, has_rigid_basement, has_coupling_beams, A2/A3 review) and bound V05/V34/V35/V36 in report_card_coverage.py (real sealed B-BLOK snapshot V01-V36 coverage moves from 29/36 delivered + 7 HOLD to 31 delivered + 1 linked + 4 HOLD).",
+      "verification": {
+        "offline_python_tests": "2567/2567 PASS (skipped=2, 347.217s)",
+        "offline_cjs_tests": "12/12 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "51d4e5ed9f5ea1231dbc0a3646e6522ceaafca9c68e8abe649f0f5b30ca812c6",
+        "wheel_tests": "827/827 PASS (skipped=3, 155.891s)",
         "g2_files_touched": 0,
         "added_src_project_literals": 0
       },
