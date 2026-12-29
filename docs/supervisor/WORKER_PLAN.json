@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-29",
-  "inspected_base": "50d2a63c736c46b6b7ee37d23a0209ffd9602561",
+  "inspected_base": "b712cb2e1be07e13ccb3cd5e2918ce2c38fc6c50",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SLICE-E1-TRANSPARENCY-INVARIANTS-20261229",
+  "evidence_id": "EV-SLICE-F1-F2-E2-UX-CLARITY-20261229",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
