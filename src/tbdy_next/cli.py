@@ -140,6 +140,12 @@ def main(argv: list[str] | None = None) -> int:
     summary_cmd.add_argument("--run-id", required=True, help="Sealed RUN-* identifier")
     summary_cmd.add_argument("--html", type=Path, dest="html_path", help="Write compact A4-printable HTML summary")
     summary_cmd.add_argument("--json", type=Path, dest="json_path", help="Write structured summary JSON")
+    summary_cmd.add_argument(
+        "--lang",
+        choices=("en", "tr", "bilingual"),
+        default="en",
+        help="Report language mode: en (default), tr, or bilingual",
+    )
     beta_cmd = actions.add_parser(
         "apply-beta-scale",
         help="Compute TBDY 4.8.3.1 beta_E and apply scaling to RSX/RSY on a safe ETABS copy")
@@ -911,8 +917,9 @@ def main(argv: list[str] | None = None) -> int:
             written["json"] = str(args.json_path)
         if args.html_path is not None:
             args.html_path.parent.mkdir(parents=True, exist_ok=True)
-            args.html_path.write_text(render_engineer_summary_html(summary), encoding="utf-8")
+            args.html_path.write_text(render_engineer_summary_html(summary, lang=args.lang), encoding="utf-8")
             written["html"] = str(args.html_path)
+            written["lang"] = args.lang
         if written:
             print(json.dumps({"run_id": args.run_id, "schema": summary["schema"], "written": written, "engineering_release": summary["engineering_release"]}, ensure_ascii=False))
         else:

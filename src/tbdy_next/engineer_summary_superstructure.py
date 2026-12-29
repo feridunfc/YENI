@@ -178,29 +178,6 @@ def build_seismic_and_modal(report: Mapping[str, Any]) -> dict[str, Any]:
 def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
     e2k = _m(_get(report, "building_design", "beam_independent_design", "e2k_modifiers_and_releases"))
     sections = _m(e2k.get("sections"))
-    beam_sections: list[dict[str, Any]] = []
-    for name, vals in sorted(sections.items()):
-        v = _m(vals)
-        i2 = _num(v.get("I2MOD"))
-        i3 = _num(v.get("I3MOD"))
-        jm = _num(v.get("JMOD"))
-        ok = (
-            i2 is not None
-            and i3 is not None
-            and abs(i2 - 0.35) < 1e-3
-            and abs(i3 - 0.35) < 1e-3
-        )
-        beam_sections.append({
-            "section": str(name),
-            "i2mod": i2,
-            "i3mod": i3,
-            "jmod": jm,
-            "tbdy_target": 0.35,
-            "compliant": ok,
-        })
-    total = len(beam_sections)
-    compliant = sum(1 for b in beam_sections if b["compliant"])
-    beam_obs = f"{compliant}/{total} kesit 0.35" if beam_sections else "—"
     preflight = _m(report.get("preflight_model_audit"))
     if not preflight:
         preflight = _m(_m(report.get("analysis_setup_reconciliation")).get("preflight_model_audit"))
@@ -210,6 +187,40 @@ def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
         if _text(row.get("id") or row.get("check_id")) == "cracked_section_modifiers":
             stiff_details = dict(_m(row.get("details")))
             break
+    mixed_cb_names = {
+        _text(s).strip()
+        for s in (
+            *_seq(stiff_details.get("mixed_coupling_beam_sections")),
+            *_seq(stiff_details.get("coupling_beam_sections_missing_0_15")),
+        )
+        if _text(s).strip()
+    }
+    beam_sections: list[dict[str, Any]] = []
+    for name, vals in sorted(sections.items()):
+        v = _m(vals)
+        i2 = _num(v.get("I2MOD"))
+        i3 = _num(v.get("I3MOD"))
+        jm = _num(v.get("JMOD"))
+        is_mixed_cb = str(name) in mixed_cb_names
+        target = 0.15 if is_mixed_cb else 0.35
+        ok = (
+            i2 is not None
+            and i3 is not None
+            and abs(i2 - target) < 1e-3
+            and abs(i3 - target) < 1e-3
+        )
+        beam_sections.append({
+            "section": str(name),
+            "i2mod": i2,
+            "i3mod": i3,
+            "jmod": jm,
+            "tbdy_target": target,
+            "compliant": ok,
+            "mixed_coupling_beam": is_mixed_cb,
+        })
+    total = len(beam_sections)
+    compliant = sum(1 for b in beam_sections if b["compliant"])
+    beam_obs = f"{compliant}/{total} kesit 0.35" if beam_sections else "—"
     audit = _m(_m(report.get("analysis_setup_reconciliation")).get("cracked_section_stiffness_audit"))
     columns_ok = stiff_details.get("all_columns_match_0_70")
     if columns_ok is None:

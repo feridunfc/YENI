@@ -569,9 +569,20 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 self.end_headers()
                 self.wfile.write(data)
             elif url.path in ("/api/engineer-summary", "/report/summary"):
-                ids = parse_qs(url.query).get("run_id", [])
+                qs = parse_qs(url.query)
+                ids = qs.get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
                     self.reply(400, {"error": "EXACT_RUN_ID_REQUIRED"})
+                    return
+                raw_langs = qs.get("lang", ["en"])
+                if len(raw_langs) != 1:
+                    self.reply(400, {"error": "INVALID_REPORT_LANG"})
+                    return
+                try:
+                    from .engineer_summary_formal_report import normalize_report_lang
+                    report_lang = normalize_report_lang(raw_langs[0])
+                except ValueError:
+                    self.reply(400, {"error": "INVALID_REPORT_LANG"})
                     return
                 try:
                     from .engineer_summary_report import build_engineer_summary, render_engineer_summary_html
@@ -585,9 +596,10 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                     mime = "application/json; charset=utf-8"
                     disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_engineer_summary.json"'
                 else:
-                    data = render_engineer_summary_html(summary).encode("utf-8")
+                    data = render_engineer_summary_html(summary, lang=report_lang).encode("utf-8")
                     mime = "text/html; charset=utf-8"
-                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_engineer_summary.html"'
+                    lang_suffix = "" if report_lang == "en" else f"_{report_lang}"
+                    disposition = f'inline; filename="TBDY_NEXT_{ids[0]}_engineer_summary{lang_suffix}.html"'
                 self.send_response(200)
                 self.send_header("Content-Type", mime)
                 self.send_header("Cache-Control", "no-store")

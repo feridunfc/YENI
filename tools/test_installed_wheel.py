@@ -88,6 +88,7 @@ WHEEL_TESTS = (
     "test_slice1_readers_v08",
     "test_independent_audit_fail_closed",
     "test_report_projection_invariants",
+    "test_bilingual_formal_engineering_report",
 )
 
 

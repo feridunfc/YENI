@@ -30,6 +30,16 @@ from .engineer_summary_global import (
     render_story_sway_html as _render_story_sway_html,
 )
 
+from .engineer_summary_formal_report import (
+    build_formal_report_sections,
+    normalize_report_lang,
+    render_cover_and_r_page_html,
+    render_formal_report_toc_html,
+    render_gamma_e_and_sway_note_html,
+    render_table42_full_matrix_html,
+    render_ts500_materials_html,
+    report_chrome_labels,
+)
 from .engineer_summary_superstructure import (
     build_beam_engineering,
     build_column_engineering,
@@ -1045,7 +1055,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     dom_periods = source.get("dominant_modal_periods")
     if isinstance(dom_periods, Mapping) and (dom_periods.get("x") or dom_periods.get("y")):
         seismic_and_modal = {**seismic_and_modal, "dominant_modal_periods": dict(dom_periods)}
-    return {
+    summary_doc = {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
         "model": _text(source.get("model")),
@@ -1067,6 +1077,8 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "slabs_and_supports": _build_slabs_and_supports(source),
         "supervisor_closure": _build_supervisor_closure(source),
     }
+    summary_doc["formal_report_sections"] = build_formal_report_sections(summary_doc)
+    return summary_doc
 
 
 # ---------------------------------------------------------------------------
@@ -1102,9 +1114,15 @@ table.grid tbody tr:nth-child(even) td{background:#fafbfd}
 table.kv th{width:30%}
 .part{margin-top:22px;border-bottom-width:3px}
 .part-hold{color:#8a4b08;border-bottom-color:#c67d1b}
+.toc{border:1px solid #d5dce6;background:#f7f9fc;border-radius:4px;padding:8px 10px;margin:10px 0 14px}
+.toc-title{font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:#1f3a5f;font-weight:700;margin-bottom:5px}
+.toc-links{display:flex;flex-wrap:wrap;gap:5px 10px}
+.toc-links a{color:#1f3a5f;text-decoration:none;font-size:9.3px;border-bottom:1px dotted #9ab0cc}
+.toc-links a:hover{border-bottom-style:solid}
 .foot{margin-top:22px;border-top:1px solid #d5dce6;padding-top:6px;color:#5a6b80;font-size:9px}
 @media print{
 body{padding:0;font-size:9.3px}
+.toc{display:none}
 h2{break-after:avoid}
 h3{break-after:avoid}
 tr{break-inside:avoid}
@@ -1142,18 +1160,19 @@ def _truncation_note(shown: int, total: int, label: str) -> str:
     return f'<p class="muted">Showing first {shown} of {total} {_esc(label)}.</p>'
 
 
-def _section(title: str, body: list[str]) -> str:
-    return f'<section><h2>{_esc(title)}</h2>{"".join(body)}</section>'
+def _section(title: str, body: list[str], *, section_id: str | None = None) -> str:
+    id_attr = f' id="{_esc(section_id)}"' if section_id else ""
+    return f'<section{id_attr}><h2>{_esc(title)}</h2>{"".join(body)}</section>'
 
 
-def _render_header(summary: Mapping[str, Any]) -> str:
+def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     physical = _m(summary.get("physical_scope"))
     prov = _m(summary.get("provenance"))
     return "".join([
         "<header>",
-        "<h1>Engineer Summary Report</h1>",
-        '<p class="sub">Read-only single-authority projection of the sealed TBDY-Next report payload. '
-        "No recalculation is performed by this document.</p>",
+        f"<h1>{_esc(chrome['h1'])}</h1>",
+        f'<p class="sub">{_esc(chrome["subtitle"])}</p>',
         _kv([
             ("Model", summary.get("model")),
             ("Run ID", summary.get("run_id")),
@@ -1174,7 +1193,8 @@ def _render_header(summary: Mapping[str, Any]) -> str:
     ])
 
 
-def _render_banner(summary: Mapping[str, Any]) -> str:
+def _render_banner(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     pf = summary.get("preflight_model_audit")
     pf_html = ""
     if isinstance(pf, Mapping) and pf.get("checks"):
@@ -1196,7 +1216,7 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
         ]
         pf_html = (
             '<div class="preflight-box">'
-            f'<strong>Pre-Flight Audit Gate:</strong> {_esc(pf.get("gate_decision"))} '
+            f'<strong>{_esc(chrome["preflight_heading"])}</strong> {_esc(pf.get("gate_decision"))} '
             f'({_esc(pf.get("profile_id"))} · {_esc(counts_txt)})'
             '<p class="muted">Stiffness-profile PASS means the Table 4.2 template is configured. '
             'Object-level column, wall, and slab verification stays incomplete while those families await .e2k. '
@@ -1233,7 +1253,8 @@ def _v22_partition_text(summary: Mapping[str, Any]) -> str:
     )
 
 
-def _render_supervisor_closure(summary: Mapping[str, Any]) -> str:
+def _render_supervisor_closure(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     closure = _m(summary.get("supervisor_closure"))
     g1_rows = [
         [_m(row).get("gap"), _m(row).get("ready_for_review"), _m(row).get("supervisor_decision")]
@@ -1245,12 +1266,12 @@ def _render_supervisor_closure(summary: Mapping[str, Any]) -> str:
     ]
     if not g1_rows and not g2_rows:
         return _section(
-            "Supervisor / GAP closure status",
+            chrome["supervisor_title"],
             [f'<p class="muted">{_esc(closure.get("note") or "G1 PASS is not GAP closure.")} '
              f'{_esc(closure.get("main_report_pointer") or "See report.html supervisor sections.")}</p>'],
         )
     return _section(
-        "Supervisor / GAP closure status",
+        chrome["supervisor_title"],
         [
             f'<p class="muted">{_esc(closure.get("note"))} {_esc(closure.get("main_report_pointer"))}</p>',
             "<h3>G1 Supervisor closure candidates</h3>",
@@ -1261,9 +1282,10 @@ def _render_supervisor_closure(summary: Mapping[str, Any]) -> str:
     )
 
 
-def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
+def _render_release_gate_card(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     from .engineering.release_gate import evaluate_release_gate
 
+    chrome = report_chrome_labels(lang)
     gate = evaluate_release_gate(summary)
     rows = [
         [
@@ -1281,7 +1303,7 @@ def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
         else ""
     )
     return _section(
-        "Formal Release Gate (G1–G7 · Fail-Closed)",
+        chrome["release_gate_title"],
         [
             _kv([
                 ("Decision", gate.get("decision")),
@@ -1289,6 +1311,7 @@ def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
             ]),
             _table(["Gate", "Title", "Status", "Reasons"], rows),
         ],
+        section_id="sec-gates",
     )
 
 
@@ -1338,9 +1361,24 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     bsls = _m(beams.get("serviceability"))
     bsls_eval = _int(bsls.get("evaluated_deflection"))
     bsls_exc = _int(bsls.get("deflection_exceedances"))
+    sf = _m(supports.get("slab_flexure"))
+    sf_eval = _int(sf.get("evaluated"))
+    sf_exc = _int(sf.get("exceedance_count"))
     ssls = _m(supports.get("slab_serviceability"))
+    ssls_eval = _int(ssls.get("evaluated_deflection"))
     ssls_def_exc = _int(ssls.get("deflection_exceedances"))
     ssls_crk_exc = _int(ssls.get("crack_exceedances"))
+    ssls_fe_hold = _int(ssls.get("fe_singularity_held_count"))
+    slab_tile = (
+        [(
+            "Slabs (V27 Flexure / V28–V31 SLS)",
+            f"{sf_exc} flex · {ssls_def_exc} defl · {ssls_crk_exc} crack"
+            + (f" · {ssls_fe_hold} FE-HOLD" if ssls_fe_hold > 0 else ""),
+            (sf_exc > 0 or ssls_def_exc > 0 or ssls_crk_exc > 0),
+        )]
+        if (sf_eval > 0 or ssls_eval > 0)
+        else []
+    )
     tiles = [
         ("V-Cards Delivered (Scoped)", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
         ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
@@ -1354,11 +1392,7 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
             if bsls_eval > 0
             else []
         ),
-        *(
-            [("Slab SLS (V28/V31)", f"{ssls_def_exc} defl · {ssls_crk_exc} crack", (ssls_def_exc > 0 or ssls_crk_exc > 0))]
-            if _int(ssls.get("evaluated_deflection")) > 0
-            else []
-        ),
+        *slab_tile,
         ("Coupling Beams (V26)", f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', _int(coupling.get("failed_count")) > 0),
         ("Supports / Foundation", sup_val, sup_bad),
     ]
@@ -1370,7 +1404,8 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     return f'<div class="kpi">{html_tiles}</div>'
 
 
-def _render_global(summary: Mapping[str, Any]) -> str:
+def _render_global(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     behavior = _m(summary.get("global_behavior"))
     theta = _m(behavior.get("storey_theta"))
     rows = [_seq(row) for row in _seq(theta.get("rows"))]
@@ -1382,6 +1417,7 @@ def _render_global(summary: Mapping[str, Any]) -> str:
     drift = _m(behavior.get("drift_summary"))
     body = [
         f'<p class="muted">{_esc(behavior.get("modal_note")) or "No modal-mass note supplied."}</p>',
+        render_gamma_e_and_sway_note_html(summary, lang=lang),
         _kv([
             ("Drift story-case-directions evaluated", drift.get("evaluated_count")),
             ("Drift story-case-directions expected", drift.get("expected_count")),
@@ -1398,10 +1434,11 @@ def _render_global(summary: Mapping[str, Any]) -> str:
         *_render_story_sway_html(behavior),
         *_render_spectral_policy_html(behavior),
     ]
-    return _section("2. Global Response, Base Shear (V08 Beta), Storey Shears & Drifts", body)
+    return _section(chrome["sec_2"], body, section_id="sec-2")
 
 
-def _render_columns(summary: Mapping[str, Any]) -> str:
+def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     columns = _m(summary.get("columns"))
     status_rows = [[key, value] for key, value in _m(columns.get("status_counts")).items()]
     storey_rows = []
@@ -1593,10 +1630,11 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
             "No column candidate schedule supplied.",
         ),
     ]
-    return _section("4. Columns — Axial, Shear, PMM & Reinforcement Schedule", body)
+    return _section(chrome["sec_4"], body, section_id="sec-4")
 
 
-def _render_beams(summary: Mapping[str, Any]) -> str:
+def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     beams = _m(summary.get("beams"))
     coupling = _m(beams.get("coupling_beams"))
     torsion_rows = [[key, value] for key, value in _m(beams.get("torsion_classification_counts")).items()]
@@ -1773,10 +1811,11 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             else []
         ),
     ]
-    return _section("5. Beams & Coupling Beams", body)
+    return _section(chrome["sec_5"], body, section_id="sec-5")
 
 
-def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
+def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    chrome = report_chrome_labels(lang)
     wj = _m(summary.get("walls_and_joints"))
     ss = _m(summary.get("slabs_and_supports"))
     headers = _seq(ss.get("support_headers")) or [
@@ -2013,10 +2052,11 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
         _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
         _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
     ]
-    return _section("6. Shear Walls (Boundary Zone, Axial, Shear, Friction, PMM) & Supports", body)
+    return _section(chrome["sec_6"], body, section_id="sec-6")
 
 
-def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
+def _render_cards(summary: Mapping[str, Any], *, lang: str = "en") -> tuple[str, str]:
+    chrome = report_chrome_labels(lang)
     cov = _m(summary.get("coverage"))
     headers = ["Card", "Disposition", "Evaluated", "Expected", "Source", "Detail"]
 
@@ -2039,7 +2079,7 @@ def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
     ] for item in _seq(cov.get("held_cards"))]
 
     delivered_html = _section(
-        f"5. Delivered & Linked V-Cards ({len(delivered_rows)})",
+        f"{chrome['delivered_cards_prefix']} ({len(delivered_rows)})",
         [_table(headers, delivered_rows, "No delivered V-cards recorded.")],
     )
 
@@ -2050,7 +2090,7 @@ def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
         else "Supplemental sources supplied: none ([]). Capture the missing ETABS tables in Phase 2 to populate these cards."
     )
     held_html = _section(
-        f"Pending / Missing ETABS Inputs ({len(held_rows)} cards)",
+        f"{chrome['held_cards_prefix']} ({len(held_rows)} cards)",
         [
             f'<p class="muted">{_esc(sup_note)}</p>',
             _table(headers, held_rows, "No cards held for missing inputs."),
@@ -2059,41 +2099,56 @@ def _render_cards(summary: Mapping[str, Any]) -> tuple[str, str]:
     return delivered_html, held_html
 
 
-def render_engineer_summary_html(summary: Mapping[str, Any]) -> str:
+def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     """Render a compact, self-contained, A4-printable HTML summary document."""
+    report_lang = normalize_report_lang(lang)
+    chrome = report_chrome_labels(report_lang)
     run_id = _text(summary.get("run_id"))
     model = _text(summary.get("model"))
-    title = f"Engineer Summary — {model or run_id or 'TBDY-Next'}"
-    delivered_cards, held_cards = _render_cards(summary)
+    title = f"{chrome['doc_title_prefix']} — {model or run_id or 'TBDY-Next'}"
+    delivered_cards, held_cards = _render_cards(summary, lang=report_lang)
     print_link = f"/report/print?run_id={_esc(run_id)}" if run_id else "/report/print"
+    sec1_base = render_seismic_and_modal_html(_m(summary.get("seismic_and_modal")))
+    ts500_html = render_ts500_materials_html(summary, lang=report_lang)
+    t42_full_html = render_table42_full_matrix_html(summary, lang=report_lang)
+    sec1_extra = (
+        f'<div class="formal-supplement">{ts500_html}{t42_full_html}</div>'
+        if (ts500_html or t42_full_html)
+        else ""
+    )
+    sec1_html = f'<div id="sec-1">{sec1_base}{sec1_extra}</div>'
+    sec3_html = f'<div id="sec-3">{render_irregularities_html(_m(summary.get("irregularities")))}</div>'
+    sec7_html = f'<div id="sec-7">{render_joints_and_scwb_html(_m(summary.get("joints_and_scwb")))}</div>'
     return (
         "<!DOCTYPE html>\n"
-        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        f'<html lang="{_esc(chrome["html_lang"])}">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{_esc(title)}</title>\n"
         f"<style>{_CSS}</style>\n</head>\n<body>\n"
-        f"{_render_header(summary)}\n"
-        f"{_render_banner(summary)}\n"
-        f"{_render_release_gate_card(summary)}\n"
-        f"{_render_supervisor_closure(summary)}\n"
+        f"{_render_header(summary, lang=report_lang)}\n"
+        f"{_render_banner(summary, lang=report_lang)}\n"
+        f"{render_formal_report_toc_html(report_lang)}\n"
+        f"{render_cover_and_r_page_html(summary, lang=report_lang)}\n"
+        f"{_render_release_gate_card(summary, lang=report_lang)}\n"
+        f"{_render_supervisor_closure(summary, lang=report_lang)}\n"
         f"{_render_kpi(summary)}\n"
-        '<h2 class="part">Part A — Delivered Engineering Scope &amp; Calculations</h2>\n'
-        f"{render_seismic_and_modal_html(_m(summary.get('seismic_and_modal')))}\n"
-        f"{_render_global(summary)}\n"
-        f"{render_irregularities_html(_m(summary.get('irregularities')))}\n"
-        f"{_render_columns(summary)}\n"
-        f"{_render_beams(summary)}\n"
-        f"{_render_walls_joints_slabs(summary)}\n"
-        f"{render_joints_and_scwb_html(_m(summary.get('joints_and_scwb')))}\n"
+        f'<h2 class="part">{_esc(chrome["part_a"])}</h2>\n'
+        f"{sec1_html}\n"
+        f"{_render_global(summary, lang=report_lang)}\n"
+        f"{sec3_html}\n"
+        f"{_render_columns(summary, lang=report_lang)}\n"
+        f"{_render_beams(summary, lang=report_lang)}\n"
+        f"{_render_walls_joints_slabs(summary, lang=report_lang)}\n"
+        f"{sec7_html}\n"
         f"{delivered_cards}\n"
-        '<h2 class="part part-hold">Part B — Pending / Missing ETABS Inputs (HOLD_MISSING_INPUT)</h2>\n'
+        f'<h2 id="sec-part-b" class="part part-hold">{_esc(chrome["part_b"])}</h2>\n'
         f"{held_cards}\n"
-        f'<footer class="foot">Read-only engineer summary ({_esc(summary.get("schema"))}). '
-        f'Full forensic audit print remains available at <a href="{print_link}">{print_link}</a>.</footer>\n'
+        f'<footer class="foot">{_esc(chrome["footer_prefix"])} ({_esc(summary.get("schema"))} · lang={_esc(report_lang)}). '
+        f'{_esc(chrome["footer_audit_link"])} <a href="{print_link}">{print_link}</a>.</footer>\n'
         "</body>\n</html>\n"
     )
 
 
-def build_engineer_summary_html(report: Mapping[str, Any]) -> str:
+def build_engineer_summary_html(report: Mapping[str, Any], *, lang: str = "en") -> str:
     """Build and render the Engineer Summary HTML from a complete report dict."""
-    return render_engineer_summary_html(build_engineer_summary(report))
+    return render_engineer_summary_html(build_engineer_summary(report), lang=lang)
