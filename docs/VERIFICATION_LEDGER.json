@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "63371cc08c718b5871b5f24460ffac841392cb7b",
+    "inspected_base_commit": "50d2a63c736c46b6b7ee37d23a0209ffd9602561",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICES-AD-V36-LIVE-DOCX-ORACLE-20261229",
+    "evidence_id": "EV-SLICE-E1-TRANSPARENCY-INVARIANTS-20261229",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25689,6 +25689,45 @@
         "engineering_release=NOT_READY",
         "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)",
         "Licensed structural engineer sign-off (sign-signoff) remains required and is never fabricated"
+      ]
+    },
+    {
+      "id": "EV-SLICE-E1-TRANSPARENCY-INVARIANTS-20261229",
+      "date": "2026-12-29",
+      "commit": "50d2a63c736c46b6b7ee37d23a0209ffd9602561",
+      "branch": "baseline/local_import",
+      "kind": "slice_e1_report_transparency_and_anti_inconsistency_guards",
+      "work_commits": [
+        "50d2a63c736c46b6b7ee37d23a0209ffd9602561"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "bee967f7c881b8b597b96a0519cff0537c682152ba3081a581fb98cc7f670f1b",
+      "diff_sha256": "c97166ce084b53cba39d6246b9ca06273407cccd5b4ad57e9d41a31a0d755e9f",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineering/project_basis.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_report_projection_invariants.py",
+        "tests/test_slice_e1_transparency_and_invariants.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_SNAPSHOT_AND_WHEEL_VERIFICATION",
+      "summary": "Added Slice E1 report transparency and anti-inconsistency guards: fail-closed inverted-lambda guard (0 < lambda < 1.0) and optional Sae(DD-3)/Sae(DD-2) ratio validation in project_basis.py; cross-section single-value (DTS/HN/Rx/Ry/beta), zero-#YOK/#REF!/NaN, and A1 seismic-only invariants in test_report_projection_invariants.py; rounded-vs-exact calculation precision disclosure, model-native load-case/basement two-stage role map, theta_II basement inclusion disclosure, standard governing Load/Combo columns across critical columns/beams/mat punching, and punching exclusion/hold reason breakdown in HTML (en/tr/bilingual) and S8 immutable-template .docx projection.",
+      "verification": {
+        "offline_python_tests": "2588/2588 PASS (skipped=2, 398.966s)",
+        "offline_cjs_tests": "12/12 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "e821ea99bd915b266e01a3466ff924f6def9a111f38d81894c7e28d1576e83e3",
+        "wheel_tests": "848/848 PASS (skipped=6, 165.898s)",
+        "g2_files_touched": 0,
+        "added_src_project_literals": 0
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
       ]
     }
   ],
