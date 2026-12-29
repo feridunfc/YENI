@@ -36,6 +36,7 @@ from .engineer_summary_formal_report import (
     render_cover_and_r_page_html,
     render_formal_report_toc_html,
     render_gamma_e_and_sway_note_html,
+    render_hold_triage_html,
     render_table42_full_matrix_html,
     render_ts500_materials_html,
     report_chrome_labels,
@@ -1064,6 +1065,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "engineering_release": release,
         "formal_compliance": compliance,
         **({"preflight_model_audit": preflight_summary} if preflight_summary is not None else {}),
+        **({"project_basis": dict(_m(source.get("project_basis")))} if _m(source.get("project_basis")) else {}),
         "provenance": _build_provenance(source),
         "physical_scope": _build_physical_scope(source),
         "coverage": _build_coverage(source),
@@ -2129,6 +2131,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
         f"{_render_banner(summary, lang=report_lang)}\n"
         f"{render_formal_report_toc_html(report_lang)}\n"
         f"{render_cover_and_r_page_html(summary, lang=report_lang)}\n"
+        f"{render_hold_triage_html(summary, lang=report_lang)}\n"
         f"{_render_release_gate_card(summary, lang=report_lang)}\n"
         f"{_render_supervisor_closure(summary, lang=report_lang)}\n"
         f"{_render_kpi(summary)}\n"

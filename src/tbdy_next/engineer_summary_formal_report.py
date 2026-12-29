@@ -129,23 +129,40 @@ def _preflight_check_details(summary: Mapping[str, Any], check_id: str) -> Mappi
     return {}
 
 
+def _verified_project_basis_params(summary: Mapping[str, Any]) -> tuple[Mapping[str, Any], str]:
+    """Return (project_parameters_or_basis, verified_by) if an engineer-verified basis exists."""
+    pb = _m(summary.get("project_basis"))
+    if not pb:
+        return {}, ""
+    pp = _m(pb.get("project_parameters"))
+    if pp:
+        return pp, _text(pb.get("verified_by"))
+    return pb, _text(pb.get("verified_by"))
+
+
 def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     smap = _seismic_map(summary)
-    sds = _num(_m(smap.get("SDS")).get("value"))
-    sd1 = _num(_m(smap.get("SD1")).get("value"))
+    pb_pp, pb_by = _verified_project_basis_params(summary)
+    sds = _num(_m(smap.get("SDS")).get("value")) or _num(pb_pp.get("SDS"))
+    sd1 = _num(_m(smap.get("SD1")).get("value")) or _num(pb_pp.get("SD1"))
     tb = (sd1 / sds) if (sds is not None and sds > 0 and sd1 is not None and sd1 > 0) else None
     ta = (0.2 * tb) if tb is not None else None
     tl = _num(_m(smap.get("TL")).get("value"))
     dpd = _m(_m(summary.get("global_behavior")).get("drifts_periods_diaphragm"))
-    lambda_dd3 = _num(dpd.get("lambda_dd3"))
+    lambda_dd3 = (
+        _num(dpd.get("lambda_drift_verified"))
+        or _num(pb_pp.get("lambda_drift"))
+        or _num(dpd.get("lambda_dd3"))
+    )
+    drift_limit_class = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or None
     physical = _m(summary.get("physical_scope"))
     return {
         "code_basis": "TBDY 2018 (DD-2, DGT) + TS 500",
         "performance_target": "Controlled Damage (KH)",
         "earthquake_level": _m(smap.get("DD")).get("value") or "DD-2",
-        "site_class": _m(smap.get("SiteClass")).get("value"),
-        "ss": _num(_m(smap.get("Ss")).get("value")),
-        "s1": _num(_m(smap.get("S1")).get("value")),
+        "site_class": _m(smap.get("SiteClass")).get("value") or pb_pp.get("site_class"),
+        "ss": _num(_m(smap.get("Ss")).get("value")) or _num(pb_pp.get("Ss")),
+        "s1": _num(_m(smap.get("S1")).get("value")) or _num(pb_pp.get("S1")),
         "fs": _num(_m(smap.get("Fs")).get("value")),
         "f1": _num(_m(smap.get("F1")).get("value")),
         "sds": sds,
@@ -154,12 +171,14 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
         "tb_s": round(tb, 4) if tb is not None else None,
         "tl_s": tl,
         "dd3_lambda": lambda_dd3,
+        "drift_limit_class": drift_limit_class,
         "dd3_lambda_status": "VERIFIED_DD3_LAMBDA" if lambda_dd3 is not None else "HOLD_DD3_LAMBDA_MISSING",
-        "bks": _m(smap.get("BKS")).get("value"),
-        "importance_i": _num(_m(smap.get("I")).get("value")),
-        "dts": _m(smap.get("DTS")).get("value"),
-        "hn_m": _num(_m(smap.get("HN")).get("value")),
-        "bys": _m(smap.get("BYS")).get("value"),
+        "project_basis_verified_by": pb_by or None,
+        "bks": _m(smap.get("BKS")).get("value") or pb_pp.get("BKS"),
+        "importance_i": _num(_m(smap.get("I")).get("value")) or _num(pb_pp.get("I")),
+        "dts": _m(smap.get("DTS")).get("value") or pb_pp.get("DTS"),
+        "hn_m": _num(_m(smap.get("HN")).get("value")) or _num(pb_pp.get("H_N")),
+        "bys": _m(smap.get("BYS")).get("value") or pb_pp.get("BYS"),
         "damping_ratio": _num(_m(smap.get("DampRatio")).get("value")),
         "story_count": physical.get("story_count"),
         "engineering_release": _text(summary.get("engineering_release")) or "NOT_READY",
@@ -310,6 +329,9 @@ def _build_material_properties_ts500(summary: Mapping[str, Any]) -> dict[str, An
 
 def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any]]:
     stiff = _preflight_check_details(summary, "cracked_section_modifiers")
+    pb_pp, pb_by = _verified_project_basis_params(summary)
+    has_basement_decl = pb_pp.get("has_rigid_basement")
+    has_coupling_decl = pb_pp.get("has_coupling_beams")
     t42 = _m(_m(summary.get("seismic_and_modal")).get("table42_modifiers"))
     beam_secs = [_m(b) for b in _seq(t42.get("beam_sections"))]
     beam_total = len(beam_secs)
@@ -326,7 +348,10 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
 
     def _area_row(key: str, en: str, tr: str, ax_bend: str, shear: str, is_basement: bool = False) -> dict[str, Any]:
         if is_basement:
-            if bwall_audited and bwall_ok:
+            if has_basement_decl is False and not bwall_audited:
+                obs = f"Not applicable (engineer confirmed no rigid basement walls: {pb_by or 'project_basis'})"
+                st = "NOT_APPLICABLE_NO_BASEMENT"
+            elif bwall_audited and bwall_ok:
                 obs, st = f"Verified ({area_n} area properties)", "VERIFIED_FROM_AUDIT"
             elif bwall_audited:
                 obs, st = "Table 4.2 mismatch in sealed audit", "NON_COMPLIANT"
@@ -360,6 +385,9 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
     elif cb_ok is False:
         cb_obs = "Coupling beam I2/I3 != 0.15 in sealed audit"
         cb_st = "NON_COMPLIANT"
+    elif has_coupling_decl is False:
+        cb_obs = f"Not applicable (engineer confirmed no coupling beams: {pb_by or 'project_basis'})"
+        cb_st = "NOT_APPLICABLE_NO_COUPLING_BEAMS"
     else:
         cb_obs = "No dedicated coupling-beam section verified"
         cb_st = "HOLD_COUPLING_ROLE_UNVERIFIED"
@@ -416,6 +444,7 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
 
 
 def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
+    pb_pp, _pb_by = _verified_project_basis_params(summary)
     irr = _m(summary.get("irregularities"))
     a1 = _m(irr.get("a1"))
     b1 = _m(irr.get("b1"))
@@ -428,10 +457,11 @@ def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
     has_b2 = _int(b2.get("threshold_exceeded_comparisons")) > 0
     has_b3 = len(_seq(b3.get("rows"))) > 0
     a2_status = " ".join(_text(c) for r in _seq(irr.get("summary_rows")) for c in _seq(r) if _text(_seq(r)[0]) == "A2").upper()
-    has_a2 = "GÖZLEN" in a2_status or "EXCEED" in a2_status
+    a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
+    has_a2 = (pb_pp.get("a2_present") is True) if a2_a3_reviewed else ("GÖZLEN" in a2_status or "EXCEED" in a2_status)
     a3_rows = _seq(a3.get("rows"))
-    has_a3 = len(a3_rows) > 0 and any("EXCEED" in _text(r).upper() or "GÖZLEN" in _text(r).upper() for r in a3_rows)
-    a2_hold = "HOLD" in a2_status or not _seq(a2.get("rows"))
+    has_a3 = (pb_pp.get("a3_present") is True) if a2_a3_reviewed else (len(a3_rows) > 0 and any("EXCEED" in _text(r).upper() or "GÖZLEN" in _text(r).upper() for r in a3_rows))
+    a2_hold = False if a2_a3_reviewed else ("HOLD" in a2_status or not _seq(a2.get("rows")))
 
     mbs = _m(_m(summary.get("global_behavior")).get("modal_base_shear_scaling"))
     obs_gamma_e = _num(mbs.get("governing_gamma_e"))
@@ -518,7 +548,8 @@ def _build_executive_control_gates(
             "note": note,
         }
 
-    t42_verified = sum(1 for r in table42_matrix if r.get("status") == "VERIFIED_FROM_AUDIT")
+    pb_pp, pb_by = _verified_project_basis_params(summary)
+    t42_verified = sum(1 for r in table42_matrix if r.get("status") in ("VERIFIED_FROM_AUDIT", "NOT_APPLICABLE_NO_BASEMENT", "NOT_APPLICABLE_NO_COUPLING_BEAMS"))
     t42_bad = sum(1 for r in table42_matrix if r.get("status") == "NON_COMPLIANT")
     t42_hold = sum(1 for r in table42_matrix if str(r.get("status", "")).startswith("HOLD"))
     t42_st = "NON_COMPLIANT" if t42_bad > 0 else ("HOLD_PARTIAL_AUDIT" if t42_hold > 0 else "VERIFIED_FROM_AUDIT")
@@ -538,16 +569,38 @@ def _build_executive_control_gates(
     beta_st = _text(mbs.get("status")) if beta_eval >= 2 else "HOLD_MISSING_INPUT"
 
     irr_summary = _seq(irr.get("summary_rows"))
+    a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
     irr_obs = sum(1 for r in irr_summary if "GÖZLEN" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper())
-    irr_hold = sum(1 for r in irr_summary if "HOLD" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper())
+    irr_hold = sum(
+        1 for r in irr_summary
+        if "HOLD" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper()
+        and not (a2_a3_reviewed and _text(_seq(r)[0]) in ("A2", "A3"))
+    )
+    if a2_a3_reviewed:
+        if pb_pp.get("a2_present") is True:
+            irr_obs += 1
+        if pb_pp.get("a3_present") is True:
+            irr_obs += 1
     irr_st = "IRREGULARITIES_PRESENT_HOLD" if (irr_obs > 0 and irr_hold > 0) else ("IRREGULARITIES_PRESENT" if irr_obs > 0 else ("HOLD_MISSING_INPUT" if irr_hold > 0 else "EVALUATED"))
 
     drift_sum = _m(gb.get("drift_summary"))
     drift_eval = _int(drift_sum.get("evaluated_count"))
     drift_exp = _int(drift_sum.get("expected_count"))
     drift_rows = [_m(r) for r in _seq(dpd.get("drift_rows"))]
-    drift_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
-    drift_st = "NOT_PROVEN_DD3_LAMBDA_MISSING" if _num(dpd.get("lambda_dd3")) is None else ("EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE")
+    lam_val = _num(dpd.get("lambda_drift_verified")) or _num(pb_pp.get("lambda_drift")) or _num(dpd.get("lambda_dd3"))
+    drift_lim_cls = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or "0.008"
+    drift_lim_num = 0.016 if drift_lim_cls == "0.016" else 0.008
+    if lam_val is not None:
+        drift_exc = sum(
+            1 for r in drift_rows
+            if _num(r.get("effective_drift_ratio")) is not None and (_num(r.get("effective_drift_ratio")) * lam_val) > drift_lim_num
+        )
+        drift_st = "EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE"
+        drift_note = f"DD-3 λ={lam_val:.3f} (limit {drift_lim_cls}, verified{f' by {pb_by}' if pb_by else ''})"
+    else:
+        drift_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
+        drift_st = "NOT_PROVEN_DD3_LAMBDA_MISSING"
+        drift_note = "DD-3 λ=MISSING (NOT_PROVEN)"
 
     theta = _m(gb.get("storey_theta"))
     theta_rows = _seq(theta.get("rows"))
@@ -591,25 +644,239 @@ def _build_executive_control_gates(
     j_st = "EXCEEDANCE" if scwb_below > 0 else ("HOLD_CONDITIONAL_SLAB_AND_OFFSET" if (scwb_tot + jsh_tot) > 0 else "HOLD_MISSING_INPUT")
 
     mat_tot = _int(mf.get("total_mat_panels"))
-    mat_eval = _int(_m(mf.get("contact_pressure")).get("evaluated_panel_count"))
-    sup_fail = _int(ss.get("failed_support_count"))
+    mat_cp = _m(mf.get("contact_pressure"))
+    mat_eval = _int(mat_cp.get("evaluated_panel_count"))
+    q_allow = _num(mat_cp.get("bearing_limit_kpa")) or _num(pb_pp.get("bearing_limit_kpa"))
+    q_max_s = _num(mat_cp.get("service_qmax_kpa"))
+    bearing_exc = 1 if (q_allow is not None and q_allow > 0 and q_max_s is not None and q_max_s > q_allow) else 0
+    bearing_note = (
+        f", q_max/q_allow={q_max_s:.1f}/{q_allow:.1f} kPa ({'EXCEEDED' if bearing_exc else 'OK'})"
+        if (q_allow is not None and q_max_s is not None)
+        else (", q_allow missing (HOLD)" if mat_eval > 0 else "")
+    )
+    sup_fail = _int(ss.get("failed_support_count")) + bearing_exc
     sup_hold = _int(ss.get("held_support_count"))
-    fnd_st = "EXCEEDANCE" if sup_fail > 0 else ("HOLD_MISSING_INPUT" if mat_eval == 0 or sup_hold > 0 else "HOLD_BEARING_OR_SEISMIC_PUNCHING")
+    fnd_st = "EXCEEDANCE" if sup_fail > 0 else ("HOLD_MISSING_INPUT" if mat_eval == 0 or sup_hold > 0 else ("HOLD_BEARING_OR_SEISMIC_PUNCHING" if q_allow is None else "HOLD_SEISMIC_PUNCHING_OR_FLEXURE"))
 
     return [
-        _row("C01", "Effective Stiffness Modifiers", "Etkin Kesit Rijitlik Çarpanları", "TBDY §4.5.8 / Tablo 4.2", t42_verified, len(table42_matrix), t42_bad, t42_hold, t42_st, f"{t42_verified}/{len(table42_matrix)} matrix rows verified"),
+        _row("C01", "Effective Stiffness Modifiers", "Etkin Kesit Rijitlik Çarpanları", "TBDY §4.5.8 / Tablo 4.2", t42_verified, len(table42_matrix), t42_bad, t42_hold, t42_st, f"{t42_verified}/{len(table42_matrix)} matrix rows verified/scoped"),
         _row("C02", "Modal Mass Participation (≥95%)", "Modal Kütle Katılımı (≥%95)", "TBDY §4.8.2 / Ek 4B", modal_modes, max(modal_modes, 1) if modal_modes else 0, 0, 0 if modal_modes > 0 else 1, modal_st, f"{modal_modes} modes captured"),
         _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.3.1 / §4.8.4.1", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, f"γE obs={_fmt(gamma_e.get('observed_gamma_e'), 2)}, req={_fmt(gamma_e.get('required_gamma_e'), 2)}"),
-        _row("C04", "Irregularities (A1–A3, B1–B3)", "Düzensizlikler (A1–A3, B1–B3)", "TBDY §3.6 / Tablo 3.6", len(irr_summary) - irr_hold, len(irr_summary), irr_obs, irr_hold, irr_st, f"{irr_obs} observed, {irr_hold} HOLD"),
-        _row("C05", "Interstorey Drift (λ·δ/h)", "Göreli Kat Ötelemesi (λ·δ/h)", "TBDY §4.9.1", drift_eval, drift_exp, drift_exc, max(0, drift_exp - drift_eval), drift_st, f"DD-3 λ={'present' if _num(dpd.get('lambda_dd3')) is not None else 'MISSING (NOT_PROVEN)'}"),
+        _row("C04", "Irregularities (A1–A3, B1–B3)", "Düzensizlikler (A1–A3, B1–B3)", "TBDY §3.6 / Tablo 3.6", len(irr_summary) - irr_hold, len(irr_summary), irr_obs, irr_hold, irr_st, f"{irr_obs} observed, {irr_hold} HOLD" + (" (A2/A3 engineer-reviewed)" if a2_a3_reviewed else "")),
+        _row("C05", "Interstorey Drift (λ·δ/h)", "Göreli Kat Ötelemesi (λ·δ/h)", "TBDY §4.9.1", drift_eval, drift_exp, drift_exc, max(0, drift_exp - drift_eval), drift_st, drift_note),
         _row("C06", "Second-Order Effects (θII)", "İkinci Mertebe Etkileri (θII)", "TBDY §4.9.2", len(theta_rows), len(theta_rows), 0, 0 if theta_rows else 1, theta_st, f"max θII={_fmt(max_theta, 5)}; separate from TS 500 Q sway"),
         _row("C07", "Columns (Axial / PMM / Shear)", "Kolonlar (Eksenel / PMM / Kesme)", "TBDY §7.3 / TS 500", col_eval, col_exp, col_fail, col_hold, col_st, f"{col_fail} gate FAIL, {col_hold} HOLD"),
         _row("C08", "Beams & Coupling Beams", "Kirişler ve Bağ Kirişleri", "TBDY §7.4 / §7.6.8", bm_exp, bm_exp, bm_fail + cb_fail, _int(coupling.get("blocked_count")), bm_st, f"{bm_fail} beam ULS, {bm_sls_exc} beam SLS, {cb_fail} coupling fail"),
         _row("C09", "Shear Walls (Component Checks)", "Perdeler (Bileşen Kontrolleri)", "TBDY §7.6", w_eval, w_exp, w_exc, w_hold, w_st, f"Full qualified 0/{w_exp}; component shear {w_sat}/{w_eval}"),
         _row("C10", "Slabs (Flexure V27 + SLS V28/V31)", "Döşemeler (Eğilme + Sehim/Çatlak)", "TS 500 §11 / §13", sf_eval, sf_exp, sf_exc + ssls_exc, ssls_fe_hold, slab_st, f"Flexure exc={sf_exc}, SLS exc={ssls_exc}, FE-HOLD={ssls_fe_hold}"),
         _row("C11", "Joints & SCWB (V22 / V21)", "Birleşim Bölgeleri ve Güçlü Kolon", "TBDY §7.3.5 / §7.5.2", scwb_tot + jsh_tot, scwb_tot + jsh_tot, scwb_below, jsh_hold, j_st, f"SCWB below 1.0={scwb_below}; slab steel excluded (conditional)"),
-        _row("C12", "Foundation & Supports (V33–V36)", "Temel, Radye ve Mesnetler", "TBDY §16 / TS 500 §8.3", mat_eval, mat_tot, sup_fail, sup_hold if sup_hold else (1 if mat_eval == 0 else 0), fnd_st, f"mat panels {mat_eval}/{mat_tot}, failed supports={sup_fail}"),
+        _row("C12", "Foundation & Supports (V33–V36)", "Temel, Radye ve Mesnetler", "TBDY §16 / TS 500 §8.3", mat_eval, mat_tot, sup_fail, sup_hold if sup_hold else (1 if mat_eval == 0 else 0), fnd_st, f"mat panels {mat_eval}/{mat_tot}, failed supports={sup_fail}{bearing_note}"),
     ]
+
+
+def build_hold_triage(
+    summary: Mapping[str, Any],
+    *,
+    cover: Mapping[str, Any],
+    table42_matrix: Sequence[Mapping[str, Any]],
+    gamma_e: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Classify open HOLDs into 3 transparent engineering buckets (never relaxes gates)."""
+    pb_pp, _pb_by = _verified_project_basis_params(summary)
+    cov = _m(summary.get("coverage"))
+    held_cards = {_text(_m(c).get("card")): _m(c) for c in _seq(cov.get("held_cards"))}
+    cols = _m(summary.get("columns"))
+    col_holds = _m(cols.get("hold_reason_counts"))
+    wj = _m(summary.get("walls_and_joints"))
+    ws = _m(wj.get("wall_sections_summary"))
+    basis_audit = _m(ws.get("capacity_shear_basis_audit"))
+    js = _m(summary.get("joints_and_scwb"))
+    jsh_cats = _m(_m(js.get("joint_shear")).get("category_counts"))
+    ss = _m(summary.get("slabs_and_supports"))
+    ssls = _m(ss.get("slab_serviceability"))
+    mf = _m(ss.get("mat_foundation"))
+    mf_cp = _m(mf.get("contact_pressure"))
+    mf_pu = _m(mf.get("punching"))
+    mf_fl = _m(mf.get("flexure"))
+    gb = _m(summary.get("global_behavior"))
+    mbs = _m(gb.get("modal_base_shear_scaling"))
+    sp_pol = _m(gb.get("spectral_demand_policy"))
+
+    tier1_engineer_inputs: list[dict[str, Any]] = []
+    tier2_etabs_or_model: list[dict[str, Any]] = []
+    tier3_normative_scope: list[dict[str, Any]] = []
+
+    def _item(code: str, en: str, tr: str, detail: str, action_en: str, action_tr: str) -> dict[str, Any]:
+        return {
+            "code": code,
+            "title_en": en,
+            "title_tr": tr,
+            "detail": detail,
+            "action_en": action_en,
+            "action_tr": action_tr,
+        }
+
+    # --- Tier 1: Closable directly by engineer Project Basis input in UI ---
+    if cover.get("dd3_lambda") is None:
+        tier1_engineer_inputs.append(_item(
+            "PB-DD3", "DD-3 Spectrum / λ Drift Factor (§4.9.1)", "DD-3 Spektrumu / λ Öteleme Katsayısı (§4.9.1)",
+            "Missing DD-3 λ; effective drift remains NOT_PROVEN.",
+            "Enter λ = Sae(DD-3)/Sae(DD-2) and infill class (0.008/0.016) in Project Basis.",
+            "Arayüz > Proje Deprem Parametreleri formundan λ ve dolgu tipini (0.008/0.016) mühürleyin.",
+        ))
+    q_allow = _num(mf_cp.get("bearing_limit_kpa")) or _num(pb_pp.get("bearing_limit_kpa"))
+    if _int(mf_cp.get("evaluated_panel_count")) > 0 and q_allow is None:
+        tier1_engineer_inputs.append(_item(
+            "PB-BEARING", "Soil Bearing Capacity Limit q_allow (V34)", "Zemin Taşıma Gücü Sınırı q_allow (V34)",
+            f"Mat contact pressure computed (q_max={_fmt(mf_cp.get('service_qmax_kpa'), 1)} kPa) but q_allow is undeclared.",
+            "Enter soil bearing capacity q_allow (kPa) in Project Basis.",
+            "Proje Temeli formundan zemin taşıma gücü q_allow (kPa) değerini girin.",
+        ))
+    if gamma_e.get("a2_input_held") or "V10" in held_cards or "V11" in held_cards:
+        if pb_pp.get("a2_a3_reviewed") is not True:
+            tier1_engineer_inputs.append(_item(
+                "PB-A2A3", "Plan Opening (A2) & Projection (A3) Review (V10/V11)", "Kat Boşluğu (A2) ve Çıkıntı (A3) İncelemesi (V10/V11)",
+                "No floor opening/projection plan packet or signed engineer declaration.",
+                "Review architectural plans and seal A2/A3 declaration in Project Basis (or attach floor-opening-source).",
+                "Proje Temeli formunda A2/A3 plan inceleme onayını mühürleyin veya boşluk planı dosyası ekleyin.",
+            ))
+    bwall_holds = [r for r in table42_matrix if r.get("status") == "HOLD_BASEMENT_ROLE_UNVERIFIED"]
+    if bwall_holds:
+        tier1_engineer_inputs.append(_item(
+            "PB-BASEMENT", "Rigid Basement Wall Role (Table 4.2)", "Rijit Bodrum Perdesi Rolü (Tablo 4.2)",
+            f"{len(bwall_holds)} basement-wall rows held pending role confirmation.",
+            "Declare whether rigid perimeter basement walls exist in Project Basis.",
+            "Proje Temeli formundan rijit bodrum perdesi var/yok bilgisini onaylayın.",
+        ))
+    if any(r.get("status") == "HOLD_COUPLING_ROLE_UNVERIFIED" for r in table42_matrix):
+        tier1_engineer_inputs.append(_item(
+            "PB-COUPLING", "Coupling Beam Role (I=0.15, Table 4.2)", "Bağ Kirişi Rolü (I=0.15, Tablo 4.2)",
+            "No dedicated coupling-beam section or confirmation recorded.",
+            "Confirm whether coupling beams exist in Project Basis (or pass --coupling-beam-role).",
+            "Proje Temeli formundan bağ kirişi var/yok bilgisini seçin (veya --coupling-beam-role verin).",
+        ))
+
+    # --- Tier 2: Missing ETABS tables or ETABS model fixes ---
+    if _int(mbs.get("evaluated_directions")) < 2:
+        tier2_etabs_or_model.append(_item(
+            "ETABS-V07V08", "Equivalent Static Forces & Base Shear β (V07/V08)", "Eşdeğer Statik Kat Kuvveti ve Taban Kesme β (V07/V08)",
+            "Static base reactions / story forces not captured for both X and Y.",
+            "Capture equivalent static cases (LinStatic X/Y) from ETABS and re-run.",
+            "ETABS'tan X ve Y eşdeğer statik yüklemelerini yakalayıp yeniden koşun.",
+        ))
+    if any(r.get("status") == "HOLD_E2K_VERIFICATION_PENDING" for r in table42_matrix):
+        tier2_etabs_or_model.append(_item(
+            "ETABS-E2K", "Object-Level Table 4.2 Stiffness Audit (.e2k)", "Obje Bazlı Tablo 4.2 Rijitlik Doğrulaması (.e2k)",
+            "Column/wall/slab object modifiers await ETABS .e2k export verification.",
+            "Export .e2k from the same ETABS session and attach to the run.",
+            "Aynı ETABS oturumundan .e2k dışa aktarıp koşuya ekleyin.",
+        ))
+    if _int(col_holds.get("MODEL_CLEAR_LENGTH_UNRESOLVED")) > 0:
+        tier2_etabs_or_model.append(_item(
+            "ETABS-CLEARLEN", "Unresolved Column Clear Lengths", "Çözümlenemeyen Kolon Serbest Boyları",
+            f"{_int(col_holds.get('MODEL_CLEAR_LENGTH_UNRESOLVED'))} columns held due to non-Top slab/beam insertion points.",
+            "Verify slab CARDINALPOINT=TOP / beam Top Center insertion offsets in ETABS.",
+            "ETABS'ta döşeme CARDINALPOINT=TOP ve kiriş Top Center yerleşim ofsetlerini düzeltin.",
+        ))
+    if _int(jsh_cats.get("unverified_face_offsets")) > 0:
+        tier2_etabs_or_model.append(_item(
+            "ETABS-V22OFF", "Unverified Joint Face Offsets (V22)", "Doğrulanmamış Birleşim Yüz Ofsetleri (V22)",
+            f"{_int(jsh_cats.get('unverified_face_offsets'))} joint axes lack proven face geometry.",
+            "Verify end-length offsets / framing geometry in ETABS.",
+            "ETABS'ta çubuk uç ofsetlerini (end length offsets) doğrulayın.",
+        ))
+    if _text(mf_fl.get("status")) == "HOLD_MISSING_MAT_SHELL_MOMENTS":
+        tier2_etabs_or_model.append(_item(
+            "ETABS-MATFLEX", "Mat Foundation Shell Moments (M11/M22/M12)", "Radye Kabuk Momentleri (M11/M22/M12)",
+            "Mat flexure cannot be verified without mat shell bending moments.",
+            "Capture Element Forces - Area Shells for mat foundation panels.",
+            "Radye panelleri için Element Forces - Area Shells tablosunu yakalayın.",
+        ))
+    if _text(_m(mf_pu.get("seismic_punching")).get("status")) == "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED":
+        tier2_etabs_or_model.append(_item(
+            "ETABS-SEISPUNCH", "Seismic Punching Combination (V35)", "Depremli Zımbalama Kombinasyonu (V35)",
+            "Only gravity punching verified; seismic punching case missing.",
+            "Capture seismic joint reactions / column-mat forces for seismic punching.",
+            "Depremli kombinasyonlar için temel mesnet / kolon ucu kuvvetlerini yakalayın.",
+        ))
+    if "V33" in held_cards:
+        tier2_etabs_or_model.append(_item(
+            "ETABS-V33", "6-Component Support-to-Mat Transfer (V33)", "6 Bileşenli Mesnet-Radye Aktarımı (V33)",
+            "Bound Joint Reactions FZ/MX/MY packet not supplied for V33.",
+            "Capture Joint Reactions table for the same static step.",
+            "Aynı statik adım için Joint Reactions tablosunu yakalayın.",
+        ))
+    if _int(mf_cp.get("evaluated_panel_count")) == 0 and ("V34" in held_cards or "V35" in held_cards):
+        tier2_etabs_or_model.append(_item(
+            "ETABS-MAT", "Mat Foundation Capture Packet (V34–V36)", "Radye Temel Yakalama Paketi (V34–V36)",
+            "No mat foundation panels or spring reactions captured in this run.",
+            "Capture mat area springs, shell displacements, and support reactions.",
+            "Radye alan yayları, kabuk yerdeğiştirmeleri ve mesnet tepkilerini yakalayın.",
+        ))
+    elif _int(mf_cp.get("evaluated_panel_count")) > 0 and any(k in held_cards for k in ("V34", "V35", "V36")):
+        tier2_etabs_or_model.append(_item(
+            "REPLAY-V34V36", "Legacy Run Card Accounting (V34–V36)", "Eski Koşu V-Kart Muhasebesi (V34–V36)",
+            "Mat foundation checks ARE evaluated in this run, but sealed v01_v36_accounting predates V34–V36 mat-engine binding.",
+            "Re-run / replay once on current engine to move V34–V36 from held to delivered.",
+            "Güncel motorla tek bir yeniden koşu / replay yapıldığında V34–V36 otomatik teslim kartına geçer.",
+        ))
+
+    # --- Tier 3: Permanent normative / physics fail-closed scope boundaries ---
+    tier3_normative_scope.append(_item(
+        "NORM-SCWB", "SCWB & Joint Shear Slab Steel Excluded (§7.3.5 / §7.5.2)", "Güçlü Kolon ve Birleşimde Tabla Donatısı Hariç (§7.3.5 / §7.5.2)",
+        "Rectangular web Mr only; slab reinforcement participation is not proven from ETABS.",
+        "Remains CONDITIONAL_SATISFIED (never full PASS) unless verified slab top steel is supplied.",
+        "Doğrulanmış döşeme üst donatısı eklenmedikçe KOŞULLU (CONDITIONAL) kalır; gevşetilmez.",
+    ))
+    comp_cnt = _int(basis_audit.get("compound_pier_hold_count"))
+    if comp_cnt > 0:
+        tier3_normative_scope.append(_item(
+            "NORM-COMPOUND", "Compound L/U/T Shear Walls (GAP-015)", "Bileşik L/U/T Perdeler (GAP-015)",
+            f"{comp_cnt} non-collinear compound pier(s) held fail-closed.",
+            "Requires dedicated 2D biaxial compound-section solver; never approximated as single rectangle.",
+            "2B iki eksenli bileşik kesit çözücüsü gerekir; tek dikdörtgen diye yakınsanmaz.",
+        ))
+    wc_col = _int(col_holds.get("ETABS_WALL_COUPLED_COLUMN_MESH"))
+    wc_jnt = _int(jsh_cats.get("wall_coupled_hold"))
+    if wc_col > 0 or wc_jnt > 0:
+        tier3_normative_scope.append(_item(
+            "NORM-WALLMESH", "Wall-Coupled Column Mesh & Joints", "Perdeye Bitişik Kolon Ağı ve Birleşimler",
+            f"{wc_col} columns and {wc_jnt} joint axes coupled to shell wall mesh.",
+            "Standalone frame clear length / joint shear is physically inapplicable; engineer review required.",
+            "Bağımsız çerçeve serbest boyu fiziksel olarak uygulanmaz; mühendis değerlendirmesi gerekir.",
+        ))
+    fe_hold = _int(ssls.get("fe_singularity_held_count"))
+    if fe_hold > 0:
+        tier3_normative_scope.append(_item(
+            "NORM-SLABFE", "Slab FE Corner Singularity HOLD (V27/V28)", "Döşeme Sonlu Eleman Köşe Tekilliği HOLD (V27/V28)",
+            f"{fe_hold} slab panels held where local FE corner spike (peak/p95 > 2.0) prevents valid strip deflection.",
+            "Evaluate via physical design strip integration; never silently clip peaks to PASS.",
+            "Fiziksel tasarım şeridi entegrasyonu ile değerlendirin; pik kırpıp sahte PASS üretilmez.",
+        ))
+    if sp_pol or _int(_m(sp_pol).get("total_bound_review_items")) > 0:
+        tier3_normative_scope.append(_item(
+            "NORM-GAP018", "Non-Simultaneous Spectral Max/Min Envelope (GAP-018)", "Eşzamanlı Olmayan Spektral Max/Min Zarfı (GAP-018)",
+            "Response-spectrum Max/Min components are not concurrent force vectors.",
+            "Boundary review items remain explicit; synthetic concurrency is never fabricated.",
+            "Eşzamanlılık uydurulmaz; sınır inceleme kalemleri mühendis onayına sunulur.",
+        ))
+    tier3_normative_scope.append(_item(
+        "NORM-THETA", "Second-Order θII & Release Authority (§4.9.2)", "İkinci Mertebe θII ve Serbest Bırakma Otoritesi (§4.9.2)",
+        "θII numeric reference and formal_compliance=NOT_PROVEN / engineering_release=NOT_READY remain fail-closed until engineer sign-off.",
+        "Complete Stage-4 independent oracle review and licensed engineer sign-off.",
+        "Aşama-4 bağımsız oracle ve yetkili mühendis imzası olmadan NOT_READY kalır.",
+    ))
+
+    return {
+        "counts": {
+            "tier1_engineer_inputs": len(tier1_engineer_inputs),
+            "tier2_etabs_or_model": len(tier2_etabs_or_model),
+            "tier3_normative_scope": len(tier3_normative_scope),
+        },
+        "tier1_engineer_inputs": tier1_engineer_inputs,
+        "tier2_etabs_or_model": tier2_etabs_or_model,
+        "tier3_normative_scope": tier3_normative_scope,
+    }
 
 
 def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
@@ -620,6 +887,12 @@ def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
     t42_matrix = _build_table42_full_matrix(summary)
     gamma_e = _build_gamma_e_reconciliation(summary)
     exec_gates = _build_executive_control_gates(summary, t42_matrix, gamma_e)
+    hold_triage = build_hold_triage(
+        summary,
+        cover=cover,
+        table42_matrix=t42_matrix,
+        gamma_e=gamma_e,
+    )
     return {
         "cover_and_spectrum": cover,
         "r_selection_comparison": r_cmp,
@@ -627,7 +900,51 @@ def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
         "table42_full_matrix": t42_matrix,
         "gamma_e_reconciliation": gamma_e,
         "executive_control_gates": exec_gates,
+        "hold_triage": hold_triage,
     }
+
+
+def render_hold_triage_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    """Render the 3-tier HOLD triage section separating UI inputs, ETABS fixes, and normative scope."""
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    triage = _m(formal.get("hold_triage"))
+    counts = _m(triage.get("counts"))
+
+    def _rows(items: Sequence[Any]) -> list[list[Any]]:
+        out: list[list[Any]] = []
+        for raw in items:
+            it = _m(raw)
+            out.append([
+                it.get("code"),
+                _lbl(lang, _text(it.get("title_en")), _text(it.get("title_tr"))),
+                it.get("detail"),
+                _lbl(lang, _text(it.get("action_en")), _text(it.get("action_tr"))),
+            ])
+        return out
+
+    headers = [
+        _lbl(lang, "Code", "Kod"),
+        _lbl(lang, "HOLD Item", "HOLD Kalemi"),
+        _lbl(lang, "Observed Reason", "Gözlenen Sebep"),
+        _lbl(lang, "Closure Path", "Kapatma Yolu"),
+    ]
+    return "".join([
+        '<section id="sec-hold-triage">',
+        f'<h2>{_esc(_lbl(lang, "0.2 HOLD Triage — Actionable Inputs vs ETABS Model vs Normative Scope", "0.2 HOLD Ayrıştırması — Kullanıcı Girdisi / ETABS Modeli / Yönetmelik Sınırı"))}</h2>',
+        _html_kv([
+            (_lbl(lang, "Tier 1 — Closable via UI Project Basis", "Kademe 1 — Arayüz Proje Temeli Girdisiyle Kapanır"), _int(counts.get("tier1_engineer_inputs"))),
+            (_lbl(lang, "Tier 2 — Requires ETABS Capture / Model Fix", "Kademe 2 — ETABS Yakalama veya Model Düzeltmesi Gerektirir"), _int(counts.get("tier2_etabs_or_model"))),
+            (_lbl(lang, "Tier 3 — Normative / Physics Scope Boundary (Do Not Relax)", "Kademe 3 — Yönetmelik / Fizik Kapsam Sınırı (Gevşetilmez)"), _int(counts.get("tier3_normative_scope"))),
+        ]),
+        f'<h3>{_esc(_lbl(lang, "Tier 1 · Engineer Project-Basis Inputs (Closable in UI)", "Kademe 1 · Mühendis Proje Temeli Girdileri (Arayüzden Kapanır)"))}</h3>',
+        _html_table(headers, _rows(_seq(triage.get("tier1_engineer_inputs"))), _lbl(lang, "All engineer project-basis inputs are supplied.", "Tüm proje temeli girdileri sağlanmış.")),
+        f'<h3>{_esc(_lbl(lang, "Tier 2 · ETABS Capture or Model Fixes Required", "Kademe 2 · ETABS Yakalama veya Model Düzeltmesi Gerekenler"))}</h3>',
+        _html_table(headers, _rows(_seq(triage.get("tier2_etabs_or_model"))), _lbl(lang, "No ETABS capture/model HOLDs detected.", "ETABS yakalama/model kaynaklı HOLD yok.")),
+        f'<h3>{_esc(_lbl(lang, "Tier 3 · Permanent Normative & Physics Scope Boundaries", "Kademe 3 · Kalıcı Yönetmelik ve Fizik Kapsam Sınırları"))}</h3>',
+        _html_table(headers, _rows(_seq(triage.get("tier3_normative_scope"))), _lbl(lang, "None.", "Yok.")),
+        "</section>",
+    ])
 
 
 def render_formal_report_toc_html(lang: str = "en") -> str:
@@ -635,6 +952,7 @@ def render_formal_report_toc_html(lang: str = "en") -> str:
     items = [
         ("#sec-cover", _lbl(lang, "Cover & Seismic Basis", "Kapak ve Deprem Tasarım Temeli")),
         ("#sec-r-page", _lbl(lang, "R Selection & Control Summary", "R Seçimi ve Özet Kontroller")),
+        ("#sec-hold-triage", _lbl(lang, "HOLD Triage (3 Tiers)", "HOLD Ayrıştırması (3 Kademe)")),
         ("#sec-gates", _lbl(lang, "Release Gate (G1–G7)", "Serbest Bırakma Kapısı (G1–G7)")),
         ("#sec-1", _lbl(lang, "1. Seismic, TS 500 Materials & Table 4.2", "1. Depremsellik, TS 500 Malzeme ve Tablo 4.2")),
         ("#sec-2", _lbl(lang, "2. Global, β/γE, Drifts & θII", "2. Global, β/γE, Öteleme ve θII")),

@@ -119,6 +119,19 @@ def _load_source(directory: Path, expected_sha: str) -> dict[str, Any]:
 from .reporting_modal import _dominant_modal_periods, _tsc_spectrum_parameters
 
 
+def _load_verified_project_basis_for_run(directory: Path) -> dict[str, Any] | None:
+    """Fail-closed load of an engineer-verified project_basis.verified.json in run_dir."""
+    vb_path = directory / "project_basis.verified.json"
+    if vb_path.is_symlink() or not vb_path.is_file():
+        return None
+    try:
+        raw = json.loads(vb_path.read_text(encoding="utf-8"))
+        from .engineering.project_basis import verify_project_basis_record
+        return verify_project_basis_record(raw)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def build_complete_report(root: Path, run_id: str) -> dict[str, Any]:
     """Load an exact run and render only the recorded results for finalized runs."""
     from .engineering.pipeline_snapshot import SEALED_SCHEMAS, read_receipts, read_snapshot
@@ -139,8 +152,14 @@ def build_complete_report(root: Path, run_id: str) -> dict[str, Any]:
         if snapshot is not None and snapshot["schema"] in SEALED_SCHEMAS:
             stages = snapshot["results"]
             evidence = stages["report_evidence"]
-            return _assemble_complete_report(run_id, verified_source[0], receipts, stages, evidence, snapshot)
-        return _build_legacy_report(directory, _load_source(directory, input_sha), receipts, snapshot)
+            out = _assemble_complete_report(run_id, verified_source[0], receipts, stages, evidence, snapshot)
+        else:
+            out = _build_legacy_report(directory, _load_source(directory, input_sha), receipts, snapshot)
+        if not out.get("project_basis"):
+            verified_pb = _load_verified_project_basis_for_run(directory)
+            if verified_pb is not None:
+                out = {**out, "project_basis": verified_pb}
+        return out
     except (OSError, TypeError, ValueError, KeyError) as exc:
         if isinstance(exc, ReportUnavailable):
             raise

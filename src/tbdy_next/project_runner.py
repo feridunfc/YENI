@@ -479,6 +479,8 @@ def run_project(
                         "attempted": occupancy_min_n,
                     }
             occupancy_min_n = basis_bundle["occupancy_min_n"]
+            if basis_bundle.get("bearing_limit_kpa") is not None:
+                meta["bearing_limit_kpa"] = float(basis_bundle["bearing_limit_kpa"])
             meta["project_basis"] = basis_bundle["drift_basis"]
             if recorded_overrides:
                 meta["project_basis_overrides"] = recorded_overrides
