@@ -31,6 +31,7 @@ from .engineer_summary_global import (
 )
 
 from .engineer_summary_formal_report import (
+    _lbl,
     build_formal_report_sections,
     normalize_report_lang,
     render_cover_and_r_page_html,
@@ -1156,10 +1157,15 @@ def _kv(pairs: Sequence[tuple[str, Any]]) -> str:
     return f'<table class="grid kv"><tbody>{rows}</tbody></table>'
 
 
-def _truncation_note(shown: int, total: int, label: str) -> str:
+def _truncation_note(shown: int, total: int, label: str, *, lang: str = "en") -> str:
     if total <= shown:
         return ""
-    return f'<p class="muted">Showing first {shown} of {total} {_esc(label)}.</p>'
+    msg = _lbl(
+        lang,
+        f"Showing first {shown} of {total} {label}.",
+        f"Toplam {total} {label} içinden ilk {shown} satır gösteriliyor.",
+    )
+    return f'<p class="muted">{_esc(msg)}</p>'
 
 
 def _section(title: str, body: list[str], *, section_id: str | None = None) -> str:
@@ -1176,17 +1182,17 @@ def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         f"<h1>{_esc(chrome['h1'])}</h1>",
         f'<p class="sub">{_esc(chrome["subtitle"])}</p>',
         _kv([
-            ("Model", summary.get("model")),
-            ("Run ID", summary.get("run_id")),
-            ("Captured (UTC)", summary.get("captured_at_utc")),
-            ("Source mode", summary.get("source_mode")),
-            ("Schema", summary.get("schema")),
-            ("Physical storeys", physical.get("story_count")),
-            ("Input sha256", prov.get("input_sha256")),
-            ("Results sha256", prov.get("results_sha256")),
-            ("Snapshot sha256", prov.get("snapshot_sha256")),
+            (_lbl(lang, "Model", "Model"), summary.get("model")),
+            (_lbl(lang, "Run ID", "Koşu Kimliği (Run ID)"), summary.get("run_id")),
+            (_lbl(lang, "Captured (UTC)", "Yakalama Zamanı (UTC)"), summary.get("captured_at_utc")),
+            (_lbl(lang, "Source mode", "Kaynak Modu"), summary.get("source_mode")),
+            (_lbl(lang, "Schema", "Şema"), summary.get("schema")),
+            (_lbl(lang, "Physical storeys", "Fiziksel Kat Sayısı"), physical.get("story_count")),
+            (_lbl(lang, "Input sha256", "Girdi sha256"), prov.get("input_sha256")),
+            (_lbl(lang, "Results sha256", "Sonuçlar sha256"), prov.get("results_sha256")),
+            (_lbl(lang, "Snapshot sha256", "Anlık Görüntü (Snapshot) sha256"), prov.get("snapshot_sha256")),
             *(
-                [("Config / Method", f'{prov.get("configuration_sha256")} ({prov.get("method_schema")}; Python {prov.get("python_version")})')]
+                [(_lbl(lang, "Config / Method", "Yapılandırma / Yöntem"), f'{prov.get("configuration_sha256")} ({prov.get("method_schema")}; Python {prov.get("python_version")})')]
                 if prov.get("configuration_sha256")
                 else []
             ),
@@ -1216,31 +1222,53 @@ def _render_banner(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             ]
             for p in panel
         ]
+        pf_note = _lbl(
+            lang,
+            "Stiffness-profile PASS means the Table 4.2 template is configured. "
+            "Object-level column, wall, and slab verification stays incomplete while those families await .e2k. "
+            "Overall stiffness compliance is not PASS. G1 PASS is not GAP closure.",
+            "Rijitlik profili PASS sonucu yalnızca Tablo 4.2 şablonunun tanımlı olduğunu gösterir. "
+            "Kolon, perde ve döşeme aileleri .e2k doğrulaması beklerken obje bazlı doğrulama eksiktir. "
+            "Genel rijitlik uygunluğu PASS değildir. G1 PASS durumu GAP kapanışı anlamına gelmez.",
+        )
         pf_html = (
             '<div class="preflight-box">'
             f'<strong>{_esc(chrome["preflight_heading"])}</strong> {_esc(pf.get("gate_decision"))} '
             f'({_esc(pf.get("profile_id"))} · {_esc(counts_txt)})'
-            '<p class="muted">Stiffness-profile PASS means the Table 4.2 template is configured. '
-            'Object-level column, wall, and slab verification stays incomplete while those families await .e2k. '
-            'Overall stiffness compliance is not PASS. G1 PASS is not GAP closure.</p>'
+            f'<p class="muted">{_esc(pf_note)}</p>'
             + _table(
-                ["Check", "TBDY Clause", "Measured Value", "Reference Range", "Status", "Remediation / Notes"],
+                [
+                    _lbl(lang, "Check", "Kontrol"),
+                    _lbl(lang, "TBDY Clause", "TBDY Maddesi"),
+                    _lbl(lang, "Measured Value", "Ölçülen Değer"),
+                    _lbl(lang, "Reference Range", "Referans Aralık"),
+                    _lbl(lang, "Status", "Durum"),
+                    _lbl(lang, "Remediation / Notes", "Düzeltme / Notlar"),
+                ],
                 bp_rows,
             )
             + '</div>'
         )
+    rel_lbl = _lbl(lang, "Engineering release:", "Mühendislik serbest bırakma:")
+    comp_lbl = _lbl(lang, "Formal compliance:", "Resmî uygunluk:")
+    banner_note = _lbl(
+        lang,
+        "This summary presents the sealed results already recorded in the source run. "
+        "Delivered checks are shown in Part A; missing ETABS inputs are isolated in Part B.",
+        "Bu özet yalnızca kaynak koşuda mühürlenmiş sonuçları yansıtır. "
+        "Teslim edilen kontroller Bölüm A'da, eksik ETABS girdileri Bölüm B'de ayrıştırılmıştır.",
+    )
     return (
         '<div class="banner">'
-        f'<strong>Engineering release:</strong> {_esc(summary.get("engineering_release"))} '
-        f'&nbsp;|&nbsp; <strong>Formal compliance:</strong> {_esc(summary.get("formal_compliance"))}'
-        '<p class="muted">This summary presents the sealed results already recorded in the source run. '
-        "Delivered checks are shown in Part A; missing ETABS inputs are isolated in Part B.</p>"
+        f'<strong>{_esc(rel_lbl)}</strong> {_esc(summary.get("engineering_release"))} '
+        f'&nbsp;|&nbsp; <strong>{_esc(comp_lbl)}</strong> {_esc(summary.get("formal_compliance"))}'
+        f'<p class="muted">{_esc(banner_note)}</p>'
         "</div>"
         + pf_html
     )
 
 
-def _v22_partition_text(summary: Mapping[str, Any]) -> str:
+def _v22_partition_text(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     cats = _m(_m(_m(summary.get("joints_and_scwb")).get("joint_shear")).get("category_counts"))
     total = _int(_m(_m(summary.get("joints_and_scwb")).get("joint_shear")).get("total"))
     proven = _int(cats.get("proven_vkol"))
@@ -1248,10 +1276,14 @@ def _v22_partition_text(summary: Mapping[str, Any]) -> str:
     wall = _int(cats.get("wall_coupled_hold"))
     offset = _int(cats.get("unverified_face_offsets"))
     geometry = proven + screening
-    return (
+    return _lbl(
+        lang,
         f"{total} joint-axis checks = {proven} full Vkol + {screening} conservative Vkol=0 "
         f"+ {wall} wall-connected HOLD + {offset} offset uncertainty; "
-        f"geometry-proven {geometry} = {proven} + {screening}"
+        f"geometry-proven {geometry} = {proven} + {screening}",
+        f"{total} birleşim-eksen kontrolü = {proven} tam Vkol + {screening} muhafazakâr Vkol=0 "
+        f"+ {wall} perde-bağlı HOLD + {offset} yüz ofseti belirsizliği; "
+        f"geometrisi kanıtlı {geometry} = {proven} + {screening}",
     )
 
 
@@ -1266,20 +1298,37 @@ def _render_supervisor_closure(summary: Mapping[str, Any], *, lang: str = "en") 
         [_m(row).get("gap"), _m(row).get("status"), _m(row).get("ready_for_review")]
         for row in _seq(closure.get("g2_rows"))
     ]
+    note_txt = _lbl(
+        lang,
+        _text(closure.get("note")) or "G1 PASS is not GAP closure.",
+        "G1 PASS durumu GAP kapanışı değildir. Denetçi kararları ana raporda aksi belirtilmedikçe PENDING (beklemede) kalır.",
+    )
+    ptr_txt = _lbl(
+        lang,
+        _text(closure.get("main_report_pointer")) or "See report.html supervisor sections.",
+        "Ana rapor bölümleri: report.html (G1/G2 denetçi bölümleri).",
+    )
     if not g1_rows and not g2_rows:
         return _section(
             chrome["supervisor_title"],
-            [f'<p class="muted">{_esc(closure.get("note") or "G1 PASS is not GAP closure.")} '
-             f'{_esc(closure.get("main_report_pointer") or "See report.html supervisor sections.")}</p>'],
+            [f'<p class="muted">{_esc(note_txt)} {_esc(ptr_txt)}</p>'],
         )
     return _section(
         chrome["supervisor_title"],
         [
-            f'<p class="muted">{_esc(closure.get("note"))} {_esc(closure.get("main_report_pointer"))}</p>',
-            "<h3>G1 Supervisor closure candidates</h3>",
-            _table(["GAP", "Ready for review", "Supervisor decision"], g1_rows, "No G1 supervisor rows recorded."),
-            "<h3>G2 Supervisor review</h3>",
-            _table(["GAP", "Project status", "Ready for review"], g2_rows, "No G2 supervisor rows recorded."),
+            f'<p class="muted">{_esc(note_txt)} {_esc(ptr_txt)}</p>',
+            f'<h3>{_esc(_lbl(lang, "G1 Supervisor closure candidates", "G1 Denetçi Kapanış Adayları"))}</h3>',
+            _table(
+                [_lbl(lang, "GAP", "GAP"), _lbl(lang, "Ready for review", "İncelemeye Hazır"), _lbl(lang, "Supervisor decision", "Denetçi Kararı")],
+                g1_rows,
+                _lbl(lang, "No G1 supervisor rows recorded.", "Kayıtlı G1 denetçi satırı yok."),
+            ),
+            f'<h3>{_esc(_lbl(lang, "G2 Supervisor review", "G2 Denetçi İncelemesi"))}</h3>',
+            _table(
+                [_lbl(lang, "GAP", "GAP"), _lbl(lang, "Project status", "Proje Durumu"), _lbl(lang, "Ready for review", "İncelemeye Hazır")],
+                g2_rows,
+                _lbl(lang, "No G2 supervisor rows recorded.", "Kayıtlı G2 denetçi satırı yok."),
+            ),
         ],
     )
 
@@ -1300,7 +1349,7 @@ def _render_release_gate_card(summary: Mapping[str, Any], *, lang: str = "en") -
     ]
     sp = _m(gate.get("spectral_demand_policy_summary"))
     sp_txt = (
-        f" · Spectral bound review items: {_int(sp.get('total_bound_review_items'))}"
+        f" · {_lbl(lang, 'Spectral bound review items', 'Spektral sınır inceleme kalemi')}: {_int(sp.get('total_bound_review_items'))}"
         if sp
         else ""
     )
@@ -1308,26 +1357,30 @@ def _render_release_gate_card(summary: Mapping[str, Any], *, lang: str = "en") -
         chrome["release_gate_title"],
         [
             _kv([
-                ("Decision", gate.get("decision")),
-                ("Passed / Held / Failed", f"{len(_seq(gate.get('passed_gates')))} / {len(_seq(gate.get('held_gates')))} / {len(_seq(gate.get('failed_gates')))}{sp_txt}"),
+                (_lbl(lang, "Decision", "Karar"), gate.get("decision")),
+                (_lbl(lang, "Passed / Held / Failed", "Geçen / Bekleyen (HOLD) / Kalan"), f"{len(_seq(gate.get('passed_gates')))} / {len(_seq(gate.get('held_gates')))} / {len(_seq(gate.get('failed_gates')))}{sp_txt}"),
             ]),
-            _table(["Gate", "Title", "Status", "Reasons"], rows),
+            _table(
+                [_lbl(lang, "Gate", "Kapı"), _lbl(lang, "Title", "Başlık"), _lbl(lang, "Status", "Durum"), _lbl(lang, "Reasons", "Gerekçeler")],
+                rows,
+            ),
         ],
         section_id="sec-gates",
     )
 
 
-def _beta_kpi_tile(summary: Mapping[str, Any]) -> tuple[str, str, bool]:
+def _beta_kpi_tile(summary: Mapping[str, Any], *, lang: str = "en") -> tuple[str, str, bool]:
     scaling = _m(_m(summary.get("global_behavior")).get("modal_base_shear_scaling"))
     by_axis = {_text(_m(item).get("axis")): _m(item) for item in _seq(scaling.get("directions"))}
+    label = _lbl(lang, "V08 Beta (X / Y)", "V08 Beta Ölçeği (X / Y)")
     if "X" in by_axis and "Y" in by_axis:
         bx = by_axis["X"].get("required_scale_factor")
         by = by_axis["Y"].get("required_scale_factor")
-        return ("V08 Beta (X / Y)", f"{_fmt(bx, 3)} / {_fmt(by, 3)}", bool(scaling.get("any_scaling_required")))
-    return ("V08 Beta (X / Y)", "—", False)
+        return (label, f"{_fmt(bx, 3)} / {_fmt(by, 3)}", bool(scaling.get("any_scaling_required")))
+    return (label, "—", False)
 
 
-def _render_kpi(summary: Mapping[str, Any]) -> str:
+def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     coverage = _m(summary.get("coverage"))
     columns = _m(summary.get("columns"))
     beams = _m(summary.get("beams"))
@@ -1337,13 +1390,21 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     shear_failed = _int(_m(_m(columns.get("column_engineering")).get("shear_confinement")).get("exceedances"))
     brk = _m(columns.get("failed_columns_breakdown"))
     if brk and pmm_failed > 0:
-        col_fail_label = (
+        col_fail_label = _lbl(
+            lang,
             f"{pmm_failed} FAIL ({_int(brk.get('pmm_exceeded'))} direct magnified PMM · "
             f"{shear_failed} capacity shear · {_int(brk.get('detailing_crosstie'))} detailing · "
-            f"{_int(brk.get('cascaded_connected_beam'))} connected-beam cascade)"
+            f"{_int(brk.get('cascaded_connected_beam'))} connected-beam cascade)",
+            f"{pmm_failed} KALAN ({_int(brk.get('pmm_exceeded'))} doğrudan büyütülmüş PMM · "
+            f"{shear_failed} kapasite kesmesi · {_int(brk.get('detailing_crosstie'))} etriye/detay · "
+            f"{_int(brk.get('cascaded_connected_beam'))} bağlı kiriş kaynaklı)",
         )
     else:
-        col_fail_label = f"{pmm_failed} PMM / {shear_failed} Shear" if shear_failed > 0 else str(pmm_failed)
+        col_fail_label = (
+            _lbl(lang, f"{pmm_failed} PMM / {shear_failed} Shear", f"{pmm_failed} PMM / {shear_failed} Kesme")
+            if shear_failed > 0
+            else str(pmm_failed)
+        )
     sup_failed = _int(supports.get("failed_support_count"))
     sup_held = _int(supports.get("held_support_count"))
     sup_sat = _int(supports.get("satisfied_support_count"))
@@ -1352,10 +1413,10 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
         sup_val: Any = sup_failed
         sup_bad = True
     elif sup_held > 0 and sup_sat == 0:
-        sup_val = f"0 fail · {sup_held} HOLD"
+        sup_val = _lbl(lang, f"0 fail · {sup_held} HOLD", f"0 kalan · {sup_held} HOLD")
         sup_bad = True
     elif "0 SATISFIED" in sup_summary_upper and "HELD" in sup_summary_upper:
-        sup_val = "0 fail · HOLD (V33–V36)"
+        sup_val = _lbl(lang, "0 fail · HOLD (V33–V36)", "0 kalan · HOLD (V33–V36)")
         sup_bad = True
     else:
         sup_val = sup_failed
@@ -1371,32 +1432,38 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     ssls_def_exc = _int(ssls.get("deflection_exceedances"))
     ssls_crk_exc = _int(ssls.get("crack_exceedances"))
     ssls_fe_hold = _int(ssls.get("fe_singularity_held_count"))
+    slab_val = _lbl(
+        lang,
+        f"{sf_exc} flex · {ssls_def_exc} defl · {ssls_crk_exc} crack"
+        + (f" · {ssls_fe_hold} FE-HOLD" if ssls_fe_hold > 0 else ""),
+        f"{sf_exc} eğilme · {ssls_def_exc} sehim · {ssls_crk_exc} çatlak"
+        + (f" · {ssls_fe_hold} FE-HOLD" if ssls_fe_hold > 0 else ""),
+    )
     slab_tile = (
         [(
-            "Slabs (V27 Flexure / V28–V31 SLS)",
-            f"{sf_exc} flex · {ssls_def_exc} defl · {ssls_crk_exc} crack"
-            + (f" · {ssls_fe_hold} FE-HOLD" if ssls_fe_hold > 0 else ""),
+            _lbl(lang, "Slabs (V27 Flexure / V28–V31 SLS)", "Döşemeler (V27 Eğilme / V28–V31 SLS)"),
+            slab_val,
             (sf_exc > 0 or ssls_def_exc > 0 or ssls_crk_exc > 0),
         )]
         if (sf_eval > 0 or ssls_eval > 0)
         else []
     )
     tiles = [
-        ("V-Cards Delivered (Scoped)", f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
-        ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
-        _beta_kpi_tile(summary),
-        ("Columns Scheduled", f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
-        ("Columns Failed / Hold", f"{col_fail_label} · {_int(_m(columns.get('status_counts')).get('hold'))} HOLD", pmm_failed > 0 or shear_failed > 0),
-        ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
-        ("Beams Non-Qualified", _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
+        (_lbl(lang, "V-Cards Delivered (Scoped)", "Teslim Edilen V-Kartları (Kapsamlı)"), f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
+        (_lbl(lang, "V-Cards Missing Input", "Eksik Girdili V-Kartları"), _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
+        _beta_kpi_tile(summary, lang=lang),
+        (_lbl(lang, "Columns Scheduled", "Donatısı Planlanan Kolonlar"), f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
+        (_lbl(lang, "Columns Failed / Hold", "Kolonlar Kalan / Bekleyen (HOLD)"), f"{col_fail_label} · {_int(_m(columns.get('status_counts')).get('hold'))} HOLD", pmm_failed > 0 or shear_failed > 0),
+        (_lbl(lang, "Beams ULS Qualified", "TSU/ULS Yeterli Kirişler"), f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
+        (_lbl(lang, "Beams Non-Qualified", "Yetersiz / Kapsam Dışı Kirişler"), _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
         *(
-            [("Beam SLS Deflection (V29)", f"{bsls_exc} fail / {bsls_eval}", bsls_exc > 0)]
+            [(_lbl(lang, "Beam SLS Deflection (V29)", "Kiriş SLS Sehim (V29)"), _lbl(lang, f"{bsls_exc} fail / {bsls_eval}", f"{bsls_exc} aşım / {bsls_eval}"), bsls_exc > 0)]
             if bsls_eval > 0
             else []
         ),
         *slab_tile,
-        ("Coupling Beams (V26)", f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', _int(coupling.get("failed_count")) > 0),
-        ("Supports / Foundation", sup_val, sup_bad),
+        (_lbl(lang, "Coupling Beams (V26)", "Bağ Kirişleri (V26)"), _lbl(lang, f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', f'{_int(coupling.get("satisfied_count"))} uygun / {_int(coupling.get("failed_count"))} kalan'), _int(coupling.get("failed_count")) > 0),
+        (_lbl(lang, "Supports / Foundation", "Mesnetler / Temel"), sup_val, sup_bad),
     ]
     html_tiles = "".join(
         f'<div class="tile{" bad" if bad else ""}"><div class="l">{_esc(label)}</div>'
@@ -1414,24 +1481,29 @@ def _render_global(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     headers = [_text(header) for header in _seq(theta.get("headers"))]
     if not headers and rows:
         width = max((len(row) for row in rows), default=0)
-        headers = [f"Col {index + 1}" for index in range(width)]
+        headers = [f"{_lbl(lang, 'Col', 'Sütun')} {index + 1}" for index in range(width)]
 
     drift = _m(behavior.get("drift_summary"))
+    theta_heading = _lbl(
+        lang,
+        _text(theta.get("title")) or "V04 Storey Second-Order Indicator (theta_II)",
+        "V04 Kat İkinci Mertebe Göstergesi (θII)",
+    )
     body = [
-        f'<p class="muted">{_esc(behavior.get("modal_note")) or "No modal-mass note supplied."}</p>',
+        f'<p class="muted">{_esc(behavior.get("modal_note") or _lbl(lang, "No modal-mass note supplied.", "Modal kütle notu sağlanmadı."))}</p>',
         render_gamma_e_and_sway_note_html(summary, lang=lang),
         _kv([
-            ("Drift story-case-directions evaluated", drift.get("evaluated_count")),
-            ("Drift story-case-directions expected", drift.get("expected_count")),
-            ("Drift rows shown in section 2.3", drift.get("shown_row_count") or drift.get("item_count")),
-            ("Primary-direction drift rows", drift.get("primary_direction_count")),
-            ("Max V04 theta_II", _fmt(theta.get("max_theta_ii"), 5) or "—"),
+            (_lbl(lang, "Drift story-case-directions evaluated", "Değerlendirilen kat-yük-yön ötelemeleri"), drift.get("evaluated_count")),
+            (_lbl(lang, "Drift story-case-directions expected", "Beklenen kat-yük-yön ötelemeleri"), drift.get("expected_count")),
+            (_lbl(lang, "Drift rows shown in section 2.3", "Bölüm 2.3'te gösterilen öteleme satırları"), drift.get("shown_row_count") or drift.get("item_count")),
+            (_lbl(lang, "Primary-direction drift rows", "Ana yön göreli öteleme satırları"), drift.get("primary_direction_count")),
+            (_lbl(lang, "Max V04 theta_II", "Maks V04 θII"), _fmt(theta.get("max_theta_ii"), 5) or "—"),
         ]),
         *_render_beta_and_shears_html(behavior),
-        *render_drifts_periods_diaphragm_html(_m(behavior.get("drifts_periods_diaphragm"))),
-        f"<h3>{_esc(theta.get('title')) or 'V04 Storey Second-Order Indicator (theta_II)'}</h3>",
-        _table(headers, rows[:_TABLE_LIMIT], "No storey second-order table supplied."),
-        _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), "storey theta_II rows"),
+        *render_drifts_periods_diaphragm_html(_m(behavior.get("drifts_periods_diaphragm")), lang=lang),
+        f"<h3>{_esc(theta_heading)}</h3>",
+        _table(headers, rows[:_TABLE_LIMIT], _lbl(lang, "No storey second-order table supplied.", "Kat ikinci mertebe tablosu sağlanmadı.")),
+        _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), _lbl(lang, "storey theta_II rows", "kat θII satırı"), lang=lang),
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
         *_render_story_sway_html(behavior),
         *_render_spectral_policy_html(behavior),
@@ -1511,19 +1583,19 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     native = _m(columns.get("native_etabs_pmm"))
     native_ids = ", ".join(_text(item.get("member_id")) for item in _seq(native.get("exceedance_members"))) or "—"
     unified_rows = [
-        ["Axial load (Nd ≤ 0.40 Ac fck)", _int(axial_eng.get("exceedances")), "—"],
-        ["Direct magnified PMM utilization > 1.00", len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
-        ["Column gate FAIL rows", len(gate_fail_ids), ", ".join(gate_fail_ids) or "—"],
-        ["Connected-beam design exceedance among FAIL rows", len(beam_design_ids), ", ".join(beam_design_ids) or "—"],
-        ["Connected-beam shear/stirrup among FAIL rows", len(beam_shear_ids), ", ".join(beam_shear_ids) or "—"],
-        ["Column confinement among FAIL rows", len(confinement_ids), ", ".join(confinement_ids) or "—"],
-        [f"Capacity shear Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
+        [_lbl(lang, "Axial load (Nd ≤ 0.40 Ac fck)", "Eksenel yük (Nd ≤ 0.40 Ac fck)"), _int(axial_eng.get("exceedances")), "—"],
+        [_lbl(lang, "Direct magnified PMM utilization > 1.00", "Doğrudan büyütülmüş PMM oranı > 1.00"), len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
+        [_lbl(lang, "Column gate FAIL rows", "Kolon kapısı FAIL satırları"), len(gate_fail_ids), ", ".join(gate_fail_ids) or "—"],
+        [_lbl(lang, "Connected-beam design exceedance among FAIL rows", "FAIL satırları içinde bağlı kiriş tasarım aşımı"), len(beam_design_ids), ", ".join(beam_design_ids) or "—"],
+        [_lbl(lang, "Connected-beam shear/stirrup among FAIL rows", "FAIL satırları içinde bağlı kiriş kesme/etriye aşımı"), len(beam_shear_ids), ", ".join(beam_shear_ids) or "—"],
+        [_lbl(lang, "Column confinement among FAIL rows", "FAIL satırları içinde kolon sarılma bölgesi aşımı"), len(confinement_ids), ", ".join(confinement_ids) or "—"],
+        [_lbl(lang, f"Capacity shear Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", f"Kapasite kesmesi Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})"), len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
         [
-            "Native ETABS PMM station-row exceedances",
+            _lbl(lang, "Native ETABS PMM station-row exceedances", "Doğal ETABS PMM istasyon-satırı aşımları"),
             _int(native.get("exceedance_row_count")),
             native_ids,
         ],
-        ["Union of column-gate FAIL and capacity-shear exceedance", len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
+        [_lbl(lang, "Union of column-gate FAIL and capacity-shear exceedance", "Kolon kapısı FAIL ve kapasite kesme aşımı birleşimi"), len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
     ]
 
     rot_audit = _m(columns.get("column_shear_audit"))
@@ -1531,10 +1603,22 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     rot_block: list[str] = []
     if rot_holds:
         mp_basis = _m(rot_audit.get("mp_overstrength_basis"))
+        rot_h3 = _lbl(
+            lang,
+            f"Rotated Column Capacity Shear Holds (TBDY §7.3.7 — P1-3 · {len(rot_holds)} holds)",
+            f"Dönmüş Eksenli Kolon Kapasite Kesmesi HOLD Kayıtları (TBDY §7.3.7 — P1-3 · {len(rot_holds)} bekleyen)",
+        )
         rot_block = [
-            f"<h3>Rotated Column Capacity Shear Holds (TBDY §7.3.7 — P1-3 · {len(rot_holds)} holds)</h3>",
+            f"<h3>{_esc(rot_h3)}</h3>",
             _table(
-                ["Member", "Label", "Storey", "Angle (°)", "Status", "Reason"],
+                [
+                    _lbl(lang, "Member", "Eleman"),
+                    _lbl(lang, "Label", "Etiket"),
+                    _lbl(lang, "Storey", "Kat"),
+                    _lbl(lang, "Angle (°)", "Açı (°)"),
+                    _lbl(lang, "Status", "Durum"),
+                    _lbl(lang, "Reason", "Gerekçe"),
+                ],
                 [[
                     _m(h).get("member_id"),
                     _m(h).get("label"),
@@ -1544,7 +1628,7 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                     _m(h).get("reason"),
                 ] for h in rot_holds],
             ),
-            f'<p class="muted">Basis note: {_esc(mp_basis.get("formula") or "Mp = 1.4 * Mr")} ({_esc(mp_basis.get("tbdy_clause") or "TBDY 2018 §7.3.7.2")}). {_esc(mp_basis.get("scwb_basis_distinct") or "")}</p>',
+            f'<p class="muted">{_esc(_lbl(lang, "Basis note:", "Dayanak notu:"))} {_esc(mp_basis.get("formula") or "Mp = 1.4 * Mr")} ({_esc(mp_basis.get("tbdy_clause") or "TBDY 2018 §7.3.7.2")}). {_esc(mp_basis.get("scwb_basis_distinct") or "")}</p>',
         ]
 
     grav_ve_review = 0
@@ -1561,75 +1645,145 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             grav_ve_review += 1
     grav_ve_note: list[str] = []
     if grav_ve_review > 0:
-        grav_ve_note = [
-            f'<p class="muted"><strong>Gravity-combo Ve &gt;&gt; Vd review ({grav_ve_review} shown in top shear rows):</strong> '
-            "Capacity-shear Ve significantly exceeds raw gravity shear Vd on a non-seismic combination; verify beam ΣMp capping and wall-pier modeling before increasing transverse steel.</p>"
-        ]
+        grav_title = _lbl(
+            lang,
+            f"Gravity-combo Ve >> Vd review ({grav_ve_review} shown in top shear rows):",
+            f"Düşey-yük kombinasyonu Ve >> Vd incelemesi (en kritik kesme satırlarında {grav_ve_review} adet):",
+        )
+        grav_body = _lbl(
+            lang,
+            "Capacity-shear Ve significantly exceeds raw gravity shear Vd on a non-seismic combination; verify beam ΣMp capping and wall-pier modeling before increasing transverse steel.",
+            "Kapasite kesme kuvveti Ve, deprem dışı bir kombinasyonda ham düşey kesme kuvveti Vd'yi belirgin biçimde aşmaktadır; enine donatıyı artırmadan önce kiriş ΣMp sınırlandırmasını ve perde modellemesini doğrulayın.",
+        )
+        grav_ve_note = [f'<p class="muted"><strong>{_esc(grav_title)}</strong> {_esc(grav_body)}</p>']
 
+    reconcil_h3 = _lbl(
+        lang,
+        "Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)",
+        "Birleşik Kolon Kontrol Mutabakatı (Eksenel + PMM + Kapasite Kesmesi)",
+    )
+    reconcil_note = _lbl(
+        lang,
+        "Column gate FAIL is not a second-order PMM count. Direct magnified PMM exceedance is counted only where magnified utilization exceeds 1.00. Native ETABS PMM is a separate station check.",
+        "Kolon kapısı FAIL sayısı ikinci mertebe PMM aşım sayısı değildir. Doğrudan büyütülmüş PMM aşımı yalnızca büyütülmüş oran 1.00'i aştığında sayılır. Doğal ETABS PMM ayrı bir istasyon kontrolüdür.",
+    )
+    native_h3 = _lbl(
+        lang,
+        "Native ETABS PMM (separate from magnified design PMM)",
+        "Doğal ETABS PMM (Büyütülmüş Tasarım PMM'den Ayrı)",
+    )
+    hold_note = _lbl(
+        lang,
+        "Columns held by policy/scope gates still have PMM and reinforcement computed in the schedule below.",
+        "Kapsam/politika kapıları nedeniyle HOLD durumundaki kolonların PMM ve donatı hesapları aşağıdaki çizelgede yer almaktadır.",
+    )
+    cl_note = _lbl(
+        lang,
+        "ETABS default slab CARDINALPOINT=MIDDLE or beam non-Top Center insertion points prevent proven clear-length face cuts without changing G2 contracts.",
+        "ETABS varsayılan döşeme CARDINALPOINT=MIDDLE veya kiriş Üst-Orta dışı ekleme noktaları, G2 sözleşmeleri değiştirilmeden serbest boy yüz kesimlerinin kanıtlanmasını engeller.",
+    )
+    failed_h3 = _lbl(lang, f"Failed columns ({len(failed_rows)})", f"Kalan Kolonlar ({len(failed_rows)})")
+    critical_h3 = _lbl(
+        lang,
+        f"Critical column schedule rows (top {len(critical_rows)} of {_int(columns.get('total_schedule_rows'))} by utilization)",
+        f"Kritik Kolon Donatı Çizelgesi Satırları (orana göre en kritik ilk {len(critical_rows)} / {_int(columns.get('total_schedule_rows'))})",
+    )
     body = [
         _kv([
-            ("Expected columns", columns.get("expected_count")),
-            ("Scheduled rows", columns.get("total_schedule_rows")),
+            (_lbl(lang, "Expected columns", "Beklenen kolon sayısı"), columns.get("expected_count")),
+            (_lbl(lang, "Scheduled rows", "Donatı çizelgesi satırları"), columns.get("total_schedule_rows")),
         ]),
-        *render_column_engineering_html(col_eng),
+        *render_column_engineering_html(col_eng, lang=lang),
         *grav_ve_note,
         *rot_block,
-        "<h3>Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)</h3>",
-        '<p class="muted">Column gate FAIL is not a second-order PMM count. Direct magnified PMM exceedance is counted only where magnified utilization exceeds 1.00. Native ETABS PMM is a separate station check.</p>',
-        _table(["Check family", "Count", "Affected column IDs"], unified_rows),
+        f"<h3>{_esc(reconcil_h3)}</h3>",
+        f'<p class="muted">{_esc(reconcil_note)}</p>',
+        _table(
+            [_lbl(lang, "Check family", "Kontrol Ailesi"), _lbl(lang, "Count", "Adet"), _lbl(lang, "Affected column IDs", "Etkilenen Kolon ID'leri")],
+            unified_rows,
+        ),
         *(
             [
-                "<h3>Native ETABS PMM (separate from magnified design PMM)</h3>",
+                f"<h3>{_esc(native_h3)}</h3>",
                 _kv([
-                    ("Columns", f"{_int(native.get('evaluated_column_count'))}/{_int(native.get('expected_column_count'))}"),
-                    ("Stations", f"{_int(native.get('evaluated_station_count'))}/{_int(native.get('expected_station_count'))}"),
-                    ("Status", native.get("status") or "—"),
-                    ("Station-row exceedances", _int(native.get("exceedance_row_count"))),
-                    ("Columns with native exceedance", native_ids),
+                    (_lbl(lang, "Columns", "Kolonlar"), f"{_int(native.get('evaluated_column_count'))}/{_int(native.get('expected_column_count'))}"),
+                    (_lbl(lang, "Stations", "İstasyonlar"), f"{_int(native.get('evaluated_station_count'))}/{_int(native.get('expected_station_count'))}"),
+                    (_lbl(lang, "Status", "Durum"), native.get("status") or "—"),
+                    (_lbl(lang, "Station-row exceedances", "İstasyon satırı aşımları"), _int(native.get("exceedance_row_count"))),
+                    (_lbl(lang, "Columns with native exceedance", "Doğal aşım gözlenen kolonlar"), native_ids),
                 ]),
             ]
             if native
             else []
         ),
-        "<h3>Column Gate Status Counts</h3>",
-        _table(["Status", "Count"], status_rows, "No column status counts supplied."),
-        "<h3>Columns by storey</h3>",
-        _table(["Storey", "Total", "Conditional/OK", "Failed", "Hold"], storey_rows, "No column storey data supplied."),
+        f'<h3>{_esc(_lbl(lang, "Column Gate Status Counts", "Kolon Kapısı Durum Sayıları"))}</h3>',
+        _table(
+            [_lbl(lang, "Status", "Durum"), _lbl(lang, "Count", "Adet")],
+            status_rows,
+            _lbl(lang, "No column status counts supplied.", "Kolon durum sayısı sağlanmadı."),
+        ),
+        f'<h3>{_esc(_lbl(lang, "Columns by storey", "Katlara Göre Kolonlar"))}</h3>',
+        _table(
+            [_lbl(lang, "Storey", "Kat"), _lbl(lang, "Total", "Toplam"), _lbl(lang, "Conditional/OK", "Koşullu/Uygun"), _lbl(lang, "Failed", "Kalan"), _lbl(lang, "Hold", "Bekleyen (HOLD)")],
+            storey_rows,
+            _lbl(lang, "No column storey data supplied.", "Kat bazlı kolon verisi sağlanmadı."),
+        ),
         *(
             [
-                "<h3>Hold reasons breakdown (Policy / Scope Gates vs Structural Failures)</h3>",
+                f'<h3>{_esc(_lbl(lang, "Hold reasons breakdown (Policy / Scope Gates vs Structural Failures)", "Bekleme (HOLD) Gerekçeleri Dağılımı (Kapsam Kapıları vs Yapısal Yetersizlikler)"))}</h3>',
                 _table(
-                    ["Hold Reason", "Columns"],
+                    [_lbl(lang, "Hold Reason", "Bekleme Gerekçesi"), _lbl(lang, "Columns", "Kolon")],
                     [[key, val] for key, val in _m(columns.get("hold_reason_counts")).items()],
                 ),
-                '<p class="muted">Columns held by policy/scope gates still have PMM and reinforcement computed in the schedule below.</p>',
+                f'<p class="muted">{_esc(hold_note)}</p>',
             ]
             if _m(columns.get("hold_reason_counts"))
             else []
         ),
         *(
             [
-                "<h3>Column Clear-Length Atomic Root Causes (r10_live physical_clear_lengths)</h3>",
+                f'<h3>{_esc(_lbl(lang, "Column Clear-Length Atomic Root Causes (r10_live physical_clear_lengths)", "Kolon Serbest Boyu Kök Nedenleri (r10_live physical_clear_lengths)"))}</h3>',
                 _table(
-                    ["Status / Atomic Root Cause", "Columns"],
+                    [_lbl(lang, "Status / Atomic Root Cause", "Durum / Kök Neden"), _lbl(lang, "Columns", "Kolon")],
                     [[key, val] for key, val in _m(columns.get("clear_length_reason_breakdown")).items()],
                 ),
-                '<p class="muted">ETABS default slab CARDINALPOINT=MIDDLE or beam non-Top Center insertion points prevent proven clear-length face cuts without changing G2 contracts.</p>',
+                f'<p class="muted">{_esc(cl_note)}</p>',
             ]
             if _m(columns.get("clear_length_reason_breakdown"))
             else []
         ),
-        f"<h3>Failed columns ({len(failed_rows)})</h3>",
+        f"<h3>{_esc(failed_h3)}</h3>",
         _table(
-            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "First-order PMM utilization", "Magnified PMM utilization", "Failure Reason"],
+            [
+                _lbl(lang, "Member", "Eleman"),
+                _lbl(lang, "Label", "Etiket"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "Rebar", "Donatı"),
+                _lbl(lang, "Ties", "Etriye"),
+                _lbl(lang, "First-order PMM utilization", "Birinci Mertebe PMM Oranı"),
+                _lbl(lang, "Magnified PMM utilization", "Büyütülmüş PMM Oranı"),
+                _lbl(lang, "Failure Reason", "Yetersizlik Gerekçesi"),
+            ],
             failed_rows,
-            "No failed columns recorded.",
+            _lbl(lang, "No failed columns recorded.", "Kalan kolon kaydı yok."),
         ),
-        f"<h3>Critical column schedule rows (top {len(critical_rows)} of {_int(columns.get('total_schedule_rows'))} by utilization)</h3>",
+        f"<h3>{_esc(critical_h3)}</h3>",
         _table(
-            ["Member", "Rebar Label", "Storey", "Section", "Ties", "rho %", "Maximum PMM utilization", "Magnified PMM utilization", "PMM OK", "TBDY Ties OK"],
+            [
+                _lbl(lang, "Member", "Eleman"),
+                _lbl(lang, "Rebar Label", "Donatı Etiketi"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "Ties", "Etriye"),
+                _lbl(lang, "rho %", "Donatı Oranı ρ (%)"),
+                _lbl(lang, "Maximum PMM utilization", "Maksimum PMM Oranı"),
+                _lbl(lang, "Magnified PMM utilization", "Büyütülmüş PMM Oranı"),
+                _lbl(lang, "PMM OK", "PMM Uygun"),
+                _lbl(lang, "TBDY Ties OK", "TBDY Etriye Uygun"),
+            ],
             critical_rows,
-            "No column candidate schedule supplied.",
+            _lbl(lang, "No column candidate schedule supplied.", "Kolon aday donatı çizelgesi sağlanmadı."),
         ),
     ]
     return _section(chrome["sec_4"], body, section_id="sec-4")
@@ -1710,89 +1864,168 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     shear_eng = _m(_m(beams.get("beam_engineering")).get("rebar_and_shear"))
     body = [
         _kv([
-            ("Physical beams", beams.get("beam_count")),
-            ("Reinforced-concrete beams", rc_beams if rc_beams is not None else "—"),
-            ("Steel beams (PROVEN_NON_CONCRETE)", steel_beams if steel_beams is not None else "—"),
-            ("ULS qualified beams", f"{_int(beams.get('qualified_beam_count'))} / {_int(beams.get('beam_count'))} physical beams"),
-            ("Native force vectors checked", beams.get("native_force_vectors_checked")),
-            ("ULS axial/flexure/torsion status", beams.get("uls_status")),
-            ("Max N=0 M3 utilization", _fmt(beams.get("max_n0_m3_utilization"))),
-            ("Max axial interval-box utilization", _fmt(beams.get("max_axial_interval_box_utilization"))),
-            ("Max combined shear-torsion web ratio", _fmt(beams.get("max_combined_shear_torsion_web_ratio"))),
-            ("Concurrent longitudinal exceedance counts", long_n),
-            ("Concurrent stirrup exceedance counts", stir_n),
-            ("Combined web crushing exceedance counts", web_n),
-            ("Concurrent ULS exceedance-count sum", f"{concurrent_uls} = {long_n} + {stir_n} + {web_n}; unit = concurrent ULS checks, not unique beams"),
-            ("Unique non-qualified beams", f"{_int(beams.get('non_qualified_total'))}; unit = beams"),
-            ("Selected-cage shear Ve/Vr > 1", f"{_int(shear_eng.get('shear_exceedances'))}; unit = beams"),
+            (_lbl(lang, "Physical beams", "Fiziksel kiriş sayısı"), beams.get("beam_count")),
+            (_lbl(lang, "Reinforced-concrete beams", "Betonarme kirişler"), rc_beams if rc_beams is not None else "—"),
+            (_lbl(lang, "Steel beams (PROVEN_NON_CONCRETE)", "Çelik kirişler (PROVEN_NON_CONCRETE)"), steel_beams if steel_beams is not None else "—"),
+            (
+                _lbl(lang, "ULS qualified beams", "TSU/ULS yeterli kirişler"),
+                _lbl(
+                    lang,
+                    f"{_int(beams.get('qualified_beam_count'))} / {_int(beams.get('beam_count'))} physical beams",
+                    f"{_int(beams.get('qualified_beam_count'))} / {_int(beams.get('beam_count'))} fiziksel kiriş",
+                ),
+            ),
+            (_lbl(lang, "Native force vectors checked", "Kontrol edilen doğal kuvvet vektörü"), beams.get("native_force_vectors_checked")),
+            (_lbl(lang, "ULS axial/flexure/torsion status", "ULS eksenel/eğilme/burulma durumu"), beams.get("uls_status")),
+            (_lbl(lang, "Max N=0 M3 utilization", "Maks N=0 M3 kullanım oranı"), _fmt(beams.get("max_n0_m3_utilization"))),
+            (_lbl(lang, "Max axial interval-box utilization", "Maks eksenel aralık-kutu kullanım oranı"), _fmt(beams.get("max_axial_interval_box_utilization"))),
+            (_lbl(lang, "Max combined shear-torsion web ratio", "Maks birleşik kesme-burulma gövde oranı"), _fmt(beams.get("max_combined_shear_torsion_web_ratio"))),
+            (_lbl(lang, "Concurrent longitudinal exceedance counts", "Eşzamanlı boyuna donatı aşım sayısı"), long_n),
+            (_lbl(lang, "Concurrent stirrup exceedance counts", "Eşzamanlı etriye aşım sayısı"), stir_n),
+            (_lbl(lang, "Combined web crushing exceedance counts", "Birleşik gövde ezilmesi aşım sayısı"), web_n),
+            (
+                _lbl(lang, "Concurrent ULS exceedance-count sum", "Eşzamanlı ULS aşım sayısı toplamı"),
+                _lbl(
+                    lang,
+                    f"{concurrent_uls} = {long_n} + {stir_n} + {web_n}; unit = concurrent ULS checks, not unique beams",
+                    f"{concurrent_uls} = {long_n} + {stir_n} + {web_n}; birim = eşzamanlı ULS kontrolleri (tekil kiriş sayısı değildir)",
+                ),
+            ),
+            (
+                _lbl(lang, "Unique non-qualified beams", "Tekil yetersiz kiriş sayısı"),
+                _lbl(lang, f"{_int(beams.get('non_qualified_total'))}; unit = beams", f"{_int(beams.get('non_qualified_total'))}; birim = kiriş"),
+            ),
+            (
+                _lbl(lang, "Selected-cage shear Ve/Vr > 1", "Seçilen kafes kesme oranı Ve/Vr > 1"),
+                _lbl(lang, f"{_int(shear_eng.get('shear_exceedances'))}; unit = beams", f"{_int(shear_eng.get('shear_exceedances'))}; birim = kiriş"),
+            ),
         ]),
-        *render_beam_engineering_html(_m(beams.get("beam_engineering"))),
-        "<h3>TS 500 §8.2 torsion classification counts</h3>",
-        _table(["Classification", "Count"], torsion_rows, "No torsion classifications supplied."),
+        *render_beam_engineering_html(_m(beams.get("beam_engineering")), lang=lang),
+        f'<h3>{_esc(_lbl(lang, "TS 500 §8.2 torsion classification counts", "TS 500 §8.2 Burulma Sınıflandırma Sayıları"))}</h3>',
+        _table(
+            [_lbl(lang, "Classification", "Sınıflandırma"), _lbl(lang, "Count", "Adet")],
+            torsion_rows,
+            _lbl(lang, "No torsion classifications supplied.", "Burulma sınıflandırması sağlanmadı."),
+        ),
         *(
             [
-                "<h3>Beam-End Anchorage &amp; Joint Bar Detailing (TBDY 7.4.3.1 / TS 500 §9.1)</h3>",
+                f'<h3>{_esc(_lbl(lang, "Beam-End Anchorage & Joint Bar Detailing (TBDY 7.4.3.1 / TS 500 §9.1)", "Kiriş Ucu Kenetlenme ve Birleşim Donatı Detayı (TBDY 7.4.3.1 / TS 500 §9.1)"))}</h3>',
                 _kv([
-                    ("Total classified ends", sum(_int(v) for v in _m(beams.get("end_anchorage_counts")).values())),
-                    ("Special anchorage / bar-diameter review required", _int(beams.get("special_anchorage_required_ends"))),
+                    (_lbl(lang, "Total classified ends", "Toplam sınıflandırılan uç"), sum(_int(v) for v in _m(beams.get("end_anchorage_counts")).values())),
+                    (_lbl(lang, "Special anchorage / bar-diameter review required", "Özel kenetlenme / donatı çapı incelemesi gereken"), _int(beams.get("special_anchorage_required_ends"))),
                 ]),
                 _table(
-                    ["Classification", "Ends"],
+                    [_lbl(lang, "Classification", "Sınıflandırma"), _lbl(lang, "Ends", "Uç Sayısı")],
                     [[k, v] for k, v in sorted(_m(beams.get("end_anchorage_counts")).items(), key=lambda kv: (-_int(kv[1]), kv[0]))],
-                    "No beam-end anchorage classifications supplied.",
+                    _lbl(lang, "No beam-end anchorage classifications supplied.", "Kiriş ucu kenetlenme sınıflandırması sağlanmadı."),
                 ),
             ]
             if _m(beams.get("end_anchorage_counts"))
             else []
         ),
-        f"<h3>Non-qualified / exceedance beams ({_int(beams.get('non_qualified_total'))})</h3>",
+        f'<h3>{_esc(_lbl(lang, f"Non-qualified / exceedance beams ({_int(beams.get("non_qualified_total"))})", f"Yetersiz / Aşım Gözlenen Kirişler ({_int(beams.get("non_qualified_total"))})"))}</h3>',
         *(
             [
-                _kv([("Status Breakdown", " · ".join(f"{k}: {v}" for k, v in _m(beams.get("non_qualified_status_counts")).items()))]),
+                _kv([(_lbl(lang, "Status Breakdown", "Durum Dağılımı"), " · ".join(f"{k}: {v}" for k, v in _m(beams.get("non_qualified_status_counts")).items()))]),
             ]
             if _m(beams.get("non_qualified_status_counts"))
             else []
         ),
         _table(
-            ["Member", "Label", "Storey", "Section", "ULS Status", "N=0 M3", "Axial Box", "Nd / 0.10Ac fck", "Web Crush"],
+            [
+                _lbl(lang, "Member", "Eleman"),
+                _lbl(lang, "Label", "Etiket"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "ULS Status", "ULS Durumu"),
+                "N=0 M3",
+                _lbl(lang, "Axial Box", "Eksenel Kutu"),
+                "Nd / 0.10Ac fck",
+                _lbl(lang, "Web Crush", "Gövde Ezilmesi"),
+            ],
             nonq_rows,
-            "All evaluated beams are ULS qualified.",
+            _lbl(lang, "All evaluated beams are ULS qualified.", "Değerlendirilen tüm kirişler ULS açısından yeterlidir."),
         ),
         (
-            f'<p class="muted">Truncated table: showing the first {len(nonq_rows)} of '
-            f'{_int(beams.get("non_qualified_total"))} non-qualified beams in sealed source order. '
-            'This is not a utilization ranking.</p>'
+            f'<p class="muted">{_esc(_lbl(lang, f"Truncated table: showing the first {len(nonq_rows)} of {_int(beams.get("non_qualified_total"))} non-qualified beams in sealed source order. This is not a utilization ranking.", f"Kısaltılmış tablo: mühürlü kaynak sırasına göre toplam {_int(beams.get("non_qualified_total"))} yetersiz kirişten ilk {len(nonq_rows)} tanesi gösteriliyor. Bu sıralama kullanım oranına göre değildir."))}</p>'
             if _int(beams.get("non_qualified_total")) > len(nonq_rows)
             else ""
         ),
-        f"<h3>Top governing beams (top {len(gov_rows)} by utilization)</h3>",
+        f'<h3>{_esc(_lbl(lang, f"Top governing beams (top {len(gov_rows)} by utilization)", f"En Kritik Kirişler (kullanım oranına göre ilk {len(gov_rows)})"))}</h3>',
         _table(
-            ["Member", "Label", "Storey", "Section", "ULS Status", "Governing Ratio", "Torsion Class"],
+            [
+                _lbl(lang, "Member", "Eleman"),
+                _lbl(lang, "Label", "Etiket"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "ULS Status", "ULS Durumu"),
+                _lbl(lang, "Governing Ratio", "Yönetici Oran"),
+                _lbl(lang, "Torsion Class", "Burulma Sınıfı"),
+            ],
             gov_rows,
-            "No beam ULS records supplied.",
+            _lbl(lang, "No beam ULS records supplied.", "Kiriş ULS kaydı sağlanmadı."),
         ),
-        "<h3>Coupling beams (V26 — TBDY 7.6.8)</h3>",
+        f'<h3>{_esc(_lbl(lang, "Coupling beams (V26 — TBDY 7.6.8)", "Bağ Kirişleri (V26 — TBDY 7.6.8)"))}</h3>',
         _kv([
-            ("Evaluated", coupling.get("evaluated_count")),
-            ("Satisfied", coupling.get("satisfied_count")),
-            ("Failed", coupling.get("failed_count")),
-            ("Blocked", coupling.get("blocked_count")),
-            ("Outcome", coupling.get("outcome")),
+            (_lbl(lang, "Evaluated", "Değerlendirilen"), coupling.get("evaluated_count")),
+            (_lbl(lang, "Satisfied", "Sağlayan"), coupling.get("satisfied_count")),
+            (_lbl(lang, "Failed", "Kalan"), coupling.get("failed_count")),
+            (_lbl(lang, "Blocked", "Engellenen"), coupling.get("blocked_count")),
+            (_lbl(lang, "Outcome", "Sonuç"), coupling.get("outcome")),
         ]),
         _table(
-            ["Member", "Label", "Storey", "Section", "ln/h", "Ve (kN)", "Ve / V_7.6.8.1", "Ve / Vr", "T / Tcr (kNm)", "Çapraz", "Status", "TBDY 7.6.8 / Ankraj Gerekçesi"],
+            [
+                _lbl(lang, "Member", "Eleman"),
+                _lbl(lang, "Label", "Etiket"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                "ln/h",
+                "Ve (kN)",
+                "Ve / V_7.6.8.1",
+                "Ve / Vr",
+                "T / Tcr (kNm)",
+                "Çapraz",
+                _lbl(lang, "Status", "Durum"),
+                "TBDY 7.6.8 / Ankraj Gerekçesi",
+            ],
             coupling_rows,
-            "No coupling beams evaluated.",
+            _lbl(lang, "No coupling beams evaluated.", "Değerlendirilen bağ kirişi yok."),
         ),
         *(
             [
-                "<h3>Beam Serviceability — Deflection &amp; Crack Width (V29 / V30 · TS 500 §§13.2–13.3)</h3>",
+                f'<h3>{_esc(_lbl(lang, "Beam Serviceability — Deflection & Crack Width (V29 / V30 · TS 500 §§13.2–13.3)", "Kiriş Kullanılabilirlik — Sehim ve Çatlak Genişliği (V29 / V30 · TS 500 §§13.2–13.3)"))}</h3>',
                 _kv([
-                    ("Deflection (V29)", f"{_int(_m(beams.get('serviceability')).get('deflection_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('deflection_exceedances'))} EXCEEDANCES / {_int(_m(beams.get('serviceability')).get('evaluated_deflection'))} evaluated ({_int(_m(beams.get('serviceability')).get('outside_scope_count'))} steel excluded, {_int(_m(beams.get('serviceability')).get('missing_input_count'))} missing SLS)"),
-                    ("Crack Width (V30)", f"{_int(_m(beams.get('serviceability')).get('crack_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('crack_exceedances'))} exceedances / {_int(_m(beams.get('serviceability')).get('evaluated_crack'))} evaluated"),
+                    (
+                        _lbl(lang, "Deflection (V29)", "Sehim (V29)"),
+                        _lbl(
+                            lang,
+                            f"{_int(_m(beams.get('serviceability')).get('deflection_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('deflection_exceedances'))} EXCEEDANCES / {_int(_m(beams.get('serviceability')).get('evaluated_deflection'))} evaluated ({_int(_m(beams.get('serviceability')).get('outside_scope_count'))} steel excluded, {_int(_m(beams.get('serviceability')).get('missing_input_count'))} missing SLS)",
+                            f"{_int(_m(beams.get('serviceability')).get('deflection_within_limit'))} sınır içinde · {_int(_m(beams.get('serviceability')).get('deflection_exceedances'))} AŞIM / {_int(_m(beams.get('serviceability')).get('evaluated_deflection'))} değerlendirilen ({_int(_m(beams.get('serviceability')).get('outside_scope_count'))} çelik hariç, {_int(_m(beams.get('serviceability')).get('missing_input_count'))} eksik SLS)",
+                        ),
+                    ),
+                    (
+                        _lbl(lang, "Crack Width (V30)", "Çatlak Genişliği (V30)"),
+                        _lbl(
+                            lang,
+                            f"{_int(_m(beams.get('serviceability')).get('crack_within_limit'))} within limit · {_int(_m(beams.get('serviceability')).get('crack_exceedances'))} exceedances / {_int(_m(beams.get('serviceability')).get('evaluated_crack'))} evaluated",
+                            f"{_int(_m(beams.get('serviceability')).get('crack_within_limit'))} sınır içinde · {_int(_m(beams.get('serviceability')).get('crack_exceedances'))} aşım / {_int(_m(beams.get('serviceability')).get('evaluated_crack'))} değerlendirilen",
+                        ),
+                    ),
                 ]),
                 _table(
-                    ["Member", "Label", "Storey", "Section", "Span (mm)", "Combo", "δ_tot / Lim (mm)", "Ratio", "ω / Lim (mm)", "Defl.", "Crack"],
+                    [
+                        _lbl(lang, "Member", "Eleman"),
+                        _lbl(lang, "Label", "Etiket"),
+                        _lbl(lang, "Storey", "Kat"),
+                        _lbl(lang, "Section", "Kesit"),
+                        _lbl(lang, "Span (mm)", "Açıklık (mm)"),
+                        _lbl(lang, "Combo", "Kombinasyon"),
+                        _lbl(lang, "δ_tot / Lim (mm)", "δ_top / Sınır (mm)"),
+                        _lbl(lang, "Ratio", "Oran"),
+                        _lbl(lang, "ω / Lim (mm)", "ω / Sınır (mm)"),
+                        _lbl(lang, "Defl.", "Sehim"),
+                        _lbl(lang, "Crack", "Çatlak"),
+                    ],
                     [[
                         _m(r).get("member_id"),
                         _m(r).get("label"),
@@ -1806,7 +2039,7 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                         _m(r).get("deflection_status"),
                         _m(r).get("crack_status"),
                     ] for r in _seq(_m(beams.get("serviceability")).get("top_exceedances"))],
-                    "No beam SLS exceedances recorded.",
+                    _lbl(lang, "No beam SLS exceedances recorded.", "Kayıtlı kiriş SLS aşımı yok."),
                 ),
             ]
             if _int(_m(beams.get("serviceability")).get("evaluated_deflection")) > 0
@@ -1816,12 +2049,28 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     return _section(chrome["sec_5"], body, section_id="sec-5")
 
 
+_SUPPORT_HEADER_TR: dict[str, str] = {
+    "Support": "Mesnet",
+    "Punching": "Zımbalama",
+    "Corner": "Köşe",
+    "Force Ratio": "Kuvvet Oranı",
+    "Continuation": "Donatı Devamı",
+    "Local": "Yerel",
+    "Overall": "Genel",
+    "Reasons": "Gerekçeler",
+}
+
+
 def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     chrome = report_chrome_labels(lang)
     wj = _m(summary.get("walls_and_joints"))
     ss = _m(summary.get("slabs_and_supports"))
-    headers = _seq(ss.get("support_headers")) or [
+    raw_headers = _seq(ss.get("support_headers")) or [
         "Support", "Punching", "Corner", "Force Ratio", "Continuation", "Local", "Overall", "Reasons",
+    ]
+    headers = [
+        _lbl(lang, _text(h), _SUPPORT_HEADER_TR.get(_text(h), _text(h)))
+        for h in raw_headers
     ]
     failed_rows = [_seq(_m(item).get("cells")) for item in _seq(ss.get("failed_supports"))]
     ws_sum = _m(wj.get("wall_sections_summary"))
@@ -1840,8 +2089,22 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
     if _int(ws_sum.get("evaluated_axial")) or pier_rows or _m(ws_sum.get("capacity_shear_basis_audit")):
         basis_audit = _m(ws_sum.get("capacity_shear_basis_audit"))
         wall_kv = [
-            ("Component Checks — Axial / Shear / Friction / PMM", f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}"),
-            ("Full Project-Qualified Pier Design (Tam Onay Ayrımı)", f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}"),
+            (
+                _lbl(lang, "Component Checks — Axial / Shear / Friction / PMM", "Bileşen Kontrolleri — Eksenel / Kesme / Sürtünme / PMM"),
+                _lbl(
+                    lang,
+                    f"Axial {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} exc) · Shear {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Friction {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detail {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}",
+                    f"Eksenel {_int(ws_sum.get('evaluated_axial'))} ({_int(ws_sum.get('axial_limit_exceedances'))} aşım) · Kesme {_int(ws_sum.get('satisfied_capacity_shear'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Sürtünme {_int(ws_sum.get('satisfied_joints'))}/{_int(ws_sum.get('evaluated_joints'))} · PMM {_int(ws_sum.get('satisfied_pmm_boxes'))}/{_int(ws_sum.get('evaluated_pmm_boxes'))} · Detay {_int(ws_sum.get('satisfied_detail_panels'))}/{_int(ws_sum.get('evaluated_detail_panels'))}",
+                ),
+            ),
+            (
+                _lbl(lang, "Full Project-Qualified Pier Design (Tam Onay Ayrımı)", "Tam Proje Onaylı Perde Tasarımı (Kabul Seviyesi Ayrımı)"),
+                _lbl(
+                    lang,
+                    f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}",
+                    f"Koşullu deprem kesiti {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Tam onaylı 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Onaylı perde donatısı 0/{_int(ws_sum.get('physical_walls'))} · Çok-panelli gövde {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}",
+                ),
+            ),
         ]
         comp_banner: list[str] = []
         if basis_audit:
@@ -1853,26 +2116,52 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                 if _num(sens.get("max_ve_beta_1_0_sensitivity_kn")) is not None
                 else ""
             )
-            wall_kv.append(("Capacity Shear Basis (TBDY §7.6.6.3)", f"βv=[{bvs}] · Branches: {branches}{sens_txt}"))
+            wall_kv.append((_lbl(lang, "Capacity Shear Basis (TBDY §7.6.6.3)", "Kapasite Kesmesi Dayanağı (TBDY §7.6.6.3)"), f"βv=[{bvs}] · {_lbl(lang, 'Branches', 'Dallar')}: {branches}{sens_txt}"))
             sw = _m(basis_audit.get("strong_wall_summary"))
             if _int(sw.get("expected")) > 0 or _int(sw.get("held")) > 0:
                 sw_blk = " · ".join(f"{k}:{v}" for k, v in sorted(_m(sw.get("blocker_counts")).items())) or "—"
-                wall_kv.append(("Strong-Wall Blockers (TBDY §7.6.6.2)", f"{_int(sw.get('satisfied'))}/{_int(sw.get('expected'))} satisfied, {_int(sw.get('held'))} held · {sw_blk}"))
+                wall_kv.append((
+                    _lbl(lang, "Strong-Wall Blockers (TBDY §7.6.6.2)", "Güçlü Perde Engelleri (TBDY §7.6.6.2)"),
+                    _lbl(
+                        lang,
+                        f"{_int(sw.get('satisfied'))}/{_int(sw.get('expected'))} satisfied, {_int(sw.get('held'))} held · {sw_blk}",
+                        f"{_int(sw.get('satisfied'))}/{_int(sw.get('expected'))} sağlayan, {_int(sw.get('held'))} bekleyen · {sw_blk}",
+                    ),
+                ))
             comp_cnt = _int(basis_audit.get("compound_pier_hold_count"))
             if comp_cnt > 0:
-                comp_banner.append(
-                    f'<div class="banner"><strong>UNSUPPORTED_COMPOUND_PIER_GEOMETRY:</strong> '
-                    f'{comp_cnt} non-collinear (L/U/T) compound pier(s) held fail-closed pending 2D biaxial compound-section solver.</div>'
+                comp_msg = _lbl(
+                    lang,
+                    f"{comp_cnt} non-collinear (L/U/T) compound pier(s) held fail-closed pending 2D biaxial compound-section solver.",
+                    f"{comp_cnt} adet doğrusal olmayan (L/U/T) bileşik perde, 2B iki eksenli bileşik kesit çözücüsü beklediği için güvenli-kapalı HOLD tutuldu.",
                 )
+                comp_banner.append(
+                    f'<div class="banner"><strong>UNSUPPORTED_COMPOUND_PIER_GEOMETRY:</strong> {_esc(comp_msg)}</div>'
+                )
+        wall_h3 = _lbl(
+            lang,
+            "6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen & Tam Tasarım Ayrımı)",
+            "6.1 · Perde Kontrolleri — Bileşen ve Tam Proje Onaylı Tasarım Ayrımı",
+        )
         wall_block = [
-            "<h3>6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen &amp; Tam Tasarım Ayrımı)</h3>",
+            f"<h3>{_esc(wall_h3)}</h3>",
             *comp_banner,
             _kv(wall_kv),
             f'<p class="muted">Not: Bileşen kontrolleri ({_int(ws_sum.get("evaluated_capacity_shear"))} kesit; atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/{_int(ws_sum.get("evaluated_capacity_shear"))}) ayrı kabul seviyeleridir.</p>',
             _table(
-                ["Pier", "Web Rebar", "Boundary / Total", "rho_h (%)", "Vr (kN)", "Max Axial", "Max PMM", "Max V2/Vr", "Shear Friction"],
+                [
+                    _lbl(lang, "Pier", "Perde"),
+                    _lbl(lang, "Web Rebar", "Gövde Donatısı"),
+                    _lbl(lang, "Boundary / Total", "Başlık / Toplam"),
+                    "rho_h (%)",
+                    "Vr (kN)",
+                    _lbl(lang, "Max Axial", "Maks Eksenel"),
+                    _lbl(lang, "Max PMM", "Maks PMM"),
+                    _lbl(lang, "Max V2/Vr", "Maks V2/Vr"),
+                    _lbl(lang, "Shear Friction", "Kesme Sürtünmesi"),
+                ],
                 pier_rows,
-                "No rectangular pier schedules supplied.",
+                _lbl(lang, "No rectangular pier schedules supplied.", "Dikdörtgen perde donatı çizelgesi sağlanmadı."),
             ),
         ]
     sf = _m(ss.get("slab_flexure"))
@@ -1880,17 +2169,42 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
     slab_block: list[str] = []
     if _int(sf.get("evaluated")) > 0 or _int(ssls.get("evaluated_deflection")) > 0:
         slab_kv = [
-            ("Slab Strip Flexure Component (V27)", f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded, {_int(sf.get('fe_singularity_held_count'))} FE-singularity HOLD) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}"),
-            ("Slab Deflection (V28)", f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES · {_int(ssls.get('fe_singularity_held_count'))} FE-singularity HOLD / {_int(ssls.get('evaluated_deflection'))} evaluated"),
-            ("Slab Crack Width (V31)", f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated"),
+            (
+                _lbl(lang, "Slab Strip Flexure Component (V27)", "Döşeme Şerit Eğilme Bileşeni (V27)"),
+                _lbl(
+                    lang,
+                    f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} calculated ({_int(sf.get('satisfied_count'))} satisfied, {_int(sf.get('exceedance_count'))} exceeded, {_int(sf.get('fe_singularity_held_count'))} FE-singularity HOLD) — Full slab design incl. punching remains 0/{_int(sf.get('expected'))}",
+                    f"{_int(sf.get('evaluated'))} / {_int(sf.get('expected'))} hesaplandı ({_int(sf.get('satisfied_count'))} sağlayan, {_int(sf.get('exceedance_count'))} aşım, {_int(sf.get('fe_singularity_held_count'))} SE-tekillik HOLD) — Zımbalama dahil tam döşeme tasarımı 0/{_int(sf.get('expected'))} kalır",
+                ),
+            ),
+            (
+                _lbl(lang, "Slab Deflection (V28)", "Döşeme Sehimi (V28)"),
+                _lbl(
+                    lang,
+                    f"{_int(ssls.get('deflection_within_limit'))} within limit · {_int(ssls.get('deflection_exceedances'))} EXCEEDANCES · {_int(ssls.get('fe_singularity_held_count'))} FE-singularity HOLD / {_int(ssls.get('evaluated_deflection'))} evaluated",
+                    f"{_int(ssls.get('deflection_within_limit'))} sınır içinde · {_int(ssls.get('deflection_exceedances'))} AŞIM · {_int(ssls.get('fe_singularity_held_count'))} SE-tekillik HOLD / {_int(ssls.get('evaluated_deflection'))} değerlendirilen",
+                ),
+            ),
+            (
+                _lbl(lang, "Slab Crack Width (V31)", "Döşeme Çatlak Genişliği (V31)"),
+                _lbl(
+                    lang,
+                    f"{_int(ssls.get('crack_within_limit'))} within limit · {_int(ssls.get('crack_exceedances'))} EXCEEDANCES / {_int(ssls.get('evaluated_crack'))} evaluated",
+                    f"{_int(ssls.get('crack_within_limit'))} sınır içinde · {_int(ssls.get('crack_exceedances'))} AŞIM / {_int(ssls.get('evaluated_crack'))} değerlendirilen",
+                ),
+            ),
         ]
         excl_walls = _int(ssls.get("excluded_wall_with_slab_section_count"))
         if excl_walls > 0:
-            slab_kv.append(("Excluded Walls w/ Slab Section", str(excl_walls)))
+            slab_kv.append((_lbl(lang, "Excluded Walls w/ Slab Section", "Döşeme Kesitli Hariç Perdeler"), str(excl_walls)))
         if "fe_singularity_suspected_exceedances" in ssls or "ts500_min_rho_violated_exceedances" in ssls:
             slab_kv.append((
-                "SLS Triage (Fail-Closed)",
-                f"{_int(ssls.get('fe_singularity_suspected_exceedances'))} FE peak singularity suspected (n>=16, peak/p95>2.0) · {_int(ssls.get('ts500_min_rho_violated_exceedances'))} TS 500 rho_min<0.002 (exceedances NOT clipped)",
+                _lbl(lang, "SLS Triage (Fail-Closed)", "SLS Ayrıştırması (Güvenli-Kapalı)"),
+                _lbl(
+                    lang,
+                    f"{_int(ssls.get('fe_singularity_suspected_exceedances'))} FE peak singularity suspected (n>=16, peak/p95>2.0) · {_int(ssls.get('ts500_min_rho_violated_exceedances'))} TS 500 rho_min<0.002 (exceedances NOT clipped)",
+                    f"{_int(ssls.get('fe_singularity_suspected_exceedances'))} olası SE pik tekilliği (n>=16, pik/p95>2.0) · {_int(ssls.get('ts500_min_rho_violated_exceedances'))} TS 500 rho_min<0.002 (aşımlar kırpılmaz)",
+                ),
             ))
 
         def _slab_diag(row: Mapping[str, Any]) -> str:
@@ -1903,10 +2217,20 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
             return " · ".join(tags) if tags else "—"
 
         slab_block = [
-            "<h3>6.4 · Slab Strip Flexure &amp; Serviceability (V27 / V28 / V31 · TS 500)</h3>",
+            f'<h3>{_esc(_lbl(lang, "6.4 · Slab Strip Flexure & Serviceability (V27 / V28 / V31 · TS 500)", "6.4 · Döşeme Şerit Eğilmesi ve Kullanılabilirlik (V27 / V28 / V31 · TS 500)"))}</h3>',
             _kv(slab_kv),
             _table(
-                ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "δ_tot / Lim (mm)", "ω / Lim (mm)", "Defl.", "Crack", "Diag."],
+                [
+                    _lbl(lang, "Slab / ID", "Döşeme / ID"),
+                    _lbl(lang, "Storey", "Kat"),
+                    "h (mm)",
+                    "ln (mm)",
+                    _lbl(lang, "δ_tot / Lim (mm)", "δ_top / Sınır (mm)"),
+                    _lbl(lang, "ω / Lim (mm)", "ω / Sınır (mm)"),
+                    _lbl(lang, "Defl.", "Sehim"),
+                    _lbl(lang, "Crack", "Çatlak"),
+                    _lbl(lang, "Diag.", "Tanı"),
+                ],
                 [[
                     f"{_m(r).get('label')} / {_m(r).get('uid')}",
                     _m(r).get("story"),
@@ -1918,14 +2242,23 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                     _m(r).get("crack_status"),
                     _slab_diag(_m(r)),
                 ] for r in _seq(ssls.get("top_exceedances"))],
-                "No slab SLS exceedances recorded.",
+                _lbl(lang, "No slab SLS exceedances recorded.", "Kayıtlı döşeme SLS aşımı yok."),
             ),
         ]
         if _seq(ssls.get("top_fe_singularity_holds")):
             slab_block.extend([
-                "<h4>FE Corner Singularity HOLDs (Design Strip Required — NOT Physical PASS)</h4>",
+                f'<h4>{_esc(_lbl(lang, "FE Corner Singularity HOLDs (Design Strip Required — NOT Physical PASS)", "Sonlu Eleman Köşe Tekilliği HOLD Kayıtları (Tasarım Şeridi Gerekir — Fiziksel PASS Değildir)"))}</h4>',
                 _table(
-                    ["Slab / ID", "Storey", "h (mm)", "ln (mm)", "Raw δ_tot / Lim (mm)", "Raw ω / Lim (mm)", "Status", "Diag."],
+                    [
+                        _lbl(lang, "Slab / ID", "Döşeme / ID"),
+                        _lbl(lang, "Storey", "Kat"),
+                        "h (mm)",
+                        "ln (mm)",
+                        _lbl(lang, "Raw δ_tot / Lim (mm)", "Ham δ_top / Sınır (mm)"),
+                        _lbl(lang, "Raw ω / Lim (mm)", "Ham ω / Sınır (mm)"),
+                        _lbl(lang, "Status", "Durum"),
+                        _lbl(lang, "Diag.", "Tanı"),
+                    ],
                     [[
                         f"{_m(r).get('label')} / {_m(r).get('uid')}",
                         _m(r).get("story"),
@@ -1936,22 +2269,28 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                         _m(r).get("deflection_status"),
                         _slab_diag(_m(r)),
                     ] for r in _seq(ssls.get("top_fe_singularity_holds"))],
-                    "No FE singularity holds recorded.",
+                    _lbl(lang, "No FE singularity holds recorded.", "Kayıtlı sonlu eleman tekilliği HOLD yok."),
                 ),
             ])
     fc_cont = _m(ss.get("foundation_continuation"))
     fc_cont_kv = []
     if _int(fc_cont.get("evaluated_columns")) > 0:
         margin_txt = (
-            f", min margin {_fmt(fc_cont.get('min_margin_mm'), 0)} mm"
+            f", {_lbl(lang, 'min margin', 'min pay')} {_fmt(fc_cont.get('min_margin_mm'), 0)} mm"
             if fc_cont.get("min_margin_mm") is not None
             else ""
         )
         fc_cont_kv.append((
-            "Foundation continuation (TBDY 7.3.4.1)",
-            f"{_int(fc_cont.get('sufficient_columns'))} / {_int(fc_cont.get('evaluated_columns'))} columns, "
-            f"{_int(fc_cont.get('failed_columns'))} failed, "
-            f"{_int(fc_cont.get('total_interfaces'))} interfaces{margin_txt}",
+            _lbl(lang, "Foundation continuation (TBDY 7.3.4.1)", "Temel donatı devamı (TBDY 7.3.4.1)"),
+            _lbl(
+                lang,
+                f"{_int(fc_cont.get('sufficient_columns'))} / {_int(fc_cont.get('evaluated_columns'))} columns, "
+                f"{_int(fc_cont.get('failed_columns'))} failed, "
+                f"{_int(fc_cont.get('total_interfaces'))} interfaces{margin_txt}",
+                f"{_int(fc_cont.get('sufficient_columns'))} / {_int(fc_cont.get('evaluated_columns'))} kolon, "
+                f"{_int(fc_cont.get('failed_columns'))} kalan, "
+                f"{_int(fc_cont.get('total_interfaces'))} arayüz{margin_txt}",
+            ),
         ))
     mf = _m(ss.get("mat_foundation"))
     mat_block: list[str] = []
@@ -1962,7 +2301,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
         bearing_lim = _num(mf_cp.get("bearing_limit_kpa"))
         bearing_util = _num(mf_cp.get("bearing_utilization"))
         bearing_txt = (
-            f"{_fmt(bearing_lim, 2)} kPa · util {_fmt(bearing_util, 3)} ({mf_cp.get('bearing_status')})"
+            f"{_fmt(bearing_lim, 2)} kPa · {_lbl(lang, 'util', 'oran')} {_fmt(bearing_util, 3)} ({mf_cp.get('bearing_status')})"
             if bearing_lim is not None
             else str(mf_cp.get("bearing_status") or "HOLD_BEARING_LIMIT_NOT_DECLARED")
         )
@@ -1970,48 +2309,91 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
         qmin_s = _num(mf_cp.get("service_qmin_kpa"))
         xc_rel = _num(mf_xc.get("max_relative_diff"))
         xc_txt = (
-            f"{mf_xc.get('status')} ({_int(mf_xc.get('within_tolerance_count'))}/{_int(mf_xc.get('checked_nodes'))}, max rel {_fmt((xc_rel or 0.0) * 100.0, 3)}%)"
+            f"{mf_xc.get('status')} ({_int(mf_xc.get('within_tolerance_count'))}/{_int(mf_xc.get('checked_nodes'))}, {_lbl(lang, 'max rel', 'maks bağıl fark')} {_fmt((xc_rel or 0.0) * 100.0, 3)}%)"
             if _int(mf_xc.get("checked_nodes")) > 0
             else str(mf_xc.get("status") or "—")
         )
         bc = _m(mf_pu.get("branch_counts"))
-        branch_txt = f" · Int {_int(bc.get('INTERIOR'))} / Edge {_int(bc.get('EDGE'))} / Corner {_int(bc.get('CORNER'))}" if bc else ""
+        branch_txt = (
+            _lbl(
+                lang,
+                f" · Int {_int(bc.get('INTERIOR'))} / Edge {_int(bc.get('EDGE'))} / Corner {_int(bc.get('CORNER'))}",
+                f" · İç {_int(bc.get('INTERIOR'))} / Kenar {_int(bc.get('EDGE'))} / Köşe {_int(bc.get('CORNER'))}",
+            )
+            if bc
+            else ""
+        )
         mat_kv = [
-            ("Mat Status / Panels", f"{mf.get('status') or '—'} · {_int(mf_cp.get('evaluated_panel_count'))}/{_int(mf.get('total_mat_panels'))} evaluated ({_int(mf.get('sloped_mat_panels'))} sloped, {_int(mf_cp.get('held_panel_count'))} held)"),
-            ("Service Soil Pressure (V34)", f"min {_fmt(qmin_s, 2)} kPa · max {_fmt(qmax_s, 2)} kPa ({mf_cp.get('service_qmax_location') or '—'}) · tension nodes {_int(mf_cp.get('service_tension_node_count'))}"),
-            ("Bearing Limit Check", bearing_txt),
-            ("Spring vs Reaction Cross-Check (-K·Uz vs FZ/A)", xc_txt),
-            ("Column-Mat Punching (V35/V36 · TS 500)", f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held){branch_txt}"),
+            (
+                _lbl(lang, "Mat Status / Panels", "Radye Durumu / Paneller"),
+                _lbl(
+                    lang,
+                    f"{mf.get('status') or '—'} · {_int(mf_cp.get('evaluated_panel_count'))}/{_int(mf.get('total_mat_panels'))} evaluated ({_int(mf.get('sloped_mat_panels'))} sloped, {_int(mf_cp.get('held_panel_count'))} held)",
+                    f"{mf.get('status') or '—'} · {_int(mf_cp.get('evaluated_panel_count'))}/{_int(mf.get('total_mat_panels'))} değerlendirilen ({_int(mf.get('sloped_mat_panels'))} eğimli, {_int(mf_cp.get('held_panel_count'))} HOLD)",
+                ),
+            ),
+            (
+                _lbl(lang, "Service Soil Pressure (V34)", "Kullanım Zemin Gerilmesi (V34)"),
+                _lbl(
+                    lang,
+                    f"min {_fmt(qmin_s, 2)} kPa · max {_fmt(qmax_s, 2)} kPa ({mf_cp.get('service_qmax_location') or '—'}) · tension nodes {_int(mf_cp.get('service_tension_node_count'))}",
+                    f"min {_fmt(qmin_s, 2)} kPa · maks {_fmt(qmax_s, 2)} kPa ({mf_cp.get('service_qmax_location') or '—'}) · çekme düğümü {_int(mf_cp.get('service_tension_node_count'))}",
+                ),
+            ),
+            (_lbl(lang, "Bearing Limit Check", "Zemin Emniyet Gerilmesi Kontrolü"), bearing_txt),
+            (_lbl(lang, "Spring vs Reaction Cross-Check (-K·Uz vs FZ/A)", "Yay - Tepki Çapraz Kontrolü (-K·Uz vs FZ/A)"), xc_txt),
+            (
+                _lbl(lang, "Column-Mat Punching (V35/V36 · TS 500)", "Kolon-Radye Zımbalama (V35/V36 · TS 500)"),
+                _lbl(
+                    lang,
+                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held){branch_txt}",
+                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} değerlendirilen ({_int(mf_pu.get('within_limit_count'))} uygun, {_int(mf_pu.get('exceedance_count'))} aşım, {_int(mf_pu.get('held_count'))} HOLD){branch_txt}",
+                ),
+            ),
         ]
         sp = _m(mf_pu.get("seismic_punching"))
         if sp:
-            mat_kv.append(("Seismic Punching", str(sp.get("status") or "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED")))
+            mat_kv.append((_lbl(lang, "Seismic Punching", "Depremli Zımbalama"), str(sp.get("status") or "HOLD_SEISMIC_PUNCHING_CASE_REQUIRED")))
         mf_fl = _m(mf.get("flexure"))
         if mf_fl:
             fl_util = _num(mf_fl.get("max_utilization"))
-            fl_util_txt = f" · max util {_fmt(fl_util, 3)}" if fl_util is not None else ""
+            fl_util_txt = f" · {_lbl(lang, 'max util', 'maks oran')} {_fmt(fl_util, 3)}" if fl_util is not None else ""
             mat_kv.append((
-                "Mat Flexure (Wood–Armer As)",
-                f"{mf_fl.get('status') or '—'} · {_int(mf_fl.get('evaluated_panel_count'))}/{_int(mf_fl.get('total_panel_count'))} evaluated ({_int(mf_fl.get('within_limit_count'))} OK, {_int(mf_fl.get('exceedance_count'))} exc){fl_util_txt}",
+                _lbl(lang, "Mat Flexure (Wood–Armer As)", "Radye Eğilme (Wood–Armer As)"),
+                _lbl(
+                    lang,
+                    f"{mf_fl.get('status') or '—'} · {_int(mf_fl.get('evaluated_panel_count'))}/{_int(mf_fl.get('total_panel_count'))} evaluated ({_int(mf_fl.get('within_limit_count'))} OK, {_int(mf_fl.get('exceedance_count'))} exc){fl_util_txt}",
+                    f"{mf_fl.get('status') or '—'} · {_int(mf_fl.get('evaluated_panel_count'))}/{_int(mf_fl.get('total_panel_count'))} değerlendirilen ({_int(mf_fl.get('within_limit_count'))} uygun, {_int(mf_fl.get('exceedance_count'))} aşım){fl_util_txt}",
+                ),
             ))
         hold_reasons = _m(mf_pu.get("hold_reason_counts"))
         if hold_reasons:
-            mat_kv.append(("Punching Hold Breakdown", " · ".join(f"{k}:{v}" for k, v in sorted(hold_reasons.items()))))
+            mat_kv.append((_lbl(lang, "Punching Hold Breakdown", "Zımbalama HOLD Dağılımı"), " · ".join(f"{k}:{v}" for k, v in sorted(hold_reasons.items()))))
+        uplift_txt = _lbl(
+            lang,
+            f"Linear analysis tension/uplift detected on {_int(mf_cp.get('compression_only_linear_uplift_panel_count'))} Compression Only mat panel(s). Replace with nonlinear static uplift verification before release.",
+            f"{_int(mf_cp.get('compression_only_linear_uplift_panel_count'))} adet Yalnızca Basınç (Compression Only) radye panelinde doğrusal analiz çekme/kalkması saptandı. Serbest bırakma öncesi doğrusal olmayan statik kalkma doğrulaması ile değiştirin.",
+        )
         uplift_banner = (
-            [
-                '<div class="banner"><strong>MAT_COMPRESSION_ONLY_LINEAR_UPLIFT:</strong> '
-                f'Linear analysis tension/uplift detected on {_int(mf_cp.get("compression_only_linear_uplift_panel_count"))} '
-                'Compression Only mat panel(s). Replace with nonlinear static uplift verification before release.</div>'
-            ]
+            [f'<div class="banner"><strong>MAT_COMPRESSION_ONLY_LINEAR_UPLIFT:</strong> {_esc(uplift_txt)}</div>']
             if mf_cp.get("compression_only_linear_uplift_detected") is True
             else []
         )
         mat_block = [
-            "<h3>6.5 · Mat Foundation Contact Pressure &amp; Punching (V34 / V35 / V36 · TS 500)</h3>",
+            f'<h3>{_esc(_lbl(lang, "6.5 · Mat Foundation Contact Pressure & Punching (V34 / V35 / V36 · TS 500)", "6.5 · Radye Temel Zemin Gerilmesi ve Zımbalama (V34 / V35 / V36 · TS 500)"))}</h3>',
             *uplift_banner,
             _kv(mat_kv),
             _table(
-                ["Mat / ID", "Storey", "Section", "h (m)", "Area (m²)", "q_serv min/max (kPa)", "q_ult max (kPa)", "Tension"],
+                [
+                    _lbl(lang, "Mat / ID", "Radye / ID"),
+                    _lbl(lang, "Storey", "Kat"),
+                    _lbl(lang, "Section", "Kesit"),
+                    "h (m)",
+                    _lbl(lang, "Area (m²)", "Alan (m²)"),
+                    _lbl(lang, "q_serv min/max (kPa)", "q_kull min/maks (kPa)"),
+                    _lbl(lang, "q_ult max (kPa)", "q_taşıma maks (kPa)"),
+                    _lbl(lang, "Tension", "Çekme"),
+                ],
                 [[
                     f"{_m(r).get('label')} / {_m(r).get('uid')}",
                     _m(r).get("story"),
@@ -2022,26 +2404,26 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                     _fmt(_m(r).get("ultimate_qmax_kpa"), 2),
                     str(_int(_m(r).get("service_tension_nodes"))),
                 ] for r in _seq(mf_cp.get("top_panels"))],
-                "No evaluated horizontal mat panels recorded.",
+                _lbl(lang, "No evaluated horizontal mat panels recorded.", "Değerlendirilmiş yatay radye paneli kaydı yok."),
             ),
         ]
     body = [
         _kv([
-            ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
-            ("Beam-column joint shear (V22)", _v22_partition_text(summary) or wj.get("joint_shear_status") or "—"),
-            ("C29 3D joint detail", wj.get("c29_joint_detail_status") or "—"),
-            ("Slab minimum thickness (CHK-149)", ss.get("slab_thickness_status") or "—"),
-            ("Physical support disposition", ss.get("support_decision_summary") or "—"),
+            (_lbl(lang, "Wall capacity shear (V25)", "Perde kapasite kesmesi (V25)"), wj.get("wall_capacity_shear_status") or "—"),
+            (_lbl(lang, "Beam-column joint shear (V22)", "Kolon-kiriş birleşim kesmesi (V22)"), _v22_partition_text(summary, lang=lang) or wj.get("joint_shear_status") or "—"),
+            (_lbl(lang, "C29 3D joint detail", "C29 3B birleşim detayı"), wj.get("c29_joint_detail_status") or "—"),
+            (_lbl(lang, "Slab minimum thickness (CHK-149)", "Döşeme minimum kalınlık (CHK-149)"), ss.get("slab_thickness_status") or "—"),
+            (_lbl(lang, "Physical support disposition", "Fiziksel mesnet kararı"), ss.get("support_decision_summary") or "—"),
             *fc_cont_kv,
         ]),
         *wall_block,
-        *render_wall_boundaries_html(_m(wj.get("wall_boundaries"))),
+        *render_wall_boundaries_html(_m(wj.get("wall_boundaries")), lang=lang),
         *render_wall_overturning_alpha_s_html(_m(wj.get("wall_overturning_alpha_s"))),
         *(
             [
-                "<h3>Slab Thickness Scope &amp; Geometry Breakdown (TS 500 §11.4.2 / §11.2.2)</h3>",
+                f'<h3>{_esc(_lbl(lang, "Slab Thickness Scope & Geometry Breakdown (TS 500 §11.4.2 / §11.2.2)", "Döşeme Kalınlığı Kapsam ve Geometri Dağılımı (TS 500 §11.4.2 / §11.2.2)"))}</h3>',
                 _table(
-                    ["Category", "Panels"],
+                    [_lbl(lang, "Category", "Kategori"), _lbl(lang, "Panels", "Paneller")],
                     [[k, v] for k, v in _m(ss.get("slab_thickness_reason_categories")).items()],
                 ),
             ]
@@ -2050,9 +2432,13 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
         ),
         *slab_block,
         *mat_block,
-        f"<h3>Failed foundation supports ({_int(ss.get('failed_support_count'))})</h3>",
-        _table(headers, failed_rows[:_TABLE_LIMIT], "No failed foundation supports recorded."),
-        _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), "failed support rows"),
+        f'<h3>{_esc(_lbl(lang, f"Failed foundation supports ({_int(ss.get("failed_support_count"))})", f"Kalan Temel Mesnetleri ({_int(ss.get("failed_support_count"))})"))}</h3>',
+        _table(
+            headers,
+            failed_rows[:_TABLE_LIMIT],
+            _lbl(lang, "No failed foundation supports recorded.", "Kalan temel mesnedi kaydı yok."),
+        ),
+        _truncation_note(min(len(failed_rows), _TABLE_LIMIT), len(failed_rows), _lbl(lang, "failed support rows", "kalan mesnet satırı"), lang=lang),
     ]
     return _section(chrome["sec_6"], body, section_id="sec-6")
 
@@ -2060,7 +2446,14 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
 def _render_cards(summary: Mapping[str, Any], *, lang: str = "en") -> tuple[str, str]:
     chrome = report_chrome_labels(lang)
     cov = _m(summary.get("coverage"))
-    headers = ["Card", "Disposition", "Evaluated", "Expected", "Source", "Detail"]
+    headers = [
+        _lbl(lang, "Card", "Kart"),
+        _lbl(lang, "Disposition", "Durum"),
+        _lbl(lang, "Evaluated", "İncelenen"),
+        _lbl(lang, "Expected", "Beklenen"),
+        _lbl(lang, "Source", "Kaynak"),
+        _lbl(lang, "Detail", "Detay"),
+    ]
 
     delivered_rows = [[
         _m(item).get("card"),
@@ -2082,20 +2475,25 @@ def _render_cards(summary: Mapping[str, Any], *, lang: str = "en") -> tuple[str,
 
     delivered_html = _section(
         f"{chrome['delivered_cards_prefix']} ({len(delivered_rows)})",
-        [_table(headers, delivered_rows, "No delivered V-cards recorded.")],
+        [_table(headers, delivered_rows, _lbl(lang, "No delivered V-cards recorded.", "Teslim edilen V-kartı kaydı yok."))],
     )
 
     supplied = _seq(cov.get("supplemental_sources_supplied"))
+    sup_list = ", ".join(_text(s) for s in supplied)
     sup_note = (
-        f"Supplemental sources supplied: {', '.join(_text(s) for s in supplied)}"
+        _lbl(lang, f"Supplemental sources supplied: {sup_list}", f"Sağlanan ek kaynaklar: {sup_list}")
         if supplied
-        else "Supplemental sources supplied: none ([]). Capture the missing ETABS tables in Phase 2 to populate these cards."
+        else _lbl(
+            lang,
+            "Supplemental sources supplied: none ([]). Capture the missing ETABS tables in Phase 2 to populate these cards.",
+            "Sağlanan ek kaynak yok ([]). Bu kartları doldurmak için Faz 2'de eksik ETABS tablolarını yakalayın.",
+        )
     )
     held_html = _section(
-        f"{chrome['held_cards_prefix']} ({len(held_rows)} cards)",
+        f"{chrome['held_cards_prefix']} ({len(held_rows)} {_lbl(lang, 'cards', 'kart')})",
         [
             f'<p class="muted">{_esc(sup_note)}</p>',
-            _table(headers, held_rows, "No cards held for missing inputs."),
+            _table(headers, held_rows, _lbl(lang, "No cards held for missing inputs.", "Eksik girdi nedeniyle bekleyen kart yok.")),
         ],
     )
     return delivered_html, held_html
@@ -2110,7 +2508,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
     title = f"{chrome['doc_title_prefix']} — {model or run_id or 'TBDY-Next'}"
     delivered_cards, held_cards = _render_cards(summary, lang=report_lang)
     print_link = f"/report/print?run_id={_esc(run_id)}" if run_id else "/report/print"
-    sec1_base = render_seismic_and_modal_html(_m(summary.get("seismic_and_modal")))
+    sec1_base = render_seismic_and_modal_html(_m(summary.get("seismic_and_modal")), lang=report_lang)
     ts500_html = render_ts500_materials_html(summary, lang=report_lang)
     t42_full_html = render_table42_full_matrix_html(summary, lang=report_lang)
     sec1_extra = (
@@ -2120,7 +2518,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
     )
     sec1_html = f'<div id="sec-1">{sec1_base}{sec1_extra}</div>'
     sec3_html = f'<div id="sec-3">{render_irregularities_html(_m(summary.get("irregularities")))}</div>'
-    sec7_html = f'<div id="sec-7">{render_joints_and_scwb_html(_m(summary.get("joints_and_scwb")))}</div>'
+    sec7_html = f'<div id="sec-7">{render_joints_and_scwb_html(_m(summary.get("joints_and_scwb")), lang=report_lang)}</div>'
     return (
         "<!DOCTYPE html>\n"
         f'<html lang="{_esc(chrome["html_lang"])}">\n<head>\n<meta charset="utf-8">\n'
@@ -2134,7 +2532,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
         f"{render_hold_triage_html(summary, lang=report_lang)}\n"
         f"{_render_release_gate_card(summary, lang=report_lang)}\n"
         f"{_render_supervisor_closure(summary, lang=report_lang)}\n"
-        f"{_render_kpi(summary)}\n"
+        f"{_render_kpi(summary, lang=report_lang)}\n"
         f'<h2 class="part">{_esc(chrome["part_a"])}</h2>\n'
         f"{sec1_html}\n"
         f"{_render_global(summary, lang=report_lang)}\n"

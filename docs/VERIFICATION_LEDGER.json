@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "6e5a4a7712bb8919fcb31ce4c6b1cc74f220972b",
+    "inspected_base_commit": "63371cc08c718b5871b5f24460ffac841392cb7b",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-BILINGUAL-FORMAL-REPORT-AND-HOLD-CLOSURE-20261229",
+    "evidence_id": "EV-SLICES-AD-V36-LIVE-DOCX-ORACLE-20261229",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25640,6 +25640,55 @@
         "formal_compliance=NOT_PROVEN",
         "engineering_release=NOT_READY",
         "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
+      ]
+    },
+    {
+      "id": "EV-SLICES-AD-V36-LIVE-DOCX-ORACLE-20261229",
+      "date": "2026-12-29",
+      "commit": "63371cc08c718b5871b5f24460ffac841392cb7b",
+      "branch": "baseline/local_import",
+      "kind": "slices_a_d_v36_live_docx_oracle_closure",
+      "work_commits": [
+        "63371cc08c718b5871b5f24460ffac841392cb7b"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "f34e3b78040a1d5aaca4b98e05bf1b2264dadcb7f3c86b8de9f76e0c92bd82fb",
+      "diff_sha256": "d311877ea5a1981fc3b79852de7ebf3142861b30fd92c9ba2df63424b9645c10",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/report_card_coverage.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/reporting_docx.py",
+        "tests/test_bilingual_formal_engineering_report.py",
+        "tests/test_docx_formal_report_projection.py",
+        "tests/test_faz18_same_basis_wall_oracle.py",
+        "tests/test_slice1_readers_v08.py",
+        "tests/test_slice_b_and_d_e2e_gates.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_LIVE_READONLY_AND_WHEEL_VERIFICATION",
+      "summary": "Completed Roadmap Slices A-D on work/slices-a-d-20261229: V36 r10_live/has_mat_eval-guarded frame_confinement coverage binding (real B-BLOK snapshot 32->33/36 active, V36 54/54) + TR/bilingual sub-table headers; live read-only ETABS PID=29364 E2E with HTTP-sealed Project Basis (CSI eLoadPatternType mapping fix, atomic project_basis.verified.json persistence in project_runner.py, fail-closed Tier-2 ETABS-BASEMENT-T42 routing -> Tier-1 HOLDs = 0, audit-model 7/7 PASS, model SHA unchanged); S8 immutable-template .docx projection of all 6 formal_report_sections; Stage-3 unrelated building (TDV_RV17, zero code changes) formal/docx/gate verification; and Stage-4 reconcile-wall-oracle CLI JSON-list and --run-id provenance binding fixes (40/40 independent first-principles pairs, oracle_closure.closed=True, steel_equalization_applied=False, unsigned signoff fail-closed NOT_READY).",
+      "verification": {
+        "offline_python_tests": "2579/2579 PASS (skipped=2, 357.473s)",
+        "offline_cjs_tests": "12/12 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "3ac24506828530f6510e9d2be3f92d4b2618d7f16ec0eae7f5eed00959b6406d",
+        "wheel_tests": "839/839 PASS (skipped=5, 162.983s)",
+        "live_readonly_slice_b": "RUN-e358116171b24085b17e71b6c024a985 (audit 7/7 PASS, Tier-1 HOLDs=0, Tier-2=6, Tier-3=6, model SHA unchanged 67264ab2...32e3)",
+        "stage4_wall_oracle_cli": "40/40 matched pairs, 0 discrepancies, steel_equalization_applied=False, oracle_closure.closed=True",
+        "g2_files_touched": 0,
+        "added_src_project_literals": 0
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)",
+        "Licensed structural engineer sign-off (sign-signoff) remains required and is never fabricated"
       ]
     }
   ],

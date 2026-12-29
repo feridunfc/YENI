@@ -742,12 +742,23 @@ def build_hold_triage(
             ))
     bwall_holds = [r for r in table42_matrix if r.get("status") == "HOLD_BASEMENT_ROLE_UNVERIFIED"]
     if bwall_holds:
-        tier1_engineer_inputs.append(_item(
-            "PB-BASEMENT", "Rigid Basement Wall Role (Table 4.2)", "Rijit Bodrum Perdesi Rolü (Tablo 4.2)",
-            f"{len(bwall_holds)} basement-wall rows held pending role confirmation.",
-            "Declare whether rigid perimeter basement walls exist in Project Basis.",
-            "Proje Temeli formundan rijit bodrum perdesi var/yok bilgisini onaylayın.",
-        ))
+        has_basement_decl = pb_pp.get("has_rigid_basement")
+        if has_basement_decl is True:
+            tier2_etabs_or_model.append(_item(
+                "ETABS-BASEMENT-T42",
+                "Rigid Basement Wall Modifiers (TBDY Table 4.2)",
+                "Rijit Bodrum Perdesi Rijitlik Çarpanları (TBDY Tablo 4.2)",
+                f"Engineer declared rigid basement walls ({len(bwall_holds)} Table 4.2 rows), but no dedicated basement-wall property (0.80/0.50 & 0.50/1.00) was audited in ETABS.",
+                "Define/assign a dedicated basement-wall area property in ETABS with Table 4.2 modifiers (f11=f22=0.80, f12=0.50, m=0.50) and re-audit.",
+                "ETABS modelinde rijit bodrum perdeleri için ayrı kesit tanımlayıp Tablo 4.2 çarpanlarını (f11=f22=0.80, f12=0.50, m=0.50) atayarak yeniden denetleyin.",
+            ))
+        else:
+            tier1_engineer_inputs.append(_item(
+                "PB-BASEMENT", "Rigid Basement Wall Role (Table 4.2)", "Rijit Bodrum Perdesi Rolü (Tablo 4.2)",
+                f"{len(bwall_holds)} basement-wall rows held pending role confirmation.",
+                "Declare whether rigid perimeter basement walls exist in Project Basis.",
+                "Proje Temeli formundan rijit bodrum perdesi var/yok bilgisini onaylayın.",
+            ))
     if any(r.get("status") == "HOLD_COUPLING_ROLE_UNVERIFIED" for r in table42_matrix):
         tier1_engineer_inputs.append(_item(
             "PB-COUPLING", "Coupling Beam Role (I=0.15, Table 4.2)", "Bağ Kirişi Rolü (I=0.15, Tablo 4.2)",

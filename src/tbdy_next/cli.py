@@ -327,17 +327,53 @@ def main(argv: list[str] | None = None) -> int:
     oracle_cmd.add_argument("--out-json", type=Path, help="Optional output path for sealed oracle.json receipt")
     args = parser.parse_args(argv)
     if args.action == "reconcile-wall-oracle":
+        from .canonical import digest as _digest
         from .engineering.wall_oracle_reconciliation import (
             parse_etex_wall_axial_xlsx,
             parse_etex_wall_shear_xlsx,
             reconcile_wall_same_basis_oracle,
         )
         from .reporting import ReportUnavailable, build_complete_report
+        def _extract_run_binding(doc: dict[str, object], fallback_run_id: str | None = None) -> dict[str, str]:
+            def _non_empty(value: object) -> str | None:
+                if isinstance(value, str):
+                    stripped = value.strip()
+                    if stripped:
+                        return stripped
+                return None
+
+            prov = doc.get("provenance") if isinstance(doc.get("provenance"), dict) else {}
+            src_prov = doc.get("source_provenance") if isinstance(doc.get("source_provenance"), dict) else {}
+            snapshot = doc.get("source_snapshot") if isinstance(doc.get("source_snapshot"), dict) else {}
+            dsp = doc.get("design_stage_provenance") if isinstance(doc.get("design_stage_provenance"), dict) else {}
+            run_id = _non_empty(doc.get("run_id")) or _non_empty(fallback_run_id)
+            input_sha = (
+                _non_empty(prov.get("input_sha256"))
+                or _non_empty(src_prov.get("input_sha256"))
+                or _non_empty(doc.get("input_sha256"))
+                or _non_empty(doc.get("source_sha256"))
+            )
+            results_sha = (
+                _non_empty(prov.get("results_sha256"))
+                or _non_empty(snapshot.get("results_sha256"))
+                or _non_empty(dsp.get("snapshot_results_sha256"))
+                or _non_empty(doc.get("results_sha256"))
+            )
+            binding: dict[str, str] = {}
+            if run_id:
+                binding["run_id"] = run_id
+            if input_sha:
+                binding["input_sha256"] = input_sha
+            if results_sha:
+                binding["results_sha256"] = results_sha
+            return binding
+
         try:
             if args.wall_sections_json is not None:
                 raw_doc = read_json(args.wall_sections_json)
                 if not isinstance(raw_doc, dict):
                     raise ValueError("WALL_SECTIONS_JSON_MUST_BE_OBJECT")
+                run_binding = _extract_run_binding(raw_doc)
                 if "piers" in raw_doc:
                     ws_doc = raw_doc
                 elif isinstance(raw_doc.get("wall_sections"), dict):
@@ -352,28 +388,38 @@ def main(argv: list[str] | None = None) -> int:
                 if args.out is None:
                     raise ValueError("OUT_REQUIRED_WITH_RUN_ID")
                 rep = build_complete_report(args.out, args.run_id)
+                run_binding = _extract_run_binding(rep, fallback_run_id=args.run_id)
                 ws_doc = (
                     ((rep.get("building_design") or {}).get("wall_sections"))
                     or ((rep.get("engine_results") or {}).get("wall_sections"))
                 )
                 if not isinstance(ws_doc, dict):
                     raise ValueError("WALL_SECTIONS_NOT_PRESENT_IN_RUN")
+            def _read_oracle_rows_json(path: Path, error_code: str) -> list[dict[str, object]]:
+                try:
+                    raw = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    raise SourceError(f"Could not read oracle JSON: {exc}") from exc
+                if isinstance(raw, list):
+                    rows = raw
+                elif isinstance(raw, dict) and isinstance(raw.get("rows"), list):
+                    rows = raw["rows"]
+                else:
+                    raise ValueError(error_code)
+                if not all(isinstance(row, dict) for row in rows):
+                    raise ValueError(error_code)
+                return rows
+
             shear_rows: list[dict[str, object]] = []
             axial_rows: list[dict[str, object]] = []
             if args.shear_xlsx is not None:
                 shear_rows.extend(parse_etex_wall_shear_xlsx(args.shear_xlsx))
             if args.shear_json is not None:
-                sr = read_json(args.shear_json)
-                if not isinstance(sr, list):
-                    raise ValueError("SHEAR_JSON_MUST_BE_LIST")
-                shear_rows.extend(sr)
+                shear_rows.extend(_read_oracle_rows_json(args.shear_json, "SHEAR_JSON_MUST_BE_LIST"))
             if args.axial_xlsx is not None:
                 axial_rows.extend(parse_etex_wall_axial_xlsx(args.axial_xlsx))
             if args.axial_json is not None:
-                ar = read_json(args.axial_json)
-                if not isinstance(ar, list):
-                    raise ValueError("AXIAL_JSON_MUST_BE_LIST")
-                axial_rows.extend(ar)
+                axial_rows.extend(_read_oracle_rows_json(args.axial_json, "AXIAL_JSON_MUST_BE_LIST"))
             result = reconcile_wall_same_basis_oracle(
                 ws_doc,
                 shear_oracle_rows=shear_rows,
@@ -384,6 +430,10 @@ def main(argv: list[str] | None = None) -> int:
                 steel_rel_tol=args.steel_rel_tol,
                 basis_rel_tol=args.basis_rel_tol,
             )
+            if run_binding:
+                unsigned = {k: v for k, v in result.items() if k != "result_sha256"}
+                unsigned.update(run_binding)
+                result = {**unsigned, "result_sha256": _digest(unsigned)}
         except (SourceError, ReportUnavailable, OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             print(json.dumps({"status": "REJECTED", "reason": str(exc),
                               "formal_compliance": "NOT_PROVEN",
