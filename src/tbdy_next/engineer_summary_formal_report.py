@@ -81,6 +81,31 @@ def _fmt(value: Any, digits: int = 3) -> str:
     return f"{n:.{digits}f}"
 
 
+def _fmt_with_exact(
+    value: Any,
+    exact: Any,
+    digits: int = 3,
+    *,
+    lang: str = "en",
+    unit: str = "",
+) -> str:
+    """Format rounded value alongside exact calculation value when they differ."""
+    val = _num(value)
+    ex = _num(exact)
+    if val is None and ex is None:
+        return "—"
+    disp_num = val if val is not None else ex
+    exact_num = ex if ex is not None else val
+    assert disp_num is not None and exact_num is not None
+    rounded_str = f"{disp_num:.{digits}f}"
+    rounded_num = float(rounded_str)
+    if abs(exact_num - rounded_num) > 1e-7:
+        exact_str = f"{exact_num:.6f}".rstrip("0").rstrip(".")
+        calc_lbl = "hesap" if lang == "tr" else "calc"
+        return f"{rounded_str}{unit} ({calc_lbl}: {exact_str}{unit})"
+    return f"{rounded_str}{unit}"
+
+
 def _esc(value: Any) -> str:
     return html.escape(_text(value), quote=True)
 
@@ -154,6 +179,8 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
         or _num(pb_pp.get("lambda_drift"))
         or _num(dpd.get("lambda_dd3"))
     )
+    sae_dd2 = _num(pb_pp.get("sae_dd2")) or _num(dpd.get("sae_dd2"))
+    sae_dd3 = _num(pb_pp.get("sae_dd3")) or _num(dpd.get("sae_dd3"))
     drift_limit_class = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or None
     physical = _m(summary.get("physical_scope"))
     return {
@@ -170,6 +197,14 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
         "ta_s": round(ta, 4) if ta is not None else None,
         "tb_s": round(tb, 4) if tb is not None else None,
         "tl_s": tl,
+        "sae_dd2": sae_dd2,
+        "sae_dd3": sae_dd3,
+        "precision_disclosure": {
+            "sds_exact": sds,
+            "sd1_exact": sd1,
+            "ta_exact_s": ta,
+            "tb_exact_s": tb,
+        },
         "dd3_lambda": lambda_dd3,
         "drift_limit_class": drift_limit_class,
         "dd3_lambda_status": "VERIFIED_DD3_LAMBDA" if lambda_dd3 is not None else "HOLD_DD3_LAMBDA_MISSING",
@@ -443,6 +478,222 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
     ]
 
 
+_BASEMENT_STORY_RE = re.compile(r"(?:bodrum|basement|bsmt|^-\d|^b\d+(?:\b|_))", re.IGNORECASE)
+_NON_SEISMIC_A1_RE = re.compile(r"(?:^|[^a-z0-9])(dead|live|grav[a-z0-9_]*|lc_dl|lc_ll|dl|ll|selfweight)(?:$|[^a-z0-9])", re.IGNORECASE)
+
+
+def _dedup_preserve(items: Sequence[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in items:
+        s = _text(raw).strip()
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _build_model_load_role_map(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Extract the model's own load-case and two-stage basement role map from sealed fields."""
+    pf = _m(summary.get("preflight_model_audit"))
+    profile_id = _text(pf.get("profile_id")).strip() or None
+    modal_details = (
+        _preflight_check_details(summary, "modal_mass_participation")
+        or _preflight_check_details(summary, "modal_mass_95_percent")
+    )
+    ms_details = _preflight_check_details(summary, "mass_source_and_weight")
+    spec_details = _preflight_check_details(summary, "spectrum_axis_and_scaling")
+    combo_details = (
+        _preflight_check_details(summary, "combination_book")
+        or _preflight_check_details(summary, "combination_coefficients")
+    )
+    sm = _m(summary.get("seismic_and_modal"))
+    modal_sec = _m(sm.get("modal"))
+    gb = _m(summary.get("global_behavior"))
+    mbs = _m(gb.get("modal_base_shear_scaling"))
+    dpd = _m(gb.get("drifts_periods_diaphragm"))
+
+    # Analysis stage mode
+    by_case = _m(modal_details.get("by_case"))
+    has_two_stage_modal = (
+        modal_details.get("two_stage") is True
+        or bool(modal_details.get("lower_case") or modal_details.get("upper_case"))
+        or (isinstance(modal_details.get("upper"), Mapping) and isinstance(modal_details.get("basement"), Mapping))
+        or ("two_stage_basement_verified" in modal_details and (len(by_case) >= 2 or bool(modal_details.get("upper"))))
+        or len(by_case) >= 2
+        or bool(_seq(combo_details.get("two_stage_coefficient_audits")))
+        or len(_seq(spec_details.get("discovered_spectrum_pairs"))) >= 2
+    )
+    if has_two_stage_modal:
+        stage_mode = "TWO_STAGE_BASEMENT_AND_UPPER"
+    elif modal_details or _seq(modal_sec.get("rows")) or _text(modal_sec.get("note")).strip():
+        stage_mode = "SINGLE_STAGE"
+    else:
+        stage_mode = "UNDECLARED"
+
+    # Mass source names / live_factor
+    mass_names: list[str] = []
+    for item in _seq(ms_details.get("mass_source_names")):
+        mass_names.append(_text(item))
+    if _text(ms_details.get("mass_source_name")).strip():
+        mass_names.append(_text(ms_details.get("mass_source_name")))
+    for pat_k, pat_v in sorted(_m(ms_details.get("mass_source_multipliers")).items()):
+        mass_names.append(f"{pat_k}={pat_v}")
+    if not _m(ms_details.get("mass_source_multipliers")):
+        for pat_k, pat_v in sorted(_m(ms_details.get("live_pattern_factors")).items()):
+            mass_names.append(f"{pat_k}={pat_v}")
+    live_f = _num(ms_details.get("live_factor"))
+    if live_f is not None:
+        mass_names.append(f"live_factor={live_f:g}")
+    mass_source_names = _dedup_preserve(mass_names)
+
+    # Modal cases
+    m_cases: list[str] = []
+    for k in ("lower_case", "upper_case", "case"):
+        if _text(modal_details.get(k)).strip():
+            m_cases.append(_text(modal_details.get(k)))
+    for item in _seq(modal_details.get("modal_cases")):
+        m_cases.append(_text(item))
+    for k in sorted(by_case.keys()):
+        m_cases.append(_text(k))
+    for stage_key in ("upper", "basement"):
+        st_m = _m(modal_details.get(stage_key))
+        if st_m:
+            m_cases.append(_text(st_m.get("case") or stage_key))
+    if _text(modal_sec.get("case")).strip():
+        m_cases.append(_text(modal_sec.get("case")))
+    modal_note = _text(modal_sec.get("note"))
+    m_note = re.search(r"\bCase\s+([A-Za-z0-9_.-]+)", modal_note)
+    if m_note:
+        m_cases.append(m_note.group(1))
+    for p_row in _seq(_m(dpd.get("period_table")).get("rows")):
+        pr = _seq(p_row)
+        if len(pr) > 1 and _text(pr[1]).strip() not in ("", "—"):
+            m_cases.append(_text(pr[1]))
+    modal_cases = _dedup_preserve(m_cases)
+
+    # Spectrum cases
+    s_cases: list[str] = []
+    curves = _m(spec_details.get("spectrum_curves"))
+    exp_axes = _m(spec_details.get("expected_axes"))
+    for cname, axis in sorted(exp_axes.items()):
+        c_info = _m(curves.get(cname))
+        fn = _text(c_info.get("function") or c_info.get("function_name")).strip()
+        s_cases.append(f"{cname} [{axis}, {fn}]" if fn else f"{cname} [{axis}]")
+    if not exp_axes:
+        for pair in _seq(spec_details.get("discovered_spectrum_pairs")):
+            pm = _m(pair)
+            if _text(pm.get("spectrum_x")).strip():
+                s_cases.append(f"{pm['spectrum_x']} [U1]")
+            if _text(pm.get("spectrum_y")).strip():
+                s_cases.append(f"{pm['spectrum_y']} [U2]")
+        for k, axis in (("discovered_u1_case", "U1"), ("discovered_u2_case", "U2")):
+            if _text(spec_details.get(k)).strip():
+                s_cases.append(f"{spec_details[k]} [{axis}]")
+    for d in _seq(mbs.get("directions")):
+        dm = _m(d)
+        mc = _text(dm.get("modal_case")).strip()
+        ax = _text(dm.get("axis")).strip()
+        if mc and not any(mc in existing for existing in s_cases):
+            s_cases.append(f"{mc} [{ax}]" if ax else mc)
+    if not s_cases:
+        for p in _seq(sm.get("seismic_params")):
+            pm = _m(p)
+            basis = _text(pm.get("basis")).strip()
+            if basis and _text(pm.get("key")) in ("SDS", "SD1", "Rx", "Ry"):
+                s_cases.append(basis)
+    spectrum_cases = _dedup_preserve(s_cases)
+
+    # Equivalent static cases
+    eq_cases: list[str] = []
+    for d in _seq(mbs.get("directions")):
+        sc = _text(_m(d).get("static_case")).strip()
+        if sc:
+            eq_cases.append(sc)
+    for p_row in _seq(_m(dpd.get("period_table")).get("rows")):
+        pr = _seq(p_row)
+        if len(pr) > 9 and _text(pr[9]).strip() not in ("", "—"):
+            eq_cases.append(_text(pr[9]))
+    equivalent_static_cases = _dedup_preserve(eq_cases)
+
+    # Combination families & 100/30 audit summary
+    avail_groups = [_text(g) for g in _seq(combo_details.get("available_groups")) if _text(g).strip()]
+    coeff_audit = _m(combo_details.get("coefficient_100_30_audit")) or _m(combo_details.get("orthogonal_audit"))
+    two_stage_audits = [_m(a) for a in _seq(combo_details.get("two_stage_coefficient_audits"))]
+    if two_stage_audits:
+        eval_combos = sum(_int(a.get("evaluated_seismic_combos")) for a in two_stage_audits)
+        exact_100_30 = sum(_int(a.get("exact_100_30_count")) for a in two_stage_audits)
+        combo_status = ", ".join(sorted({_text(a.get("status")) for a in two_stage_audits if _text(a.get("status"))})) or "EVALUATED"
+    else:
+        eval_combos = _int(combo_details.get("evaluated_seismic_combos") or coeff_audit.get("evaluated_seismic_combos"))
+        exact_100_30 = _int(coeff_audit.get("exact_100_30_count"))
+        combo_status = _text(coeff_audit.get("status")) or ("CONFIGURED" if avail_groups else "UNDECLARED")
+    if combo_details:
+        parts: list[str] = []
+        if avail_groups:
+            parts.append(f"groups=[{', '.join(avail_groups)}]")
+        if eval_combos > 0 or exact_100_30 > 0:
+            parts.append(f"seismic_combos={eval_combos} · exact_100_30={exact_100_30}")
+        if combo_status and combo_status != "UNDECLARED":
+            parts.append(combo_status)
+        combo_summary = " · ".join(parts) if parts else "—"
+    else:
+        combo_summary = "—"
+
+    # A1 torsion observed load cases
+    a1_items = _seq(_m(_m(summary.get("irregularities")).get("a1")).get("items"))
+    a1_cases = sorted({
+        _text(_m(it).get("source_case")).strip()
+        for it in a1_items
+        if _text(_m(it).get("source_case")).strip()
+    })
+    a1_non_seismic = any(bool(_NON_SEISMIC_A1_RE.search(c)) for c in a1_cases)
+
+    return {
+        "profile_id": profile_id,
+        "analysis_stage_mode": stage_mode,
+        "mass_source_names": mass_source_names,
+        "modal_cases": modal_cases,
+        "spectrum_cases": spectrum_cases,
+        "equivalent_static_cases": equivalent_static_cases,
+        "combination_families": {
+            "available_groups": avail_groups,
+            "evaluated_seismic_combos": eval_combos,
+            "exact_100_30_count": exact_100_30,
+            "status": combo_status,
+            "summary": combo_summary,
+        },
+        "a1_torsion_cases": a1_cases,
+        "a1_non_seismic_case_flagged": a1_non_seismic,
+    }
+
+
+def _build_theta_basement_inclusion(summary: Mapping[str, Any], pb_pp: Mapping[str, Any]) -> dict[str, Any]:
+    """Disclose honestly whether rigid basement storeys are included in the theta_II table."""
+    theta_rows = _seq(_m(_m(summary.get("global_behavior")).get("storey_theta")).get("rows"))
+    theta_stories = _dedup_preserve([_text(_seq(r)[0]) for r in theta_rows if _seq(r)])
+    phys_stories = _dedup_preserve([
+        _text(_m(s).get("story"))
+        for s in _seq(_m(summary.get("physical_scope")).get("stories"))
+    ])
+    raw_has_basement = pb_pp.get("has_rigid_basement") if "has_rigid_basement" in pb_pp else None
+    has_rigid_basement = raw_has_basement if isinstance(raw_has_basement, bool) else None
+    if has_rigid_basement is False:
+        status = "NO_RIGID_BASEMENT_DECLARED"
+    elif has_rigid_basement is None:
+        status = "BASEMENT_INCLUSION_UNDECLARED"
+    elif any(_BASEMENT_STORY_RE.search(st) for st in theta_stories):
+        status = "BASEMENT_INCLUDED_IN_THETA_TABLE"
+    else:
+        status = "BASEMENT_DECLARED_CHECK_SEPARATE_STORY_LIST"
+    return {
+        "status": status,
+        "has_rigid_basement_declared": has_rigid_basement,
+        "theta_stories": theta_stories,
+        "physical_story_count": len(phys_stories),
+    }
+
+
 def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
     pb_pp, _pb_by = _verified_project_basis_params(summary)
     irr = _m(summary.get("irregularities"))
@@ -495,6 +746,7 @@ def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
         "beta_x": _num(mbs.get("beta_x")),
         "beta_y": _num(mbs.get("beta_y")),
         "theta_ii_vs_q_sway_separate": True,
+        "theta_basement_inclusion": _build_theta_basement_inclusion(summary, pb_pp),
     }
 
 
@@ -893,6 +1145,7 @@ def build_hold_triage(
 def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
     """Build structured formal-report sections from an already-built engineer summary."""
     cover = _build_cover_and_spectrum(summary)
+    role_map = _build_model_load_role_map(summary)
     r_cmp = _build_r_selection_comparison(summary)
     materials = _build_material_properties_ts500(summary)
     t42_matrix = _build_table42_full_matrix(summary)
@@ -906,6 +1159,7 @@ def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
     )
     return {
         "cover_and_spectrum": cover,
+        "model_load_role_map": role_map,
         "r_selection_comparison": r_cmp,
         "material_properties_ts500": materials,
         "table42_full_matrix": t42_matrix,
@@ -988,13 +1242,24 @@ def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en"
     rcmp = _m(formal.get("r_selection_comparison"))
     exec_rows = [_m(r) for r in _seq(formal.get("executive_control_gates"))]
 
+    prec = _m(cov.get("precision_disclosure"))
+    sds_txt = _fmt_with_exact(cov.get("sds"), prec.get("sds_exact") if prec else cov.get("sds"), 3, lang=lang)
+    sd1_txt = _fmt_with_exact(cov.get("sd1"), prec.get("sd1_exact") if prec else cov.get("sd1"), 3, lang=lang)
+    ta_txt = _fmt_with_exact(cov.get("ta_s"), prec.get("ta_exact_s") if prec else cov.get("ta_s"), 3, lang=lang, unit=" s")
+    tb_txt = _fmt_with_exact(cov.get("tb_s"), prec.get("tb_exact_s") if prec else cov.get("tb_s"), 3, lang=lang, unit=" s")
+    sae2 = _num(cov.get("sae_dd2"))
+    sae3 = _num(cov.get("sae_dd3"))
+    dd3_txt = f"{_fmt(cov.get('dd3_lambda'), 4)} ({cov.get('dd3_lambda_status')})"
+    if sae2 is not None and sae2 > 0 and sae3 is not None:
+        dd3_txt += f" · λ = Sae(DD-3)/Sae(DD-2) = {_fmt(sae3, 4)} / {_fmt(sae2, 4)} = {_fmt(sae3 / sae2, 4)}"
+
     cover_pairs = [
         (_lbl(lang, "Code Basis", "Yönetmelik Temeli"), cov.get("code_basis")),
         (_lbl(lang, "Earthquake Level / Performance", "Deprem Düzeyi / Performans Hedefi"), f"{cov.get('earthquake_level') or 'DD-2'} · {cov.get('performance_target')}"),
         (_lbl(lang, "Site Class / Spectrum (Ss, S1)", "Zemin Sınıfı / Spektrum (Ss, S1)"), f"{cov.get('site_class') or '—'} · Ss={_fmt(cov.get('ss'), 3)} · S1={_fmt(cov.get('s1'), 3)}"),
-        (_lbl(lang, "Site Factors & Design Spectrum (Fs, F1, SDS, SD1)", "Zemin Katsayıları ve Tasarım Spektrumu"), f"Fs={_fmt(cov.get('fs'), 3)} · F1={_fmt(cov.get('f1'), 3)} · SDS={_fmt(cov.get('sds'), 3)} · SD1={_fmt(cov.get('sd1'), 3)}"),
-        (_lbl(lang, "Corner Periods (TA, TB, TL · TBDY Eq. 2.3)", "Köşe Periyotları (TA, TB, TL · TBDY Denk. 2.3)"), f"TA={_fmt(cov.get('ta_s'), 3)} s · TB={_fmt(cov.get('tb_s'), 3)} s · TL={_fmt(cov.get('tl_s'), 2)} s"),
-        (_lbl(lang, "DD-3 / λ Drift Factor (§4.9.1)", "DD-3 / λ Göreli Öteleme Katsayısı (§4.9.1)"), f"{_fmt(cov.get('dd3_lambda'), 4)} ({cov.get('dd3_lambda_status')})"),
+        (_lbl(lang, "Site Factors & Design Spectrum (Fs, F1, SDS, SD1)", "Zemin Katsayıları ve Tasarım Spektrumu"), f"Fs={_fmt(cov.get('fs'), 3)} · F1={_fmt(cov.get('f1'), 3)} · SDS={sds_txt} · SD1={sd1_txt}"),
+        (_lbl(lang, "Corner Periods (TA, TB, TL · TBDY Eq. 2.3)", "Köşe Periyotları (TA, TB, TL · TBDY Denk. 2.3)"), f"TA={ta_txt} · TB={tb_txt} · TL={_fmt(cov.get('tl_s'), 2)} s"),
+        (_lbl(lang, "DD-3 / λ Drift Factor (§4.9.1)", "DD-3 / λ Göreli Öteleme Katsayısı (§4.9.1)"), dd3_txt),
         (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · Storeys={cov.get('story_count') or '—'}"),
         (_lbl(lang, "Release / Compliance Status", "Serbest Bırakma / Uygunluk Durumu"), f"{cov.get('engineering_release')} · {cov.get('formal_compliance')}"),
     ]
@@ -1050,6 +1315,37 @@ def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en"
             _lbl(lang, "No control summary rows.", "Özet kontrol satırı yok."),
         ),
         "</section>",
+    ])
+
+
+def render_model_load_role_map_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    """Render the model's sealed load-case and two-stage basement role map."""
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    rmap = _m(formal.get("model_load_role_map"))
+    if not rmap:
+        return ""
+    cf = _m(rmap.get("combination_families"))
+    a1_cases = ", ".join(_seq(rmap.get("a1_torsion_cases"))) or "—"
+    if rmap.get("a1_non_seismic_case_flagged") is True:
+        a1_cases += f" · {_lbl(lang, 'WARNING: NON_SEISMIC_CASE_FLAGGED', 'UYARI: NON_SEISMIC_CASE_FLAGGED')}"
+    rows = [
+        [_lbl(lang, "Preflight Profile ID", "Ön-Denetim Profil Kimliği"), rmap.get("profile_id") or "—"],
+        [_lbl(lang, "Analysis Stage Mode", "Analiz Aşama Modu"), rmap.get("analysis_stage_mode") or "UNDECLARED"],
+        [_lbl(lang, "Mass Source & Live Factor", "Kütle Kaynağı ve Hareketli Yük Çarpanı"), ", ".join(_seq(rmap.get("mass_source_names"))) or "—"],
+        [_lbl(lang, "Modal Analysis Cases", "Modal Analiz Durumları"), ", ".join(_seq(rmap.get("modal_cases"))) or "—"],
+        [_lbl(lang, "Spectrum Cases (Axes / Functions)", "Tepki Spektrumu Durumları (Eksen / Fonksiyon)"), ", ".join(_seq(rmap.get("spectrum_cases"))) or "—"],
+        [_lbl(lang, "Equivalent Static Cases", "Eşdeğer Statik Deprem Durumları"), ", ".join(_seq(rmap.get("equivalent_static_cases"))) or "—"],
+        [_lbl(lang, "Combination Families / 100-30 Audit", "Kombinasyon Aileleri / 100-30 Denetimi"), cf.get("summary") or "—"],
+        [_lbl(lang, "A1 Torsion Source Cases", "A1 Burulma Kaynak Durumları"), a1_cases],
+    ]
+    return "".join([
+        f'<h3>{_esc(_lbl(lang, "1.1.1 · Model Load Cases & Two-Stage Role Map", "1.1.1 · Model Yük Durumları ve İki Aşamalı Rol Haritası"))}</h3>',
+        _html_table(
+            [_lbl(lang, "Role / Parameter", "Rol / Parametre"), _lbl(lang, "Sealed Model Value", "Mühürlü Model Değeri")],
+            rows,
+            _lbl(lang, "No model load roles declared.", "Model yük rolü beyan edilmedi."),
+        ),
     ])
 
 

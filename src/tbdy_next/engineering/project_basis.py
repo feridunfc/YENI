@@ -275,6 +275,16 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
     if not (1.5 <= dx <= 3.0 and 1.5 <= dy <= 3.0):
         raise ValueError("D_FACTOR_OUT_OF_TBDY_RANGE_1_5_TO_3_0")
     lambda_drift = _pos_float(raw_inputs.get("lambda_drift"), "lambda_drift")
+    if lambda_drift >= 1.0:
+        raise ValueError("LAMBDA_DRIFT_OUT_OF_RANGE_MUST_BE_LT_1_0")
+    sae_dd2 = _opt_pos_float(raw_inputs.get("sae_dd2"), "sae_dd2")
+    sae_dd3 = _opt_pos_float(raw_inputs.get("sae_dd3"), "sae_dd3")
+    if sae_dd2 is not None and sae_dd3 is not None:
+        if sae_dd3 >= sae_dd2:
+            raise ValueError("SAE_DD3_MUST_BE_LT_SAE_DD2")
+        expected_lambda = sae_dd3 / sae_dd2
+        if abs(lambda_drift - expected_lambda) > 0.02:
+            raise ValueError(f"LAMBDA_DRIFT_SAE_RATIO_MISMATCH:{lambda_drift:.4f}!={expected_lambda:.4f}")
 
     drift_limit_class = str(raw_inputs.get("drift_limit_class") or "0.008").strip()
     if drift_limit_class not in VALID_DRIFT_LIMIT_CLASSES:
@@ -297,6 +307,10 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
     bys = compute_bys(dts, hn_m)
 
     optional_pp: dict[str, Any] = {}
+    if sae_dd2 is not None:
+        optional_pp["sae_dd2"] = sae_dd2
+    if sae_dd3 is not None:
+        optional_pp["sae_dd3"] = sae_dd3
     if bearing_limit_kpa is not None:
         optional_pp["bearing_limit_kpa"] = bearing_limit_kpa
     if has_rigid_basement is not None:
@@ -424,6 +438,20 @@ def _recheck_sealed_engineering_fields(doc: Mapping[str, Any]) -> None:
         raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:DTS")
     if int(pp.get("BYS")) != bys or int(derived.get("bys") or bys) != bys:
         raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:BYS")
+    lam_chk: float | None = None
+    if pp.get("lambda_drift") is not None:
+        lam_chk = _pos_float(pp.get("lambda_drift"), "lambda_drift")
+        if lam_chk >= 1.0:
+            raise ValueError("LAMBDA_DRIFT_OUT_OF_RANGE_MUST_BE_LT_1_0")
+    sae_dd2_chk = _opt_pos_float(pp.get("sae_dd2"), "sae_dd2")
+    sae_dd3_chk = _opt_pos_float(pp.get("sae_dd3"), "sae_dd3")
+    if sae_dd2_chk is not None and sae_dd3_chk is not None:
+        if sae_dd3_chk >= sae_dd2_chk:
+            raise ValueError("SAE_DD3_MUST_BE_LT_SAE_DD2")
+        if lam_chk is not None:
+            expected_lambda = sae_dd3_chk / sae_dd2_chk
+            if abs(lam_chk - expected_lambda) > 0.02:
+                raise ValueError(f"LAMBDA_DRIFT_SAE_RATIO_MISMATCH:{lam_chk:.4f}!={expected_lambda:.4f}")
     if pp.get("bearing_limit_kpa") is not None:
         _pos_float(pp.get("bearing_limit_kpa"), "bearing_limit_kpa")
     if (pp.get("a2_present") is True or pp.get("a3_present") is True) and pp.get("a2_a3_reviewed") is not True:
@@ -464,7 +492,7 @@ def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str
         "verified_at_utc": verified.get("verified_at_utc"),
         "result_sha256": verified.get("result_sha256"),
     }
-    for opt_k in ("bearing_limit_kpa", "has_rigid_basement", "has_coupling_beams", "a2_a3_reviewed", "a2_present", "a3_present", "a2_a3_note"):
+    for opt_k in ("sae_dd2", "sae_dd3", "bearing_limit_kpa", "has_rigid_basement", "has_coupling_beams", "a2_a3_reviewed", "a2_present", "a3_present", "a2_a3_note"):
         if opt_k in pp:
             drift_basis[opt_k] = pp[opt_k]
     return {

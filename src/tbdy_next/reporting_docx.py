@@ -526,7 +526,7 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
     col_rows = _seq(_m(summary.get("columns")).get("critical_schedule_rows"))[:15]
     if col_rows:
         document.add_heading("Kritik Kolonlar Özeti (İlk 15)", level=2)
-        headers = ["Eleman", "Kat", "Kesit", "Donatı %", "PMM (1.M)", "PMM (2.M)", "Durum"]
+        headers = ["Eleman", "Kat", "Kesit", "Donatı %", "PMM (1.M)", "PMM (2.M)", "Yük / Komb.", "Durum"]
         table = document.add_table(rows=1 + len(col_rows), cols=len(headers))
         for j, h in enumerate(headers):
             table.cell(0, j).text = h
@@ -542,6 +542,7 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
                 _fmt(r.get("rho_percent"), 2) or "—",
                 _fmt(r.get("pmm_max_utilization"), 3) or "—",
                 _fmt(r.get("magnified_pmm_utilization"), 3) or "—",
+                str(r.get("governing_case") or r.get("governing_combo") or "—"),
                 str(r.get("selection_status") or "—"),
             ]
             for j, v in enumerate(vals):
@@ -551,7 +552,7 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
     beam_rows = _seq(_m(summary.get("beams")).get("top_governing_beams"))[:15]
     if beam_rows:
         document.add_heading("Kritik Kirişler Özeti (İlk 15)", level=2)
-        headers = ["Eleman", "Kat", "Kesit", "Oran", "Burulma", "Durum"]
+        headers = ["Eleman", "Kat", "Kesit", "Oran", "Yük / Komb.", "Burulma", "Durum"]
         table = document.add_table(rows=1 + len(beam_rows), cols=len(headers))
         for j, h in enumerate(headers):
             table.cell(0, j).text = h
@@ -565,6 +566,7 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
                 str(r.get("story") or "—"),
                 str(r.get("section_name") or "—"),
                 _fmt(r.get("governing_ratio"), 3) or "—",
+                str(r.get("governing_case") or r.get("governing_combo") or "—"),
                 str(r.get("torsion_classification") or "—"),
                 str(r.get("uls_status") or "—"),
             ]
@@ -709,13 +711,26 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
             if bearing_lim is not None
             else str(mf_cp.get("bearing_status") or "HOLD_BEARING_LIMIT_NOT_DECLARED")
         )
+        pu_case = str(mf_pu.get("case") or "").strip()
+        pu_case_txt = f" · yük: {pu_case or '—'}"
         mat_rows: list[tuple[str, str]] = [
             ("Değerlendirilen Radye Panelleri", f"{int(mf_cp.get('evaluated_panel_count', 0))} / {int(mf.get('total_mat_panels', 0))} (eğimli: {int(mf.get('sloped_mat_panels', 0))}, bekleyen: {int(mf_cp.get('held_panel_count', 0))})"),
             ("İşletme Zemin Gerilmesi (V34)", f"min {qmin_txt} kPa · maks {qmax_txt} kPa (çekme düğümü: {int(mf_cp.get('service_tension_node_count', 0))})"),
             ("Taşıma Gücü Sınırı", bearing_txt),
             ("Yay / Tepki Doğrulama (-K·Uz vs FZ/A)", f"{mf_xc.get('status') or '—'} ({int(mf_xc.get('within_tolerance_count', 0))}/{int(mf_xc.get('checked_nodes', 0))})"),
-            ("Kolon-Radye Zımbalama (V35/V36)", f"{int(mf_pu.get('evaluated_count', 0))} / {int(mf_pu.get('total_interfaces', 0))} (aşım: {int(mf_pu.get('exceedance_count', 0))}, bekleyen: {int(mf_pu.get('held_count', 0))})"),
+            ("Kolon-Radye Zımbalama (V35/V36)", f"{int(mf_pu.get('evaluated_count', 0))} / {int(mf_pu.get('total_interfaces', 0))} (aşım: {int(mf_pu.get('exceedance_count', 0))}, bekleyen: {int(mf_pu.get('held_count', 0))}){pu_case_txt}"),
         ]
+        pu_holds = _m(mf_pu.get("hold_reason_counts"))
+        if pu_holds:
+            mat_rows.append((
+                "Zımbalama Dışarıda Kalan / Bekleyen Kolon Gerekçeleri",
+                " · ".join(f"{k}: {v}" for k, v in sorted(pu_holds.items(), key=lambda kv: (-int(kv[1]), str(kv[0])))),
+            ))
+        elif int(mf_pu.get("held_count") or 0) > 0:
+            mat_rows.append((
+                "Zımbalama Dışarıda Kalan / Bekleyen Kolon Gerekçeleri",
+                f"UNSPECIFIED_HOLD_REASON: {int(mf_pu.get('held_count') or 0)}",
+            ))
         document.add_heading("Radye Temel Zemin Basıncı ve Zımbalama (V34–V36)", level=2)
         table = document.add_table(rows=1 + len(mat_rows), cols=2)
         table.cell(0, 0).text = "Kalem"
@@ -778,9 +793,28 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
             table.cell(i, 0).text = k
             table.cell(i, 1).text = v
 
+    def _fmt_prec(val: Any, exact: Any, digits: int = 3, unit: str = "") -> str:
+        n = _num(val) if _num(val) is not None else _num(exact)
+        ex = _num(exact) if _num(exact) is not None else n
+        if n is None:
+            return "—"
+        r_str = f"{n:.{digits}f}"
+        if ex is not None and abs(ex - float(r_str)) > 1e-7:
+            ex_str = f"{ex:.6f}".rstrip("0").rstrip(".")
+            return f"{r_str}{unit} (hesap: {ex_str}{unit})"
+        return f"{r_str}{unit}"
+
     # 1. Cover & Spectrum
     cov = _m(formal.get("cover_and_spectrum"))
     if cov:
+        prec = _m(cov.get("precision_disclosure"))
+        sae2 = _num(cov.get("sae_dd2"))
+        sae3 = _num(cov.get("sae_dd3"))
+        dd3_val = f"{_fmt(cov.get('dd3_lambda'), 4) or '—'} ({_txt(cov.get('dd3_lambda_status'))})"
+        if cov.get("drift_limit_class"):
+            dd3_val += f" · sınıf={_txt(cov.get('drift_limit_class'))}"
+        if sae2 is not None and sae2 > 0 and sae3 is not None:
+            dd3_val += f" · λ = Sae(DD-3)/Sae(DD-2) = {_fmt(sae3, 4)} / {_fmt(sae2, 4)} = {_fmt(sae3 / sae2, 4)}"
         cov_rows: list[tuple[str, str]] = [
             ("Yönetmelik Temeli", _txt(cov.get("code_basis"))),
             (
@@ -794,11 +828,13 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
             (
                 "Zemin Katsayıları ve Tasarım Spektrumu (Fs / F1 / SDS / SD1)",
                 f"Fs={_fmt(cov.get('fs'), 3) or '—'} · F1={_fmt(cov.get('f1'), 3) or '—'} · "
-                f"SDS={_fmt(cov.get('sds'), 3) or '—'} · SD1={_fmt(cov.get('sd1'), 3) or '—'}",
+                f"SDS={_fmt_prec(cov.get('sds'), prec.get('sds_exact') if prec else cov.get('sds'), 3)} · "
+                f"SD1={_fmt_prec(cov.get('sd1'), prec.get('sd1_exact') if prec else cov.get('sd1'), 3)}",
             ),
             (
                 "Köşe Periyotları TA / TB / TL (s)",
-                f"TA={_fmt(cov.get('ta_s'), 3) or '—'} s · TB={_fmt(cov.get('tb_s'), 3) or '—'} s · "
+                f"TA={_fmt_prec(cov.get('ta_s'), prec.get('ta_exact_s') if prec else cov.get('ta_s'), 3, ' s')} · "
+                f"TB={_fmt_prec(cov.get('tb_s'), prec.get('tb_exact_s') if prec else cov.get('tb_s'), 3, ' s')} · "
                 f"TL={_fmt(cov.get('tl_s'), 2) or '—'} s",
             ),
             (
@@ -807,11 +843,7 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
                 f"DTS={_txt(cov.get('dts'))} · BYS={_txt(cov.get('bys'))} · "
                 f"HN={_fmt(cov.get('hn_m'), 2) or '—'} m",
             ),
-            (
-                "DD-3 λ Öteleme Katsayısı",
-                f"{_fmt(cov.get('dd3_lambda'), 4) or '—'} ({_txt(cov.get('dd3_lambda_status'))})"
-                + (f" · sınıf={_txt(cov.get('drift_limit_class'))}" if cov.get("drift_limit_class") else ""),
-            ),
+            ("DD-3 λ Öteleme Katsayısı", dd3_val),
         ]
         if cov.get("project_basis_verified_by"):
             cov_rows.append(("Proje Temeli Doğrulayan", _txt(cov.get("project_basis_verified_by"))))
@@ -819,6 +851,26 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
         cov_rows.append(("Resmi Uygunluk", _txt(cov.get("formal_compliance"), "NOT_PROVEN")))
         _kv_table("Kapak — Yapısal Tasarım Temeli ve Tasarım Spektrumu (TBDY 2018)", cov_rows)
         added.append("formal_cover_and_spectrum")
+
+    # 1b. Model Load Cases & Two-Stage Role Map
+    rmap = _m(formal.get("model_load_role_map"))
+    if rmap:
+        cf = _m(rmap.get("combination_families"))
+        a1_txt = ", ".join(str(x) for x in _seq(rmap.get("a1_torsion_cases"))) or "—"
+        if rmap.get("a1_non_seismic_case_flagged") is True:
+            a1_txt += " · UYARI: NON_SEISMIC_CASE_FLAGGED"
+        role_rows: list[tuple[str, str]] = [
+            ("Ön-Denetim Profil Kimliği", _txt(rmap.get("profile_id"))),
+            ("Analiz Aşama Modu", _txt(rmap.get("analysis_stage_mode"), "UNDECLARED")),
+            ("Kütle Kaynağı / Hareketli Çarpan", ", ".join(str(x) for x in _seq(rmap.get("mass_source_names"))) or "—"),
+            ("Modal Analiz Durumları", ", ".join(str(x) for x in _seq(rmap.get("modal_cases"))) or "—"),
+            ("Tepki Spektrumu Durumları", ", ".join(str(x) for x in _seq(rmap.get("spectrum_cases"))) or "—"),
+            ("Eşdeğer Statik Durumlar", ", ".join(str(x) for x in _seq(rmap.get("equivalent_static_cases"))) or "—"),
+            ("Kombinasyon Aileleri / 100-30", _txt(cf.get("summary"))),
+            ("A1 Burulma Kaynak Durumları", a1_txt),
+        ]
+        _kv_table("1.1.1 · Model Yük Durumları ve İki Aşamalı Rol Haritası", role_rows)
+        added.append("formal_model_load_roles")
 
     # 2. Entered vs Selected R
     rcmp = _m(formal.get("r_selection_comparison"))
@@ -964,6 +1016,15 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
                 ),
                 ("θII / Q Ötelenme Ayrımı", theta_txt),
             ]
+            tbi = _m(ge.get("theta_basement_inclusion"))
+            if tbi:
+                tbi_stories = ", ".join(str(x) for x in _seq(tbi.get("theta_stories"))) or "—"
+                tbi_decl = tbi.get("has_rigid_basement_declared")
+                tbi_decl_txt = "Var" if tbi_decl is True else ("Yok" if tbi_decl is False else "Beyan Edilmedi")
+                ge_rows.append((
+                    "θII Bodrum Kapsam Beyanı",
+                    f"{_txt(tbi.get('status'))} · Rijit bodrum={tbi_decl_txt} · Katlar={tbi_stories}",
+                ))
             if ge.get("basis") or ge.get("reason"):
                 ge_rows.append(("γE Gerekçe / Dayanak", f"{_txt(ge.get('basis'))} — {_txt(ge.get('reason'))}"))
             ge_table = document.add_table(rows=1 + len(ge_rows), cols=2)
