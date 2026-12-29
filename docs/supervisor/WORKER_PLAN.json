@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-27",
-  "inspected_base": "99ae0ddeba436ca286abeef572293e3e99089945",
+  "as_of": "2026-12-29",
+  "inspected_base": "c8dbd6ab7c70d5f26c0665776b38cfb9bf0049b0",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-VSB-VSP-VSD-VSE-VSC-BATCH-CLOSURE-20261227",
+  "evidence_id": "EV-SLICE1-READERS-V08-G2-CLEAN-20261229",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

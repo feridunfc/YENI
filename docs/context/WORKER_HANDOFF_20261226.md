@@ -1,12 +1,12 @@
-# Worker handoff — 27 December 2026 (Post-VS-E / VS-C)
+# Worker handoff — 29 December 2026 (Post-Slice 1 V07/V08 & Report Invariants)
 
 **Resume here in a new chat.** Single active-task authority:
 [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) —
 `active_task = PHASE2-FULL-BUILDING-ACQUISITION`, `formal_release = NOT_READY`,
-`formal_compliance = NOT_PROVEN`, `inspected_base = 99ae0dd` (VS-E implementation),
-`evidence_id = EV-VSB-VSP-VSD-VSE-VSC-BATCH-CLOSURE-20261227`.
+`formal_compliance = NOT_PROVEN`, `inspected_base = c8dbd6a` (Slice 1 implementation),
+`evidence_id = EV-SLICE1-READERS-V08-G2-CLEAN-20261229`.
 Checkpoint: [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md).
-Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`293` records).
+Ledger: [`docs/VERIFICATION_LEDGER.json`](../VERIFICATION_LEDGER.json) (`298` records).
 Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ---
@@ -56,9 +56,9 @@ Supersedes [`WORKER_HANDOFF_20261221.md`](WORKER_HANDOFF_20261221.md).
 
 ## 3. Verified state & recent milestones (Dec 20–26, 2026)
 
-- **Code baseline commit:** `99ae0ddeba436ca286abeef572293e3e99089945` (branched from `3a87de4bdcf74f9bc2f23652f72afcab3f0e8e7a`)
-- **Offline regression (`tools/test_offline.py`):** **`2,536/2,536` Python (`328.341 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
-- **Clean isolated wheel gate (`sha256=5d31d10611f93275e1aec1294c9286633551b38a3ea6362c867511133aff2c07`):** **`796/796` PASS (`skipped=3`, `91.756 s`)**
+- **Code baseline commit:** `c8dbd6ab7c70d5f26c0665776b38cfb9bf0049b0` (branched from `86ad78998208fa44c1017f84bebe12b229f790f1`)
+- **Offline regression (`tools/test_offline.py`):** **`2,557/2,557` Python (`354.434 s`, `skipped=2`) + `12/12` CJS + Golden `44` (`36/4/4`) PASS**
+- **Clean isolated wheel gate (`sha256=928e3d0a7d90fd210ec7b09ae8b87a26343664121f69a0c554c5301f0074e9ce`):** **`817/817` PASS (`skipped=3`, `141.447 s`)**
 - **Governance:** `GOVERNANCE_CHECK=PASS`, `tests.test_governance_reconciliation` `5/5 PASS`
 - **Immutable S8 `.docx` template SHA-256:** `18889FBBD558A55CFB576DA9C1B7D1E430E8E04F0899FEF614B4AFD8A0C16B0E`
 - **G2 17-file fingerprint:** `0/17` touched in Faz 6–10C
