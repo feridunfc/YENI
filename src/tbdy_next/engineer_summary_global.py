@@ -197,7 +197,16 @@ def extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Sequen
     return {"weight_kn": weight, "rows": list(by_story.values())}
 
 
-def render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
+def _lbl(lang: str, en: str, tr: str) -> str:
+    norm = str(lang or "en").strip().lower()
+    if norm == "tr":
+        return tr
+    if norm == "bilingual":
+        return f"{tr} / {en}" if tr != en else en
+    return en
+
+
+def render_beta_and_shears_html(behavior: Mapping[str, Any], *, lang: str = "en") -> list[str]:
     out: list[str] = []
     scaling = _m(behavior.get("modal_base_shear_scaling"))
     directions = _seq(scaling.get("directions"))
@@ -229,7 +238,9 @@ def render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
     shears = _m(behavior.get("storey_shears"))
     shear_rows = _seq(shears.get("rows"))
     if shear_rows:
-        out.append("<h3>1.2 · Storey Shears (Kat Kesmeleri — V07 Static &amp; Modal Bottom V)</h3>")
+        out.append(
+            f"<h3>{_esc(_lbl(lang, '1.2 · Storey Shears (V07 Static & Modal Bottom V)', '1.2 · Kat Kesmeleri (V07 Statik ve Modal Taban V)'))}</h3>"
+        )
         rows = []
         for item in shear_rows:
             r = _m(item)

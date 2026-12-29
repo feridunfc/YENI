@@ -237,8 +237,11 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     if pb_dd:
         earthquake_level = pb_dd
         earthquake_level_origin = "ENGINEER_VERIFIED_INPUT"
+    elif smap_dd and smap_dd_origin == "PROJECT_DEFAULT":
+        earthquake_level = f"HOLD_DD_UNDECLARED (unverified default {smap_dd})"
+        earthquake_level_origin = "PROJECT_DEFAULT"
     elif smap_dd:
-        earthquake_level = f"{smap_dd} (PROJECT_DEFAULT)" if smap_dd_origin == "PROJECT_DEFAULT" else smap_dd
+        earthquake_level = smap_dd
         earthquake_level_origin = smap_dd_origin or "PROJECT_INPUT"
     else:
         earthquake_level = "HOLD_DD_UNDECLARED"
@@ -941,6 +944,18 @@ def _build_executive_control_gates(
         g4_status = _text(g4.get("status")).upper()
         if g4_status == "FAIL":
             drift_st = "FAIL_G4_BINDING"
+            g4_drift_exc = 0
+            for raw_reason in _seq(g4.get("reasons")):
+                rs_text = _text(raw_reason).strip()
+                for prefix in (
+                    "STORY_DRIFT_EXCEEDANCE:",
+                    "SOURCE_SCENARIO_EFFECTIVE_DRIFT_RATIO_ABOVE_0_008:",
+                ):
+                    if rs_text.startswith(prefix):
+                        m_cnt = re.match(r"(\d+)", rs_text[len(prefix):].strip())
+                        if m_cnt:
+                            g4_drift_exc = max(g4_drift_exc, int(m_cnt.group(1)))
+            drift_exc = max(drift_exc, g4_drift_exc or 1)
         if g4_status in ("FAIL", "HOLD"):
             g4_reasons = [display_release_gate_reason(rs, summary) for rs in _seq(g4.get("reasons"))]
             reason_hint = f" [G4={g4_status}: {', '.join(g4_reasons[:2])}]" if g4_reasons else f" [G4={g4_status}]"

@@ -254,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
     proj_cmd.add_argument("--sls-shell-source", type=Path, help="Optional sealed phase2_sls_shell_inputs.json for offline whole-building SLS/shell replay")
     proj_cmd.add_argument("--raft-shell-source", type=Path, help="Optional sealed phase2_shell_diaphragm_raft.json for offline mat contact and punching (V34-V36)")
+    proj_cmd.add_argument("--equivalent-static-source", type=Path, help="Optional sealed equivalent_static_tables.json for offline V07/V08 binding")
     proj_cmd.add_argument("--column-selection", type=Path, help="Optional JSON column rebar selection policy")
     proj_cmd.add_argument("--beam-selection", type=Path, help="Optional JSON beam rebar selection policy")
     proj_cmd.add_argument("--slab-selection", type=Path, help="Optional JSON slab rebar selection policy (by_section / by_uid / default)")
@@ -607,6 +608,7 @@ def main(argv: list[str] | None = None) -> int:
                 analysis_archive_path=args.analysis_archive,
                 sls_shell_source_path=args.sls_shell_source,
                 raft_shell_source_path=args.raft_shell_source,
+                equivalent_static_source_path=args.equivalent_static_source,
                 column_selection_path=args.column_selection,
                 beam_selection_path=args.beam_selection,
                 slab_selection_path=args.slab_selection,

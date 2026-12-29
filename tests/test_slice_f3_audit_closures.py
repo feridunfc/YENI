@@ -13,6 +13,7 @@ import inspect
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tbdy_next.engineer_summary_report import (
     build_engineer_summary,
@@ -123,13 +124,14 @@ class SliceF3AuditClosuresTests(unittest.TestCase):
         self.assertIn("<strong>DD:</strong> HOLD", report_html_hold)
         self.assertNotIn("<strong>DD:</strong> DD-2", report_html_hold)
 
-        # 5. PROJECT_DEFAULT origin surfaces explicitly in Cover
+        # 5. PROJECT_DEFAULT origin surfaces explicitly as HOLD_DD_UNDECLARED in Cover
         rep_def = _base_f1_report()
         rep_def["seismic_project_profile"]["fields"]["DD"] = {"value": "DD-2", "origin": "PROJECT_DEFAULT"}
         summary_def = build_engineer_summary(rep_def)
         cov_def = summary_def["formal_report_sections"]["cover_and_spectrum"]
-        self.assertEqual(cov_def["earthquake_level"], "DD-2 (PROJECT_DEFAULT)")
-        self.assertIn("DD-2 (PROJECT_DEFAULT)", render_engineer_summary_html(summary_def, lang="en"))
+        self.assertTrue(cov_def["earthquake_level"].startswith("HOLD_DD_UNDECLARED"))
+        self.assertEqual(cov_def["earthquake_level"], "HOLD_DD_UNDECLARED (unverified default DD-2)")
+        self.assertIn("HOLD_DD_UNDECLARED (unverified default DD-2)", render_engineer_summary_html(summary_def, lang="en"))
 
         # 6. Explicit sealed project_basis DD overrides missing smap DD
         rep_dd1 = _base_f1_report()
@@ -217,6 +219,26 @@ class SliceF3AuditClosuresTests(unittest.TestCase):
                 }
             ]
         }
+        rep["equivalent_storey_forces"] = {
+            "directions": [
+                {
+                    "axis": "X",
+                    "rows": [{"story": "S1", "height_above_base_m": 4.0, "weight_kn": 1000.0, "fi_kn": 120.0, "cut_kn": 120.0}],
+                },
+                {
+                    "axis": "Y",
+                    "rows": [{"story": "S1", "height_above_base_m": 4.0, "weight_kn": 1000.0, "fi_kn": 115.0, "cut_kn": 115.0}],
+                },
+            ]
+        }
+        rep["building_design"]["wall_sections"] = {
+            "evaluated_axial": 1,
+            "axial_limit_exceedances": 0,
+            "evaluated_capacity_shear": 1,
+            "satisfied_capacity_shear": 1,
+            "expected_capacity_shear": 1,
+            "batch": {"physical_walls": 1},
+        }
         rep["joint_shear_table"] = {
             "status": "PROVEN",
             "rows": [["S1", "C1 / 10 · J", "201 · V2", "2+", "UNENCLOSED (1.0)", "500 × 500", "Proven", "400", "0", "400.0", "1200.0", "33.3", "Within Vmax"]],
@@ -243,8 +265,16 @@ class SliceF3AuditClosuresTests(unittest.TestCase):
             "Perde Devrilme Momenti",
             "Güçlü Kolon–Zayıf Kiriş",
             "Hareketli Yük Katılım Katsayısı",
+            "Kat Kesmeleri",
+            "Tam Onay Ayrımı",
+            "Kabul Seviyesi Ayrımı",
         ):
             self.assertNotIn(tr_leak, en_html, f"Turkish leak {tr_leak!r} found in lang='en'")
+
+        self.assertIn("1.2 · Storey Shears (V07 Static &amp; Modal Bottom V)", en_html)
+        self.assertIn("Kat Kesmeleri", tr_html)
+        self.assertIn("<th>Full Project-Qualified Pier Design</th>", en_html)
+        self.assertIn("Tam Proje Onaylı Perde Tasarımı (Kabul Seviyesi Ayrımı)", tr_html)
 
         # Expected English headings in lang="en"
         for en_tok in (
@@ -297,6 +327,34 @@ class SliceF3AuditClosuresTests(unittest.TestCase):
         summary = build_engineer_summary(rep)
         gates = {r["code"]: r for r in summary["formal_report_sections"]["executive_control_gates"]}
         self.assertEqual(gates["C05"]["status"], "FAIL_G4_BINDING")
+        self.assertEqual(gates["C05"]["exceedances"], 2)
+
+        # Explicit SOURCE_SCENARIO_EFFECTIVE_DRIFT_RATIO_ABOVE_0_008:1 syncs C05 exceedances == 1
+        rep_single = _base_f1_report()
+        rep_single["project_basis"] = validate_and_seal_project_basis(_basis_kwargs(dd_level="DD-2", lambda_drift=0.45))
+        rep_single["story_drift"] = {
+            "evaluated_story_case_direction_count": 1,
+            "expected_story_case_direction_count": 1,
+            "items": [
+                {"story": "S1", "case": "RSX", "direction": "X", "height_m": 4.0, "etabs_story_drift_ratio": 0.0005},
+            ],
+        }
+        with patch(
+            "tbdy_next.engineer_summary_formal_report.evaluate_release_gate",
+            return_value={
+                "gates": [
+                    {
+                        "id": "G4_GLOBAL_SEISMIC_STABILITY",
+                        "status": "FAIL",
+                        "reasons": ["SOURCE_SCENARIO_EFFECTIVE_DRIFT_RATIO_ABOVE_0_008:1"],
+                    }
+                ]
+            },
+        ):
+            sum_single = build_engineer_summary(rep_single)
+        gates_single = {r["code"]: r for r in sum_single["formal_report_sections"]["executive_control_gates"]}
+        self.assertEqual(gates_single["C05"]["status"], "FAIL_G4_BINDING")
+        self.assertEqual(gates_single["C05"]["exceedances"], 1)
 
         en_html = render_engineer_summary_html(summary, lang="en")
         tr_html = render_engineer_summary_html(summary, lang="tr")

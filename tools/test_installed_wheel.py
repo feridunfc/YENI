@@ -94,6 +94,7 @@ WHEEL_TESTS = (
     "test_slice_e1_transparency_and_invariants",
     "test_slice_f1_e2_report_clarity",
     "test_slice_f3_audit_closures",
+    "test_slice_g1_equiv_static_bind",
 )
 
 

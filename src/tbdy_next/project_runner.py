@@ -422,6 +422,7 @@ def run_project(
     analysis_archive_path: Path | None = None,
     sls_shell_source_path: Path | None = None,
     raft_shell_source_path: Path | None = None,
+    equivalent_static_source_path: Path | None = None,
     column_selection_path: Path | None = None,
     beam_selection_path: Path | None = None,
     slab_selection_path: Path | None = None,
@@ -450,6 +451,7 @@ def run_project(
         slab_selection_path,
         sls_shell_source_path,
         raft_shell_source_path,
+        equivalent_static_source_path,
         pier_forces_path,
         analysis_archive_path,
         signoff_path,
@@ -510,6 +512,7 @@ def run_project(
     effective_pier_path = pier_forces_path
     effective_archive_path = analysis_archive_path
     effective_sls_path = sls_shell_source_path
+    effective_equiv_static_path = equivalent_static_source_path
     live_mode = etabs_pid is not None
     profile_id: str | None = (
         None
@@ -543,6 +546,8 @@ def run_project(
             effective_archive_path = cap_dir / "analysis_archive.json"
         if with_supplemental and (cap_dir / "supplemental" / "phase2_sls_shell_inputs.json").is_file():
             effective_sls_path = cap_dir / "supplemental" / "phase2_sls_shell_inputs.json"
+        if with_supplemental and effective_equiv_static_path is None and (cap_dir / "supplemental" / "equivalent_static_tables.json").is_file():
+            effective_equiv_static_path = cap_dir / "supplemental" / "equivalent_static_tables.json"
         profile_id = cap.get("model_profile") or profile_id
 
     if effective_source is not None:
@@ -658,8 +663,8 @@ def run_project(
         run = ReceiptRun(out_dir)
         run.archive_input(raw, expected_sha256=input_sha)
         prepared.archive_parent(run.root)
+        raw_supplemental: dict[str, Any] = {}
         if effective_sls_path is not None:
-            from .engineering.supplemental_sources import normalize_supplemental_inputs
             sls_doc = _read_json_file_safe(effective_sls_path)
             if slab_selection is not None and not slab_applied_live:
                 from .engineering.phase2_supplemental_binder import rebind_slab_rebar_on_sls_packet
@@ -685,8 +690,13 @@ def run_project(
                     updated_mf["soil_bearing_t_m2"] = float(meta["soil_bearing_t_m2"])
                 updated_sls["mat_foundation_inputs"] = updated_mf
                 sls_doc = _seal_pkt(updated_sls)
+            raw_supplemental["phase2_sls_shell_inputs"] = sls_doc
+        if effective_equiv_static_path is not None:
+            raw_supplemental["equivalent_static_tables"] = _read_json_file_safe(effective_equiv_static_path)
+        if raw_supplemental:
+            from .engineering.supplemental_sources import normalize_supplemental_inputs
             run.supplemental_inputs = normalize_supplemental_inputs(
-                {"phase2_sls_shell_inputs": sls_doc},
+                raw_supplemental,
                 input_sha=input_sha,
                 source=payload,
             )

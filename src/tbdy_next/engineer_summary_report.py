@@ -1676,7 +1676,7 @@ def _render_global(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             (_lbl(lang, "Primary-direction drift rows", "Ana yön göreli öteleme satırları"), drift.get("primary_direction_count")),
             (_lbl(lang, "Max V04 theta_II", "Maks V04 θII"), _fmt(theta.get("max_theta_ii"), 5) or "—"),
         ]),
-        *_render_beta_and_shears_html(behavior),
+        *_render_beta_and_shears_html(behavior, lang=lang),
         *render_drifts_periods_diaphragm_html(_m(behavior.get("drifts_periods_diaphragm")), lang=lang),
         f"<h3>{_esc(theta_heading)}</h3>",
         _table(headers, rows[:_TABLE_LIMIT], _lbl(lang, "No storey second-order table supplied.", "Kat ikinci mertebe tablosu sağlanmadı.")),
@@ -2281,7 +2281,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                 ),
             ),
             (
-                _lbl(lang, "Full Project-Qualified Pier Design (Tam Onay Ayrımı)", "Tam Proje Onaylı Perde Tasarımı (Kabul Seviyesi Ayrımı)"),
+                _lbl(lang, "Full Project-Qualified Pier Design", "Tam Proje Onaylı Perde Tasarımı (Kabul Seviyesi Ayrımı)"),
                 _lbl(
                     lang,
                     f"Conditional seismic {_int(ws_sum.get('conditional_seismic_sections'))}/{_int(ws_sum.get('evaluated_capacity_shear'))} · Full qualified 0/{_int(ws_sum.get('evaluated_capacity_shear'))} · Approved pier rebar 0/{_int(ws_sum.get('physical_walls'))} · Multi-panel web {_int(ws_sum.get('multi_panel_scheduled'))}/{_int(ws_sum.get('multi_panel_walls'))}",
