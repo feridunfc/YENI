@@ -1495,9 +1495,13 @@
     const validRunId = typeof input?.runId === 'string' && /^RUN-[a-f0-9]{32}$/.test(input.runId) ? input.runId : null;
     for (const [id, href] of [
       ['deskPreflightQuickLink', validRunId ? '/report/preflight?run_id=' + encodeURIComponent(validRunId) : null],
-      ['deskSummaryQuickLink', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskSummaryQuickLink', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=en' : null],
+      ['deskSummaryTrQuickLink', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=tr' : null],
+      ['deskSummaryBilingualQuickLink', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=bilingual' : null],
       ['deskPreflightHtml', validRunId ? '/report/preflight?run_id=' + encodeURIComponent(validRunId) : null],
-      ['deskSummaryHtml', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) : null],
+      ['deskSummaryHtml', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=en' : null],
+      ['deskSummaryTrHtml', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=tr' : null],
+      ['deskSummaryBilingualHtml', validRunId ? '/report/summary?run_id=' + encodeURIComponent(validRunId) + '&lang=bilingual' : null],
       ['deskSignoffDraft', validRunId ? '/api/signoff-draft?run_id=' + encodeURIComponent(validRunId) : null],
     ]) {
       const link = byId(id);

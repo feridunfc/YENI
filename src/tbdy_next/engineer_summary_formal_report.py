@@ -1,0 +1,877 @@
+"""Formal Engineering Report sections & bilingual (EN / TR / Bilingual) projection.
+
+Pure, read-only projection built exclusively from an already-sealed
+``engineer_summary`` payload. Zero recalculation of structural demands,
+zero fabricated compliance claims, zero external assets, CSP-safe HTML.
+
+Hard invariants:
+  * ``formal_compliance`` and ``engineering_release`` remain fail-closed.
+  * Never renders a green/pass badge when an evaluated denominator is 0.
+  * Never alters normative formulas (Mcr=2.5*fctd*Ic/yt, SCWB design Mr,
+    theta_II limit = 0.12*D/(Ch*R), joint Vmax = (1.7|1.0)*bj*h*sqrt(fck)).
+  * Zero medical/clinical wording in any language mode.
+"""
+
+from __future__ import annotations
+
+import html
+import math
+import re
+from typing import Any, Mapping, Sequence
+
+from .column_engine.section_capacity import k1_factor
+from .engineering.model_audit_gate import evaluate_gamma_e_requirement
+
+SUPPORTED_REPORT_LANGS: tuple[str, ...] = ("en", "tr", "bilingual")
+
+_CONCRETE_GRADE_RE = re.compile(r"\bC(\d{2})(?:/\d{2})?\b", re.IGNORECASE)
+
+
+def normalize_report_lang(lang: str | None) -> str:
+    """Validate and normalize report language code ('en', 'tr', or 'bilingual')."""
+    if lang is None:
+        return "en"
+    cleaned = str(lang).strip().lower()
+    if cleaned in SUPPORTED_REPORT_LANGS:
+        return cleaned
+    raise ValueError(f"UNSUPPORTED_REPORT_LANGUAGE:{lang}")
+
+
+def _m(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _seq(value: Any) -> Sequence[Any]:
+    return value if isinstance(value, Sequence) and not isinstance(value, (str, bytes)) else ()
+
+
+def _text(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+def _int(value: Any, default: int = 0) -> int:
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return int(value)
+    try:
+        return int(str(value).strip())
+    except (ValueError, TypeError):
+        return default
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(float(value)) else None
+    try:
+        parsed = float(str(value).strip())
+        return parsed if math.isfinite(parsed) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _fmt(value: Any, digits: int = 3) -> str:
+    n = _num(value)
+    if n is None:
+        return "—"
+    return f"{n:.{digits}f}"
+
+
+def _esc(value: Any) -> str:
+    return html.escape(_text(value), quote=True)
+
+
+def _lbl(lang: str, en: str, tr: str) -> str:
+    if lang == "tr":
+        return tr
+    if lang == "bilingual":
+        return f"{tr} / {en}" if tr != en else en
+    return en
+
+
+def _html_table(headers: Sequence[str], rows: Sequence[Sequence[Any]], empty: str) -> str:
+    if not rows:
+        return f'<p class="muted">{_esc(empty)}</p>'
+    head = "".join(f"<th>{_esc(h)}</th>" for h in headers)
+    body = "".join(
+        "<tr>" + "".join(f"<td>{_esc(cell)}</td>" for cell in row) + "</tr>"
+        for row in rows
+    )
+    return f'<table class="grid"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+
+
+def _html_kv(pairs: Sequence[tuple[str, Any]]) -> str:
+    body = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in pairs)
+    return f'<table class="grid kv"><tbody>{body}</tbody></table>'
+
+
+def _seismic_map(summary: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    params = _seq(_m(summary.get("seismic_and_modal")).get("seismic_params"))
+    out: dict[str, Mapping[str, Any]] = {}
+    for item in params:
+        row = _m(item)
+        key = _text(row.get("key")).strip()
+        if key:
+            out[key] = row
+    return out
+
+
+def _preflight_check_details(summary: Mapping[str, Any], check_id: str) -> Mapping[str, Any]:
+    pf = _m(summary.get("preflight_model_audit"))
+    for item in _seq(pf.get("checks")):
+        row = _m(item)
+        if _text(row.get("id") or row.get("check_id")) == check_id:
+            return _m(row.get("details"))
+    return {}
+
+
+def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
+    smap = _seismic_map(summary)
+    sds = _num(_m(smap.get("SDS")).get("value"))
+    sd1 = _num(_m(smap.get("SD1")).get("value"))
+    tb = (sd1 / sds) if (sds is not None and sds > 0 and sd1 is not None and sd1 > 0) else None
+    ta = (0.2 * tb) if tb is not None else None
+    tl = _num(_m(smap.get("TL")).get("value"))
+    dpd = _m(_m(summary.get("global_behavior")).get("drifts_periods_diaphragm"))
+    lambda_dd3 = _num(dpd.get("lambda_dd3"))
+    physical = _m(summary.get("physical_scope"))
+    return {
+        "code_basis": "TBDY 2018 (DD-2, DGT) + TS 500",
+        "performance_target": "Controlled Damage (KH)",
+        "earthquake_level": _m(smap.get("DD")).get("value") or "DD-2",
+        "site_class": _m(smap.get("SiteClass")).get("value"),
+        "ss": _num(_m(smap.get("Ss")).get("value")),
+        "s1": _num(_m(smap.get("S1")).get("value")),
+        "fs": _num(_m(smap.get("Fs")).get("value")),
+        "f1": _num(_m(smap.get("F1")).get("value")),
+        "sds": sds,
+        "sd1": sd1,
+        "ta_s": round(ta, 4) if ta is not None else None,
+        "tb_s": round(tb, 4) if tb is not None else None,
+        "tl_s": tl,
+        "dd3_lambda": lambda_dd3,
+        "dd3_lambda_status": "VERIFIED_DD3_LAMBDA" if lambda_dd3 is not None else "HOLD_DD3_LAMBDA_MISSING",
+        "bks": _m(smap.get("BKS")).get("value"),
+        "importance_i": _num(_m(smap.get("I")).get("value")),
+        "dts": _m(smap.get("DTS")).get("value"),
+        "hn_m": _num(_m(smap.get("HN")).get("value")),
+        "bys": _m(smap.get("BYS")).get("value"),
+        "damping_ratio": _num(_m(smap.get("DampRatio")).get("value")),
+        "story_count": physical.get("story_count"),
+        "engineering_release": _text(summary.get("engineering_release")) or "NOT_READY",
+        "formal_compliance": _text(summary.get("formal_compliance")) or "NOT_PROVEN",
+    }
+
+
+def _build_r_selection_comparison(summary: Mapping[str, Any]) -> dict[str, Any]:
+    smap = _seismic_map(summary)
+    rx = _num(_m(smap.get("Rx")).get("value"))
+    ry = _num(_m(smap.get("Ry")).get("value"))
+    dx = _num(_m(smap.get("Dx")).get("value"))
+    dy = _num(_m(smap.get("Dy")).get("value"))
+
+    irr = _m(summary.get("irregularities"))
+    b1 = _m(irr.get("b1"))
+    eta_ci_min = _num(b1.get("eta_ci_min"))
+    b1_status = _text(b1.get("status")) or "HOLD_B1_NOT_EVALUATED"
+
+    alpha = _m(_m(summary.get("walls_and_joints")).get("wall_overturning_alpha_s"))
+    alpha_rows = [_seq(r) for r in _seq(alpha.get("rows"))]
+    parsed_pcts: list[float] = []
+    alpha_class = "HOLD_ALPHA_S_UNRESOLVED"
+    for row in alpha_rows:
+        ax = _num(row[4] if len(row) > 4 else None)
+        ay = _num(row[7] if len(row) > 7 else None)
+        if ax is not None:
+            parsed_pcts.append(ax)
+        if ay is not None:
+            parsed_pcts.append(ay)
+        cls = _text(row[8] if len(row) > 8 else "").strip()
+        if cls and cls != "—":
+            alpha_class = cls
+    alpha_closed = len(parsed_pcts) >= 2
+
+    b1_reduced_rx: float | None = None
+    b1_reduced_ry: float | None = None
+    if eta_ci_min is not None and eta_ci_min < 0.60 - 1e-9:
+        selected_status = "FAIL_B1_BELOW_0_60_SECTION_INCREASE_REQUIRED"
+    elif eta_ci_min is not None and eta_ci_min < 0.80 - 1e-9:
+        selected_status = "HOLD_B1_R_REDUCTION_REQUIRED"
+        if rx is not None:
+            b1_reduced_rx = round(1.25 * eta_ci_min * rx, 3)
+        if ry is not None:
+            b1_reduced_ry = round(1.25 * eta_ci_min * ry, 3)
+    elif rx is None or ry is None:
+        selected_status = "HOLD_ENTERED_R_MISSING"
+    elif not alpha_closed or eta_ci_min is None:
+        selected_status = "HOLD_ALPHA_S_OR_B1_UNCLOSED"
+    else:
+        selected_status = "RECONCILED_PENDING_ENGINEER_CONFIRMATION"
+
+    return {
+        "entered_rx": rx,
+        "entered_ry": ry,
+        "entered_dx": dx,
+        "entered_dy": dy,
+        "b1_eta_ci_min": eta_ci_min,
+        "b1_status": b1_status,
+        "b1_reduced_rx": b1_reduced_rx,
+        "b1_reduced_ry": b1_reduced_ry,
+        "alpha_s_closed": alpha_closed,
+        "alpha_s_min_pct": min(parsed_pcts) if parsed_pcts else None,
+        "alpha_s_max_pct": max(parsed_pcts) if parsed_pcts else None,
+        "alpha_s_classification": alpha_class,
+        "selected_r_status": selected_status,
+    }
+
+
+def _build_material_properties_ts500(summary: Mapping[str, Any]) -> dict[str, Any]:
+    raw_materials = [_m(item) for item in _seq(_m(summary.get("seismic_and_modal")).get("materials"))]
+    concrete_groups: dict[str, list[str]] = {}
+    steel_rows: list[dict[str, Any]] = []
+    for item in raw_materials:
+        name = _text(item.get("material_name")).strip()
+        mtype = _text(item.get("member_type")).strip()
+        cnt = _int(item.get("member_count"))
+        cls = _text(item.get("classification")).upper()
+        if not name:
+            continue
+        if "NON_CONCRETE" in cls:
+            steel_rows.append({
+                "material_name": name,
+                "member_type": mtype,
+                "member_count": cnt,
+                "table42_modifier": 1.00,
+                "rc_design_scope": "EXCLUDED_NON_CONCRETE",
+            })
+        elif "CONCRETE" in cls:
+            concrete_groups.setdefault(name, []).append(f"{mtype} ({cnt})")
+
+    concrete_rows: list[dict[str, Any]] = []
+    for name, groups in sorted(concrete_groups.items()):
+        match = _CONCRETE_GRADE_RE.search(name)
+        fck = float(int(match.group(1))) if match else None
+        if fck is not None and fck > 0:
+            gamma_c = 1.50
+            fcd = round(fck / gamma_c, 2)
+            fctk = round(0.35 * math.sqrt(fck), 3)
+            fctd = round(fctk / gamma_c, 3)
+            k1 = round(float(k1_factor(fck)), 3)
+            ec_mpa = round(3250.0 * math.sqrt(fck) + 14000.0, 1)
+            nu = 0.20
+            g_mpa = round(ec_mpa / (2.0 * (1.0 + nu)), 1)
+            concrete_rows.append({
+                "material_name": name,
+                "member_groups": ", ".join(groups),
+                "fck_mpa": fck,
+                "gamma_c": gamma_c,
+                "fcd_mpa": fcd,
+                "fctk_mpa": fctk,
+                "fctd_mpa": fctd,
+                "k1": k1,
+                "ec_mpa": ec_mpa,
+                "nu": nu,
+                "g_mpa": g_mpa,
+                "unit_weight_kn_m3": 25.0,
+                "tbdy_c25_compliant": fck >= 25.0,
+            })
+        else:
+            concrete_rows.append({
+                "material_name": name,
+                "member_groups": ", ".join(groups),
+                "fck_mpa": None,
+                "gamma_c": 1.50,
+                "fcd_mpa": None,
+                "fctk_mpa": None,
+                "fctd_mpa": None,
+                "k1": None,
+                "ec_mpa": None,
+                "nu": 0.20,
+                "g_mpa": None,
+                "unit_weight_kn_m3": 25.0,
+                "tbdy_c25_compliant": None,
+            })
+
+    rebar_ref = {
+        "gamma_s": 1.15,
+        "es_mpa": 200000.0,
+        "basis": "TS 500 §6.2 (design yield fyd = fyk / 1.15 per member schedule)",
+    }
+    return {
+        "concrete_grades": concrete_rows,
+        "non_concrete_materials": steel_rows,
+        "rebar_reference": rebar_ref,
+    }
+
+
+def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any]]:
+    stiff = _preflight_check_details(summary, "cracked_section_modifiers")
+    t42 = _m(_m(summary.get("seismic_and_modal")).get("table42_modifiers"))
+    beam_secs = [_m(b) for b in _seq(t42.get("beam_sections"))]
+    beam_total = len(beam_secs)
+    beam_ok = sum(1 for b in beam_secs if b.get("compliant") is True)
+    mixed_cb = _seq(stiff.get("mixed_coupling_beam_sections"))
+    cb_checked = _int(stiff.get("coupling_beam_sections_checked"))
+    cb_ok = stiff.get("all_coupling_beams_match_0_15")
+    col_ok = stiff.get("all_columns_match_0_70")
+    area_audited = stiff.get("wall_slab_modifiers_audited") is True
+    area_ok = stiff.get("all_area_properties_match_table_4_2") is True
+    area_n = _int(stiff.get("area_properties_checked"))
+    bwall_audited = stiff.get("basement_wall_modifiers_audited") is True
+    bwall_ok = stiff.get("all_basement_walls_match_table_4_2") is True
+
+    def _area_row(key: str, en: str, tr: str, ax_bend: str, shear: str, is_basement: bool = False) -> dict[str, Any]:
+        if is_basement:
+            if bwall_audited and bwall_ok:
+                obs, st = f"Verified ({area_n} area properties)", "VERIFIED_FROM_AUDIT"
+            elif bwall_audited:
+                obs, st = "Table 4.2 mismatch in sealed audit", "NON_COMPLIANT"
+            elif area_audited and area_ok:
+                obs, st = f"Generic area audit passed ({area_n}); basement-wall distinction unverified", "HOLD_BASEMENT_ROLE_UNVERIFIED"
+            else:
+                obs, st = "Pending ETABS .e2k / property audit", "HOLD_E2K_VERIFICATION_PENDING"
+        else:
+            if area_audited and area_ok:
+                obs, st = f"Verified from sealed area-property audit ({area_n} properties)", "VERIFIED_FROM_AUDIT"
+            elif area_audited:
+                obs, st = f"Non-compliant area property in sealed audit ({area_n} properties)", "NON_COMPLIANT"
+            else:
+                obs, st = "Pending ETABS .e2k / property audit", "HOLD_E2K_VERIFICATION_PENDING"
+        return {
+            "key": key,
+            "family_en": en,
+            "family_tr": tr,
+            "axial_or_bending_target": ax_bend,
+            "shear_target": shear,
+            "observed": obs,
+            "status": st,
+        }
+
+    if mixed_cb:
+        cb_obs = f"Non-compliant mixed sections ({', '.join(_text(s) for s in mixed_cb)})"
+        cb_st = "NON_COMPLIANT"
+    elif cb_ok is True and cb_checked > 0:
+        cb_obs = f"0.15 verified ({cb_checked} coupling beam sections)"
+        cb_st = "VERIFIED_FROM_AUDIT"
+    elif cb_ok is False:
+        cb_obs = "Coupling beam I2/I3 != 0.15 in sealed audit"
+        cb_st = "NON_COMPLIANT"
+    else:
+        cb_obs = "No dedicated coupling-beam section verified"
+        cb_st = "HOLD_COUPLING_ROLE_UNVERIFIED"
+
+    if beam_total > 0:
+        bm_obs = f"{beam_ok}/{beam_total} sections at 0.35"
+        bm_st = "VERIFIED_FROM_AUDIT" if beam_ok == beam_total and not mixed_cb else "NON_COMPLIANT"
+    else:
+        bm_obs = "Pending ETABS .e2k beam section audit"
+        bm_st = "HOLD_E2K_VERIFICATION_PENDING"
+
+    if col_ok is True:
+        col_obs, col_st = "0.70 verified from sealed Table 4.2 audit", "VERIFIED_FROM_AUDIT"
+    elif col_ok is False:
+        col_obs, col_st = "Column I2/I3 != 0.70 in sealed audit", "NON_COMPLIANT"
+    else:
+        col_obs, col_st = "Pending ETABS .e2k column audit", "HOLD_E2K_VERIFICATION_PENDING"
+
+    return [
+        _area_row("wall_in_plane", "Shear Wall (In-Plane f11/f22/f12)", "Perde (Düzlem İçi f11/f22/f12)", "0.50", "0.50"),
+        _area_row("wall_out_of_plane", "Shear Wall (Out-of-Plane m11/m22/m12)", "Perde (Düzlem Dışı m11/m22/m12)", "0.25", "1.00"),
+        _area_row("basement_wall_in_plane", "Basement Wall (In-Plane f11/f22/f12)", "Bodrum Perdesi (Düzlem İçi)", "0.80", "0.50", is_basement=True),
+        _area_row("basement_wall_out_of_plane", "Basement Wall (Out-of-Plane m11/m22/m12)", "Bodrum Perdesi (Düzlem Dışı)", "0.50", "1.00", is_basement=True),
+        _area_row("slab_in_plane", "Slab (In-Plane f11/f22/f12)", "Döşeme (Düzlem İçi f11/f22/f12)", "0.25", "0.25"),
+        _area_row("slab_out_of_plane", "Slab (Out-of-Plane m11/m22/m12)", "Döşeme (Düzlem Dışı m11/m22/m12)", "0.25", "1.00"),
+        {
+            "key": "coupling_beam",
+            "family_en": "Coupling Beam (Bending I2/I3)",
+            "family_tr": "Bağ Kirişi (Eğilme I2/I3)",
+            "axial_or_bending_target": "0.15",
+            "shear_target": "1.00",
+            "observed": cb_obs,
+            "status": cb_st,
+        },
+        {
+            "key": "frame_beam",
+            "family_en": "Frame Beam (Bending I2/I3)",
+            "family_tr": "Çerçeve Kirişi (Eğilme I2/I3)",
+            "axial_or_bending_target": "0.35",
+            "shear_target": "1.00",
+            "observed": bm_obs,
+            "status": bm_st,
+        },
+        {
+            "key": "column",
+            "family_en": "Column (Bending I2/I3)",
+            "family_tr": "Kolon (Eğilme I2/I3)",
+            "axial_or_bending_target": "0.70",
+            "shear_target": "1.00",
+            "observed": col_obs,
+            "status": col_st,
+        },
+    ]
+
+
+def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
+    irr = _m(summary.get("irregularities"))
+    a1 = _m(irr.get("a1"))
+    b1 = _m(irr.get("b1"))
+    b2 = _m(irr.get("b2"))
+    b3 = _m(irr.get("b3"))
+    a2 = _m(irr.get("a2"))
+    a3 = _m(irr.get("a3"))
+    eta_bi_max = _num(a1.get("max_eta_bi"))
+    eta_ci_min = _num(b1.get("eta_ci_min"))
+    has_b2 = _int(b2.get("threshold_exceeded_comparisons")) > 0
+    has_b3 = len(_seq(b3.get("rows"))) > 0
+    a2_status = " ".join(_text(c) for r in _seq(irr.get("summary_rows")) for c in _seq(r) if _text(_seq(r)[0]) == "A2").upper()
+    has_a2 = "GÖZLEN" in a2_status or "EXCEED" in a2_status
+    a3_rows = _seq(a3.get("rows"))
+    has_a3 = len(a3_rows) > 0 and any("EXCEED" in _text(r).upper() or "GÖZLEN" in _text(r).upper() for r in a3_rows)
+    a2_hold = "HOLD" in a2_status or not _seq(a2.get("rows"))
+
+    mbs = _m(_m(summary.get("global_behavior")).get("modal_base_shear_scaling"))
+    obs_gamma_e = _num(mbs.get("governing_gamma_e"))
+    ge = evaluate_gamma_e_requirement(
+        {
+            "eta_bi_max": eta_bi_max,
+            "eta_ci_min": eta_ci_min,
+            "b2": has_b2,
+            "b3": has_b3,
+            "a2": has_a2,
+            "a3": has_a3,
+        },
+        observed_gamma_e=obs_gamma_e,
+    )
+    if obs_gamma_e is None:
+        recon_status = "HOLD_V08_BETA_AND_GAMMA_E_MISSING"
+    elif ge["status"] == "FAIL":
+        recon_status = "FAIL_GAMMA_E_TOO_LOW"
+    elif ge["status"] == "HOLD":
+        recon_status = "HOLD_GAMMA_E_ENGINEER_CONFIRMATION"
+    else:
+        recon_status = "RECONCILED_CONSERVATIVE"
+    return {
+        "required_gamma_e": ge["required_gamma_e"],
+        "observed_gamma_e": obs_gamma_e,
+        "basis": ge["basis"],
+        "reason": ge["reason"],
+        "flags": ge["flags"],
+        "a2_input_held": a2_hold,
+        "status": recon_status,
+        "beta_x": _num(mbs.get("beta_x")),
+        "beta_y": _num(mbs.get("beta_y")),
+        "theta_ii_vs_q_sway_separate": True,
+    }
+
+
+def _build_executive_control_gates(
+    summary: Mapping[str, Any],
+    table42_matrix: Sequence[Mapping[str, Any]],
+    gamma_e: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    pf = _m(summary.get("preflight_model_audit"))
+    gb = _m(summary.get("global_behavior"))
+    dpd = _m(gb.get("drifts_periods_diaphragm"))
+    mbs = _m(gb.get("modal_base_shear_scaling"))
+    irr = _m(summary.get("irregularities"))
+    cols = _m(summary.get("columns"))
+    beams = _m(summary.get("beams"))
+    coupling = _m(beams.get("coupling_beams"))
+    wj = _m(summary.get("walls_and_joints"))
+    ws = _m(wj.get("wall_sections_summary"))
+    js = _m(summary.get("joints_and_scwb"))
+    ss = _m(summary.get("slabs_and_supports"))
+    sf = _m(ss.get("slab_flexure"))
+    ssls = _m(ss.get("slab_serviceability"))
+    mf = _m(ss.get("mat_foundation"))
+
+    def _row(
+        code: str,
+        en: str,
+        tr: str,
+        clause: str,
+        evaluated: int,
+        expected: int,
+        exceedances: int,
+        held: int,
+        status: str,
+        note: str,
+    ) -> dict[str, Any]:
+        safe_status = status
+        if expected <= 0 or evaluated <= 0:
+            if safe_status in ("PASS", "OK", "WITHIN_LIMIT"):
+                safe_status = "HOLD_ZERO_DENOMINATOR"
+        return {
+            "code": code,
+            "control_en": en,
+            "control_tr": tr,
+            "clause": clause,
+            "evaluated": evaluated,
+            "expected": expected,
+            "exceedances": exceedances,
+            "held": held,
+            "status": safe_status,
+            "note": note,
+        }
+
+    t42_verified = sum(1 for r in table42_matrix if r.get("status") == "VERIFIED_FROM_AUDIT")
+    t42_bad = sum(1 for r in table42_matrix if r.get("status") == "NON_COMPLIANT")
+    t42_hold = sum(1 for r in table42_matrix if str(r.get("status", "")).startswith("HOLD"))
+    t42_st = "NON_COMPLIANT" if t42_bad > 0 else ("HOLD_PARTIAL_AUDIT" if t42_hold > 0 else "VERIFIED_FROM_AUDIT")
+
+    modal_modes = _int(_m(_m(summary.get("seismic_and_modal")).get("modal")).get("total_modes"))
+    modal_pf = next(
+        (
+            _m(c)
+            for c in _seq(pf.get("checks"))
+            if _text(_m(c).get("id") or _m(c).get("check_id")) in ("modal_mass_participation", "modal_mass_95_percent")
+        ),
+        {},
+    )
+    modal_st = _text(modal_pf.get("status")) or ("EVALUATED_NO_PREFLIGHT" if modal_modes > 0 else "HOLD_MISSING_INPUT")
+
+    beta_eval = _int(mbs.get("evaluated_directions"))
+    beta_st = _text(mbs.get("status")) if beta_eval >= 2 else "HOLD_MISSING_INPUT"
+
+    irr_summary = _seq(irr.get("summary_rows"))
+    irr_obs = sum(1 for r in irr_summary if "GÖZLEN" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper())
+    irr_hold = sum(1 for r in irr_summary if "HOLD" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper())
+    irr_st = "IRREGULARITIES_PRESENT_HOLD" if (irr_obs > 0 and irr_hold > 0) else ("IRREGULARITIES_PRESENT" if irr_obs > 0 else ("HOLD_MISSING_INPUT" if irr_hold > 0 else "EVALUATED"))
+
+    drift_sum = _m(gb.get("drift_summary"))
+    drift_eval = _int(drift_sum.get("evaluated_count"))
+    drift_exp = _int(drift_sum.get("expected_count"))
+    drift_rows = [_m(r) for r in _seq(dpd.get("drift_rows"))]
+    drift_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
+    drift_st = "NOT_PROVEN_DD3_LAMBDA_MISSING" if _num(dpd.get("lambda_dd3")) is None else ("EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE")
+
+    theta = _m(gb.get("storey_theta"))
+    theta_rows = _seq(theta.get("rows"))
+    max_theta = _num(theta.get("max_theta_ii"))
+    theta_st = "NUMERIC_REFERENCE_NOT_DESIGN_ACCEPTANCE" if theta_rows else "HOLD_MISSING_INPUT"
+
+    col_exp = _int(cols.get("expected_count"))
+    col_eval = _int(cols.get("total_schedule_rows"))
+    col_fail = len(_seq(cols.get("failed_columns")))
+    col_hold = _int(_m(cols.get("status_counts")).get("hold"))
+    col_st = "EXCEEDANCE" if col_fail > 0 else ("HOLD_MISSING_INPUT" if col_eval == 0 or col_hold > 0 else "WITHIN_EVALUATED_SCOPE")
+
+    bm_exp = _int(beams.get("beam_count"))
+    bm_fail = _int(beams.get("non_qualified_total"))
+    bm_sls_exc = _int(_m(beams.get("serviceability")).get("deflection_exceedances"))
+    cb_fail = _int(coupling.get("failed_count"))
+    bm_st = "EXCEEDANCE" if (bm_fail > 0 or bm_sls_exc > 0 or cb_fail > 0) else ("HOLD_MISSING_INPUT" if bm_exp == 0 else "WITHIN_EVALUATED_SCOPE")
+
+    w_eval = _int(ws.get("evaluated_capacity_shear"))
+    w_exp = _int(ws.get("physical_walls")) or w_eval
+    w_sat = _int(ws.get("satisfied_capacity_shear"))
+    w_exc = max(0, w_eval - w_sat)
+    w_hold = max(0, w_exp - w_eval)
+    w_st = "EXCEEDANCE" if w_exc > 0 else ("HOLD_PARTIAL_PIER_SCOPE" if w_hold > 0 or w_exp == 0 else "COMPONENT_ONLY_NOT_FULL_APPROVAL")
+
+    sf_eval = _int(sf.get("evaluated"))
+    sf_exp = _int(sf.get("expected"))
+    sf_exc = _int(sf.get("exceedance_count"))
+    ssls_exc = _int(ssls.get("deflection_exceedances")) + _int(ssls.get("crack_exceedances"))
+    ssls_fe_hold = _int(ssls.get("fe_singularity_held_count"))
+    slab_st = "EXCEEDANCE" if (sf_exc > 0 or ssls_exc > 0) else ("HOLD_MISSING_OR_FE_SINGULARITY" if (sf_eval == 0 or ssls_fe_hold > 0) else "WITHIN_EVALUATED_SCOPE")
+
+    scwb = _m(js.get("scwb"))
+    jsh = _m(js.get("joint_shear"))
+    scwb_tot = _int(scwb.get("total"))
+    scwb_excl = _m(scwb.get("exclusive_disposition_counts"))
+    scwb_below = _int(scwb_excl.get("BELOW_1_0"))
+    jsh_tot = _int(jsh.get("total"))
+    jsh_cats = _m(jsh.get("category_counts"))
+    jsh_hold = _int(jsh_cats.get("wall_coupled_hold")) + _int(jsh_cats.get("unverified_face_offsets"))
+    j_st = "EXCEEDANCE" if scwb_below > 0 else ("HOLD_CONDITIONAL_SLAB_AND_OFFSET" if (scwb_tot + jsh_tot) > 0 else "HOLD_MISSING_INPUT")
+
+    mat_tot = _int(mf.get("total_mat_panels"))
+    mat_eval = _int(_m(mf.get("contact_pressure")).get("evaluated_panel_count"))
+    sup_fail = _int(ss.get("failed_support_count"))
+    sup_hold = _int(ss.get("held_support_count"))
+    fnd_st = "EXCEEDANCE" if sup_fail > 0 else ("HOLD_MISSING_INPUT" if mat_eval == 0 or sup_hold > 0 else "HOLD_BEARING_OR_SEISMIC_PUNCHING")
+
+    return [
+        _row("C01", "Effective Stiffness Modifiers", "Etkin Kesit Rijitlik Çarpanları", "TBDY §4.5.8 / Tablo 4.2", t42_verified, len(table42_matrix), t42_bad, t42_hold, t42_st, f"{t42_verified}/{len(table42_matrix)} matrix rows verified"),
+        _row("C02", "Modal Mass Participation (≥95%)", "Modal Kütle Katılımı (≥%95)", "TBDY §4.8.2 / Ek 4B", modal_modes, max(modal_modes, 1) if modal_modes else 0, 0, 0 if modal_modes > 0 else 1, modal_st, f"{modal_modes} modes captured"),
+        _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.3.1 / §4.8.4.1", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, f"γE obs={_fmt(gamma_e.get('observed_gamma_e'), 2)}, req={_fmt(gamma_e.get('required_gamma_e'), 2)}"),
+        _row("C04", "Irregularities (A1–A3, B1–B3)", "Düzensizlikler (A1–A3, B1–B3)", "TBDY §3.6 / Tablo 3.6", len(irr_summary) - irr_hold, len(irr_summary), irr_obs, irr_hold, irr_st, f"{irr_obs} observed, {irr_hold} HOLD"),
+        _row("C05", "Interstorey Drift (λ·δ/h)", "Göreli Kat Ötelemesi (λ·δ/h)", "TBDY §4.9.1", drift_eval, drift_exp, drift_exc, max(0, drift_exp - drift_eval), drift_st, f"DD-3 λ={'present' if _num(dpd.get('lambda_dd3')) is not None else 'MISSING (NOT_PROVEN)'}"),
+        _row("C06", "Second-Order Effects (θII)", "İkinci Mertebe Etkileri (θII)", "TBDY §4.9.2", len(theta_rows), len(theta_rows), 0, 0 if theta_rows else 1, theta_st, f"max θII={_fmt(max_theta, 5)}; separate from TS 500 Q sway"),
+        _row("C07", "Columns (Axial / PMM / Shear)", "Kolonlar (Eksenel / PMM / Kesme)", "TBDY §7.3 / TS 500", col_eval, col_exp, col_fail, col_hold, col_st, f"{col_fail} gate FAIL, {col_hold} HOLD"),
+        _row("C08", "Beams & Coupling Beams", "Kirişler ve Bağ Kirişleri", "TBDY §7.4 / §7.6.8", bm_exp, bm_exp, bm_fail + cb_fail, _int(coupling.get("blocked_count")), bm_st, f"{bm_fail} beam ULS, {bm_sls_exc} beam SLS, {cb_fail} coupling fail"),
+        _row("C09", "Shear Walls (Component Checks)", "Perdeler (Bileşen Kontrolleri)", "TBDY §7.6", w_eval, w_exp, w_exc, w_hold, w_st, f"Full qualified 0/{w_exp}; component shear {w_sat}/{w_eval}"),
+        _row("C10", "Slabs (Flexure V27 + SLS V28/V31)", "Döşemeler (Eğilme + Sehim/Çatlak)", "TS 500 §11 / §13", sf_eval, sf_exp, sf_exc + ssls_exc, ssls_fe_hold, slab_st, f"Flexure exc={sf_exc}, SLS exc={ssls_exc}, FE-HOLD={ssls_fe_hold}"),
+        _row("C11", "Joints & SCWB (V22 / V21)", "Birleşim Bölgeleri ve Güçlü Kolon", "TBDY §7.3.5 / §7.5.2", scwb_tot + jsh_tot, scwb_tot + jsh_tot, scwb_below, jsh_hold, j_st, f"SCWB below 1.0={scwb_below}; slab steel excluded (conditional)"),
+        _row("C12", "Foundation & Supports (V33–V36)", "Temel, Radye ve Mesnetler", "TBDY §16 / TS 500 §8.3", mat_eval, mat_tot, sup_fail, sup_hold if sup_hold else (1 if mat_eval == 0 else 0), fnd_st, f"mat panels {mat_eval}/{mat_tot}, failed supports={sup_fail}"),
+    ]
+
+
+def build_formal_report_sections(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Build structured formal-report sections from an already-built engineer summary."""
+    cover = _build_cover_and_spectrum(summary)
+    r_cmp = _build_r_selection_comparison(summary)
+    materials = _build_material_properties_ts500(summary)
+    t42_matrix = _build_table42_full_matrix(summary)
+    gamma_e = _build_gamma_e_reconciliation(summary)
+    exec_gates = _build_executive_control_gates(summary, t42_matrix, gamma_e)
+    return {
+        "cover_and_spectrum": cover,
+        "r_selection_comparison": r_cmp,
+        "material_properties_ts500": materials,
+        "table42_full_matrix": t42_matrix,
+        "gamma_e_reconciliation": gamma_e,
+        "executive_control_gates": exec_gates,
+    }
+
+
+def render_formal_report_toc_html(lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
+    items = [
+        ("#sec-cover", _lbl(lang, "Cover & Seismic Basis", "Kapak ve Deprem Tasarım Temeli")),
+        ("#sec-r-page", _lbl(lang, "R Selection & Control Summary", "R Seçimi ve Özet Kontroller")),
+        ("#sec-gates", _lbl(lang, "Release Gate (G1–G7)", "Serbest Bırakma Kapısı (G1–G7)")),
+        ("#sec-1", _lbl(lang, "1. Seismic, TS 500 Materials & Table 4.2", "1. Depremsellik, TS 500 Malzeme ve Tablo 4.2")),
+        ("#sec-2", _lbl(lang, "2. Global, β/γE, Drifts & θII", "2. Global, β/γE, Öteleme ve θII")),
+        ("#sec-3", _lbl(lang, "3. Irregularities (A1–B3)", "3. Düzensizlikler (A1–B3)")),
+        ("#sec-4", _lbl(lang, "4. Columns", "4. Kolonlar")),
+        ("#sec-5", _lbl(lang, "5. Beams & Coupling", "5. Kirişler ve Bağ Kirişleri")),
+        ("#sec-6", _lbl(lang, "6. Walls, Slabs & Foundation", "6. Perdeler, Döşemeler ve Temel")),
+        ("#sec-7", _lbl(lang, "7. Joints & SCWB", "7. Birleşim ve Güçlü Kolon")),
+        ("#sec-part-b", _lbl(lang, "Part B — Missing Inputs (HOLD)", "Bölüm B — Eksik Girdiler (HOLD)")),
+    ]
+    links = "".join(f'<a href="{href}">{_esc(label)}</a>' for href, label in items)
+    title = _lbl(lang, "Report Contents", "Rapor İçindekiler")
+    return f'<nav class="toc" aria-label="{_esc(title)}"><div class="toc-title">{_esc(title)}</div><div class="toc-links">{links}</div></nav>'
+
+
+def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections"))
+    if not formal:
+        formal = build_formal_report_sections(summary)
+    cov = _m(formal.get("cover_and_spectrum"))
+    rcmp = _m(formal.get("r_selection_comparison"))
+    exec_rows = [_m(r) for r in _seq(formal.get("executive_control_gates"))]
+
+    cover_pairs = [
+        (_lbl(lang, "Code Basis", "Yönetmelik Temeli"), cov.get("code_basis")),
+        (_lbl(lang, "Earthquake Level / Performance", "Deprem Düzeyi / Performans Hedefi"), f"{cov.get('earthquake_level') or 'DD-2'} · {cov.get('performance_target')}"),
+        (_lbl(lang, "Site Class / Spectrum (Ss, S1)", "Zemin Sınıfı / Spektrum (Ss, S1)"), f"{cov.get('site_class') or '—'} · Ss={_fmt(cov.get('ss'), 3)} · S1={_fmt(cov.get('s1'), 3)}"),
+        (_lbl(lang, "Site Factors & Design Spectrum (Fs, F1, SDS, SD1)", "Zemin Katsayıları ve Tasarım Spektrumu"), f"Fs={_fmt(cov.get('fs'), 3)} · F1={_fmt(cov.get('f1'), 3)} · SDS={_fmt(cov.get('sds'), 3)} · SD1={_fmt(cov.get('sd1'), 3)}"),
+        (_lbl(lang, "Corner Periods (TA, TB, TL · TBDY Eq. 2.3)", "Köşe Periyotları (TA, TB, TL · TBDY Denk. 2.3)"), f"TA={_fmt(cov.get('ta_s'), 3)} s · TB={_fmt(cov.get('tb_s'), 3)} s · TL={_fmt(cov.get('tl_s'), 2)} s"),
+        (_lbl(lang, "DD-3 / λ Drift Factor (§4.9.1)", "DD-3 / λ Göreli Öteleme Katsayısı (§4.9.1)"), f"{_fmt(cov.get('dd3_lambda'), 4)} ({cov.get('dd3_lambda_status')})"),
+        (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · Storeys={cov.get('story_count') or '—'}"),
+        (_lbl(lang, "Release / Compliance Status", "Serbest Bırakma / Uygunluk Durumu"), f"{cov.get('engineering_release')} · {cov.get('formal_compliance')}"),
+    ]
+
+    r_pairs = [
+        (_lbl(lang, "Entered R / D (X & Y)", "Girilen R / D (X ve Y)"), f"Rx={_fmt(rcmp.get('entered_rx'), 2)}, Ry={_fmt(rcmp.get('entered_ry'), 2)} · Dx={_fmt(rcmp.get('entered_dx'), 2)}, Dy={_fmt(rcmp.get('entered_dy'), 2)}"),
+        (_lbl(lang, "B1 Weak-Storey Check (ηci,min ≥ 0.80)", "B1 Zayıf Kat Kontrolü (ηci,min ≥ 0.80)"), f"ηci,min={_fmt(rcmp.get('b1_eta_ci_min'), 3)} ({rcmp.get('b1_status')})"),
+        (_lbl(lang, "Wall Overturning Ratio (αS = ΣMDEV / M0 · §4.3.4.5)", "Perde Devrilme Momenti Oranı (αS · §4.3.4.5)"), f"{rcmp.get('alpha_s_classification')} (min={_fmt(rcmp.get('alpha_s_min_pct'), 1)}%, max={_fmt(rcmp.get('alpha_s_max_pct'), 1)}%)"),
+        (_lbl(lang, "Selected R Disposition (Fail-Closed)", "Seçilen R Kararı (Güvenli-Kapalı)"), rcmp.get("selected_r_status")),
+    ]
+    if rcmp.get("b1_reduced_rx") is not None or rcmp.get("b1_reduced_ry") is not None:
+        r_pairs.append((
+            _lbl(lang, "B1 Reduced R Reference (1.25·ηci·R)", "B1 Azaltılmış R Referansı (1.25·ηci·R)"),
+            f"Rx'={_fmt(rcmp.get('b1_reduced_rx'), 3)} · Ry'={_fmt(rcmp.get('b1_reduced_ry'), 3)}",
+        ))
+
+    exec_table_rows = [
+        [
+            r.get("code"),
+            _lbl(lang, _text(r.get("control_en")), _text(r.get("control_tr"))),
+            r.get("clause"),
+            f"{_int(r.get('evaluated'))} / {_int(r.get('expected'))}",
+            _int(r.get("exceedances")),
+            _int(r.get("held")),
+            r.get("status"),
+            r.get("note"),
+        ]
+        for r in exec_rows
+    ]
+
+    return "".join([
+        '<section id="sec-cover">',
+        f'<h2>{_esc(_lbl(lang, "0. Cover — Structural Design Basis & Spectrum (TBDY 2018)", "0. Kapak — Yapısal Tasarım Temeli ve Tasarım Spektrumu (TBDY 2018)"))}</h2>',
+        _html_kv(cover_pairs),
+        "</section>",
+        '<section id="sec-r-page">',
+        f'<h2>{_esc(_lbl(lang, "0.1 Entered R vs Selected R & Executive Control Summary", "0.1 Girilen R / Seçilen R Karşılaştırması ve Özet Kontrol Tablosu"))}</h2>',
+        _html_kv(r_pairs),
+        f'<h3>{_esc(_lbl(lang, "Executive Control Summary (With Explicit Denominators)", "Özet Kontrol Tablosu (Açık Payda ve Kapsam ile)"))}</h3>',
+        f'<p class="muted">{_esc(_lbl(lang, "Zero-denominator controls are never reported as PASS; missing inputs remain HOLD.", "Paydası sıfır olan kontroller asla GEÇ/PASS olarak işaretlenmez; eksik girdiler HOLD olarak tutulur."))}</p>',
+        _html_table(
+            [
+                _lbl(lang, "ID", "Kod"),
+                _lbl(lang, "Control Family", "Kontrol Grubu"),
+                _lbl(lang, "Clause", "Madde"),
+                _lbl(lang, "Evaluated / Expected", "İncelenen / Beklenen"),
+                _lbl(lang, "Exceedances", "Aşım"),
+                _lbl(lang, "HOLD", "HOLD"),
+                _lbl(lang, "Disposition", "Durum"),
+                _lbl(lang, "Notes", "Açıklama"),
+            ],
+            exec_table_rows,
+            _lbl(lang, "No control summary rows.", "Özet kontrol satırı yok."),
+        ),
+        "</section>",
+    ])
+
+
+def render_ts500_materials_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    mats = _m(formal.get("material_properties_ts500"))
+    concretes = [_m(c) for c in _seq(mats.get("concrete_grades"))]
+    steels = [_m(s) for s in _seq(mats.get("non_concrete_materials"))]
+    rebar = _m(mats.get("rebar_reference"))
+    if not concretes and not steels:
+        return ""
+    out: list[str] = [
+        f'<h3>{_esc(_lbl(lang, "1.2.1 · TS 500 Design Material Properties (fck, fcd, fctd, k1, Ec, G)", "1.2.1 · TS 500 Tasarım Malzeme Özellikleri (fck, fcd, fctd, k1, Ec, G)"))}</h3>'
+    ]
+    if concretes:
+        rows = [
+            [
+                c.get("material_name"),
+                c.get("member_groups"),
+                _fmt(c.get("fck_mpa"), 1),
+                _fmt(c.get("gamma_c"), 2),
+                _fmt(c.get("fcd_mpa"), 2),
+                _fmt(c.get("fctk_mpa"), 3),
+                _fmt(c.get("fctd_mpa"), 3),
+                _fmt(c.get("k1"), 3),
+                _fmt(c.get("ec_mpa"), 0),
+                _fmt(c.get("nu"), 2),
+                _fmt(c.get("g_mpa"), 0),
+            ]
+            for c in concretes
+        ]
+        out.append(_html_table(
+            [
+                _lbl(lang, "Concrete", "Beton Sınıfı"),
+                _lbl(lang, "Members", "Eleman Grupları"),
+                "fck (MPa)",
+                "γc",
+                "fcd (MPa)",
+                "fctk (MPa)",
+                "fctd (MPa)",
+                "k1",
+                "Ec (MPa)",
+                "ν",
+                "G (MPa)",
+            ],
+            rows,
+            _lbl(lang, "No resolved concrete grades.", "Çözümlenmiş beton sınıfı yok."),
+        ))
+    if steels:
+        s_rows = [
+            [
+                s.get("material_name"),
+                s.get("member_type"),
+                _int(s.get("member_count")),
+                _fmt(s.get("table42_modifier"), 2),
+                s.get("rc_design_scope"),
+            ]
+            for s in steels
+        ]
+        out.append(_html_table(
+            [
+                _lbl(lang, "Non-Concrete Material", "Betonarme Dışı Malzeme"),
+                _lbl(lang, "Member Type", "Eleman Tipi"),
+                _lbl(lang, "Count", "Adet"),
+                _lbl(lang, "Table 4.2 Modifier", "Tablo 4.2 Çarpanı"),
+                _lbl(lang, "RC Scope", "Betonarme Kapsamı"),
+            ],
+            s_rows,
+            "",
+        ))
+    out.append(
+        f'<p class="muted">{_esc(_lbl(lang, "Reinforcement steel reference:", "Donatı çeliği referansı:"))} '
+        f'γs={_fmt(rebar.get("gamma_s"), 2)}, Es={_fmt(rebar.get("es_mpa"), 0)} MPa — {_esc(rebar.get("basis"))}</p>'
+    )
+    return "".join(out)
+
+
+def render_table42_full_matrix_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    matrix = [_m(r) for r in _seq(formal.get("table42_full_matrix"))]
+    if not matrix:
+        return ""
+    rows = [
+        [
+            _lbl(lang, _text(r.get("family_en")), _text(r.get("family_tr"))),
+            r.get("axial_or_bending_target"),
+            r.get("shear_target"),
+            r.get("observed"),
+            r.get("status"),
+        ]
+        for r in matrix
+    ]
+    return "".join([
+        f'<h3>{_esc(_lbl(lang, "1.4.1 · Full TBDY 2018 Table 4.2 Effective Stiffness Matrix (9 Element Families)", "1.4.1 · Tam TBDY 2018 Tablo 4.2 Etkin Rijitlik Matrisi (9 Eleman Ailesi)"))}</h3>',
+        _html_table(
+            [
+                _lbl(lang, "Element Family", "Eleman Ailesi"),
+                _lbl(lang, "Axial / Bending Target", "Eksenel / Eğilme Hedefi"),
+                _lbl(lang, "Shear Target", "Kesme Hedefi"),
+                _lbl(lang, "Sealed Model Observation", "Mühürlü Model Gözlemi"),
+                _lbl(lang, "Audit Status", "Denetim Durumu"),
+            ],
+            rows,
+            _lbl(lang, "No Table 4.2 matrix rows.", "Tablo 4.2 matris satırı yok."),
+        ),
+    ])
+
+
+def render_gamma_e_and_sway_note_html(summary: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    ge = _m(formal.get("gamma_e_reconciliation"))
+    flags = _m(ge.get("flags"))
+    active_flags = ", ".join(k for k in ("A1", "A2", "A3", "B1", "B2", "B3") if flags.get(k)) or _lbl(lang, "None observed", "Gözlenen yok")
+    pairs = [
+        (_lbl(lang, "Table 3.6 Irregularities Triggered", "Tetiklenen Tablo 3.6 Düzensizlikleri"), active_flags),
+        (_lbl(lang, "Required vs Observed γE (§4.8.4.1)", "Gerekli ve Gözlenen γE (§4.8.4.1)"), f"Required={_fmt(ge.get('required_gamma_e'), 2)} · Observed={_fmt(ge.get('observed_gamma_e'), 2)} ({ge.get('status')})"),
+        (_lbl(lang, "Base Shear Scaling β (X / Y)", "Taban Kesme Ölçeği β (X / Y)"), f"βx={_fmt(ge.get('beta_x'), 3)} · βy={_fmt(ge.get('beta_y'), 3)}"),
+        (_lbl(lang, "θII (TBDY §4.9.2) vs Q Sway (TS 500 §7.6)", "θII (TBDY §4.9.2) ve Q Ötelenme İndeksi (TS 500 §7.6)"), _lbl(lang, "Evaluated independently: θII_lim = 0.12·D/(Ch·R) governs seismic second-order amplification; TS 500 Q ≤ 0.05 governs column slenderness sway classification (no double amplification).", "Bağımsız değerlendirilir: θII_lim = 0.12·D/(Ch·R) deprem ikinci mertebe büyütmesini; TS 500 Q ≤ 0.05 kolon narinlik ötelenme sınıfını belirler (çifte büyütme yapılmaz).")),
+    ]
+    return "".join([
+        f'<h3>{_esc(_lbl(lang, "2.0 · γE Irregularity Reconciliation & θII / Q Separation", "2.0 · γE Düzensizlik Mutabakatı ve θII / Q Ayrımı"))}</h3>',
+        _html_kv(pairs),
+    ])
+
+
+def report_chrome_labels(lang: str = "en") -> dict[str, str]:
+    """Localized chrome titles & headings while preserving strict machine invariants."""
+    lang = normalize_report_lang(lang)
+    return {
+        "html_lang": "tr" if lang == "tr" else "en",
+        "doc_title_prefix": _lbl(lang, "Engineer Summary", "Mühendis Hesap Özeti Raporu"),
+        "h1": _lbl(lang, "Engineer Summary Report", "TBDY 2018 & TS 500 Mühendis Hesap Özeti Raporu"),
+        "subtitle": _lbl(
+            lang,
+            "Read-only single-authority projection of the sealed TBDY-Next report payload. No recalculation is performed by this document.",
+            "Mühürlü TBDY-Next rapor yükünün salt-okunur tek-otorite projeksiyonu. Bu belge herhangi bir yeniden hesaplama yapmaz.",
+        ),
+        "preflight_heading": _lbl(lang, "Pre-Flight Audit Gate:", "Analiz Öncesi Denetim Kapısı:"),
+        "release_gate_title": _lbl(lang, "Formal Release Gate (G1–G7 · Fail-Closed)", "Resmî Serbest Bırakma Kapısı (G1–G7 · Güvenli-Kapalı)"),
+        "supervisor_title": _lbl(lang, "Supervisor / GAP closure status", "Denetçi / GAP Kapanış Durumu"),
+        "part_a": _lbl(lang, "Part A — Delivered Engineering Scope & Calculations", "Bölüm A — Teslim Edilen Mühendislik Kapsamı ve Hesaplar"),
+        "part_b": _lbl(lang, "Part B — Pending / Missing ETABS Inputs (HOLD_MISSING_INPUT)", "Bölüm B — Bekleyen / Eksik ETABS Girdileri (HOLD_MISSING_INPUT)"),
+        "sec_2": _lbl(lang, "2. Global Response, Base Shear (V08 Beta), Storey Shears & Drifts", "2. Global Davranış, Taban Kesme (V08 Beta), Kat Kesmeleri ve Ötelemeler"),
+        "sec_4": _lbl(lang, "4. Columns — Axial, Shear, PMM & Reinforcement Schedule", "4. Kolonlar — Eksenel, Kesme, PMM ve Donatı Çizelgesi"),
+        "sec_5": _lbl(lang, "5. Beams & Coupling Beams", "5. Kirişler ve Bağ Kirişleri"),
+        "sec_6": _lbl(lang, "6. Shear Walls (Boundary Zone, Axial, Shear, Friction, PMM) & Supports", "6. Perdeler (Başlık Bölgesi, Eksenel, Kesme, Sürtünme, PMM), Döşemeler ve Temel"),
+        "delivered_cards_prefix": _lbl(lang, "8. Delivered & Linked V-Cards", "8. Teslim Edilen ve Bağlı V-Kartları"),
+        "held_cards_prefix": _lbl(lang, "Pending / Missing ETABS Inputs", "Bekleyen / Eksik ETABS Girdileri"),
+        "footer_prefix": _lbl(lang, "Read-only engineer summary", "Salt-okunur mühendis hesap özeti"),
+        "footer_audit_link": _lbl(lang, "Full forensic audit print remains available at", "Tam adli denetim çıktısı için bağlantı:"),
+    }

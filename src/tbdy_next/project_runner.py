@@ -249,12 +249,16 @@ def _emit_outputs(
     if summary_json_path is not None and summary_json_path != default_summary_json:
         _write_json(summary_json_path, summary)
 
-    summary_html_text = render_engineer_summary_html(summary)
+    summary_html_text = render_engineer_summary_html(summary, lang="en")
     default_summary_html = run_dir / "engineer_summary.html"
     default_summary_html.write_text(summary_html_text, encoding="utf-8")
     if summary_html_path is not None and summary_html_path != default_summary_html:
         summary_html_path.parent.mkdir(parents=True, exist_ok=True)
         summary_html_path.write_text(summary_html_text, encoding="utf-8")
+
+    summary_html_tr_text = render_engineer_summary_html(summary, lang="tr")
+    default_summary_html_tr = run_dir / "engineer_summary_tr.html"
+    default_summary_html_tr.write_text(summary_html_tr_text, encoding="utf-8")
 
     docx_report = None
     target_docx = None
@@ -294,6 +298,7 @@ def _emit_outputs(
         "r08_expected": r08.get("expected_story_direction_count"),
         "report_html": str(html_path or default_html),
         "summary_html": str(summary_html_path or default_summary_html),
+        "summary_html_tr": str(default_summary_html_tr),
         "summary_json": str(summary_json_path or default_summary_json),
         "docx_out": str(target_docx) if target_docx is not None else None,
         "docx_filled_count": len(docx_report["filled"]) if docx_report else None,
