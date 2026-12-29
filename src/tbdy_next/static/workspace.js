@@ -1909,7 +1909,7 @@
     const nVal = toFiniteNum(pick('n_live', 'n_live', 'n_live'));
     const occ = cleanStr(pick('occupancy_class', 'occupancy_class'));
     const soil = cleanStr(pick('soil_class', 'site_class'));
-    const ddLevel = cleanStr(pick('dd_level', 'dd_level') || pp.design_earthquake_level || pp.earthquake_level);
+    const ddLevel = cleanStr(pp.DD || pp.dd_level || (fields.dd_level && fields.dd_level.value));
     const basementDeclared = toTriBool(pick('has_rigid_basement', 'has_rigid_basement'));
     const lam = toFiniteNum(pick('lambda_drift', 'lambda_drift'));
     const qAllow = toFiniteNum(pick('bearing_limit_kpa', 'bearing_limit_kpa'));
@@ -1928,9 +1928,13 @@
       nVal !== null
         ? {key: 'n', label: 'n', value: 'n=' + nVal.toFixed(2) + (occ ? ' (' + occ + ')' : ''), held: false}
         : holdItem('n', 'n'),
-      soil
-        ? {key: 'dd_soil', label: 'DD / Soil', value: ddLevel ? ddLevel + ' · ' + soil : (verified ? 'DD-2 · ' + soil : soil), held: false}
-        : holdItem('dd_soil', 'DD / Soil'),
+      (ddLevel && soil)
+        ? {key: 'dd_soil', label: 'DD / Soil', value: ddLevel + ' · ' + soil, held: false}
+        : ddLevel
+          ? {key: 'dd_soil', label: 'DD / Soil', value: ddLevel + ' · HOLD', held: true}
+          : soil
+            ? {key: 'dd_soil', label: 'DD / Soil', value: 'HOLD · ' + soil, held: true}
+            : holdItem('dd_soil', 'DD / Soil'),
       basementDeclared !== null
         ? {key: 'basement', label: 'Basement', value: basementDeclared ? 'Rigid: Yes' : 'Rigid: No', held: false}
         : holdItem('basement', 'Basement'),
@@ -2034,6 +2038,11 @@
     setVal('pbSds', pick('sds', 'SDS'));
     setVal('pbSd1', pick('sd1', 'SD1'));
     setVal('pbSoil', pick('soil_class', 'site_class'));
+    const ddEl = byId('pbDdLevel');
+    if (ddEl) {
+      const pp = (vb && vb.project_parameters) || {};
+      ddEl.value = String(pp.DD || pp.dd_level || (fields.dd_level && fields.dd_level.value) || '');
+    }
     setVal('pbBks', pick('bks', 'BKS'));
     setVal('pbOcc', pick('occupancy_class', 'occupancy_class'));
     setVal('pbHn', pick('hn_m', 'H_N'));
@@ -2083,6 +2092,7 @@
       sds: byId('pbSds')?.value || null,
       sd1: byId('pbSd1')?.value || null,
       soil_class: byId('pbSoil')?.value || '',
+      dd_level: byId('pbDdLevel')?.value || null,
       bks: byId('pbBks')?.value || null,
       occupancy_class: byId('pbOcc')?.value || '',
       hn_m: byId('pbHn')?.value || null,

@@ -230,13 +230,27 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     etabs_story_num = _num(topo_details.get("story_count"))
     etabs_story_count = int(etabs_story_num) if etabs_story_num is not None else None
     base_story = _text(topo_details.get("base_story")).strip() or ("Base" if etabs_story_count is not None else None)
+    pb_dd = _text(pb_pp.get("DD") or pb_pp.get("dd_level")).strip()
+    smap_dd_entry = _m(smap.get("DD"))
+    smap_dd = _text(smap_dd_entry.get("value")).strip()
+    smap_dd_origin = _text(smap_dd_entry.get("origin")).strip()
+    if pb_dd:
+        earthquake_level = pb_dd
+        earthquake_level_origin = "ENGINEER_VERIFIED_INPUT"
+    elif smap_dd:
+        earthquake_level = f"{smap_dd} (PROJECT_DEFAULT)" if smap_dd_origin == "PROJECT_DEFAULT" else smap_dd
+        earthquake_level_origin = smap_dd_origin or "PROJECT_INPUT"
+    else:
+        earthquake_level = "HOLD_DD_UNDECLARED"
+        earthquake_level_origin = "HOLD_DD_UNDECLARED"
     return {
         "code_basis": "TBDY 2018 (DD-2, DGT) + TS 500",
         "performance_target": "Controlled Damage (KH)",
         "etabs_version": etabs_version,
         "captured_at_utc": _text(summary.get("captured_at_utc")).strip() or None,
         "project_basis_verified_at_utc": _text(pb.get("verified_at_utc")).strip() or None,
-        "earthquake_level": _m(smap.get("DD")).get("value") or "DD-2",
+        "earthquake_level": earthquake_level,
+        "earthquake_level_origin": earthquake_level_origin,
         "site_class": _m(smap.get("SiteClass")).get("value") or pb_pp.get("site_class"),
         "ss": _num(_m(smap.get("Ss")).get("value")) or _num(pb_pp.get("Ss")),
         "s1": _num(_m(smap.get("S1")).get("value")) or _num(pb_pp.get("S1")),
@@ -915,21 +929,25 @@ def _build_executive_control_gates(
         )
         drift_st = "EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE"
         drift_note = f"DD-3 λ={lam_val:.3f} (limit {drift_lim_cls}, verified{f' by {pb_by}' if pb_by else ''})"
-        if pb_pp.get("lambda_drift") is not None:
-            gate_eval = evaluate_release_gate(summary)
-            g4 = next(
-                (
-                    _m(g)
-                    for g in _seq(gate_eval.get("gates"))
-                    if _text(_m(g).get("id")) == "G4_GLOBAL_SEISMIC_STABILITY"
-                ),
-                {},
-            )
-            g4_status = _text(g4.get("status")).upper()
-            if g4_status in ("FAIL", "HOLD"):
-                g4_reasons = [display_release_gate_reason(rs, summary) for rs in _seq(g4.get("reasons"))]
-                reason_hint = f" [G4={g4_status}: {', '.join(g4_reasons[:2])}]" if g4_reasons else f" [G4={g4_status}]"
+        gate_eval = evaluate_release_gate(summary)
+        g4 = next(
+            (
+                _m(g)
+                for g in _seq(gate_eval.get("gates"))
+                if _text(_m(g).get("id")) == "G4_GLOBAL_SEISMIC_STABILITY"
+            ),
+            {},
+        )
+        g4_status = _text(g4.get("status")).upper()
+        if g4_status == "FAIL":
+            drift_st = "FAIL_G4_BINDING"
+        if g4_status in ("FAIL", "HOLD"):
+            g4_reasons = [display_release_gate_reason(rs, summary) for rs in _seq(g4.get("reasons"))]
+            reason_hint = f" [G4={g4_status}: {', '.join(g4_reasons[:2])}]" if g4_reasons else f" [G4={g4_status}]"
+            if pb_pp.get("lambda_drift") is not None:
                 drift_note += f"; Project Basis lambda verified; G4 / TBDY 4.9 gate remains binding (NOT_PROVEN).{reason_hint}"
+            else:
+                drift_note += f"; G4 / TBDY 4.9 gate remains binding (NOT_PROVEN).{reason_hint}"
     else:
         drift_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
         drift_st = "NOT_PROVEN_DD3_LAMBDA_MISSING"
@@ -1393,13 +1411,13 @@ def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en"
             if pb_ts_disp
             else []
         ),
-        (_lbl(lang, "Earthquake Level / Performance", "Deprem Düzeyi / Performans Hedefi"), f"{cov.get('earthquake_level') or 'DD-2'} · {cov.get('performance_target')}"),
+        (_lbl(lang, "Earthquake Level / Performance", "Deprem Düzeyi / Performans Hedefi"), f"{cov.get('earthquake_level') or 'HOLD_DD_UNDECLARED'} · {cov.get('performance_target')}"),
         (_lbl(lang, "Site Class / Spectrum (Ss, S1)", "Zemin Sınıfı / Spektrum (Ss, S1)"), f"{cov.get('site_class') or '—'} · Ss={_fmt(cov.get('ss'), 3)} · S1={_fmt(cov.get('s1'), 3)}"),
         (_lbl(lang, "Site Factors & Design Spectrum (Fs, F1, SDS, SD1)", "Zemin Katsayıları ve Tasarım Spektrumu"), f"Fs={_fmt(cov.get('fs'), 3)} · F1={_fmt(cov.get('f1'), 3)} · SDS={sds_txt} · SD1={sd1_txt}"),
         (_lbl(lang, "Corner Periods (TA, TB, TL · TBDY Eq. 2.3)", "Köşe Periyotları (TA, TB, TL · TBDY Denk. 2.3)"), f"TA={ta_txt} · TB={tb_txt} · TL={_fmt(cov.get('tl_s'), 2)} s"),
         (_lbl(lang, "DD-3 / λ Drift Factor (§4.9.1)", "DD-3 / λ Göreli Öteleme Katsayısı (§4.9.1)"), dd3_txt),
         (_lbl(lang, "Live-Load Participation (n / Occupancy)", "Hareketli Yük Katılımı (n / Kullanım)"), n_txt),
-        (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · Storeys={story_disp}"),
+        (_lbl(lang, "Building Classification (BKS, I, DTS, HN, BYS)", "Bina Sınıflandırması (BKS, I, DTS, HN, BYS)"), f"BKS={cov.get('bks') or '—'} · I={_fmt(cov.get('importance_i'), 2)} · DTS={cov.get('dts') or '—'} · HN={_fmt(cov.get('hn_m'), 2)} m · BYS={cov.get('bys') or '—'} · {_lbl(lang, 'Storeys', 'Katlar')}={story_disp}"),
         (_lbl(lang, "Release / Compliance Status", "Serbest Bırakma / Uygunluk Durumu"), f"{cov.get('engineering_release')} · {cov.get('formal_compliance')}"),
     ]
 

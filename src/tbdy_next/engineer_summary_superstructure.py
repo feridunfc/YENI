@@ -91,6 +91,36 @@ def _get(d: Any, *keys: str, default: Any = None) -> Any:
 
 # ---------------- Chapter 1: Seismic Design Basis, Materials & Modal ----------------
 
+_SEISMIC_LABEL_EN: dict[str, str] = {
+    "DD": "Earthquake Ground Motion Level (DD)",
+    "SiteClass": "Local Soil Class",
+    "Ss": "Short-Period Spectral Acceleration (Ss)",
+    "S1": "1.0 s Period Spectral Acceleration (S1)",
+    "Fs": "Site Factor (Fs)",
+    "F1": "Site Factor (F1)",
+    "SDS": "Design Spectral Acceleration (SDS)",
+    "SD1": "Design Spectral Acceleration (SD1)",
+    "TL": "Long-Period Transition (TL, s)",
+    "BKS": "Building Importance Class (BKS)",
+    "I": "Building Importance Factor (I)",
+    "DTS": "Earthquake Design Class (DTS)",
+    "HN": "Total Building Height (HN, m)",
+    "BYS": "Building Height Class (BYS)",
+    "Rx": "Structural System Behavior Factor (Rx)",
+    "Ry": "Structural System Behavior Factor (Ry)",
+    "Dx": "Overstrength Factor (Dx)",
+    "Dy": "Overstrength Factor (Dy)",
+    "DampRatio": "Damping Ratio",
+    "n": "Live-Load Mass Participation Factor (n)",
+}
+
+_TABLE42_FAMILY_EN: dict[str, str] = {
+    "Kiriş (Eğilme — I2/I3)": "Beam (Flexure — I2/I3)",
+    "Kolon (Eğilme — I2/I3)": "Column (Flexure — I2/I3)",
+    "Perde (Düzlem İçi — f11/f22/f12)": "Shear Wall (In-Plane — f11/f22/f12)",
+    "Perde / Döşeme (Düzlem Dışı — m11/m22/m12)": "Shear Wall / Slab (Out-of-Plane — m11/m22/m12)",
+}
+
 _SEISMIC_KEYS = (
     ("DD", "Deprem Yer Hareketi Düzeyi (DD)"),
     ("SiteClass", "Yerel Zemin Sınıfı"),
@@ -296,47 +326,76 @@ def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _translate_table42_obs(obs: str, *, lang: str) -> str:
+    if lang == "tr":
+        return obs
+    en_obs = (
+        obs.replace("ETABS .e2k doğrulaması bekliyor", "Pending ETABS .e2k verification")
+        .replace("kesit 0.35", "sections at 0.35")
+    )
+    if lang == "bilingual":
+        return f"{obs} / {en_obs}" if en_obs != obs else obs
+    return en_obs
+
+
 def render_table42_modifiers_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
     lang = normalize_report_lang(lang)
     d = _m(data)
     bs = _seq(d.get("beam_sections"))
     if not bs:
         return []
-    out: list[str] = ["<h3>1.4 · Etkin Kesit Rijitlik Çarpanları (TBDY 2018 Tablo 4.2)</h3>"]
+    out: list[str] = [
+        f'<h3>{_esc(_lbl(lang, "1.4 · Cracked Section Stiffness Modifiers (TBDY 2018 Table 4.2)", "1.4 · Etkin Kesit Rijitlik Çarpanları (TBDY 2018 Tablo 4.2)"))}</h3>'
+    ]
     ref = _seq(d.get("tbdy_table42_reference"))
     if ref:
-        rows = [[_text(_m(r).get("family")), _text(_m(r).get("target")), _text(_m(r).get("observed"))] for r in ref]
-        out.append(_table(["Eleman Grubu", "TBDY 4.2 Hedef", "Model Gözlemi"], rows))
+        rows = [
+            [
+                _lbl(lang, _TABLE42_FAMILY_EN.get(_text(_m(r).get("family")), _text(_m(r).get("family"))), _text(_m(r).get("family"))),
+                _text(_m(r).get("target")),
+                _translate_table42_obs(_text(_m(r).get("observed")), lang=lang),
+            ]
+            for r in ref
+        ]
+        out.append(_table(
+            [_lbl(lang, "Element Group", "Eleman Grubu"), _lbl(lang, "TBDY 4.2 Target", "TBDY 4.2 Hedef"), _lbl(lang, "Model Observation", "Model Gözlemi")],
+            rows,
+            _lbl(lang, "No data.", "Veri yok."),
+        ))
     b_rows = [[
         _text(_m(b).get("section")),
         _fmt(_m(b).get("i2mod"), 2),
         _fmt(_m(b).get("i3mod"), 2),
         _fmt(_m(b).get("jmod"), 2),
         _fmt(_m(b).get("tbdy_target"), 2),
-        "Uygun" if _m(b).get("compliant") else "Uygun Değil",
+        _lbl(lang, "Compliant", "Uygun") if _m(b).get("compliant") else _lbl(lang, "Non-Compliant", "Uygun Değil"),
     ] for b in bs]
-    out.append(_table(["Kiriş Kesiti", "I2MOD", "I3MOD", "JMOD", "TBDY Hedef", "Durum"], b_rows))
+    out.append(_table(
+        [_lbl(lang, "Beam Section", "Kiriş Kesiti"), "I2MOD", "I3MOD", "JMOD", _lbl(lang, "TBDY Target", "TBDY Hedef"), _lbl(lang, "Status", "Durum")],
+        b_rows,
+        _lbl(lang, "No data.", "Veri yok."),
+    ))
     r03_st = _text(d.get("r03_gate_status"))
     r03_mod = _text(d.get("r03_modifier_status"))
     if r03_st or r03_mod:
-        extra = f" (R03 kapı: {r03_st}" + (f", rijitlik kontrolü: {r03_mod}" if r03_mod else "") + ")"
-        if lang == "tr":
-            note_txt = (
-                f"Analiz öncesi rijitlik PASS sonucu Tablo 4.2 profilinin tanımlı olduğunu gösterir. "
-                f"Yukarıdaki mühürlü denetim satırları bu koşuda kayıtlı olan obje/özellik kanıtlarıdır. "
-                f".e2k doğrulaması bekleyen aileler HOLD olarak kalır. "
-                f"Genel rijitlik uygunluğu mühendislik serbest bırakma PASS'i değildir. "
-                f"Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{extra}."
-            )
-        else:
-            note_txt = (
-                f"Pre-flight stiffness PASS means the Table 4.2 profile is configured. "
-                f"Sealed audit rows above are the object/property evidence already recorded for this run. "
-                f"Families that still say .e2k verification is pending remain HOLD. "
-                f"Overall stiffness compliance is not an engineering release PASS. "
-                f"Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{extra}."
-            )
-        out.append(f'<p class="muted"><strong>Kapsam Notu:</strong> {_esc(note_txt)}</p>')
+        extra_tr = f" (R03 kapı: {r03_st}" + (f", rijitlik kontrolü: {r03_mod}" if r03_mod else "") + ")"
+        extra_en = f" (R03 gate: {r03_st}" + (f", stiffness check: {r03_mod}" if r03_mod else "") + ")"
+        note_tr = (
+            f"Analiz öncesi rijitlik PASS sonucu Tablo 4.2 profilinin tanımlı olduğunu gösterir. "
+            f"Yukarıdaki mühürlü denetim satırları bu koşuda kayıtlı olan obje/özellik kanıtlarıdır. "
+            f".e2k doğrulaması bekleyen aileler HOLD olarak kalır. "
+            f"Genel rijitlik uygunluğu mühendislik serbest bırakma PASS'i değildir. "
+            f"Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{extra_tr}."
+        )
+        note_en = (
+            f"Pre-flight stiffness PASS means the Table 4.2 profile is configured. "
+            f"Sealed audit rows above are the object/property evidence already recorded for this run. "
+            f"Families that still say .e2k verification is pending remain HOLD. "
+            f"Overall stiffness compliance is not an engineering release PASS. "
+            f"Building-wide object-level stiffness modifier verification is audited separately on the R03 analysis basis{extra_en}."
+        )
+        scope_lbl = _lbl(lang, "Scope Note:", "Kapsam Notu:")
+        out.append(f'<p class="muted"><strong>{_esc(scope_lbl)}</strong> {_esc(_lbl(lang, note_en, note_tr))}</p>')
     return out
 
 
@@ -352,25 +411,47 @@ def render_seismic_and_modal_html(sec: Mapping[str, Any], *, lang: str = "en") -
 
     body: list[str] = []
     if params:
-        body.append("<h3>1.1 · Depremsellik ve Taşıyıcı Sistem Parametreleri (TBDY 2018 Bölüm 2–4)</h3>")
-        p_rows = [[p.get("key"), p.get("label"), p.get("value"), p.get("origin") or "—"] for p in params]
-        body.append(_table(["Kod", "Parametre", "Değer", "Kaynak"], p_rows))
+        body.append(
+            f'<h3>{_esc(_lbl(lang, "1.1 · Seismic Design Parameters (TBDY 2018 Ch. 2–4)", "1.1 · Depremsellik ve Taşıyıcı Sistem Parametreleri (TBDY 2018 Bölüm 2–4)"))}</h3>'
+        )
+        p_rows = [
+            [
+                p.get("key"),
+                _lbl(lang, _SEISMIC_LABEL_EN.get(_text(p.get("key")), _text(p.get("label"))), _text(p.get("label"))),
+                p.get("value"),
+                p.get("origin") or "—",
+            ]
+            for p in params
+        ]
+        body.append(_table(
+            [_lbl(lang, "Code", "Kod"), _lbl(lang, "Parameter", "Parametre"), _lbl(lang, "Value", "Değer"), _lbl(lang, "Origin", "Kaynak")],
+            p_rows,
+            _lbl(lang, "No data.", "Veri yok."),
+        ))
     if materials:
-        body.append("<h3>1.2 · Kullanılan Malzemeler ve Eleman Grupları</h3>")
+        body.append(
+            f'<h3>{_esc(_lbl(lang, "1.2 · Materials and Member Groups", "1.2 · Kullanılan Malzemeler ve Eleman Grupları"))}</h3>'
+        )
         m_rows = [[m.get("material_name"), m.get("member_type"), m.get("member_count"), m.get("classification")] for m in materials]
-        body.append(_table(["Malzeme", "Eleman Tipi", "Adet", "Sınıflandırma"], m_rows))
+        body.append(_table(
+            [_lbl(lang, "Material", "Malzeme"), _lbl(lang, "Member Type", "Eleman Tipi"), _lbl(lang, "Count", "Adet"), _lbl(lang, "Classification", "Sınıflandırma")],
+            m_rows,
+            _lbl(lang, "No data.", "Veri yok."),
+        ))
     m_rows = _seq(modal.get("rows"))
     if m_rows:
         total_m = modal.get("total_modes", len(m_rows))
-        body.append(f"<h3>1.3 · Modal Analiz ve Kütle Katılım Oranları (İlk modlar + ≥%95 eşiği · Toplam {total_m} mod)</h3>")
-        body.append(_table(_seq(modal.get("headers")), m_rows))
+        body.append(
+            f'<h3>{_esc(_lbl(lang, f"1.3 · Modal Analysis & Mass Participation (First modes + ≥95% threshold · Total {total_m} modes)", f"1.3 · Modal Analiz ve Kütle Katılım Oranları (İlk modlar + ≥%95 eşiği · Toplam {total_m} mod)"))}</h3>'
+        )
+        body.append(_table(_seq(modal.get("headers")), m_rows, _lbl(lang, "No data.", "Veri yok.")))
         if modal.get("note"):
             body.append(f'<p class="muted">{_esc(modal.get("note"))}</p>')
     body.extend(render_table42_modifiers_html(t42, lang=lang))
-    sec_title = (
-        "1. Depremsellik, Malzeme ve Modal Analiz"
-        if lang == "tr"
-        else "1. Depremsellik, Malzeme ve Modal Analiz (Seismic Design Basis & Modal)"
+    sec_title = _lbl(
+        lang,
+        "1. Seismic Design Basis, Materials & Modal Analysis",
+        "1. Depremsellik, Malzeme ve Modal Analiz",
     )
     return _section(sec_title, body)
 
@@ -482,7 +563,9 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any], *, lang: str =
 
     drift_rows = _seq(data.get("drift_rows"))
     if drift_rows:
-        out.append("<h3>2.3 · Göreli Kat Ötelemeleri (TBDY 4.9.1 — Ham Δ/h ve Etkin (R/I)·Δ/h)</h3>")
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "2.3 · Interstorey Drifts (TBDY 4.9.1 — Raw Δ/h & Effective (R/I)·Δ/h)", "2.3 · Göreli Kat Ötelemeleri (TBDY 4.9.1 — Ham Δ/h ve Etkin (R/I)·Δ/h)"))}</h3>'
+        )
         rows = [[
             d.get("story"),
             f"{d.get('case')} / {d.get('direction')}",
@@ -495,8 +578,19 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any], *, lang: str =
             _fmt(d.get("ratio_0016"), 3),
         ] for d in drift_rows]
         out.append(_table(
-            ["Kat", "Yük / Yön", _lbl(lang, "Direction role", "Yön Rolü"), "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
+            [
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Load / Dir", "Yük / Yön"),
+                _lbl(lang, "Direction role", "Yön Rolü"),
+                "h (m)",
+                "Δ_max (mm)",
+                "ETABS Δ/h",
+                "(R/I)·Δ/h",
+                _lbl(lang, "Ratio / 0.008", "Oran / 0.008"),
+                _lbl(lang, "Ratio / 0.016", "Oran / 0.016"),
+            ],
             rows,
+            _lbl(lang, "No data.", "Veri yok."),
         ))
         shown = len(drift_rows)
         primary_n = sum(1 for d in drift_rows if d.get("primary_direction"))
@@ -507,45 +601,76 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any], *, lang: str =
         out.append(
             f'<p class="muted">{_esc(_lbl(lang, f"Drift coverage: {shown} source story-case-direction rows shown ({primary_n} primary). Source-scenario pre-check observations with (R/I)·Δ/h / 0.008 > 1: {len(source_exc)}. TBDY 4.9 compliance remains NOT_PROVEN; this table is not a proven code violation.", f"Öteleme kapsamı: {shown} kaynak kat-yük-yön satırı gösteriliyor ({primary_n} ana yön). Kaynak senaryo ön kontrolünde (R/I)·Δ/h / 0.008 > 1 gözlemi: {len(source_exc)}. TBDY 4.9 uygunluğu NOT_PROVEN kalır; bu tablo kanıtlanmış yönetmelik ihlali değildir."))}</p>'
         )
-        verified_note = ""
+        verified_note_tr = ""
+        verified_note_en = ""
         if data.get("lambda_drift_verified") is not None:
             cls_txt = _text(data.get("drift_limit_class_verified"))
-            verified_note = (
+            verified_note_tr = (
                 f" Mühendis onaylı girdi: λ={_fmt(data.get('lambda_drift_verified'), 3)}"
                 + (f", sınır sınıfı={cls_txt}" if cls_txt else "")
                 + "."
             )
-        out.append(
-            f'<p class="muted">Not: (R/I)·Δ/h değerleri λ(DD-3/DD-2) katsayısı öncesi üst sınır referansıdır '
-            f'(Rx={_esc(_fmt(data.get("Rx"), 1))}, Ry={_esc(_fmt(data.get("Ry"), 1))}, I={_esc(_fmt(data.get("I"), 1))}).'
-            f'{_esc(verified_note)}</p>'
+            verified_note_en = (
+                f" Engineer-verified input: λ={_fmt(data.get('lambda_drift_verified'), 3)}"
+                + (f", limit class={cls_txt}" if cls_txt else "")
+                + "."
+            )
+        note_23_tr = (
+            f"Not: (R/I)·Δ/h değerleri λ(DD-3/DD-2) katsayısı öncesi üst sınır referansıdır "
+            f"(Rx={_fmt(data.get('Rx'), 1)}, Ry={_fmt(data.get('Ry'), 1)}, I={_fmt(data.get('I'), 1)})."
+            f"{verified_note_tr}"
         )
+        note_23_en = (
+            f"Note: (R/I)·Δ/h values are pre-λ(DD-3/DD-2) upper-bound references "
+            f"(Rx={_fmt(data.get('Rx'), 1)}, Ry={_fmt(data.get('Ry'), 1)}, I={_fmt(data.get('I'), 1)})."
+            f"{verified_note_en}"
+        )
+        out.append(f'<p class="muted">{_esc(_lbl(lang, note_23_en, note_23_tr))}</p>')
 
     period = _m(data.get("period_table"))
     if _seq(period.get("rows")):
-        out.append("<h3>2.4 · Maksimum Periyot Kontrolü (TBDY 4.7.3 — T1 vs 1.4 TpA)</h3>")
-        out.append(_table(_seq(period.get("headers")), _seq(period.get("rows"))))
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "2.4 · Maximum Period Check (TBDY 4.7.3 — T1 vs 1.4 TpA)", "2.4 · Maksimum Periyot Kontrolü (TBDY 4.7.3 — T1 vs 1.4 TpA)"))}</h3>'
+        )
+        out.append(_table(_seq(period.get("headers")), _seq(period.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
         pref = _m(period.get("reference_preview"))
         if pref.get("cap_1_4_tpa_s"):
-            ratio_txt = f", T_kullanılan / 1.4TpA = {_fmt(pref.get('used_over_cap'), 3)}" if pref.get("used_over_cap") is not None else ""
-            out.append(
-                f'<p class="muted"><strong>Unresolved Nedeni &amp; Referans Hesap (TBDY 4.7.3.4):</strong> '
-                f'Motor, HN = {_esc(_fmt(pref.get("hn_m"), 2))} m değeri "{_esc(pref.get("hn_origin"))}" '
+            ratio_tr = f", T_kullanılan / 1.4TpA = {_fmt(pref.get('used_over_cap'), 3)}" if pref.get("used_over_cap") is not None else ""
+            ratio_en = f", T_used / 1.4TpA = {_fmt(pref.get('used_over_cap'), 3)}" if pref.get("used_over_cap") is not None else ""
+            p_lbl = _lbl(lang, "Unresolved Reason & Reference Check (TBDY 4.7.3.4):", "Unresolved Nedeni & Referans Hesap (TBDY 4.7.3.4):")
+            p_tr = (
+                f'Motor, HN = {_fmt(pref.get("hn_m"), 2)} m değeri "{pref.get("hn_origin")}" '
                 f'(rijit bodrum üstü / temel tabanı onayı bekleniyor) olduğu için resmi sınırı Unresolved bırakır. '
-                f'Referans girdiyle (Ct = {_esc(_fmt(pref.get("ct"), 2))}, HN = {_esc(_fmt(pref.get("hn_m"), 2))} m): '
-                f'TpA = {_esc(_fmt(pref.get("tpa_s"), 3))} s, 1.4·TpA = {_esc(_fmt(pref.get("cap_1_4_tpa_s"), 3))} s'
-                f'{_esc(ratio_txt)}. Kesin kapanış için onaylı bina taban yüksekliği (HN) PROJECT_INPUT olarak bağlanmalıdır.</p>'
+                f'Referans girdiyle (Ct = {_fmt(pref.get("ct"), 2)}, HN = {_fmt(pref.get("hn_m"), 2)} m): '
+                f'TpA = {_fmt(pref.get("tpa_s"), 3)} s, 1.4·TpA = {_fmt(pref.get("cap_1_4_tpa_s"), 3)} s'
+                f'{ratio_tr}. Kesin kapanış için onaylı bina taban yüksekliği (HN) PROJECT_INPUT olarak bağlanmalıdır.'
             )
+            p_en = (
+                f'The engine leaves the formal limit Unresolved because HN = {_fmt(pref.get("hn_m"), 2)} m has origin "{pref.get("hn_origin")}" '
+                f'(awaiting rigid-basement / foundation base confirmation). '
+                f'With reference input (Ct = {_fmt(pref.get("ct"), 2)}, HN = {_fmt(pref.get("hn_m"), 2)} m): '
+                f'TpA = {_fmt(pref.get("tpa_s"), 3)} s, 1.4·TpA = {_fmt(pref.get("cap_1_4_tpa_s"), 3)} s'
+                f'{ratio_en}. Verified building base height (HN) must be bound as PROJECT_INPUT for final closure.'
+            )
+            out.append(f'<p class="muted"><strong>{_esc(p_lbl)}</strong> {_esc(_lbl(lang, p_en, p_tr))}</p>')
 
     diap = _m(data.get("diaphragm_table"))
     if _seq(diap.get("rows")):
-        out.append("<h3>2.5 · Diyafram Düzlem-İçi Kuvvet Aktarımı (V32 — TBDY 7.11.5)</h3>")
-        out.append(_table(_seq(diap.get("headers")), _seq(diap.get("rows"))))
         out.append(
-            '<p class="muted">Not: Diyafram kapasite sütunu modele özgü onaylı kolektör demiri girilmediği sürece '
-            'nominal döşeme/aktarım tahmini (2Φ16 + ρ_min · 6 m) kullanır; bu satırdaki aşımlar kesin as-built yetersizlik değil, '
-            'kolektör donatısı boyutlandırma gereksinimini gösterir.</p>'
+            f'<h3>{_esc(_lbl(lang, "2.5 · Diaphragm In-Plane Force Transfer (V32 — TBDY 7.11.5)", "2.5 · Diyafram Düzlem-İçi Kuvvet Aktarımı (V32 — TBDY 7.11.5)"))}</h3>'
         )
+        out.append(_table(_seq(diap.get("headers")), _seq(diap.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
+        diap_note_tr = (
+            "Not: Diyafram kapasite sütunu modele özgü onaylı kolektör demiri girilmediği sürece "
+            "nominal döşeme/aktarım tahmini (2Φ16 + ρ_min · 6 m) kullanır; bu satırdaki aşımlar kesin as-built yetersizlik değil, "
+            "kolektör donatısı boyutlandırma gereksinimini gösterir."
+        )
+        diap_note_en = (
+            "Note: Unless model-specific approved collector reinforcement is provided, the diaphragm capacity column "
+            "uses a nominal slab/transfer estimate (2Φ16 + ρ_min · 6 m); exceedances indicate collector-bar sizing requirements "
+            "rather than definitive as-built inadequacy."
+        )
+        out.append(f'<p class="muted">{_esc(_lbl(lang, diap_note_en, diap_note_tr))}</p>')
         if diap.get("note"):
             out.append(f'<p class="muted">{_esc(diap.get("note"))}</p>')
     return out
@@ -781,10 +906,10 @@ def render_irregularities_html(sec: Mapping[str, Any], *, lang: str = "en") -> s
         parts.append(f'<h3>{_esc(_lbl(lang, "3.6 · B3 — Vertical Structural Element Discontinuity", "3.6 · B3 — Düşey Taşıyıcı Süreksizliği"))}</h3>')
         parts.append(_table(_seq(b3.get("headers")), _seq(b3.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
 
-    sec_title = (
-        "3. Bina Düzensizlikleri (TBDY 2018 Tablo 3.6 — A1..B3)"
-        if lang == "tr"
-        else "3. Bina Düzensizlikleri (Structural Irregularities — TBDY 2018 Table 3.6 A1..B3)"
+    sec_title = _lbl(
+        lang,
+        "3. Structural Irregularities (TBDY 2018 Table 3.6 — A1..B3)",
+        "3. Bina Düzensizlikleri (TBDY 2018 Tablo 3.6 — A1..B3)",
     )
     return _section(sec_title, parts)
 
@@ -897,30 +1022,58 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def render_column_engineering_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
-    normalize_report_lang(lang)
+    lang = normalize_report_lang(lang)
     data = _m(data)
     ax = _m(data.get("axial"))
     sh = _m(data.get("shear_confinement"))
     out: list[str] = []
 
     if _seq(ax.get("top_rows")):
-        out.append("<h3>4.1 · Kolon Eksenel Yük Kontrolü (TBDY 7.3.1.2 — Ndm ≤ 0.40 Ac fck · En Kritik 15)</h3>")
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "4.1 · Column Axial Load Check (TBDY 7.3.1.2 — Ndm ≤ 0.40 Ac fck · Top 15 Critical)", "4.1 · Kolon Eksenel Yük Kontrolü (TBDY 7.3.1.2 — Ndm ≤ 0.40 Ac fck · En Kritik 15)"))}</h3>'
+        )
         out.append(_kv([
-            ("Değerlendirilen Kolon", f"{ax.get('total', 0)} · Aşım (>100%): {ax.get('exceedances', 0)}"),
-            ("Maksimum Eksenel Oran (%)", _fmt(ax.get("max_use_pct"), 2)),
+            (
+                _lbl(lang, "Evaluated Columns", "Değerlendirilen Kolon"),
+                _lbl(
+                    lang,
+                    f"{ax.get('total', 0)} · Exceedances (>100%): {ax.get('exceedances', 0)}",
+                    f"{ax.get('total', 0)} · Aşım (>100%): {ax.get('exceedances', 0)}",
+                ),
+            ),
+            (_lbl(lang, "Max Axial Ratio (%)", "Maksimum Eksenel Oran (%)"), _fmt(ax.get("max_use_pct"), 2)),
         ]))
         out.append(_table(
-            ["Kat", "Kolon ID", "Kesit", "Kombinasyon", "Ndm (kN)", "0.40 Ac fck (kN)", "Oran (%)", "Karar"],
+            [
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Column ID", "Kolon ID"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "Combination", "Kombinasyon"),
+                "Ndm (kN)",
+                "0.40 Ac fck (kN)",
+                _lbl(lang, "Ratio (%)", "Oran (%)"),
+                _lbl(lang, "Decision", "Karar"),
+            ],
             _seq(ax.get("top_rows")),
+            _lbl(lang, "No data.", "Veri yok."),
         ))
 
     if _seq(sh.get("top_members")) and sh.get("evaluated_count"):
         basis_txt = sh.get("basis") or "—"
-        out.append("<h3>4.2 · Kolon Kesme Güvenliği ve Sarılma Bölgesi (Ve ≤ Vr — En Kritik 15)</h3>")
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "4.2 · Column Shear Safety & Confinement Zone (Ve ≤ Vr — Top 15 Critical)", "4.2 · Kolon Kesme Güvenliği ve Sarılma Bölgesi (Ve ≤ Vr — En Kritik 15)"))}</h3>'
+        )
         out.append(_kv([
-            ("Değerlendirilen Kolon", f"{sh.get('evaluated_count', 0)} · Aşım (>1.0): {sh.get('exceedances', 0)}"),
-            ("Kesme Kafes Dayanağı", basis_txt),
-            ("Maksimum Ve / Vr (TS 500)", _fmt(sh.get("max_ve_vr_ratio"), 3)),
+            (
+                _lbl(lang, "Evaluated Columns", "Değerlendirilen Kolon"),
+                _lbl(
+                    lang,
+                    f"{sh.get('evaluated_count', 0)} · Exceedances (>1.0): {sh.get('exceedances', 0)}",
+                    f"{sh.get('evaluated_count', 0)} · Aşım (>1.0): {sh.get('exceedances', 0)}",
+                ),
+            ),
+            (_lbl(lang, "Shear Cage Basis", "Kesme Kafes Dayanağı"), basis_txt),
+            (_lbl(lang, "Max Ve / Vr (TS 500)", "Maksimum Ve / Vr (TS 500)"), _fmt(sh.get("max_ve_vr_ratio"), 3)),
         ]))
         s_rows = [[
             m.get("member_id"),
@@ -934,8 +1087,19 @@ def render_column_engineering_html(data: Mapping[str, Any], *, lang: str = "en")
             m.get("combination") or "—",
         ] for m in _seq(sh.get("top_members"))]
         out.append(_table(
-            ["Kolon ID", "Boyuna", "Sarılma Etriye", "Orta Etriye", "a / a_lim (mm)", "Ve (kN)", "Vr (kN)", "Maks Ve/Vr", "Yönetici Durum"],
+            [
+                _lbl(lang, "Column ID", "Kolon ID"),
+                _lbl(lang, "Longitudinal", "Boyuna"),
+                _lbl(lang, "End Ties", "Sarılma Etriye"),
+                _lbl(lang, "Middle Ties", "Orta Etriye"),
+                "a / a_lim (mm)",
+                "Ve (kN)",
+                "Vr (kN)",
+                _lbl(lang, "Max Ve/Vr", "Maks Ve/Vr"),
+                _lbl(lang, "Governing Case", "Yönetici Durum"),
+            ],
             s_rows,
+            _lbl(lang, "No data.", "Veri yok."),
         ))
     return out
 
@@ -998,17 +1162,26 @@ def build_beam_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def render_beam_engineering_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
-    normalize_report_lang(lang)
+    lang = normalize_report_lang(lang)
     data = _m(data)
     rs = _m(data.get("rebar_and_shear"))
     et = _m(data.get("end_shear_table"))
     out: list[str] = []
 
     if _seq(rs.get("rows")):
-        out.append("<h3>5.1 · Kiriş Seçilen Donatılar ve Kesme Güvenliği (Ve ≤ Vr — En Kritik 20)</h3>")
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "5.1 · Beam Selected Reinforcement & Shear Safety (Ve ≤ Vr — Top 20 Critical)", "5.1 · Kiriş Seçilen Donatılar ve Kesme Güvenliği (Ve ≤ Vr — En Kritik 20)"))}</h3>'
+        )
         out.append(_kv([
-            ("Seçilen Kiriş Sayısı", f"{rs.get('total_beams', 0)} · Kesme Aşımı (>1.0): {rs.get('shear_exceedances', 0)}"),
-            ("Maksimum Kesme Oranı (Ve/Vr)", _fmt(rs.get("max_shear_util"), 3)),
+            (
+                _lbl(lang, "Selected Beams", "Seçilen Kiriş Sayısı"),
+                _lbl(
+                    lang,
+                    f"{rs.get('total_beams', 0)} · Shear Exceedances (>1.0): {rs.get('shear_exceedances', 0)}",
+                    f"{rs.get('total_beams', 0)} · Kesme Aşımı (>1.0): {rs.get('shear_exceedances', 0)}",
+                ),
+            ),
+            (_lbl(lang, "Max Shear Ratio (Ve/Vr)", "Maksimum Kesme Oranı (Ve/Vr)"), _fmt(rs.get("max_shear_util"), 3)),
         ]))
         b_rows = [[
             f"{b.get('label')} / {b.get('member_id')}",
@@ -1021,12 +1194,24 @@ def render_beam_engineering_html(data: Mapping[str, Any], *, lang: str = "en") -
             _fmt(b.get("shear_util"), 3),
         ] for b in _seq(rs.get("rows"))]
         out.append(_table(
-            ["Kiriş / ID", "Kat", "Kesit", "Sol (Üst / Alt)", "Sağ (Üst / Alt)", "Sarılma Etriye", "Ve (kN)", "Ve/Vr"],
+            [
+                _lbl(lang, "Beam / ID", "Kiriş / ID"),
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Section", "Kesit"),
+                _lbl(lang, "Left (Top / Bot)", "Sol (Üst / Alt)"),
+                _lbl(lang, "Right (Top / Bot)", "Sağ (Üst / Alt)"),
+                _lbl(lang, "Confinement Stirrups", "Sarılma Etriye"),
+                "Ve (kN)",
+                "Ve/Vr",
+            ],
             b_rows,
+            _lbl(lang, "No data.", "Veri yok."),
         ))
     if _seq(et.get("rows")):
-        out.append("<h3>5.2 · Kiriş Uç Kapasite Kesmesi Detay Kontrolü (TBDY 7.4.5)</h3>")
-        out.append(_table(_seq(et.get("headers")), _seq(et.get("rows"))))
+        out.append(
+            f'<h3>{_esc(_lbl(lang, "5.2 · Beam End Capacity Shear Detail Check (TBDY 7.4.5)", "5.2 · Kiriş Uç Kapasite Kesmesi Detay Kontrolü (TBDY 7.4.5)"))}</h3>'
+        )
+        out.append(_table(_seq(et.get("headers")), _seq(et.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
     return out
 
 
@@ -1073,23 +1258,35 @@ def render_wall_boundaries_html(data: Mapping[str, Any], *, lang: str = "en") ->
         f"{_fmt(p.get('lw_mm'), 0)} × {_fmt(p.get('bw_mm'), 0)}" if p.get("lw_mm") else "—",
         _fmt(p.get("hw_over_lw"), 2),
         _fmt(p.get("minimum_hcr_mm"), 0),
-        "Evet" if p.get("ends_required") else "Hayır",
+        _lbl(lang, "Yes", "Evet") if p.get("ends_required") else _lbl(lang, "No", "Hayır"),
         _fmt(p.get("end_width_mm"), 0),
         f"{p.get('bars_per_end')}Φ{_fmt(p.get('diameter_mm'), 0)}" if p.get("bars_per_end") else "—",
         f"{_fmt(p.get('provided_as_per_end_mm2'), 0)} / {_fmt(p.get('minimum_as_per_end_mm2'), 0)}",
         _fmt(p.get("pitch_limit_mm"), 0),
         _fmt(p.get('foundation_tie_continuation_min_mm'), 0),
     ] for p in piers]
-    heading = (
-        "6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (TBDY 7.6.5)"
-        if lang == "tr"
-        else "6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (Wall Boundary Zone — TBDY 7.6.5)"
+    heading = _lbl(
+        lang,
+        "6.2 · Wall Boundary Zone & Critical Height (TBDY 7.6.5)",
+        "6.2 · Perde Başlık Bölgesi ve Kritik Yükseklik (TBDY 7.6.5)",
     )
     return [
-        f"<h3>{heading}</h3>",
+        f"<h3>{_esc(heading)}</h3>",
         _table(
-            ["Perde", "lw × bw (mm)", "Hw/lw", "H_cr (mm)", "Başlık Gerekli", "u_b (mm)", "Başlık Donatı", "As / As_min (mm²)", "s_max (mm)", "Temel Devamı (mm)"],
+            [
+                _lbl(lang, "Pier", "Perde"),
+                "lw × bw (mm)",
+                "Hw/lw",
+                "H_cr (mm)",
+                _lbl(lang, "Boundary Req.", "Başlık Gerekli"),
+                "u_b (mm)",
+                _lbl(lang, "Boundary Rebar", "Başlık Donatı"),
+                "As / As_min (mm²)",
+                "s_max (mm)",
+                _lbl(lang, "Foundation Cont. (mm)", "Temel Devamı (mm)"),
+            ],
             rows,
+            _lbl(lang, "No data.", "Veri yok."),
         ),
     ]
 
@@ -1253,10 +1450,10 @@ def render_wall_overturning_alpha_s_html(data: Mapping[str, Any], *, lang: str =
         ] if len(_seq(row)) >= 1 else []
         for row in table_rows
     ]
-    alpha_heading = (
-        "6.3 · Perde Devrilme Momenti Oranı (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)"
-        if lang == "tr"
-        else "6.3 · Perde Devrilme Momenti Oranı (Wall Overturning Moment Ratio α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)"
+    alpha_heading = _lbl(
+        lang,
+        "6.3 · Wall Overturning Moment Ratio (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)",
+        "6.3 · Perde Devrilme Momenti Oranı (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)",
     )
     out = [
         f"<h3>{_esc(alpha_heading)}</h3>",
@@ -1495,27 +1692,72 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
     parts: list[str] = []
     if _seq(js.get("top_rows")):
         cats = _m(js.get("category_counts"))
-        parts.append("<h3>7.1 · Kolon-Kiriş Birleşim Bölgesi Kesme Güvenliği (TBDY 7.5.2 — Ve ≤ Vmax · En Kritik 20)</h3>")
+        parts.append(
+            f'<h3>{_esc(_lbl(lang, "7.1 · Beam-Column Joint Shear Safety (TBDY 7.5.2 — Ve ≤ Vmax · Top 20 Critical)", "7.1 · Kolon-Kiriş Birleşim Bölgesi Kesme Güvenliği (TBDY 7.5.2 — Ve ≤ Vmax · En Kritik 20)"))}</h3>'
+        )
         parts.append(_kv([
-            ("Toplam Birleşim·Eksen", f"{js.get('total', 0)} · Aşım (>100%): {js.get('exceedances', 0)}"),
-            ("Kapsam Dağılımı (Tam Uzlaşma)", f"Tam Vkol kanıtlı: {cats.get('proven_vkol', 0)} · Vkol=0 tarama (muhafazakâr): {cats.get('screening_vkol_zero', 0)} · Perde bağlı HOLD: {cats.get('wall_coupled_hold', 0)} · Yüz ofseti belirsiz: {cats.get('unverified_face_offsets', 0)}"),
-            ("Maksimum Ve / Vmax (%)", _fmt(js.get("max_pct"), 2)),
+            (
+                _lbl(lang, "Total Joint·Axis", "Toplam Birleşim·Eksen"),
+                _lbl(
+                    lang,
+                    f"{js.get('total', 0)} · Exceedances (>100%): {js.get('exceedances', 0)}",
+                    f"{js.get('total', 0)} · Aşım (>100%): {js.get('exceedances', 0)}",
+                ),
+            ),
+            (
+                _lbl(lang, "Scope Partition (Reconciled)", "Kapsam Dağılımı (Tam Uzlaşma)"),
+                _lbl(
+                    lang,
+                    f"Full Vkol proven: {cats.get('proven_vkol', 0)} · Vkol=0 screening (conservative): {cats.get('screening_vkol_zero', 0)} · Wall-coupled HOLD: {cats.get('wall_coupled_hold', 0)} · Unverified face offsets: {cats.get('unverified_face_offsets', 0)}",
+                    f"Tam Vkol kanıtlı: {cats.get('proven_vkol', 0)} · Vkol=0 tarama (muhafazakâr): {cats.get('screening_vkol_zero', 0)} · Perde bağlı HOLD: {cats.get('wall_coupled_hold', 0)} · Yüz ofseti belirsiz: {cats.get('unverified_face_offsets', 0)}",
+                ),
+            ),
+            (_lbl(lang, "Max Ve / Vmax (%)", "Maksimum Ve / Vmax (%)"), _fmt(js.get("max_pct"), 2)),
         ]))
         parts.append(_table(
-            ["Kat", "Kolon / Uç", "Düğüm·Eksen", "Kuşatma (γj)", "bj × h (mm)", "Ve (kN)", "Vmax (kN)", "Ve/Vmax (%)", "Karar"],
+            [
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Column / End", "Kolon / Uç"),
+                _lbl(lang, "Joint·Axis", "Düğüm·Eksen"),
+                _lbl(lang, "Enclosure (γj)", "Kuşatma (γj)"),
+                "bj × h (mm)",
+                "Ve (kN)",
+                "Vmax (kN)",
+                "Ve/Vmax (%)",
+                _lbl(lang, "Decision", "Karar"),
+            ],
             _seq(js.get("top_rows")),
+            _lbl(lang, "No data.", "Veri yok."),
         ))
-        parts.append('<p class="muted">Not: Birleşim kesmesi Ve hesabı seçilen/aday kiriş donatı kafesine dayanır; efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN.</p>')
+        js_note_tr = (
+            "Not: Birleşim kesmesi Ve hesabı seçilen/aday kiriş donatı kafesine dayanır; "
+            "efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). "
+            "formal_compliance=NOT_PROVEN."
+        )
+        js_note_en = (
+            "Note: Joint shear Ve uses the selected/candidate beam reinforcement cage; "
+            "effective slab top steel participation is excluded (slab_steel_participation_included=false). "
+            "formal_compliance=NOT_PROVEN."
+        )
+        parts.append(f'<p class="muted">{_esc(_lbl(lang, js_note_en, js_note_tr))}</p>')
 
     if _seq(sc.get("bottom_rows")):
         raw_n = sc.get("raw_entry_count") or sc.get("total", 0)
-        dedup_note = f" (ham kolon-ucu satırı: {raw_n}, mükerrer temizlendi)" if raw_n != sc.get("total", 0) else ""
-        parts.append("<h3>7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)</h3>")
+        dedup_tr = f" (ham kolon-ucu satırı: {raw_n}, mükerrer temizlendi)" if raw_n != sc.get("total", 0) else ""
+        dedup_en = f" (raw column-end rows: {raw_n}, deduplicated)" if raw_n != sc.get("total", 0) else ""
+        parts.append(
+            f'<h3>{_esc(_lbl(lang, "7.2 · Strong-Column Weak-Beam Check (SCWB — TBDY 7.3.5 — ΣMr_col ≥ 1.2 ΣMr_beam · Top 20 Critical)", "7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)"))}</h3>'
+        )
         slab_excl = sc.get("slab_steel_participation_included") is False
-        sat_label = (
+        sat_label_tr = (
             "koşullu sağlayan (HOLD — döşeme donatısı hariç)"
             if slab_excl
             else "sağlayan"
+        )
+        sat_label_en = (
+            "conditionally satisfied (HOLD — slab steel excluded)"
+            if slab_excl
+            else "satisfied"
         )
         excl = _m(sc.get("exclusive_disposition_counts"))
         excl_sum = sum(int(excl.get(k) or 0) for k in excl)
@@ -1532,14 +1774,17 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
         )
         overlap_en = (
             f"{sc.get('exempt_count', 0)} exemptions; {sc.get('exempt_and_satisfied_count', 0)} of those also have reference_satisfied=true. "
-            f"The older overlapping count {sc.get('satisfied_count', 0)} {sat_label} is not a partition of {sc.get('total', 0)}."
+            f"The older overlapping count {sc.get('satisfied_count', 0)} {sat_label_en} is not a partition of {sc.get('total', 0)}."
         )
         overlap_tr = (
             f"{sc.get('exempt_count', 0)} muafiyet; bunların {sc.get('exempt_and_satisfied_count', 0)} adedinde reference_satisfied=true. "
-            f"Önceki örtüşen sayı ({sc.get('satisfied_count', 0)} {sat_label}), {sc.get('total', 0)} kontrolün ayrık bölüşümü değildir."
+            f"Önceki örtüşen sayı ({sc.get('satisfied_count', 0)} {sat_label_tr}), {sc.get('total', 0)} kontrolün ayrık bölüşümü değildir."
         )
         parts.append(_kv([
-            (_lbl(lang, "Unique joint-direction checks", "Tekil düğüm-yön kontrolleri"), f"{sc.get('total', 0)}{dedup_note}"),
+            (
+                _lbl(lang, "Unique joint-direction checks", "Tekil düğüm-yön kontrolleri"),
+                _lbl(lang, f"{sc.get('total', 0)}{dedup_en}", f"{sc.get('total', 0)}{dedup_tr}"),
+            ),
             (_lbl(lang, "Raw column-end rows", "Ham kolon-ucu satırları"), sc.get("raw_entry_count") or sc.get("total", 0)),
             (
                 _lbl(lang, "Mutually exclusive disposition", "Karşılıklı dışlayıcı karar dağılımı"),
@@ -1555,11 +1800,11 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
         for r in _seq(sc.get("bottom_rows")):
             sat = r.get("satisfied")
             if sat is True:
-                st_label = "OK" if r.get("exempt") or not slab_excl else "KOŞULLU (HOLD)"
+                st_label = "OK" if r.get("exempt") or not slab_excl else _lbl(lang, "CONDITIONAL (HOLD)", "KOŞULLU (HOLD)")
             elif sat is False:
                 st_label = "FAIL"
             elif "BOUNDARY" in _text(r.get("case_status")).upper():
-                st_label = "SINIR (BOUNDARY)"
+                st_label = _lbl(lang, "BOUNDARY", "SINIR (BOUNDARY)")
             else:
                 st_label = "—"
             s_rows.append([
@@ -1571,12 +1816,37 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
                 _fmt(r.get("sum_mrc"), 1),
                 _fmt(r.get("sum_mrb"), 1),
                 _fmt(r.get("norm_ratio"), 3),
-                "Muaf (7.3.5.3)" if r.get("exempt") else "Aktif",
+                _lbl(lang, "Exempt (7.3.5.3)", "Muaf (7.3.5.3)") if r.get("exempt") else _lbl(lang, "Active", "Aktif"),
                 st_label,
             ])
         parts.append(_table(
-            ["Düğüm", "Kolonlar", "Kirişler", "Yön", "Yönetici Durum", "ΣMr_kol (kNm)", "ΣMr_kir (kNm)", "ΣMrc / 1.2ΣMrb", "Muafiyet", "Durum"],
+            [
+                _lbl(lang, "Joint", "Düğüm"),
+                _lbl(lang, "Columns", "Kolonlar"),
+                _lbl(lang, "Beams", "Kirişler"),
+                _lbl(lang, "Dir", "Yön"),
+                _lbl(lang, "Governing Case", "Yönetici Durum"),
+                "ΣMr_col (kNm)",
+                "ΣMr_beam (kNm)",
+                "ΣMrc / 1.2ΣMrb",
+                _lbl(lang, "Exemption", "Muafiyet"),
+                _lbl(lang, "Status", "Durum"),
+            ],
             s_rows,
+            _lbl(lang, "No data.", "Veri yok."),
         ))
-        parts.append('<p class="muted">Not: SCWB hesabı TBDY 2018 §7.3.5 gereği kolon ve kirişlerde tasarım Mr (fcd, fyd) ve aday/seçilmiş kafes kullanır; efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN.</p>')
-    return _section("7. Kolon-Kiriş Birleşim Kesme Güvenliği (TBDY 7.5.2) ve Güçlü Kolon–Zayıf Kiriş (SCWB)", parts)
+        scwb_note_tr = (
+            "Not: SCWB hesabı TBDY 2018 §7.3.5 gereği kolon ve kirişlerde tasarım Mr (fcd, fyd) ve aday/seçilmiş kafes kullanır; "
+            "efektif tabla döşeme üst donatısı dahil değildir (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN."
+        )
+        scwb_note_en = (
+            "Note: SCWB uses design Mr (fcd, fyd) and candidate/selected cages for columns and beams per TBDY 2018 §7.3.5; "
+            "effective slab top steel participation is excluded (slab_steel_participation_included=false). formal_compliance=NOT_PROVEN."
+        )
+        parts.append(f'<p class="muted">{_esc(_lbl(lang, scwb_note_en, scwb_note_tr))}</p>')
+    sec7_title = _lbl(
+        lang,
+        "7. Beam-Column Joint Shear (TBDY 7.5.2) & Strong-Column Weak-Beam (SCWB)",
+        "7. Kolon-Kiriş Birleşim Kesme Güvenliği (TBDY 7.5.2) ve Güçlü Kolon–Zayıf Kiriş (SCWB)",
+    )
+    return _section(sec7_title, parts)

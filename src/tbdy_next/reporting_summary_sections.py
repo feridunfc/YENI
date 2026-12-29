@@ -1,6 +1,7 @@
 """Read-only HTML/table summary sections extracted verbatim from ``reporting.py``."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 from .engineering.preflight_diagnostics import build_diagnostic_panel
@@ -13,6 +14,22 @@ __all__ = [
     "_column_axial_html",
     "_column_pmm_html",
 ]
+
+
+def _format_timestamp_with_istanbul(ts: Any) -> str:
+    raw = "" if ts is None else str(ts).strip()
+    if not raw:
+        return ""
+    norm = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        dt = datetime.fromisoformat(norm)
+    except ValueError:
+        return raw
+    if dt.tzinfo is None:
+        return raw
+    utc_dt = dt.astimezone(timezone.utc)
+    ist_dt = dt.astimezone(timezone(timedelta(hours=3)))
+    return f"{ist_dt.strftime('%Y-%m-%d %H:%M:%S')} Europe/Istanbul ({utc_dt.strftime('%H:%M:%S')} UTC)"
 
 
 def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
@@ -339,7 +356,7 @@ def _printable_top_banners(report: Mapping[str, Any]) -> tuple[str, str]:
     pb_parts = [
         f"<strong>Project Basis:</strong> {_val(pb.get('basis_status'))}",
         f"<strong>Verified by:</strong> {_val(pb.get('verified_by') or '—')}",
-        f"<strong>DD:</strong> {_val(pb_pp.get('DD') or 'DD-2')}",
+        f"<strong>DD:</strong> {_val(pb_pp.get('DD') or pb_pp.get('dd_level') or 'HOLD')}",
         f"<strong>SiteClass:</strong> {_val(pb_pp.get('site_class') or '—')}",
         f"<strong>R:</strong> {_val(r_disp)}",
         f"<strong>I/BKS:</strong> {_val(pb_pp.get('I') or '—')}/{_val(pb_pp.get('BKS') or '—')}",

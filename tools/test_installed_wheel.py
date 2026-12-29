@@ -93,6 +93,7 @@ WHEEL_TESTS = (
     "test_slice_b_and_d_e2e_gates",
     "test_slice_e1_transparency_and_invariants",
     "test_slice_f1_e2_report_clarity",
+    "test_slice_f3_audit_closures",
 )
 
 

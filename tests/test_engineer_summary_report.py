@@ -550,21 +550,44 @@ class EngineerSummaryReportTests(unittest.TestCase):
         self.assertEqual(len(summary["seismic_and_modal"]["table42_modifiers"]["beam_sections"]), 1)
         self.assertEqual(len(summary["walls_and_joints"]["wall_overturning_alpha_s"]["rows"]), 2)
 
-        html_doc = render_engineer_summary_html(summary)
+        tr_doc = render_engineer_summary_html(summary, lang="tr")
         for token in (
             "Depremsellik, Malzeme ve Modal Analiz",
             "Etkin Kesit Rijitlik Çarpanları (TBDY 2018 Tablo 4.2)",
             "Bina Düzensizlikleri",
             "Kolon Eksenel Yük Kontrolü",
             "Kiriş Seçilen Donatılar ve Kesme Güvenliği",
-            "Wall Boundary Zone",
+            "Perde Başlık Bölgesi ve Kritik Yükseklik",
             "Perde Devrilme Momenti Oranı",
             "Birleşim Bölgesi Kesme Güvenliği",
             "Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB",
             "1056",
             "4000 × 400",
         ):
-            self.assertIn(token, html_doc)
+            self.assertIn(token, tr_doc)
+
+        en_doc = render_engineer_summary_html(summary, lang="en")
+        for token in (
+            "1. Seismic Design Basis, Materials &amp; Modal Analysis",
+            "1.4 · Cracked Section Stiffness Modifiers (TBDY 2018 Table 4.2)",
+            "3. Structural Irregularities (TBDY 2018 Table 3.6",
+            "4.1 · Column Axial Load Check",
+            "5.1 · Beam Selected Reinforcement &amp; Shear Safety",
+            "6.2 · Wall Boundary Zone &amp; Critical Height",
+            "6.3 · Wall Overturning Moment Ratio",
+            "7.1 · Beam-Column Joint Shear Safety",
+            "7.2 · Strong-Column Weak-Beam Check (SCWB",
+            "1056",
+            "4000 × 400",
+        ):
+            self.assertIn(token, en_doc)
+        for tr_leak in (
+            "Deprem Parametreleri",
+            "DÜZENSİZLİK YOK",
+            "Birleşim",
+            "Göreli Kat Ötelemesi",
+        ):
+            self.assertNotIn(tr_leak, en_doc)
 
     def test_p0_audit_integrity_provenance_scwb_v22_pmm_supports(self):
         report = _synthetic_complete_report()
@@ -715,7 +738,9 @@ class EngineerSummaryReportTests(unittest.TestCase):
         self.assertIn("1 FAIL (1 direct magnified PMM · 1 capacity shear · 0 detailing · 0 connected-beam cascade)", html_doc)
         self.assertIn("0 fail · 2 HOLD", html_doc)
         self.assertIn("4.580", html_doc)
-        self.assertIn("SINIR (BOUNDARY)", html_doc)
+        self.assertIn("BOUNDARY", html_doc)
+        self.assertNotIn("SINIR (BOUNDARY)", html_doc)
+        self.assertIn("SINIR (BOUNDARY)", render_engineer_summary_html(summary, lang="tr"))
         self.assertIn("1017.9", html_doc)
         self.assertIn("Unified Column Check Reconciliation", html_doc)
 
@@ -861,14 +886,14 @@ class EngineerSummaryReportTests(unittest.TestCase):
         self.assertEqual(summary["slabs_and_supports"]["slab_serviceability"]["crack_exceedances"], 1)
         self.assertEqual(summary["walls_and_joints"]["wall_sections_summary"]["conditional_seismic_sections"], 48)
 
-        html_doc = render_engineer_summary_html(summary)
+        html_doc = render_engineer_summary_html(summary, lang="en")
         for token in (
             "ENGINEER_SELECTED_CAGE",
             "0.915",
             "TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED",
-            "ZORUNLU",
+            "REQUIRED",
             "1.149",
-            "mükerrer temizlendi",
+            "deduplicated",
             "1 fail / 2",
             "1 defl · 1 crack",
             "Full qualified 0/320",
@@ -876,6 +901,10 @@ class EngineerSummaryReportTests(unittest.TestCase):
             "MODIFIERS_INCOMPLETE_OR_MISMATCHED",
         ):
             self.assertIn(token, html_doc)
+
+        tr_doc = render_engineer_summary_html(summary, lang="tr")
+        self.assertIn("ZORUNLU", tr_doc)
+        self.assertIn("mükerrer temizlendi", tr_doc)
 
 
 if __name__ == "__main__":

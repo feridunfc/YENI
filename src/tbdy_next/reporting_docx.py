@@ -713,8 +713,15 @@ def _append_element_summary_tables(document: Any, summary: Mapping[str, Any]) ->
         )
         pu_case = str(mf_pu.get("case") or "").strip()
         pu_case_txt = f" · yük: {pu_case or '—'}"
+        serv_case = str(mf_cp.get("service_case") or "").strip()
+        ult_case = str(mf_cp.get("ultimate_case") or "").strip()
+        if serv_case and ult_case and serv_case != ult_case:
+            mat_case_txt = f"{serv_case} / {ult_case}"
+        else:
+            mat_case_txt = serv_case or ult_case or "—"
         mat_rows: list[tuple[str, str]] = [
             ("Değerlendirilen Radye Panelleri", f"{int(mf_cp.get('evaluated_panel_count', 0))} / {int(mf.get('total_mat_panels', 0))} (eğimli: {int(mf.get('sloped_mat_panels', 0))}, bekleyen: {int(mf_cp.get('held_panel_count', 0))})"),
+            ("Yük Durumu (V34 Kullanım / Taşıma)", mat_case_txt),
             ("İşletme Zemin Gerilmesi (V34)", f"min {qmin_txt} kPa · maks {qmax_txt} kPa (çekme düğümü: {int(mf_cp.get('service_tension_node_count', 0))})"),
             ("Taşıma Gücü Sınırı", bearing_txt),
             ("Yay / Tepki Doğrulama (-K·Uz vs FZ/A)", f"{mf_xc.get('status') or '—'} ({int(mf_xc.get('within_tolerance_count', 0))}/{int(mf_xc.get('checked_nodes', 0))})"),
@@ -819,7 +826,7 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
             ("Yönetmelik Temeli", _txt(cov.get("code_basis"))),
             (
                 "Deprem Düzeyi / Performans Hedefi",
-                f"{_txt(cov.get('earthquake_level'), 'DD-2')} · {_txt(cov.get('performance_target'))}",
+                f"{_txt(cov.get('earthquake_level'), 'HOLD_DD_UNDECLARED')} · {_txt(cov.get('performance_target'))}",
             ),
             (
                 "Zemin Sınıfı / Ss / S1",

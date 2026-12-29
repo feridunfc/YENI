@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b712cb2e1be07e13ccb3cd5e2918ce2c38fc6c50",
+    "inspected_base_commit": "c462ad4f48f3a8cf6cefd0e539ce055e2f6446c5",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-F1-F2-E2-UX-CLARITY-20261229",
+    "evidence_id": "EV-SLICE-F3-AUDIT-CLOSURES-20261229",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25765,6 +25765,54 @@
         "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
         "wheel_sha256": "034fb9ed2573cf2e048f65852068e85fcb3f1e032c160fa8b63bf74aedd2167d",
         "wheel_tests": "855/855 PASS (skipped=6, 185.637s)",
+        "g2_files_touched": 0,
+        "added_src_project_literals": 0
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
+      ]
+    },
+    {
+      "id": "EV-SLICE-F3-AUDIT-CLOSURES-20261229",
+      "date": "2026-12-29",
+      "commit": "c462ad4f48f3a8cf6cefd0e539ce055e2f6446c5",
+      "branch": "baseline/local_import",
+      "kind": "slice_f3_external_audit_closures_and_live_getversion",
+      "work_commits": [
+        "c462ad4f48f3a8cf6cefd0e539ce055e2f6446c5"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "b14add39d408d7b988e49a7baa54ddecd9b22d2757557ddeadf96c754383a739",
+      "diff_sha256": "fc96bb69b71e66891255e837dd39d74eb09b995759f4a4242bb6903ab54a9834",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/project_basis.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_docx.py",
+        "src/tbdy_next/reporting_summary_sections.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "tests/test_engineer_summary_report.py",
+        "tests/test_faz12_superstructure_holds_and_ui.py",
+        "tests/test_slice_f3_audit_closures.py",
+        "tests/test_workspace_project_basis_strip.cjs",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_LIVE_READONLY_CJS_AND_WHEEL_VERIFICATION",
+      "summary": "Closed all 6 external audit findings from 2026-12-29 review: removed silent DD-2 defaults across project_basis.py, workspace.html/workspace.js (#pbDdLevel, HOLD when omitted), reporting_summary_sections.py, engineer_summary_formal_report.py, and reporting_docx.py; completed full EN/TR/Bilingual separation across all engineer_summary_superstructure.py chapters and TR preflight remediation cells; aligned C05 (FAIL_G4_BINDING when G4 fails) and KPI V08 tile (HOLD with preflight diagnostic beta note); added header (+ Base = N+1 ETABS levels), report.html Europe/Istanbul timestamp, and explicit mat/punching Load/Case columns (reporting.py 1,371 < 1,400 lines). Regenerated saved B-BLOK HTML files on disk for RUN-e358116171b24085b17e71b6c024a985 and verified live read-only sap.GetVersion() = 23.2.0 on ETABS PID=29364 (model SHA unchanged).",
+      "verification": {
+        "offline_python_tests": "2601/2601 PASS (skipped=2, 378.133s)",
+        "offline_cjs_tests": "13/13 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "a6c170b93752a0971f6321285804759bc4c5c6172d1386c372926e6ec8676654",
+        "wheel_tests": "861/861 PASS (skipped=6, 187.490s)",
+        "saved_disk_html_reprojection": "RUN-e358116171b24085b17e71b6c024a985 regenerated on disk (engineer_summary.html, engineer_summary_tr.html, report.html); SAVED_DISK_HTML_AUDIT_ALL_GREEN=True",
+        "live_readonly_getversion": "audit-model PID=29364 exit=0, etabs_version=23.2.0, EDB SHA-256 unchanged 67264ab2...32e3",
         "g2_files_touched": 0,
         "added_src_project_literals": 0
       },

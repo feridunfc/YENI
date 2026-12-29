@@ -92,6 +92,7 @@ from .reporting_summary_sections import (
     _column_axial_html,
     _column_pmm_html,
     _faz3_beam_and_c29_tables,
+    _format_timestamp_with_istanbul,
     _preflight_audit_section,
     _printable_seismic_review_and_rows,
     _printable_top_banners,
@@ -1340,7 +1341,7 @@ th {{background:#e8eff7;font-weight:650}} tr:nth-child(even) td {{background:#f7
 The report covers the numerical checks documented below. Full TBDY and TS500 compliance requires further evidence.</div>
 <div class="grid">
 <div><strong>Model</strong><p>{_val(report.get('model'))}</p></div>
-<div><strong>Run / date</strong><p>{_val(report['run_id'])}<br>{_val(report['captured_at_utc'])}</p></div>
+<div><strong>Run / date</strong><p>{_val(report['run_id'])}<br>{_val(_format_timestamp_with_istanbul(report.get('captured_at_utc')))}</p></div>
 <div><strong>Source / modal case</strong><p>{_val(displayed_source)}<br>{_val(report['modal_case'])}</p></div>
 </div>
 <h2>Check summary</h2>
