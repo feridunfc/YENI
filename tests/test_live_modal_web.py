@@ -242,7 +242,7 @@ class TestLiveModalFromUI(unittest.TestCase):
             modal.side_effect = ModalCaptureError('source unavailable')
             with self.assertRaisesRegex(ModalCaptureError, 'source unavailable'):
                 read_quick_suite_from_running_etabs('Modal', process_id=2056)
-            self.assertEqual(events, [12, 6, 'capture Modal'])
+            self.assertEqual(events, [12, 6, 'capture Modal', 6])
             self.assertEqual(sap.GetPresentUnits(), 6)
 
     def test_live_source_invalid_schema_is_rejected_and_archived(self):

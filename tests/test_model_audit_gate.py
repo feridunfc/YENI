@@ -119,6 +119,8 @@ def _valid_snapshot(profile_id: str, *, col_imod: float = 0.70, beam_imod: float
                 {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
                 {"name": "Slab_d=20", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
             ],
+            "area_assignment_modifier_overrides": [],
+            "area_assignment_modifier_table_status": "EMPTY_TABLE",
             "stories": stories,
         },
         "geometry_capture": {

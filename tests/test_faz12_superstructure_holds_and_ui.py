@@ -317,7 +317,8 @@ class TestFaz12UiParityAndWebApis(unittest.TestCase):
         self.assertTrue(summary["slabs_and_supports"]["mat_foundation"]["contact_pressure"]["compression_only_linear_uplift_detected"])
 
         html = render_engineer_summary_html(summary)
-        self.assertIn("Biomarker", html)
+        self.assertIn(">Check<", html)
+        self.assertNotIn("Biomarker", html)
         self.assertIn("Remediation / Notes", html)
         self.assertIn("Formal Release Gate (G1–G7", html)
         self.assertIn("Rotated Column Capacity Shear Holds", html)
@@ -349,12 +350,13 @@ class TestFaz12UiParityAndWebApis(unittest.TestCase):
                     code, ctype, body = _http_call(f"{base}/api/preflight-audit?run_id={_RUN_ID}")
                     self.assertEqual(code, 200)
                     self.assertIn("json", ctype)
-                    self.assertEqual(body["diagnostic_panel"][0]["biomarker"], "Mass Source (ALT/AST)")
+                    self.assertEqual(body["diagnostic_panel"][0]["biomarker"], "Mass source and seismic weight")
 
                     code_h, ctype_h, html = _http_call(f"{base}/report/preflight?run_id={_RUN_ID}")
                     self.assertEqual(code_h, 200)
                     self.assertIn("html", ctype_h)
-                    self.assertIn("Mass Source (ALT/AST)", html)
+                    self.assertIn("Mass source and seismic weight", html)
+                    self.assertNotIn("Mass Source (ALT/AST)", html)
 
                     # POST /api/audit-model with inline snapshot
                     code_p, _, res_p = _http_call(

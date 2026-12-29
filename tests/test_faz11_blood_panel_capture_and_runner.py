@@ -157,6 +157,10 @@ class _FakeDb:
         flat = [str(r.get(f, "")) for r in rows for f in fields]
         return (key, 1, fields, len(rows), flat, 0, 0)
 
+    def GetAvailableTables(self):
+        names = tuple(self._tables)
+        return (len(names), names, 0)
+
     def GetAllFieldsInTable(self, key):
         if key not in self._tables:
             return (1, 0, [], [], [], [], [], 1)
@@ -216,6 +220,9 @@ class _FakeSap:
     def GetPresentUnits(self):
         return 6
 
+    def SetPresentUnits(self, code: int):
+        return 0 if code == 6 else 1
+
 
 def _make_generic_stub_sap(model_path: str, *, extra_tables: dict | None = None, modal_units: dict | None = None, modal_rows: list | None = None) -> _FakeSap:
     tables = {
@@ -269,6 +276,11 @@ def _make_generic_stub_sap(model_path: str, *, extra_tables: dict | None = None,
             [{"UniqueName": "A1", "SectProp": "SW_30"}, {"UniqueName": "A2", "SectProp": "SL_15"}],
             {},
         ),
+        "Area Assignments - Property Modifiers": (
+            ["UniqueName", "F11Mod", "F22Mod", "F12Mod", "M11Mod", "M22Mod", "M12Mod"],
+            [],
+            {},
+        ),
         "Modal Participating Mass Ratios": (
             ["Case", "SumUX", "SumUY"],
             modal_rows if modal_rows is not None else [{"Case": "Modal_Off", "SumUX": "0.97", "SumUY": "0.96"}],
@@ -287,7 +299,7 @@ def _make_generic_stub_sap(model_path: str, *, extra_tables: dict | None = None,
 class TestFaz11LiveBiomarkers(unittest.TestCase):
     def test_baseline_table_snapshot_qualifies_7_of_7_with_diagnostic_panel(self) -> None:
         snap = build_preflight_snapshot_from_tables(**_base_table_kwargs())
-        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, sd1=0.45)
+        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, sd1=0.45, occupancy_class="office")
         self.assertEqual(res["gate_decision"], "QUALIFIED_FOR_CALCULATION")
         self.assertEqual(res["status_counts"], {"PASS": 7})
         self.assertEqual(len(res["diagnostic_panel"]), 7)
@@ -485,15 +497,46 @@ class TestFaz11LiveBiomarkers(unittest.TestCase):
         self.assertEqual(ok_exp["details"]["coupling_beam_section_count"], 1)
         self.assertTrue(ok_exp["details"]["all_coupling_beams_match_0_15"])
 
-        # Geometry wall-to-wall with 0.15 -> PASS
-        ok_geo = _check_map(_with_cb("0.15", mode="geometry"))["cracked_section_modifiers"]
-        self.assertEqual(ok_geo["status"], "PASS")
-        self.assertEqual(ok_geo["details"]["coupling_beam_section_count"], 1)
+        # Wall-to-wall geometry alone does not prove a coupled-wall coupling-beam role.
+        undeclared = _check_map(_with_cb("0.35", mode="geometry"))["cracked_section_modifiers"]
+        self.assertEqual(undeclared["status"], "HOLD")
+        self.assertIn("COUPLING_BEAM_ROLE_UNDECLARED", undeclared["reasons"])
+        self.assertEqual(undeclared["details"]["wall_to_wall_beam_count"], 1)
+        self.assertEqual(undeclared["details"]["coupling_beam_section_count"], 0)
 
-        # Geometry wall-to-wall with 0.35 -> FAIL
-        bad_geo = _check_map(_with_cb("0.35", mode="geometry"))["cracked_section_modifiers"]
-        self.assertEqual(bad_geo["status"], "FAIL")
-        self.assertIn("COUPLING_BEAM_MODIFIER_NOT_0_15", bad_geo["reasons"])
+        def _geo_with_role(cb_imod: str, role: str):
+            kw = _base_table_kwargs()
+            kw["section_summary_rows"].append(
+                {"Name": "CB_40x60", "Shape": "Concrete Rectangular", "I2Mod": cb_imod, "I3Mod": cb_imod, "AMod": "1.0", "JMod": "1.0"}
+            )
+            kw["beam_connectivity_rows"].append({"UniqueName": "3", "UniquePtI": "P2", "UniquePtJ": "P3"})
+            kw["section_assignment_rows"].append({"UniqueName": "3", "SectProp": "CB_40x60"})
+            kw["wall_connectivity_rows"] = [
+                {"UniqueName": "W1", "UniquePt1": "P1", "UniquePt2": "P2", "UniquePt3": "P2T", "UniquePt4": "P1T"},
+                {"UniqueName": "W2", "UniquePt1": "P3", "UniquePt2": "P4", "UniquePt3": "P4T", "UniquePt4": "P3T"},
+            ]
+            kw["point_coordinates_rows"] = [
+                {"UniqueName": "P1", "X": "0", "Y": "0", "Z": "3"},
+                {"UniqueName": "P2", "X": "2", "Y": "0", "Z": "3"},
+                {"UniqueName": "P1T", "X": "0", "Y": "0", "Z": "6"},
+                {"UniqueName": "P2T", "X": "2", "Y": "0", "Z": "6"},
+                {"UniqueName": "P3", "X": "3.5", "Y": "0", "Z": "3"},
+                {"UniqueName": "P4", "X": "5.5", "Y": "0", "Z": "3"},
+                {"UniqueName": "P3T", "X": "3.5", "Y": "0", "Z": "6"},
+                {"UniqueName": "P4T", "X": "5.5", "Y": "0", "Z": "6"},
+            ]
+            kw["coupling_beam_role"] = role
+            return audit_tbdy_model_by_coefficients(build_preflight_snapshot_from_tables(**kw), sds=1.0)
+
+        ok_none = _check_map(_geo_with_role("0.35", "none"))["cracked_section_modifiers"]
+        self.assertEqual(ok_none["status"], "PASS")
+        self.assertEqual(ok_none["details"]["coupling_beam_role"], "NONE")
+        self.assertEqual(ok_none["details"]["coupling_beam_section_count"], 0)
+        self.assertTrue(ok_none["details"]["all_beams_match_0_35"])
+
+        present_missing = _check_map(_geo_with_role("0.35", "present"))["cracked_section_modifiers"]
+        self.assertEqual(present_missing["status"], "HOLD")
+        self.assertIn("COUPLING_BEAM_IDENTITIES_MISSING", present_missing["reasons"])
 
         # Mixed section (regular beam + coupling beam sharing BM_30x60) -> FAIL
         bad_mix = _check_map(_with_cb("0.15", mode="explicit_section", mixed=True))["cracked_section_modifiers"]
@@ -517,6 +560,7 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
                     "audit-model",
                     "--input", str(in_ok),
                     "--mode", "coefficient",
+                    "--occupancy-class", "office",
                     "--sds", "1.0",
                     "--sd1", "0.45",
                     "--out", str(out_ok),
@@ -528,9 +572,11 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
             self.assertEqual(summary["mode"], GENERIC_MODE)
             self.assertEqual(len(summary["diagnostic_panel"]), 7)
             html_txt = html_ok.read_text(encoding="utf-8")
-            self.assertIn("Biomarker", html_txt)
+            self.assertIn(">Check<", html_txt)
             self.assertIn("Remediation / Notes", html_txt)
-            self.assertIn("Patient ID / Lab Lock", html_txt)
+            self.assertIn("Model lock, units, and analysis generation", html_txt)
+            self.assertNotIn("Biomarker", html_txt)
+            self.assertNotIn("Patient ID / Lab Lock", html_txt)
 
             # --mode auto falls back to coefficient audit on unmatched office model
             buf_auto = io.StringIO()
@@ -539,6 +585,7 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
                     "audit-model",
                     "--input", str(in_ok),
                     "--mode", "auto",
+                    "--occupancy-class", "office",
                     "--sds", "1.0",
                     "--out", str(tdir / "auto.out.json"),
                 ])
@@ -575,7 +622,7 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
                 modal_units={"SumUX": "%", "SumUY": "%"},
             )
             with mock.patch("tbdy_next.preflight_capture._with_etabs", side_effect=lambda _pid, fn: fn(sap)):
-                rec = capture_live_preflight_snapshot(99, profile="auto", mode="auto", sds=1.0, sd1=0.45)
+                rec = capture_live_preflight_snapshot(99, profile="auto", mode="auto", sds=1.0, sd1=0.45, occupancy_class="office")
             self.assertEqual(rec["preflight_audit"]["profile_id"], GENERIC_PROFILE_ID)
             self.assertEqual(rec["preflight_audit"]["mode"], GENERIC_MODE)
             self.assertEqual(rec["preflight_audit"]["status_counts"], {"PASS": 6, "FAIL": 1})
@@ -587,7 +634,7 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
             self.assertTrue(mm["details"]["normalized_from_percent"])
 
             # Direct capture_preflight_on_sap in coefficient mode matches
-            direct = capture_preflight_on_sap(sap, prof=None, mode="coefficient", process_id=99, sds=1.0, sd1=0.45)
+            direct = capture_preflight_on_sap(sap, prof=None, mode="coefficient", process_id=99, sds=1.0, sd1=0.45, occupancy_class="office")
             self.assertEqual(direct["preflight_audit"], rec["preflight_audit"])
 
     def test_project_runner_auto_fallback_blocks_and_proceeds(self) -> None:
@@ -640,6 +687,7 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
                     out_dir=root / "out_ok",
                     source_path=src_ok,
                     profile="auto",
+                    occupancy_class="office",
                     project_parameters={"SDS": 1.0, "SD1": 0.45},
                 )
             self.assertEqual(rc_ok, 0)
@@ -673,7 +721,8 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
             "result_sha256": "abc123",
         }
         html = render_preflight_audit_html(legacy, model_name="Legacy.EDB")
-        self.assertIn("Mass Source (ALT/AST)", html)
+        self.assertIn("Mass source and seismic weight", html)
+        self.assertNotIn("Mass Source (ALT/AST)", html)
         self.assertIn("Capture Mass Source Definition table from ETABS.", html)
 
 

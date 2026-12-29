@@ -38,6 +38,13 @@ def _all_clear_summary() -> dict:
             "drift_summary": {"evaluated_count": 12},
             "drifts_periods_diaphragm": {"drift_rows": [{"direction": "X", "ratio_0008": 0.4}]},
             "storey_theta": {"rows": [["S1", "RSX/X", "1", "1", "1", "1", "0.01", "0.085"]]},
+            "modal_base_shear_scaling": {
+                "evaluated_directions": 2,
+                "governing_gamma_e": "0.90",
+                "beta_x": 1.0,
+                "beta_y": 1.0,
+                "status": "WITHIN_LIMIT",
+            },
         },
         "columns": {
             "expected_count": 4,

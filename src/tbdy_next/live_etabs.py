@@ -153,9 +153,9 @@ def _prepare_etabs_session(sap, process_id: int | None) -> tuple[str, dict, dict
         raise ModalCaptureError("Live capture requires a locked ETABS model with available analysis results.")
     filename = _model_name(sap)
     before = _session_info(sap, process_id, True)
-    if _supports_capture_units(before) and _database_units_code(sap) in (None, CAPTURE_UNIT_CODE):
-        return filename, before, before
-
+    # Present/database enums can already read as kN·m·°C while COM length
+    # getters still return 1000x-small values. Refresh the capture units so
+    # PointElm/Story lengths match the metre tables before any numeric read.
     result = sap.SetPresentUnits(CAPTURE_UNIT_CODE)
     after = _session_info(sap, process_id, sap.GetModelIsLocked() is True)
     _verify_connection(sap, filename, after)

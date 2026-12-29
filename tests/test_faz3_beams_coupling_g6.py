@@ -311,6 +311,35 @@ class Faz3BeamsCouplingG6Tests(unittest.TestCase):
         self.assertIn("TBDY_7_6_8_2_DIAGONAL_CAGE_REQUIRED", b_both["failures"])
         self.assertEqual(b_both["diagonal_reinforcement"]["tbdy_clause"], "TBDY 2018 §7.6.8.2 / Eq. 7.21")
 
+    def test_coupling_beam_evaluates_when_selected_design_already_exceeds(self):
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0))
+        stg["beam_r10"]["beams"][0]["selected_design"]["status"] = "NUMERICAL_EXCEEDANCE"
+        res = evaluate_coupling_beams(src, stg)
+        beam = next(r for r in res["beams"] if r["member_id"] == "767")
+        self.assertNotEqual(beam["status"], "HOLD")
+        self.assertNotEqual(beam.get("reason"), "SELECTED_BEAM_DESIGN_OR_FORCES_UNAVAILABLE")
+        self.assertGreaterEqual(res["evaluated_count"], 1)
+
+    def test_coupling_beam_uses_assigned_groups_when_analysis_basis_absent(self):
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0))
+        src.pop("analysis_basis")
+        stg["column_axial"]["combination_plan"]["source"] = "ASSIGNED_DESIGN"
+        stg["column_axial"]["combination_plan"]["design_assignment"] = {
+            "groups": {"gravity": ["Grav_Ult"], "ductile": ["Duct_SeisX"]},
+        }
+        res = evaluate_coupling_beams(src, stg)
+        beam = next(r for r in res["beams"] if r["member_id"] == "767")
+        self.assertNotEqual(beam.get("reason"), "SELECTED_BEAM_DESIGN_OR_FORCES_UNAVAILABLE")
+        self.assertGreaterEqual(res["evaluated_count"], 1)
+
+    def test_coupling_beam_holds_when_no_design_groups_are_available(self):
+        src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0))
+        src.pop("analysis_basis")
+        res = evaluate_coupling_beams(src, stg)
+        beam = next(r for r in res["beams"] if r["member_id"] == "767")
+        self.assertEqual(beam["status"], "HOLD")
+        self.assertEqual(beam.get("reason"), "SELECTED_BEAM_DESIGN_OR_FORCES_UNAVAILABLE")
+
     def test_beam_independent_design_catches_axial_torsion_crushing_and_e2k_release(self):
         src, stg = self._with_c35(*_synthetic_wall_beam_fixture(length_m=3.4, v2_kn=120.0, p_kn=100.0, t_knm=10.0))
         ok = evaluate_beam_independent_design(src, stg)

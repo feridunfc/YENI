@@ -11,47 +11,47 @@ from typing import Any
 
 _CHECK_META: dict[str, tuple[str, str, str]] = {
     "lock_units_generation": (
-        "Patient ID / Lab Lock",
+        "Model lock, units, and analysis generation",
         "TBDY 2018 / Model Integrity",
         "units = kN-m-C (6), locked = true, single-session proof = true, no linear uplift",
     ),
     "load_patterns_and_cases": (
-        "Load Patterns & Cases",
+        "Load patterns and cases",
         "TBDY 2018 §4.4 & §4.5",
         "All required dead, live, seismic, and vertical cases defined",
     ),
     "combination_book": (
-        "Load Combinations (Profile)",
+        "Load combinations (profile)",
         "TBDY 2018 §4.4.2 / TS 500",
         "Complete combo families, exact 100/30 orthogonal ratio",
     ),
     "combination_coefficients": (
-        "Load Combinations (Lipids)",
+        "Load combination coefficients",
         "TBDY 2018 §4.4.2.1 / Eq. 4.9",
         "1.4G+1.6Q, exact 100/30 ratio, major 1.0/D, 4 signs, Ez = (2/3) SDS (+/-1%)",
     ),
     "cracked_section_modifiers": (
-        "Stiffness Profile (CRP/ESR)",
+        "Stiffness profile (Table 4.2)",
         "TBDY 2018 §4.5.8 / Table 4.2",
         "col=0.70, beam=0.35, coupling=0.15, wall=0.50/0.25, basement_wall=0.80/0.50 & 0.50, slab=0.25, steel=1.00",
     ),
     "modal_mass_participation": (
-        "Modal Mass (Hemoglobin)",
+        "Modal mass participation",
         "TBDY 2018 §4.8.2.3",
         "SumUX >= 0.95 and SumUY >= 0.95",
     ),
     "spectrum_axis_and_scaling": (
-        "DD-2 Spectrum (Glucose)",
+        "DD-2 spectrum axis and scaling",
         "TBDY 2018 §2.3 & §4.5.10.2 & §4.8.3",
         "U1/U2 axes, non-degenerate curve, ecc >= 0.05, beta scaling recorded",
     ),
     "mass_source_and_weight": (
-        "Mass Source (ALT/AST)",
+        "Mass source and seismic weight",
         "TBDY 2018 §4.5.9 / Table 4.3",
         "dead=1.0, live >= n, weight excludes live",
     ),
     "story_and_basement_topology": (
-        "Story Topology (Vitals)",
+        "Story and basement topology",
         "TBDY 2018 §3.3",
         "Non-empty unique stories, heights > 0, exactly 1 base story",
     ),
@@ -98,8 +98,17 @@ _REASON_HINTS: tuple[tuple[str, str], ...] = (
     ("TBDY_4_9_2_PDELTA_AND_BETA_II_DOUBLE_AMPLIFICATION", "Choose either geometric P-Delta analysis or beta_II amplification; do not apply both simultaneously."),
     ("AREA_ASSIGNMENT_MODIFIER_OVERRIDE_MISMATCHED", "Reset area assignment-level modifier overrides so effective stiffness matches Table 4.2."),
     ("AREA_ASSIGNMENT_OVERRIDES_MALFORMED", "Ensure assignment modifier overrides carry unique_name and finite f11..m12 factors."),
+    ("AREA_ASSIGNMENT_MODIFIER_TABLE_UNREAD", "Re-read Area Assignments - Property Modifiers; a failed table read is not an empty override table."),
+    ("AREA_ASSIGNMENT_OVERRIDE_UNIQUE_ID_MISSING", "Each area assignment modifier override row must carry a unique area object id."),
+    ("OCCUPANCY_CLASS_MISSING", "Declare a TBDY Table 4.3 occupancy class before applying live-load mass participation n."),
+    ("INVALID_TBDY_TABLE_4_3_N", "Use only TBDY Table 4.3 n values 0.30, 0.60 or 0.80."),
+    ("OCCUPANCY_CLASS_MIN_N_DISAGREEMENT", "Occupancy class and explicit n must match TBDY Table 4.3."),
     ("COUPLING_BEAM_MODIFIER_NOT_0_15", "Set coupling-beam I2/I3 cracked section modifiers to 0.15 per TBDY Table 4.2."),
     ("MIXED_REGULAR_AND_COUPLING_BEAM_SECTION", "Assign distinct frame sections to regular beams (0.35) and coupling beams (0.15)."),
+    ("COUPLING_BEAM_ROLE_UNDECLARED", "Declare whether wall-to-wall beams are ordinary beams (0.35) or coupled-wall coupling beams (0.15)."),
+    ("COUPLING_BEAM_ROLE_INVALID", "Use coupling-beam role none or present."),
+    ("COUPLING_BEAM_ROLE_CONFLICT", "Role none cannot be combined with explicit coupling-beam identities."),
+    ("COUPLING_BEAM_IDENTITIES_MISSING", "Role present requires explicit coupling-beam unique IDs or section names."),
     ("MODIFIERS_INCOMPLETE_OR_MISMATCHED", "Set column I2/I3=0.70, beam I2/I3=0.35, coupling=0.15, and steel=1.00."),
     ("MODAL_PARTICIPATION_MISSING", "Capture Modal Participating Mass Ratios table from a solved modal case."),
     ("MODAL_PARTICIPATION_INVALID", "Verify cumulative SumUX/SumUY ratios are finite in [0, 1] (or [0, 100] with %)."),
@@ -164,6 +173,21 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
         c100 = details.get("coefficient_100_30_audit")
         if isinstance(c100, Mapping):
             txt += f", 100/30={c100.get('exact_100_30_count')}/{c100.get('evaluated_seismic_combos')}"
+        dump = details.get("two_stage_coefficient_audits") or (
+            [c100] if isinstance(c100, Mapping) else []
+        )
+        opened = []
+        for item in dump:
+            if not isinstance(item, Mapping):
+                continue
+            for row in (item.get("flattened_seismic_combos") or [])[:2]:
+                if isinstance(row, Mapping):
+                    opened.append(
+                        f"{row.get('combination')}:{row.get('opened_x')}={row.get('coefficient_x')},"
+                        f"{row.get('opened_y')}={row.get('coefficient_y')}"
+                    )
+        if opened:
+            txt += ", dump=[" + "; ".join(opened[:4]) + "]"
         return txt
     if check_id == "combination_coefficients":
         ortho = details.get("orthogonal_audit") if isinstance(details.get("orthogonal_audit"), Mapping) else {}
@@ -172,7 +196,15 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
         ex = ortho.get("exact_100_30_count", 0)
         sc = len(ortho.get("scale_mismatches") or ())
         ez = len(ortho.get("ez_mismatches") or ())
-        return f"1.4G+1.6Q={g_ok}, 100/30={ex}/{ev}, scale_err={sc}, ez_err={ez}"
+        opened = []
+        for row in (details.get("flattened_seismic_combos") or [])[:4]:
+            if isinstance(row, Mapping):
+                opened.append(
+                    f"{row.get('combination')}:{row.get('opened_x')}={row.get('coefficient_x')},"
+                    f"{row.get('opened_y')}={row.get('coefficient_y')}"
+                )
+        dump = f", dump=[{'; '.join(opened)}]" if opened else ""
+        return f"1.4G+1.6Q={g_ok}, 100/30={ex}/{ev}, scale_err={sc}, ez_err={ez}{dump}"
     if check_id == "cracked_section_modifiers":
         parts = [
             f"col_0.70={details.get('all_columns_match_0_70')}",
@@ -181,6 +213,11 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
         cb_cnt = details.get("coupling_beam_section_count")
         if cb_cnt:
             parts.append(f"cb_0.15={details.get('all_coupling_beams_match_0_15')}({cb_cnt})")
+        if details.get("coupling_beam_role"):
+            parts.append(f"cb_role={details.get('coupling_beam_role')}")
+        w2w = details.get("wall_to_wall_beam_count")
+        if w2w:
+            parts.append(f"wall_to_wall={w2w}")
         if details.get("wall_slab_modifiers_audited") is True:
             checked = details.get("area_properties_checked")
             mismatched = details.get("mismatched_area_properties")
@@ -204,6 +241,16 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
             parts.append(f"overrides={ov_cnt}")
         return ", ".join(parts)
     if check_id == "modal_mass_participation":
+        by_case = details.get("by_case") if isinstance(details.get("by_case"), Mapping) else None
+        if by_case:
+            parts = []
+            for case_name, raw in by_case.items():
+                pair = raw if isinstance(raw, Mapping) else {}
+                parts.append(
+                    f"{case_name}:SumUX={_fmt_num(pair.get('ux_cumulative'), 4)},"
+                    f"SumUY={_fmt_num(pair.get('uy_cumulative'), 4)}"
+                )
+            return "; ".join(parts)
         ux = _fmt_num(details.get("ux_cumulative"), 4)
         uy = _fmt_num(details.get("uy_cumulative"), 4)
         suffix = " (from %)" if details.get("normalized_from_percent") else ""
@@ -214,11 +261,25 @@ def _format_measured(check_id: str, details: Mapping[str, Any]) -> str:
         beta_ok = details.get("beta_scaling_recorded")
         curves = details.get("spectrum_curves") if isinstance(details.get("spectrum_curves"), Mapping) else {}
         curve_txt = f", curves={len(curves)}" if curves else ""
-        return f"ecc=[{ecc_txt}], beta={beta_ok}{curve_txt}"
+        gamma = details.get("governing_gamma_e")
+        ge = details.get("gamma_e_audit") if isinstance(details.get("gamma_e_audit"), Mapping) else {}
+        if gamma is None and ge:
+            gamma = ge.get("observed_gamma_e") or ge.get("required_gamma_e")
+        try:
+            gamma_txt = f", gamma_E={float(gamma):g}" if gamma is not None else ""
+        except (TypeError, ValueError):
+            gamma_txt = f", gamma_E={gamma}" if gamma is not None else ""
+        beta_txt = f"beta={beta_ok}"
+        if details.get("beta_x") is not None or details.get("beta_y") is not None:
+            beta_txt = f"beta_x={details.get('beta_x')}, beta_y={details.get('beta_y')}"
+        return f"ecc=[{ecc_txt}], {beta_txt}{curve_txt}{gamma_txt}"
     if check_id == "mass_source_and_weight":
+        live_map = details.get("live_pattern_factors") if isinstance(details.get("live_pattern_factors"), Mapping) else {}
+        live_txt = ",".join(f"{k}={_fmt_num(v, 2)}" for k, v in sorted(live_map.items())) if live_map else "—"
         return (
             f"dead={_fmt_num(details.get('dead_factor'), 2)}, "
             f"live={_fmt_num(details.get('live_factor'), 2)}, "
+            f"patterns=[{live_txt}], "
             f"weight_incl_live={details.get('weight_includes_live')}"
         )
     if check_id == "story_and_basement_topology":

@@ -59,6 +59,13 @@ def _clean_summary() -> dict:
                 "expected_count": 1,
                 "rows": [["S1", "RSX/X", "1", "1", "1", "1", "0.01", "0.08"]],
             },
+            "modal_base_shear_scaling": {
+                "evaluated_directions": 2,
+                "governing_gamma_e": "0.90",
+                "beta_x": 1.0,
+                "beta_y": 1.0,
+                "status": "WITHIN_LIMIT",
+            },
         },
         "columns": {
             "expected_count": 10,
@@ -150,6 +157,8 @@ def _preflight_snap(area_mods=None, *, eccen: float = 0.05, with_beta: bool = Tr
         pre["base_shear_scaling"] = {"beta_x": 1.0, "beta_y": 1.0}
     if area_mods is not None:
         pre["area_property_modifiers"] = area_mods
+        pre["area_assignment_modifier_overrides"] = []
+        pre["area_assignment_modifier_table_status"] = "EMPTY_TABLE"
     if extra_pre:
         pre.update(extra_pre)
     tbl = lambda rows: {"status": "CAPTURED", "rows": rows, "row_count": len(rows)}

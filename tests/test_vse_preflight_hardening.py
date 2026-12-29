@@ -31,6 +31,8 @@ def _base_coeff_snap(**extra_pre):
             {"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.5, "m11": 0.5, "m22": 0.5, "m12": 0.5},
             {"name": "SL", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
         ],
+        "area_assignment_modifier_overrides": [],
+        "area_assignment_modifier_table_status": "EMPTY_TABLE",
         "spectrum_definitions": {
             "SX": {"axis": "U1", "function": "F1", "sf": 1.0, "eccen_ratio": 0.05, "curve_points": curve},
             "SY": {"axis": "U2", "function": "F1", "sf": 1.0, "eccen_ratio": 0.05, "curve_points": curve},
@@ -71,7 +73,7 @@ def _base_coeff_snap(**extra_pre):
 class VsePreflightHardeningTests(unittest.TestCase):
     def test_basement_wall_table_4_2_and_override_double_multiplication(self) -> None:
         # Exact Table 4.2 Bodrum Perdesi passes directly
-        res = audit_tbdy_model_by_coefficients(_base_coeff_snap())
+        res = audit_tbdy_model_by_coefficients(_base_coeff_snap(), occupancy_class="office")
         mc = next(c for c in res["checks"] if c["id"] == "cracked_section_modifiers")
         self.assertEqual(mc["status"], "PASS")
         self.assertEqual(mc["details"]["basement_wall_modifier_basis"], "TBDY_TABLE_4_2_BASEMENT_WALL")
@@ -80,7 +82,7 @@ class VsePreflightHardeningTests(unittest.TestCase):
         bad_f12 = [
             {"name": "BW", "role": "basement_wall", "f11": 0.8, "f22": 0.8, "f12": 0.8, "m11": 0.5, "m22": 0.5, "m12": 0.5}
         ]
-        res_bad = audit_tbdy_model_by_coefficients(_base_coeff_snap(area_property_modifiers=bad_f12))
+        res_bad = audit_tbdy_model_by_coefficients(_base_coeff_snap(area_property_modifiers=bad_f12), occupancy_class="office")
         mc_bad = next(c for c in res_bad["checks"] if c["id"] == "cracked_section_modifiers")
         self.assertEqual(mc_bad["status"], "FAIL")
         self.assertIn("AREA_TABLE_4_2_MODIFIERS_MISMATCHED", mc_bad["reasons"])
@@ -92,7 +94,7 @@ class VsePreflightHardeningTests(unittest.TestCase):
             "role": "wall",
             "override": {"f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
         }]
-        res_ov = audit_tbdy_model_by_coefficients(_base_coeff_snap(area_assignment_modifier_overrides=ov_double))
+        res_ov = audit_tbdy_model_by_coefficients(_base_coeff_snap(area_assignment_modifier_overrides=ov_double), occupancy_class="office")
         mc_ov = next(c for c in res_ov["checks"] if c["id"] == "cracked_section_modifiers")
         self.assertEqual(mc_ov["status"], "FAIL")
         self.assertIn("AREA_ASSIGNMENT_MODIFIER_OVERRIDE_MISMATCHED", mc_ov["reasons"])
@@ -119,7 +121,11 @@ class VsePreflightHardeningTests(unittest.TestCase):
         ]
         parsed_ok = _parse_mass_source(ms_rows_ok, ["DL", "SDL"], ["LL"], [], load_pattern_rows=lp_rows)
         self.assertEqual(parsed_ok["self_mass_double_count_patterns"], [])
-        chk_ok = _check_generic_mass_source({"preflight_inputs": {"mass_source": parsed_ok}})
+        chk_ok = _check_generic_mass_source(
+            {"preflight_inputs": {"mass_source": parsed_ok}},
+            occupancy_class="office",
+            occupancy_min_n=0.30,
+        )
         self.assertEqual(chk_ok["status"], "PASS")
 
     def test_gamma_e_and_beta_single_application_rules(self) -> None:

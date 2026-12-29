@@ -44,6 +44,10 @@ class WallCalculationControls(unittest.TestCase):
         sap = SimpleNamespace(PointElm=api)
         _, axes = _point_basis(sap, "p", [2., 3., 4.])
         self.assertEqual(axes, [1.,0.,0.,0.,1.,0.,0.,0.,1.])
+        api.GetCoordCartesian.return_value = [0.002, 0.003, 0.004, 0]
+        pos, _ = _point_basis(sap, "p", [2., 3., 4.])
+        self.assertEqual(pos, [2., 3., 4.])
+        api.GetCoordCartesian.return_value = [2., 3., 4., 0]
         with self.assertRaisesRegex(ValueError, "COORDINATES_DIFFER"):
             _point_basis(sap, "p", [2., 3., 4.1])
         api.GetLocalAxes.return_value = [45., 0., 0., 0]

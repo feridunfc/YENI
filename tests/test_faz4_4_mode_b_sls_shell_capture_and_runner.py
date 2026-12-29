@@ -149,6 +149,7 @@ class RunProjectSlsWiringTests(unittest.TestCase):
                 "engineering_release": "NOT_READY",
             }
             with mock.patch("tbdy_next.project_runner.prepare_pipeline_source") as mk_prep, \
+                 mock.patch("tbdy_next.project_runner._resolve_offline_preflight", return_value={"gate_decision": "QUALIFIED_FOR_CALCULATION", "status_counts": {"PASS": 7}}), \
                  mock.patch("tbdy_next.project_runner.EnginePipelineRunner") as runner_cls, \
                  mock.patch("tbdy_next.project_runner._emit_outputs", return_value=fake_manifest):
                 mk_prep.return_value = mock.MagicMock(raw=raw, payload=parent)
@@ -183,7 +184,8 @@ class RunProjectSlsWiringTests(unittest.TestCase):
             sls_path = root / "bad_sls.json"
             sls_path.write_text(json.dumps(bad_sls), encoding="utf-8")
             buf = io.StringIO()
-            with redirect_stdout(buf):
+            with mock.patch("tbdy_next.project_runner._resolve_offline_preflight", return_value={"gate_decision": "QUALIFIED_FOR_CALCULATION", "status_counts": {"PASS": 7}}), \
+                 redirect_stdout(buf):
                 rc = cli.main([
                     "run-project", "--source", str(src), "--out", str(root / "out"),
                     "--profile", "ETEX_TBDY2018_SINGLE_STAGE_V2",

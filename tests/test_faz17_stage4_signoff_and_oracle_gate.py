@@ -42,6 +42,7 @@ def _clean_summary() -> dict:
             "drift_summary": {"evaluated_count": 6, "expected_count": 6},
             "drifts_periods_diaphragm": {"drift_rows": [{"story": "S1", "direction": "X", "ratio_0008": 0.45}]},
             "storey_theta": {"expected_count": 1, "rows": [["S1", "X", "EQX", "1", "1", "1", "0.02", "0.08"]]},
+            "modal_base_shear_scaling": {"evaluated_directions": 2, "governing_gamma_e": "0.90", "beta_x": 1.0, "beta_y": 1.0, "status": "WITHIN_LIMIT"},
         },
         "columns": {
             "expected_count": 12,
@@ -73,6 +74,15 @@ def _clean_summary() -> dict:
     }
 
 
+def _bound_oracle(summary: dict, oracle: dict) -> dict:
+    return {
+        **oracle,
+        "run_id": summary["run_id"],
+        "input_sha256": summary["provenance"]["input_sha256"],
+        "results_sha256": summary["provenance"]["results_sha256"],
+    }
+
+
 def _signoff_payload(summary: dict) -> dict:
     return {
         "schema": SIGNOFF_SCHEMA,
@@ -95,9 +105,9 @@ class Faz17Stage4SignoffAndOracleGateTests(unittest.TestCase):
         raw = _signoff_payload(summary)
         secret = "stage4-test-secret-key"
         signed = sign_engineer_signoff(raw, secret, key_id="eng-stage4-k1")
-        oracle_ok = {"status": "ORACLE_VERIFIED", "shear": {"matched_count": 8, "steel_mismatch_count": 0, "discrepancy_count": 0}, "axial": {"matched_count": 8, "discrepancy_count": 0}}
-        oracle_steel = {"status": "ORACLE_STEEL_MISMATCH", "shear": {"matched_count": 8, "steel_mismatch_count": 2, "discrepancy_count": 0}, "axial": {"matched_count": 8, "discrepancy_count": 0}}
-        oracle_disc = {"status": "ORACLE_DISCREPANCY_DOCUMENTED", "shear": {"matched_count": 8, "steel_mismatch_count": 0, "discrepancy_count": 1}, "axial": {"matched_count": 8, "discrepancy_count": 0}}
+        oracle_ok = _bound_oracle(summary, {"status": "ORACLE_VERIFIED", "shear": {"matched_count": 8, "steel_mismatch_count": 0, "discrepancy_count": 0}, "axial": {"matched_count": 8, "discrepancy_count": 0}})
+        oracle_steel = _bound_oracle(summary, {"status": "ORACLE_STEEL_MISMATCH", "shear": {"matched_count": 8, "steel_mismatch_count": 2, "discrepancy_count": 0}, "axial": {"matched_count": 8, "discrepancy_count": 0}})
+        oracle_disc = _bound_oracle(summary, {"status": "ORACLE_DISCREPANCY_DOCUMENTED", "shear": {"matched_count": 8, "steel_mismatch_count": 0, "discrepancy_count": 1}, "axial": {"matched_count": 8, "discrepancy_count": 0}})
 
         # Missing oracle -> HOLD
         r_miss = evaluate_stage4_signoff_readiness(summary, oracle_reconciliation=None, signoff=signed, signing_secret=secret)
@@ -137,8 +147,8 @@ class Faz17Stage4SignoffAndOracleGateTests(unittest.TestCase):
 
     def test_cli_init_sign_and_evaluate_stage4_workflow(self) -> None:
         summary = _clean_summary()
-        oracle_disc = {"status": "ORACLE_DISCREPANCY_DOCUMENTED", "matched_pairs": 4, "discrepancy_count": 1, "steel_mismatch_count": 0}
-        oracle_ok = {"status": "ORACLE_VERIFIED", "matched_pairs": 4, "discrepancy_count": 0, "steel_mismatch_count": 0}
+        oracle_disc = _bound_oracle(summary, {"status": "ORACLE_DISCREPANCY_DOCUMENTED", "matched_pairs": 4, "discrepancy_count": 1, "steel_mismatch_count": 0})
+        oracle_ok = _bound_oracle(summary, {"status": "ORACLE_VERIFIED", "matched_pairs": 4, "discrepancy_count": 0, "steel_mismatch_count": 0})
 
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -217,7 +227,7 @@ class Faz17Stage4SignoffAndOracleGateTests(unittest.TestCase):
         self.assertEqual(dash_miss["stage4_oracle_closure"]["status"], "HOLD_ORACLE_RECONCILIATION_MISSING")
         dash_ok = build_closure_dashboard(
             summary,
-            oracle_reconciliation={"status": "ORACLE_VERIFIED", "matched_pairs": 10, "discrepancy_count": 0, "steel_mismatch_count": 0},
+            oracle_reconciliation=_bound_oracle(summary, {"status": "ORACLE_VERIFIED", "matched_pairs": 10, "discrepancy_count": 0, "steel_mismatch_count": 0}),
         )
         self.assertTrue(dash_ok["stage4_oracle_closure"]["closed"])
         self.assertEqual(dash_ok["stage4_oracle_closure"]["status"], "ORACLE_VERIFIED")
@@ -228,13 +238,24 @@ class Faz17Stage4SignoffAndOracleGateTests(unittest.TestCase):
         self.assertEqual(e2_only["status"], "HOLD_E4_INDEPENDENT_EVIDENCE_REQUIRED")
         self.assertEqual(e2_only["engineering_release"], "NOT_READY")
 
-        with_e4 = audit_stage4_evidence_pack([{"evidence_class": "E2"}, {"evidence_class": "E4"}])
+        e4_ok = {
+            "evidence_class": "E4",
+            "source": "independent-wall-oracle.xlsx",
+            "run_id": "RUN-17000000000000000000000000000001",
+            "input_sha256": "a" * 64,
+            "results_sha256": "b" * 64,
+        }
+        with_e4 = audit_stage4_evidence_pack([{"evidence_class": "E2"}, e4_ok])
         self.assertTrue(with_e4["has_independent_e4"])
         self.assertEqual(with_e4["status"], "E4_INDEPENDENT_EVIDENCE_PRESENT_NOT_RELEASED")
         self.assertEqual(with_e4["formal_compliance"], "NOT_PROVEN")
         self.assertEqual(with_e4["engineering_release"], "NOT_READY")
 
-        bad = audit_stage4_evidence_pack([{"evidence_class": "E4"}, {"evidence_class": "UNKNOWN"}])
+        unbound_e4 = audit_stage4_evidence_pack([{"evidence_class": "E4"}])
+        self.assertFalse(unbound_e4["has_independent_e4"])
+        self.assertEqual(unbound_e4["status"], "HOLD_E4_INDEPENDENT_EVIDENCE_REQUIRED")
+
+        bad = audit_stage4_evidence_pack([e4_ok, {"evidence_class": "UNKNOWN"}])
         self.assertEqual(bad["invalid_count"], 1)
         self.assertEqual(bad["status"], "HOLD_E4_INDEPENDENT_EVIDENCE_REQUIRED")
 

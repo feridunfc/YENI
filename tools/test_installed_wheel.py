@@ -85,6 +85,9 @@ WHEEL_TESTS = (
     "test_vsb_vsp_kpis_coupling_and_project_basis",
     "test_vsd_slab_thickness_clearlen_and_basis_runner",
     "test_vse_preflight_hardening",
+    "test_slice1_readers_v08",
+    "test_independent_audit_fail_closed",
+    "test_report_projection_invariants",
 )
 
 

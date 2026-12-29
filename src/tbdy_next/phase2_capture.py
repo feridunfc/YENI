@@ -119,7 +119,9 @@ def build_profile_design_assignment(
     if combo_book_profile == "YENI_DESIGN_GROUPS_V1":
         if include_soil_gravity:
             raise ValueError("PROFILE_SOIL_GROUP_MISSING")
-        if scope != "upper":
+        # Mode A defines only upper design groups. `--scope all` uses that
+        # supported upper assignment; `lower` stays fail-closed.
+        if scope == "lower":
             raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
         return deepcopy(DEFAULT_DESIGN_ASSIGNMENT), DEFAULT_REFERENCE_STATIC_CASES
     setup = audit_model_analysis_setup(basis_probe)

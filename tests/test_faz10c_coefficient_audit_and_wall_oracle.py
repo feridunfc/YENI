@@ -91,6 +91,8 @@ def _office_generic_snapshot(*, sds: float = 1.0) -> dict:
                 {"name": "BW_30", "role": "basement_wall", "f11": 0.50, "f22": 0.50, "f12": 0.50, "m11": 0.25, "m22": 0.25, "m12": 0.25},
                 {"name": "SL_15", "role": "slab", "f11": 0.25, "f22": 0.25, "f12": 0.25, "m11": 0.25, "m22": 0.25, "m12": 0.25},
             ],
+            "area_assignment_modifier_overrides": [],
+            "area_assignment_modifier_table_status": "EMPTY_TABLE",
             "spectrum_definitions": {
                 "EQ_SPEC_X": {"axis": "U1", "function": "DD2_SITE", "sf": 1.0, "eccen_ratio": 0.05, "curve_points": _valid_curve(sds)},
                 "EQ_SPEC_Y": {"axis": "U2", "function": "DD2_SITE", "sf": 1.0, "eccen_ratio": 0.05, "curve_points": _valid_curve(sds)},
@@ -177,7 +179,7 @@ class OrthogonalCombinationBoundaryTests(unittest.TestCase):
 class RedTeamCoefficientAuditTests(unittest.TestCase):
     def test_generic_office_named_model_qualifies_7_of_7(self):
         snap = _office_generic_snapshot(sds=1.0)
-        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, sd1=0.45, occupancy_min_n=0.3)
+        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, sd1=0.45, occupancy_class="office")
         self.assertEqual(res["profile_id"], GENERIC_PROFILE_ID)
         self.assertEqual(res["mode"], GENERIC_MODE)
         self.assertEqual(res["gate_decision"], "QUALIFIED_FOR_CALCULATION")
@@ -226,7 +228,7 @@ class RedTeamCoefficientAuditTests(unittest.TestCase):
     def test_rt4_mass_source_n_zero_rejected(self):
         snap = _office_generic_snapshot(sds=1.0)
         snap["preflight_inputs"]["mass_source"] = {"dead_factor": 1.0, "live_factor": 0.0, "weight_includes_live": False}
-        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, occupancy_min_n=0.3)
+        res = audit_tbdy_model_by_coefficients(snap, sds=1.0, occupancy_class="office")
         self.assertEqual(res["gate_decision"], "REJECTED_MODEL_DEFECT")
         ms_chk = _check_map(res)["mass_source_and_weight"]
         self.assertEqual(ms_chk["status"], "FAIL")

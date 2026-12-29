@@ -176,11 +176,11 @@ class TestFaz2SingleChildEnvelopeAndUserDefinedD(unittest.TestCase):
 
         sap_db6 = _make_sap(present_code=6, db_code=6)
         _prepare_etabs_session(sap_db6, 1234)
-        sap_db6.SetPresentUnits.assert_not_called()
+        sap_db6.SetPresentUnits.assert_called_once_with(6)
 
         sap_none = _make_sap(present_code=6, db_code=None)
         _prepare_etabs_session(sap_none, 1234)
-        sap_none.SetPresentUnits.assert_not_called()
+        sap_none.SetPresentUnits.assert_called_once_with(6)
 
     def test_classify_combinations_single_child_rs_envelope(self) -> None:
         cases = {

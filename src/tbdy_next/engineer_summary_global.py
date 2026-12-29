@@ -121,6 +121,9 @@ def extract_beta_scaling(report: Mapping[str, Any]) -> dict[str, Any]:
         "governing_gamma_e": _text(scaling.get("governing_gamma_e")),
         "gamma_e_basis": _short(scaling.get("gamma_e_basis")),
         "any_scaling_required": bool(scaling.get("any_scaling_required")),
+        "evaluated_directions": scaling.get("evaluated_directions"),
+        "beta_x": scaling.get("beta_x"),
+        "beta_y": scaling.get("beta_y"),
         "directions": directions,
     }
 
@@ -155,12 +158,13 @@ def extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Sequen
             if not e["height_m"]:
                 e["height_m"] = _text(r.get("height_above_base_m"))
             if not e["weight_kn"]:
-                e["weight_kn"] = _text(r.get("weight_kn"))
+                e["weight_kn"] = _text(r.get("weight_kn") or r.get("wi_kn"))
+            fi = r.get("fi_kn") if r.get("fi_kn") is not None else r.get("etabs_fi_kn")
             if axis == "X":
-                e["fi_x_kn"] = _text(r.get("fi_kn"))
+                e["fi_x_kn"] = _text(fi)
                 e["v_static_x_kn"] = _text(r.get("cut_kn"))
             elif axis == "Y":
-                e["fi_y_kn"] = _text(r.get("fi_kn"))
+                e["fi_y_kn"] = _text(fi)
                 e["v_static_y_kn"] = _text(r.get("cut_kn"))
 
     for row in theta_rows:
@@ -176,7 +180,21 @@ def extract_storey_shears(report: Mapping[str, Any], theta_rows: Sequence[Sequen
         elif label.startswith(roles["spectrum_case_y"]):
             e["v_modal_y_kn"] = _text(row[4])
 
-    return {"weight_kn": _text(eq.get("weight_kn")), "rows": list(by_story.values())}
+    for item in _seq(_m(report.get("story_drift")).get("items")):
+        row = _m(item)
+        story = _text(row.get("story"))
+        if not story:
+            continue
+        e = entry(story)
+        if not e["height_m"] and row.get("height_m") is not None:
+            e["height_m"] = _text(row.get("height_m"))
+
+    weight = _text(eq.get("weight_kn"))
+    if not weight:
+        weights = [_num(_m(row).get("weight_kn")) for row in by_story.values()]
+        if weights and all(value is not None for value in weights):
+            weight = str(sum(weights))
+    return {"weight_kn": weight, "rows": list(by_story.values())}
 
 
 def render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
@@ -215,18 +233,35 @@ def render_beta_and_shears_html(behavior: Mapping[str, Any]) -> list[str]:
         rows = []
         for item in shear_rows:
             r = _m(item)
+            def _shear_cell(value: Any, *, missing: str) -> str:
+                text = _text(value).strip()
+                return text if text else missing
+
+            static_missing = any(
+                not _text(r.get(key)).strip()
+                for key in ("height_m", "weight_kn", "fi_x_kn", "v_static_x_kn", "fi_y_kn", "v_static_y_kn")
+            )
             rows.append([
                 _text(r.get("story")),
-                _fmt(r.get("height_m"), 2),
-                _fmt(r.get("weight_kn"), 2),
-                _fmt(r.get("fi_x_kn"), 2),
-                _fmt(r.get("v_static_x_kn"), 2),
+                _shear_cell(r.get("height_m"), missing="HOLD_MISSING_INPUT"),
+                _shear_cell(r.get("weight_kn"), missing="HOLD_MISSING_INPUT"),
+                _shear_cell(r.get("fi_x_kn"), missing="HOLD_MISSING_INPUT"),
+                _shear_cell(r.get("v_static_x_kn"), missing="HOLD_MISSING_INPUT"),
                 _fmt(r.get("v_modal_x_kn"), 2),
-                _fmt(r.get("fi_y_kn"), 2),
-                _fmt(r.get("v_static_y_kn"), 2),
+                _shear_cell(r.get("fi_y_kn"), missing="HOLD_MISSING_INPUT"),
+                _shear_cell(r.get("v_static_y_kn"), missing="HOLD_MISSING_INPUT"),
                 _fmt(r.get("v_modal_y_kn"), 2),
             ])
         out.append(_table(["Storey", "h (m)", "Wi (kN)", "Fi,X (kN)", "V_static,X (kN)", "V_modal,X (kN)", "Fi,Y (kN)", "V_static,Y (kN)", "V_modal,Y (kN)"], rows))
+        if any(
+            not _text(_m(item).get(key)).strip()
+            for item in shear_rows
+            for key in ("height_m", "weight_kn", "fi_x_kn", "v_static_x_kn", "fi_y_kn", "v_static_y_kn")
+        ):
+            out.append(
+                '<p class="muted">V07 static storey-shear fields are incomplete on this sealed run. '
+                'Empty static cells are HOLD_MISSING_INPUT, not a completed V07 comparison. Modal bottom shears remain source observations.</p>'
+            )
 
     return out
 

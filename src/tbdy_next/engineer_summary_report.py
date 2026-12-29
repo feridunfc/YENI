@@ -19,6 +19,7 @@ from typing import Any, Mapping, Sequence
 
 from .case_roles import resolve_case_roles
 from .engineering.preflight_diagnostics import build_diagnostic_panel
+from .report_projection_labels import display_release_gate_reason, remap_diagnostic_panel_row
 from .engineer_summary_global import (
     extract_beta_scaling as _extract_beta_scaling,
     extract_spectral_demand_policy as _extract_spectral_demand_policy,
@@ -195,6 +196,34 @@ def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _build_supervisor_closure(report: Mapping[str, Any]) -> dict[str, Any]:
+    building = _m(report.get("building_design"))
+    g1 = _m(building.get("g1_contract"))
+    g2 = _m(building.get("g2_contract"))
+    g1_rows = []
+    for gap, values in _m(g1.get("gaps")).items():
+        row = _m(values)
+        g1_rows.append({
+            "gap": str(gap),
+            "ready_for_review": row.get("closure_ready"),
+            "supervisor_decision": row.get("supervisor_approval") or row.get("status") or "PENDING",
+        })
+    g2_rows = []
+    for gap, values in _m(g2.get("gaps")).items():
+        row = _m(values)
+        g2_rows.append({
+            "gap": str(gap),
+            "status": row.get("status"),
+            "ready_for_review": row.get("closure_ready"),
+        })
+    return {
+        "g1_rows": g1_rows,
+        "g2_rows": g2_rows,
+        "note": "G1 pre-flight PASS is not GAP closure. Supervisor decisions remain PENDING unless the main report records otherwise.",
+        "main_report_pointer": "report.html sections: G1 Supervisor closure candidates; G2 Supervisor review.",
+    }
+
+
 def _build_physical_scope(report: Mapping[str, Any]) -> dict[str, Any]:
     scope = _m(report.get("physical_story_scope"))
     stories: list[dict[str, Any]] = []
@@ -286,6 +315,8 @@ def _build_global_behavior(report: Mapping[str, Any]) -> dict[str, Any]:
             "evaluated_count": _int(drift.get("evaluated_story_case_direction_count"), len(drift_items)),
             "expected_count": _int(drift.get("expected_story_case_direction_count")),
             "item_count": len(drift_items),
+            "shown_row_count": len(drift_items),
+            "primary_direction_count": sum(1 for item in drift_items if _m(item).get("primary_direction")),
         },
         "modal_base_shear_scaling": _extract_beta_scaling(report),
         "storey_shears": _extract_storey_shears(report, theta_rows),
@@ -964,6 +995,27 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     col_shear_audit = _m(_m(source.get("building_design")).get("column_shear_audit"))
     if col_shear_audit:
         columns_sec["column_shear_audit"] = dict(col_shear_audit)
+    native_pmm = _m(source.get("column_pmm"))
+    if native_pmm:
+        native_members = [_m(item) for item in _seq(native_pmm.get("members"))]
+        native_exceed = [
+            {
+                "member_id": _text(item.get("member_id")),
+                "story": _text(item.get("story")),
+                "observed_exceedance_count": _int(item.get("observed_exceedance_count")),
+            }
+            for item in native_members
+            if _int(item.get("observed_exceedance_count")) > 0
+        ]
+        columns_sec["native_etabs_pmm"] = {
+            "evaluated_column_count": _int(native_pmm.get("evaluated_column_count"), len(native_members)),
+            "expected_column_count": _int(native_pmm.get("expected_column_count"), len(native_members)),
+            "evaluated_station_count": _int(native_pmm.get("evaluated_station_count")),
+            "expected_station_count": _int(native_pmm.get("expected_station_count")),
+            "status": _text(native_pmm.get("status")),
+            "exceedance_row_count": sum(item["observed_exceedance_count"] for item in native_exceed),
+            "exceedance_members": native_exceed,
+        }
     beams_sec = _build_beams(source)
     beams_sec["beam_engineering"] = build_beam_engineering(source)
     walls_sec = _build_walls_and_joints(source)
@@ -977,6 +1029,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         panel = raw_preflight.get("diagnostic_panel")
         if not isinstance(panel, list) or not panel:
             panel = build_diagnostic_panel(raw_preflight)
+        panel = [remap_diagnostic_panel_row(item) for item in panel if isinstance(item, Mapping)]
         preflight_summary = {
             "profile_id": _text(raw_preflight.get("profile_id")),
             "mode": _text(raw_preflight.get("mode")),
@@ -1012,6 +1065,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "walls_and_joints": walls_sec,
         "joints_and_scwb": build_joints_and_scwb(source),
         "slabs_and_supports": _build_slabs_and_supports(source),
+        "supervisor_closure": _build_supervisor_closure(source),
     }
 
 
@@ -1131,11 +1185,11 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
             panel = build_diagnostic_panel(pf)
         bp_rows = [
             [
-                _m(p).get("biomarker") or _m(p).get("check_id"),
+                remap_diagnostic_panel_row(_m(p)).get("biomarker") or _m(p).get("check_id"),
                 _m(p).get("tbdy_clause") or "TBDY 2018",
                 _m(p).get("measured_value") or "—",
                 _m(p).get("reference_range") or "—",
-                _m(p).get("status"),
+                remap_diagnostic_panel_row(_m(p)).get("status"),
                 _m(p).get("remediation_hint") or (", ".join(_seq(_m(p).get("reasons"))) or "—"),
             ]
             for p in panel
@@ -1144,8 +1198,11 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
             '<div class="preflight-box">'
             f'<strong>Pre-Flight Audit Gate:</strong> {_esc(pf.get("gate_decision"))} '
             f'({_esc(pf.get("profile_id"))} · {_esc(counts_txt)})'
+            '<p class="muted">Stiffness-profile PASS means the Table 4.2 template is configured. '
+            'Object-level column, wall, and slab verification stays incomplete while those families await .e2k. '
+            'Overall stiffness compliance is not PASS. G1 PASS is not GAP closure.</p>'
             + _table(
-                ["Biomarker", "TBDY Clause", "Measured Value", "Reference Range", "Status", "Remediation / Notes"],
+                ["Check", "TBDY Clause", "Measured Value", "Reference Range", "Status", "Remediation / Notes"],
                 bp_rows,
             )
             + '</div>'
@@ -1161,6 +1218,49 @@ def _render_banner(summary: Mapping[str, Any]) -> str:
     )
 
 
+def _v22_partition_text(summary: Mapping[str, Any]) -> str:
+    cats = _m(_m(_m(summary.get("joints_and_scwb")).get("joint_shear")).get("category_counts"))
+    total = _int(_m(_m(summary.get("joints_and_scwb")).get("joint_shear")).get("total"))
+    proven = _int(cats.get("proven_vkol"))
+    screening = _int(cats.get("screening_vkol_zero"))
+    wall = _int(cats.get("wall_coupled_hold"))
+    offset = _int(cats.get("unverified_face_offsets"))
+    geometry = proven + screening
+    return (
+        f"{total} joint-axis checks = {proven} full Vkol + {screening} conservative Vkol=0 "
+        f"+ {wall} wall-connected HOLD + {offset} offset uncertainty; "
+        f"geometry-proven {geometry} = {proven} + {screening}"
+    )
+
+
+def _render_supervisor_closure(summary: Mapping[str, Any]) -> str:
+    closure = _m(summary.get("supervisor_closure"))
+    g1_rows = [
+        [_m(row).get("gap"), _m(row).get("ready_for_review"), _m(row).get("supervisor_decision")]
+        for row in _seq(closure.get("g1_rows"))
+    ]
+    g2_rows = [
+        [_m(row).get("gap"), _m(row).get("status"), _m(row).get("ready_for_review")]
+        for row in _seq(closure.get("g2_rows"))
+    ]
+    if not g1_rows and not g2_rows:
+        return _section(
+            "Supervisor / GAP closure status",
+            [f'<p class="muted">{_esc(closure.get("note") or "G1 PASS is not GAP closure.")} '
+             f'{_esc(closure.get("main_report_pointer") or "See report.html supervisor sections.")}</p>'],
+        )
+    return _section(
+        "Supervisor / GAP closure status",
+        [
+            f'<p class="muted">{_esc(closure.get("note"))} {_esc(closure.get("main_report_pointer"))}</p>',
+            "<h3>G1 Supervisor closure candidates</h3>",
+            _table(["GAP", "Ready for review", "Supervisor decision"], g1_rows, "No G1 supervisor rows recorded."),
+            "<h3>G2 Supervisor review</h3>",
+            _table(["GAP", "Project status", "Ready for review"], g2_rows, "No G2 supervisor rows recorded."),
+        ],
+    )
+
+
 def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
     from .engineering.release_gate import evaluate_release_gate
 
@@ -1170,7 +1270,7 @@ def _render_release_gate_card(summary: Mapping[str, Any]) -> str:
             _m(g).get("id"),
             _m(g).get("title"),
             _m(g).get("status"),
-            ", ".join(_seq(_m(g).get("reasons"))) or "—",
+            ", ".join(display_release_gate_reason(reason, summary) for reason in _seq(_m(g).get("reasons"))) or "—",
         ]
         for g in _seq(gate.get("gates"))
     ]
@@ -1213,9 +1313,9 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
     brk = _m(columns.get("failed_columns_breakdown"))
     if brk and pmm_failed > 0:
         col_fail_label = (
-            f"{pmm_failed} ({_int(brk.get('pmm_exceeded'))} PMM · "
-            f"{shear_failed} Shear · {_int(brk.get('detailing_crosstie'))} Det · "
-            f"{_int(brk.get('cascaded_connected_beam'))} Beam-Casc)"
+            f"{pmm_failed} FAIL ({_int(brk.get('pmm_exceeded'))} direct magnified PMM · "
+            f"{shear_failed} capacity shear · {_int(brk.get('detailing_crosstie'))} detailing · "
+            f"{_int(brk.get('cascaded_connected_beam'))} connected-beam cascade)"
         )
     else:
         col_fail_label = f"{pmm_failed} PMM / {shear_failed} Shear" if shear_failed > 0 else str(pmm_failed)
@@ -1246,7 +1346,7 @@ def _render_kpi(summary: Mapping[str, Any]) -> str:
         ("V-Cards Missing Input", _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
         _beta_kpi_tile(summary),
         ("Columns Scheduled", f'{_int(columns.get("total_schedule_rows"))} / {_int(columns.get("expected_count"))}', False),
-        ("Columns Failed", col_fail_label, pmm_failed > 0 or shear_failed > 0),
+        ("Columns Failed / Hold", f"{col_fail_label} · {_int(_m(columns.get('status_counts')).get('hold'))} HOLD", pmm_failed > 0 or shear_failed > 0),
         ("Beams ULS Qualified", f'{_int(beams.get("qualified_beam_count"))} / {_int(beams.get("beam_count"))}', False),
         ("Beams Non-Qualified", _int(beams.get("non_qualified_total")), _int(beams.get("non_qualified_total")) > 0),
         *(
@@ -1285,6 +1385,8 @@ def _render_global(summary: Mapping[str, Any]) -> str:
         _kv([
             ("Drift story-case-directions evaluated", drift.get("evaluated_count")),
             ("Drift story-case-directions expected", drift.get("expected_count")),
+            ("Drift rows shown in section 2.3", drift.get("shown_row_count") or drift.get("item_count")),
+            ("Primary-direction drift rows", drift.get("primary_direction_count")),
             ("Max V04 theta_II", _fmt(theta.get("max_theta_ii"), 5) or "—"),
         ]),
         *_render_beta_and_shears_html(behavior),
@@ -1343,14 +1445,46 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
     col_eng = _m(columns.get("column_engineering"))
     shear_eng = _m(col_eng.get("shear_confinement"))
     axial_eng = _m(col_eng.get("axial"))
-    pmm_fail_ids = sorted({_text(item.get("member_id")) for item in failed if _text(item.get("member_id"))})
+    gate_fail_ids = sorted({_text(item.get("member_id")) for item in failed if _text(item.get("member_id"))})
+    pmm_fail_ids = sorted({
+        _text(item.get("member_id"))
+        for item in failed
+        if _text(item.get("member_id"))
+        and (_num(item.get("magnified_pmm_utilization")) or 0) > 1.0
+    })
+    beam_design_ids = sorted({
+        _text(item.get("member_id"))
+        for item in failed
+        if "CONNECTED_BEAM_SELECTED_DESIGN_EXCEEDED" in _text(item.get("reason"))
+    })
+    beam_shear_ids = sorted({
+        _text(item.get("member_id"))
+        for item in failed
+        if "CONNECTED_BEAM_STIRRUP_OR_VE_FAIL" in _text(item.get("reason"))
+    })
+    confinement_ids = sorted({
+        _text(item.get("member_id"))
+        for item in failed
+        if "COLUMN_CONFINEMENT" in _text(item.get("reason"))
+    })
     shear_fail_ids = sorted({_text(mid) for mid in _seq(shear_eng.get("exceedance_member_ids")) if _text(mid)})
-    union_fail_ids = sorted(set(pmm_fail_ids) | set(shear_fail_ids))
+    union_fail_ids = sorted(set(gate_fail_ids) | set(shear_fail_ids))
+    native = _m(columns.get("native_etabs_pmm"))
+    native_ids = ", ".join(_text(item.get("member_id")) for item in _seq(native.get("exceedance_members"))) or "—"
     unified_rows = [
-        ["Eksenel Yük (Nd ≤ 0.40 Ac fck)", _int(axial_eng.get("exceedances")), "—"],
-        ["2. Mertebe Büyütülmüş PMM (building_design)", len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
-        [f"Kapasite Kesme Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
-        ["Birleşik Aşım Olan Tekil Kolon (Union)", len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
+        ["Axial load (Nd ≤ 0.40 Ac fck)", _int(axial_eng.get("exceedances")), "—"],
+        ["Direct magnified PMM utilization > 1.00", len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
+        ["Column gate FAIL rows", len(gate_fail_ids), ", ".join(gate_fail_ids) or "—"],
+        ["Connected-beam design exceedance among FAIL rows", len(beam_design_ids), ", ".join(beam_design_ids) or "—"],
+        ["Connected-beam shear/stirrup among FAIL rows", len(beam_shear_ids), ", ".join(beam_shear_ids) or "—"],
+        ["Column confinement among FAIL rows", len(confinement_ids), ", ".join(confinement_ids) or "—"],
+        [f"Capacity shear Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
+        [
+            "Native ETABS PMM station-row exceedances",
+            _int(native.get("exceedance_row_count")),
+            native_ids,
+        ],
+        ["Union of column-gate FAIL and capacity-shear exceedance", len(union_fail_ids), ", ".join(union_fail_ids) or "—"],
     ]
 
     rot_audit = _m(columns.get("column_shear_audit"))
@@ -1402,8 +1536,23 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         *grav_ve_note,
         *rot_block,
         "<h3>Unified Column Check Reconciliation (Axial + PMM + Capacity Shear)</h3>",
-        _table(["Kontrol Ailesi", "Aşım Sayısı", "Etkilenen Kolon ID'leri"], unified_rows),
-        "<h3>Column Gate / PMM Status Counts (building_design)</h3>",
+        '<p class="muted">Column gate FAIL is not a second-order PMM count. Direct magnified PMM exceedance is counted only where magnified utilization exceeds 1.00. Native ETABS PMM is a separate station check.</p>',
+        _table(["Check family", "Count", "Affected column IDs"], unified_rows),
+        *(
+            [
+                "<h3>Native ETABS PMM (separate from magnified design PMM)</h3>",
+                _kv([
+                    ("Columns", f"{_int(native.get('evaluated_column_count'))}/{_int(native.get('expected_column_count'))}"),
+                    ("Stations", f"{_int(native.get('evaluated_station_count'))}/{_int(native.get('expected_station_count'))}"),
+                    ("Status", native.get("status") or "—"),
+                    ("Station-row exceedances", _int(native.get("exceedance_row_count"))),
+                    ("Columns with native exceedance", native_ids),
+                ]),
+            ]
+            if native
+            else []
+        ),
+        "<h3>Column Gate Status Counts</h3>",
         _table(["Status", "Count"], status_rows, "No column status counts supplied."),
         "<h3>Columns by storey</h3>",
         _table(["Storey", "Total", "Conditional/OK", "Failed", "Hold"], storey_rows, "No column storey data supplied."),
@@ -1433,13 +1582,13 @@ def _render_columns(summary: Mapping[str, Any]) -> str:
         ),
         f"<h3>Failed columns ({len(failed_rows)})</h3>",
         _table(
-            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "PMM 1st", "PMM Mag.", "Failure Reason"],
+            ["Member", "Label", "Storey", "Section", "Rebar", "Ties", "First-order PMM utilization", "Magnified PMM utilization", "Failure Reason"],
             failed_rows,
             "No failed columns recorded.",
         ),
         f"<h3>Critical column schedule rows (top {len(critical_rows)} of {_int(columns.get('total_schedule_rows'))} by utilization)</h3>",
         _table(
-            ["Member", "Rebar Label", "Storey", "Section", "Ties", "rho %", "PMM Max", "PMM Mag.", "PMM OK", "TBDY Ties OK"],
+            ["Member", "Rebar Label", "Storey", "Section", "Ties", "rho %", "Maximum PMM utilization", "Magnified PMM utilization", "PMM OK", "TBDY Ties OK"],
             critical_rows,
             "No column candidate schedule supplied.",
         ),
@@ -1511,18 +1660,31 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             ", ".join(_seq(it.get("failures"))) or "—",
         ])
 
+    materials = _seq(_m(summary.get("seismic_and_modal")).get("materials"))
+    rc_beams = next((_int(_m(row).get("member_count")) for row in materials if _text(_m(row).get("member_type")).lower() == "beam" and "CONCRETE" in _text(_m(row).get("classification")).upper()), None)
+    steel_beams = next((_int(_m(row).get("member_count")) for row in materials if _text(_m(row).get("member_type")).lower() == "beam" and "NON_CONCRETE" in _text(_m(row).get("classification")).upper()), None)
+    long_n = _int(beams.get("concurrent_longitudinal_exceedances"))
+    stir_n = _int(beams.get("concurrent_stirrup_exceedances"))
+    web_n = _int(beams.get("combined_web_crushing_exceedances"))
+    concurrent_uls = long_n + stir_n + web_n
+    shear_eng = _m(_m(beams.get("beam_engineering")).get("rebar_and_shear"))
     body = [
         _kv([
-            ("Beam count", beams.get("beam_count")),
-            ("ULS qualified beams", beams.get("qualified_beam_count")),
+            ("Physical beams", beams.get("beam_count")),
+            ("Reinforced-concrete beams", rc_beams if rc_beams is not None else "—"),
+            ("Steel beams (PROVEN_NON_CONCRETE)", steel_beams if steel_beams is not None else "—"),
+            ("ULS qualified beams", f"{_int(beams.get('qualified_beam_count'))} / {_int(beams.get('beam_count'))} physical beams"),
             ("Native force vectors checked", beams.get("native_force_vectors_checked")),
             ("ULS axial/flexure/torsion status", beams.get("uls_status")),
             ("Max N=0 M3 utilization", _fmt(beams.get("max_n0_m3_utilization"))),
             ("Max axial interval-box utilization", _fmt(beams.get("max_axial_interval_box_utilization"))),
             ("Max combined shear-torsion web ratio", _fmt(beams.get("max_combined_shear_torsion_web_ratio"))),
-            ("Concurrent longitudinal exceedances", beams.get("concurrent_longitudinal_exceedances")),
-            ("Concurrent stirrup exceedances", beams.get("concurrent_stirrup_exceedances")),
-            ("Combined web crushing exceedances", beams.get("combined_web_crushing_exceedances")),
+            ("Concurrent longitudinal exceedance counts", long_n),
+            ("Concurrent stirrup exceedance counts", stir_n),
+            ("Combined web crushing exceedance counts", web_n),
+            ("Concurrent ULS exceedance-count sum", f"{concurrent_uls} = {long_n} + {stir_n} + {web_n}; unit = concurrent ULS checks, not unique beams"),
+            ("Unique non-qualified beams", f"{_int(beams.get('non_qualified_total'))}; unit = beams"),
+            ("Selected-cage shear Ve/Vr > 1", f"{_int(shear_eng.get('shear_exceedances'))}; unit = beams"),
         ]),
         *render_beam_engineering_html(_m(beams.get("beam_engineering"))),
         "<h3>TS 500 §8.2 torsion classification counts</h3>",
@@ -1556,7 +1718,13 @@ def _render_beams(summary: Mapping[str, Any]) -> str:
             nonq_rows,
             "All evaluated beams are ULS qualified.",
         ),
-        _truncation_note(len(nonq_rows), _int(beams.get("non_qualified_total")), "non-qualified beams"),
+        (
+            f'<p class="muted">Truncated table: showing the first {len(nonq_rows)} of '
+            f'{_int(beams.get("non_qualified_total"))} non-qualified beams in sealed source order. '
+            'This is not a utilization ranking.</p>'
+            if _int(beams.get("non_qualified_total")) > len(nonq_rows)
+            else ""
+        ),
         f"<h3>Top governing beams (top {len(gov_rows)} by utilization)</h3>",
         _table(
             ["Member", "Label", "Storey", "Section", "ULS Status", "Governing Ratio", "Torsion Class"],
@@ -1819,7 +1987,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any]) -> str:
     body = [
         _kv([
             ("Wall capacity shear (V25)", wj.get("wall_capacity_shear_status") or "—"),
-            ("Beam-column joint shear (V22)", wj.get("joint_shear_status") or "—"),
+            ("Beam-column joint shear (V22)", _v22_partition_text(summary) or wj.get("joint_shear_status") or "—"),
             ("C29 3D joint detail", wj.get("c29_joint_detail_status") or "—"),
             ("Slab minimum thickness (CHK-149)", ss.get("slab_thickness_status") or "—"),
             ("Physical support disposition", ss.get("support_decision_summary") or "—"),
@@ -1907,6 +2075,7 @@ def render_engineer_summary_html(summary: Mapping[str, Any]) -> str:
         f"{_render_header(summary)}\n"
         f"{_render_banner(summary)}\n"
         f"{_render_release_gate_card(summary)}\n"
+        f"{_render_supervisor_closure(summary)}\n"
         f"{_render_kpi(summary)}\n"
         '<h2 class="part">Part A — Delivered Engineering Scope &amp; Calculations</h2>\n'
         f"{render_seismic_and_modal_html(_m(summary.get('seismic_and_modal')))}\n"

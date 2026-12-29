@@ -75,6 +75,7 @@ def _clean_summary() -> dict:
             "drift_summary": {"evaluated_count": 6, "expected_count": 6},
             "drifts_periods_diaphragm": {"drift_rows": [{"story": "S1", "direction": "X", "ratio_0008": 0.45}]},
             "storey_theta": {"expected_count": 1, "rows": [["S1", "X", "EQX", "1", "1", "1", "0.02", "0.08"]]},
+            "modal_base_shear_scaling": {"evaluated_directions": 2, "governing_gamma_e": "0.90", "beta_x": 1.0, "beta_y": 1.0, "status": "WITHIN_LIMIT"},
         },
         "columns": {
             "expected_count": 12,
@@ -205,7 +206,13 @@ class Faz18SameBasisWallOracleTests(unittest.TestCase):
             "faz18-secret",
             key_id="k18",
         )
-        s4 = evaluate_stage4_signoff_readiness(summary, oracle_reconciliation=res_solid, signoff=signed, signing_secret="faz18-secret")
+        bound_solid = {
+            **res_solid,
+            "run_id": summary["run_id"],
+            "input_sha256": summary["provenance"]["input_sha256"],
+            "results_sha256": summary["provenance"]["results_sha256"],
+        }
+        s4 = evaluate_stage4_signoff_readiness(summary, oracle_reconciliation=bound_solid, signoff=signed, signing_secret="faz18-secret")
         self.assertEqual(s4["stage4_status"], STAGE4_SIGNED_CANDIDATE)
         self.assertEqual(s4["formal_compliance"], "NOT_PROVEN")
         self.assertEqual(s4["engineering_release"], "NOT_READY")
@@ -231,7 +238,14 @@ class Faz18SameBasisWallOracleTests(unittest.TestCase):
         self.assertIn("STEEL_RHO_H_OR_VR_MISMATCH", res["basis_parity"]["reason_counts"])
         self.assertEqual(res["gap_015_status"], "PARTIAL")
 
-        s4 = evaluate_stage4_signoff_readiness(_clean_summary(), oracle_reconciliation=res)
+        summary_mm = _clean_summary()
+        bound_mm = {
+            **res,
+            "run_id": summary_mm["run_id"],
+            "input_sha256": summary_mm["provenance"]["input_sha256"],
+            "results_sha256": summary_mm["provenance"]["results_sha256"],
+        }
+        s4 = evaluate_stage4_signoff_readiness(summary_mm, oracle_reconciliation=bound_mm)
         self.assertEqual(s4["stage4_status"], STAGE4_NOT_READY)
         self.assertIn("ORACLE_NOT_CLOSED:FAIL_ORACLE_INPUT_MISMATCH", s4["blockers"])
         self.assertEqual(s4["oracle_closure"]["input_mismatch_count"], 1)
@@ -301,6 +315,12 @@ class Faz18SameBasisWallOracleTests(unittest.TestCase):
             # Pipe into evaluate-release-gate -> fail-closed exit 3
             sum_path = root / "summary.json"
             summary = _clean_summary()
+            oracle_mm.update({
+                "run_id": summary["run_id"],
+                "input_sha256": summary["provenance"]["input_sha256"],
+                "results_sha256": summary["provenance"]["results_sha256"],
+            })
+            oracle_mm_path.write_text(json.dumps(oracle_mm), encoding="utf-8")
             sum_path.write_text(json.dumps(summary), encoding="utf-8")
             gate_buf = io.StringIO()
             with redirect_stdout(gate_buf):
@@ -327,6 +347,13 @@ class Faz18SameBasisWallOracleTests(unittest.TestCase):
                     "--out-json", str(oracle_ok_path),
                 ])
             self.assertEqual(rc_ok, 0)
+            oracle_ok = json.loads(oracle_ok_path.read_text(encoding="utf-8"))
+            oracle_ok.update({
+                "run_id": summary["run_id"],
+                "input_sha256": summary["provenance"]["input_sha256"],
+                "results_sha256": summary["provenance"]["results_sha256"],
+            })
+            oracle_ok_path.write_text(json.dumps(oracle_ok), encoding="utf-8")
             signed_path = root / "signed.json"
             signed = sign_engineer_signoff(
                 {

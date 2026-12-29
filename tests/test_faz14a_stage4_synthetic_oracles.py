@@ -54,6 +54,13 @@ def _clean_summary() -> dict:
                 "expected_count": 1,
                 "rows": [["S1", "X", "EQX", "1", "1", "1", "0.02", "0.08"]],
             },
+            "modal_base_shear_scaling": {
+                "evaluated_directions": 2,
+                "governing_gamma_e": "0.90",
+                "beta_x": 1.0,
+                "beta_y": 1.0,
+                "status": "WITHIN_LIMIT",
+            },
         },
         "columns": {
             "expected_count": 12,

@@ -585,19 +585,25 @@ def _equivalent_storey_tables(result):
 
     rows, totals, settings = [], [], []
     mass_rows, mass_settings = [], []
+    native = result.get("method") == "NATIVE_EQUIVALENT_STATIC_TABLES"
     for d in result["directions"]:
         case = f'{d["axis"]} · {d["case"]}'
         compared = 0
         agreements = 0
         for r in d["rows"]:
-            compared += r["etabs_fi_kn"] is not None
-            agreements += r["agrees_at_printed_precision"] is True
-            rows.append([case, r["story"], fmt(r["weight_kn"]), fmt(r["height_above_base_m"], 2),
-                         fmt(100 * Decimal(r["wihi_share"])), fmt(r["distributed_kn"]), fmt(r["roof_extra_kn"]),
-                         fmt(r["fi_kn"]), fmt(r["etabs_fi_kn"]), fmt(r["difference_kn"]), fmt(r.get("fi_at_etabs_base_kn"))])
-        totals.append([case, fmt(d["equivalent_base_shear_kn"]), fmt(d["sum_fi_kn"]), fmt(d["reaction_kn"]),
-                       fmt(d["sum_etabs_fi_kn"]), fmt(d["etabs_balance_kn"]), fmt(d["base_difference_kn"]),
-                       f'{compared}/{len(d["rows"])}', f'{agreements}/{len(d["rows"])}'])
+            compared += r.get("etabs_fi_kn") is not None
+            agreements += r.get("agrees_at_printed_precision") is True
+            share = r.get("wihi_share")
+            rows.append([case, r.get("story"), fmt(r.get("weight_kn") or r.get("wi_kn")),
+                         fmt(r.get("height_above_base_m"), 2),
+                         "—" if share is None else fmt(100 * Decimal(share)),
+                         fmt(r.get("distributed_kn")), fmt(r.get("roof_extra_kn")),
+                         fmt(r.get("fi_kn")), fmt(r.get("etabs_fi_kn")), fmt(r.get("difference_kn")),
+                         fmt(r.get("fi_at_etabs_base_kn"))])
+        totals.append([case, fmt(d.get("equivalent_base_shear_kn")), fmt(d.get("sum_fi_kn")), fmt(d.get("reaction_kn")),
+                       fmt(d.get("sum_etabs_fi_kn")), fmt(d.get("etabs_balance_kn")), fmt(d.get("base_difference_kn")),
+                       f'{compared}/{len(d["rows"])}',
+                       "—" if native else f'{agreements}/{len(d["rows"])}'])
         m = d.get("mass_reconstruction")
         if m:
             mass_settings.append(f'{case} uses {fmt(m["active_mass_t"])} t above the base. '
@@ -607,17 +613,31 @@ def _equivalent_storey_tables(result):
                 mass_rows.append([case, r["story"], fmt(r["horizontal_mass_t"]), str(m["physical_count"]),
                                   fmt(r["mass_physical_count_fi_kn"]), str(m["declared_count"]),
                                   fmt(r["mass_declared_count_fi_kn"]), fmt(r["etabs_fi_kn"]), fmt(r["mass_difference_kn"], 6)])
-        empty = ", ".join(d["empty_above"])
-        settings.append(f'{case} uses {fmt(d["period_s"], 3)} s. The pattern ends at {d["top"]}.'
-                        + (f' The verified empty levels above the physical roof are {empty}.' if empty else ""))
-    origin = (f'Physical base elevation {result["base_z_m"]} m, physical roof {result["roof"]}, '
-              f'ΣWi = {fmt(result["weight_kn"])} kN. ' + " ".join(dict.fromkeys(settings)))
+        if d.get("period_s") is not None or d.get("top") is not None:
+            empty = ", ".join(d.get("empty_above") or ())
+            settings.append(f'{case} uses {fmt(d.get("period_s"), 3)} s. The pattern ends at {d.get("top")}.'
+                            + (f' The verified empty levels above the physical roof are {empty}.' if empty else ""))
+    origin_parts = []
+    if result.get("base_z_m") is not None:
+        origin_parts.append(f'Physical base elevation {result["base_z_m"]} m')
+    if result.get("roof") is not None:
+        origin_parts.append(f'physical roof {result["roof"]}')
+    if result.get("weight_kn") is not None:
+        origin_parts.append(f'ΣWi = {fmt(result["weight_kn"])} kN')
+    origin = ((", ".join(origin_parts) + ". ") if origin_parts else "") + " ".join(dict.fromkeys(settings))
     issue = result.get("source_issue")
     solved = result.get("solved_at") or "see solver log"
-    note = (f'{result["method"]}. {origin} The roof addition uses the physical storey count. '
-            'Fi at the ETABS total uses the same WiHi shares and roof rule with the opposing signed base reaction. '
-            'ETABS Fi is the upper minus lower signed Bottom-cut shear, using a free surface above the roof. '
-            f'Solution {solved}, EDB {result["generation"]["edb_sha256"][:12]}.')
+    generation = result.get("generation") or {}
+    edb = str(generation.get("edb_sha256") or "")[:12] or "unrecorded"
+    if native:
+        note = (f'{result["method"]}. {origin} Storey shears and Fi are taken from the captured '
+                'same-generation Base Reactions and Story Forces. Eq. 4.19 Fi reconstruction is not claimed. '
+                f'Solution {solved}, EDB {edb}.')
+    else:
+        note = (f'{result["method"]}. {origin} The roof addition uses the physical storey count. '
+                'Fi at the ETABS total uses the same WiHi shares and roof rule with the opposing signed base reaction. '
+                'ETABS Fi is the upper minus lower signed Bottom-cut shear, using a free surface above the roof. '
+                f'Solution {solved}, EDB {edb}.')
     if issue:
         note += " " + issue + "."
     storeys = {"title": "2.3 · Equivalent lateral load by storey", "note": note,
