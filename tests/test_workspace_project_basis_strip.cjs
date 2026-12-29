@@ -17,6 +17,7 @@ for (const id of [
   'deskBasisStripItems',
   'deskEditProjectBasisBtn',
   'deskBasementBasisSync',
+  'pbDdLevel',
 ]) {
   assert.ok(html.includes(`id="${id}"`), `workspace.html must contain #${id}`);
 }
@@ -141,6 +142,7 @@ const makeSealed = hasRigidBasement => ({
       H_N: 24.5,
       SDS: 1.15,
       SD1: 0.42,
+      DD: 'DD-2',
       site_class: 'ZD',
       R_X: 7,
       R_Y: 6.5,
@@ -172,6 +174,7 @@ assert.equal(yesMap.i_bks.value, 'I=1.50 (BKS 1)');
 assert.equal(yesMap.d.value, '2.5 / 2.5');
 assert.equal(yesMap.n.value, 'n=0.30 (residential_office)');
 assert.equal(yesMap.dd_soil.value, 'DD-2 · ZD');
+assert.equal(yesMap.dd_soil.held, false);
 assert.equal(yesMap.basement.value, 'Rigid: Yes');
 assert.equal(yesMap.lambda.value, '0.4500');
 assert.equal(yesMap.q_allow.value, '250 kPa');
@@ -179,6 +182,27 @@ assert.equal(yesMap.q_allow.value, '250 kPa');
 const sealedNo = api.buildProjectBasisStripModel(makeSealed(false));
 assert.equal(sealedNo.basementDeclared, false);
 assert.equal(byKey(sealedNo).basement.value, 'Rigid: No');
+
+// 3b. Fail-closed DD / Soil: missing DD or missing site_class MUST hold (ZERO silent DD-2 invention).
+const missingDd = makeSealed(true);
+delete missingDd.verified_basis.project_parameters.DD;
+const missingDdChip = byKey(api.buildProjectBasisStripModel(missingDd)).dd_soil;
+assert.equal(missingDdChip.value, 'HOLD · ZD');
+assert.equal(missingDdChip.held, true);
+
+const missingSoil = makeSealed(true);
+delete missingSoil.verified_basis.project_parameters.site_class;
+const missingSoilChip = byKey(api.buildProjectBasisStripModel(missingSoil)).dd_soil;
+assert.equal(missingSoilChip.value, 'DD-2 · HOLD');
+assert.equal(missingSoilChip.held, true);
+
+const altDdKey = makeSealed(true);
+delete altDdKey.verified_basis.project_parameters.DD;
+altDdKey.verified_basis.project_parameters.dd_level = 'DD-1';
+altDdKey.verified_basis.project_parameters.site_class = 'ZC';
+const altDdChip = byKey(api.buildProjectBasisStripModel(altDdKey)).dd_soil;
+assert.equal(altDdChip.value, 'DD-1 · ZC');
+assert.equal(altDdChip.held, false);
 
 // 4. Unsealed payload missing result_sha256 must NOT claim ENGINEER_VERIFIED_INPUT.
 const unsealed = makeSealed(true);

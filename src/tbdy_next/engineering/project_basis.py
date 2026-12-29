@@ -24,6 +24,7 @@ OCCUPANCY_TO_N: dict[str, float] = {
 }
 VALID_SOIL_CLASSES = frozenset({"ZA", "ZB", "ZC", "ZD", "ZE", "ZF"})
 VALID_DRIFT_LIMIT_CLASSES = frozenset({"0.008", "0.016"})
+VALID_DD_LEVELS = frozenset({"DD-1", "DD-2", "DD-3", "DD-4"})
 
 _MASS_LIVE_TO_HINT: tuple[tuple[float, str, int, float], ...] = (
     (0.30, "residential_office", 3, 1.0),
@@ -303,10 +304,19 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
         raise ValueError("A2_A3_PRESENT_REQUIRES_A2_A3_REVIEWED_TRUE")
     a2_a3_note = str(raw_inputs.get("a2_a3_note") or "").strip()[:240]
 
+    raw_dd = raw_inputs.get("dd_level") if raw_inputs.get("dd_level") not in (None, "") else raw_inputs.get("DD")
+    dd_level: str | None = None
+    if raw_dd not in (None, ""):
+        dd_level = str(raw_dd).strip().upper()
+        if dd_level not in VALID_DD_LEVELS:
+            raise ValueError(f"INVALID_DD_LEVEL:{dd_level}")
+
     dts = compute_dts(sds, bks)
     bys = compute_bys(dts, hn_m)
 
     optional_pp: dict[str, Any] = {}
+    if dd_level is not None:
+        optional_pp["DD"] = dd_level
     if sae_dd2 is not None:
         optional_pp["sae_dd2"] = sae_dd2
     if sae_dd3 is not None:
@@ -456,6 +466,10 @@ def _recheck_sealed_engineering_fields(doc: Mapping[str, Any]) -> None:
         _pos_float(pp.get("bearing_limit_kpa"), "bearing_limit_kpa")
     if (pp.get("a2_present") is True or pp.get("a3_present") is True) and pp.get("a2_a3_reviewed") is not True:
         raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:a2_a3_reviewed")
+    if pp.get("DD") not in (None, ""):
+        dd_chk = str(pp.get("DD")).strip().upper()
+        if dd_chk not in VALID_DD_LEVELS:
+            raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:DD:{dd_chk}")
 
 
 def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -464,6 +478,7 @@ def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str
     pp = verified["project_parameters"]
     seismic_params: dict[str, Any] = {}
     key_map = (
+        ("DD", ("DD", "dd_level")),
         ("I", ("I",)),
         ("HN", ("H_N", "HN")),
         ("SDS", ("SDS",)),

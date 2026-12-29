@@ -1229,6 +1229,34 @@ _PREFLIGHT_CHECK_TR: dict[str, str] = {
     "story_and_basement_topology": "Kat ve bodrum topolojisi",
 }
 
+_PREFLIGHT_REMEDIATION_TR: dict[str, str] = {
+    "Within TBDY reference range.": "TBDY referans aralığında.",
+    "Run analysis in ETABS so the model is locked before auditing.": "Denetim öncesi modelin kilitlenmesi için ETABS'ta analizi çalıştırın.",
+    "Re-capture model lock status from the active ETABS session.": "Aktif ETABS oturumundan model kilit durumunu yeniden yakalayın.",
+    "Switch ETABS units to kN-m-C (API code 6) and re-audit.": "ETABS birimlerini kN-m-C (API kodu 6) yapıp yeniden denetleyin.",
+    "Provide ETABS present units code (6 for kN-m-C).": "ETABS mevcut birim kodunu sağlayın (kN-m-C için 6).",
+    "Run a single-session read-only capture to prove analysis generation.": "Analiz üretimini kanıtlamak için tek oturumlu salt-okunur yakalama çalıştırın.",
+    "Compute and record TBDY §4.8.3.1 base-shear scaling beta factors (V08).": "TBDY §4.8.3.1 taban kesme ölçeği β katsayılarını (V08) hesaplayıp kaydedin.",
+    "Assign TBDY Table 4.2 modifiers: wall 0.50/0.25, basement_wall f11=f22=0.80 f12=0.50 m=0.50 (or conservative 0.50/0.25), slab 0.25.": "TBDY Tablo 4.2 çarpanlarını atayın: perde 0.50/0.25, bodrum perdesi f11=f22=0.80 f12=0.50 m=0.50 (veya muhafazakâr 0.50/0.25), döşeme 0.25.",
+    "Set column I2/I3=0.70, beam I2/I3=0.35, coupling=0.15, and steel=1.00.": "Kolon I2/I3=0.70, kiriş I2/I3=0.35, bağ kirişi=0.15 ve çelik=1.00 olarak ayarlayın.",
+    "Increase modal modes until cumulative SumUX and SumUY both reach >= 95%.": "Kümülatif SumUX ve SumUY >= %95 olana kadar modal mod sayısını artırın.",
+    "Capture equivalent static cases (LinStatic X/Y) from ETABS and re-run.": "ETABS'tan X ve Y eşdeğer statik yüklemelerini yakalayıp yeniden koşun.",
+    "Review reason codes and correct the ETABS model before re-running audit-model.": "Gerekçe kodlarını inceleyip ETABS modelini düzelttikten sonra audit-model çalıştırın.",
+    "Provide missing pre-flight input and re-run audit-model.": "Eksik ön-denetim girdisini sağlayıp audit-model'i yeniden çalıştırın.",
+}
+
+
+def _localize_preflight_remediation(hint: Any, *, lang: str) -> str:
+    txt = _text(hint).strip() or "—"
+    if lang == "en" or txt == "—":
+        return txt
+    parts = [p.strip() for p in re.split(r"(?<=\.)\s+", txt) if p.strip()]
+    tr_parts = [_PREFLIGHT_REMEDIATION_TR.get(p, p) for p in parts]
+    tr_txt = " ".join(tr_parts) if tr_parts else _PREFLIGHT_REMEDIATION_TR.get(txt, txt)
+    if lang == "tr":
+        return tr_txt
+    return f"{tr_txt} / {txt}" if tr_txt != txt else txt
+
 
 def _format_timestamp_with_istanbul(ts: Any) -> str:
     raw = _text(ts).strip()
@@ -1264,6 +1292,30 @@ def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     chrome = report_chrome_labels(lang)
     physical = _m(summary.get("physical_scope"))
     prov = _m(summary.get("provenance"))
+    phys_cnt = physical.get("story_count")
+    cov = _m(_m(summary.get("formal_report_sections")).get("cover_and_spectrum"))
+    etabs_cnt = cov.get("etabs_story_count")
+    base_name = _text(cov.get("base_story")).strip() or "Base"
+    if etabs_cnt is None:
+        pf = _m(summary.get("preflight_model_audit"))
+        for chk in _seq(pf.get("checks")):
+            cm = _m(chk)
+            if _text(cm.get("id") or cm.get("check_id")) == "story_and_basement_topology":
+                det = _m(cm.get("details"))
+                etabs_num = _num(det.get("story_count"))
+                if etabs_num is not None:
+                    etabs_cnt = int(etabs_num)
+                if _text(det.get("base_story")).strip():
+                    base_name = _text(det.get("base_story")).strip()
+                break
+    if isinstance(phys_cnt, int) and isinstance(etabs_cnt, int) and etabs_cnt == phys_cnt + 1:
+        story_disp: Any = _lbl(
+            lang,
+            f"{phys_cnt} (+ {base_name} = {etabs_cnt} ETABS levels)",
+            f"{phys_cnt} (+ {base_name} = {etabs_cnt} ETABS katı)",
+        )
+    else:
+        story_disp = phys_cnt
     return "".join([
         "<header>",
         f"<h1>{_esc(chrome['h1'])}</h1>",
@@ -1274,7 +1326,7 @@ def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             (_lbl(lang, "Captured", "Yakalama Zamanı"), _format_timestamp_with_istanbul(summary.get("captured_at_utc"))),
             (_lbl(lang, "Source mode", "Kaynak Modu"), summary.get("source_mode")),
             (_lbl(lang, "Schema", "Şema"), summary.get("schema")),
-            (_lbl(lang, "Physical storeys", "Fiziksel Kat Sayısı"), physical.get("story_count")),
+            (_lbl(lang, "Physical storeys", "Fiziksel Kat Sayısı"), story_disp),
             (_lbl(lang, "Input sha256", "Girdi sha256"), prov.get("input_sha256")),
             (_lbl(lang, "Results sha256", "Sonuçlar sha256"), prov.get("results_sha256")),
             (_lbl(lang, "Snapshot sha256", "Anlık Görüntü (Snapshot) sha256"), prov.get("snapshot_sha256")),
@@ -1305,7 +1357,10 @@ def _render_banner(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                 _m(p).get("measured_value") or "—",
                 _m(p).get("reference_range") or "—",
                 remap_diagnostic_panel_row(_m(p)).get("status"),
-                _m(p).get("remediation_hint") or (", ".join(_seq(_m(p).get("reasons"))) or "—"),
+                _localize_preflight_remediation(
+                    _m(p).get("remediation_hint") or (", ".join(_seq(_m(p).get("reasons"))) or "—"),
+                    lang=lang,
+                ),
             ]
             for p in panel
         ]
@@ -1464,7 +1519,26 @@ def _beta_kpi_tile(summary: Mapping[str, Any], *, lang: str = "en") -> tuple[str
         bx = by_axis["X"].get("required_scale_factor")
         by = by_axis["Y"].get("required_scale_factor")
         return (label, f"{_fmt(bx, 3)} / {_fmt(by, 3)}", bool(scaling.get("any_scaling_required")))
-    return (label, "—", False)
+    pf = _m(summary.get("preflight_model_audit"))
+    pf_bx: float | None = None
+    pf_by: float | None = None
+    for chk in _seq(pf.get("checks")):
+        cm = _m(chk)
+        if _text(cm.get("id") or cm.get("check_id")) == "spectrum_axis_and_scaling":
+            det = _m(cm.get("details"))
+            pf_bx = _num(det.get("beta_x"))
+            pf_by = _num(det.get("beta_y"))
+            break
+    if pf_bx is not None or pf_by is not None:
+        bx_s = f"{pf_bx:g}" if pf_bx is not None else "—"
+        by_s = f"{pf_by:g}" if pf_by is not None else "—"
+        val = _lbl(
+            lang,
+            f"HOLD (preflight β={bx_s}/{by_s})",
+            f"HOLD (ön-denetim β={bx_s}/{by_s})",
+        )
+        return (label, val, True)
+    return (label, "HOLD", True)
 
 
 def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
@@ -1935,11 +2009,12 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             gam_v = _num(diag.get("inclination_angle_deg"))
             bnd_v = _text(diag.get("candidate_bundle"))
             if asd_v is not None and gam_v is not None:
-                diag_txt = f"ZORUNLU (Asd={asd_v:.0f} mm², γ={gam_v:.1f}°{f', {bnd_v}' if bnd_v else ''})"
+                req_lbl = _lbl(lang, "REQUIRED", "ZORUNLU")
+                diag_txt = f"{req_lbl} (Asd={asd_v:.0f} mm², γ={gam_v:.1f}°{f', {bnd_v}' if bnd_v else ''})"
             else:
-                diag_txt = "ZORUNLU"
+                diag_txt = _lbl(lang, "REQUIRED", "ZORUNLU")
         elif it.get("diagonal_reinforcement_required") is False:
-            diag_txt = "Hayır"
+            diag_txt = _lbl(lang, "No", "Hayır")
         else:
             diag_txt = "—"
         coupling_rows.append([
@@ -2092,9 +2167,9 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                 "Ve / V_7.6.8.1",
                 "Ve / Vr",
                 "T / Tcr (kNm)",
-                "Çapraz",
+                _lbl(lang, "Diagonal", "Çapraz"),
                 _lbl(lang, "Status", "Durum"),
-                "TBDY 7.6.8 / Ankraj Gerekçesi",
+                _lbl(lang, "TBDY 7.6.8 / Anchorage Reason", "TBDY 7.6.8 / Ankraj Gerekçesi"),
             ],
             coupling_rows,
             _lbl(lang, "No coupling beams evaluated.", "Değerlendirilen bağ kirişi yok."),
@@ -2248,14 +2323,19 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                 )
         wall_h3 = _lbl(
             lang,
-            "6.1 · Shear Wall Checks — Component vs Full Qualified Design (Perde Bileşen & Tam Tasarım Ayrımı)",
+            "6.1 · Shear Wall Checks — Component vs Full Qualified Design",
             "6.1 · Perde Kontrolleri — Bileşen ve Tam Proje Onaylı Tasarım Ayrımı",
+        )
+        wall_note = _lbl(
+            lang,
+            f"Note: Component checks ({_int(ws_sum.get('evaluated_capacity_shear'))} sections; axial, shear, friction & PMM on assigned combinations) and full project-qualified pier design (0/{_int(ws_sum.get('evaluated_capacity_shear'))}) are separate acceptance levels.",
+            f"Not: Bileşen kontrolleri ({_int(ws_sum.get('evaluated_capacity_shear'))} kesit; atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/{_int(ws_sum.get('evaluated_capacity_shear'))}) ayrı kabul seviyeleridir.",
         )
         wall_block = [
             f"<h3>{_esc(wall_h3)}</h3>",
             *comp_banner,
             _kv(wall_kv),
-            f'<p class="muted">Not: Bileşen kontrolleri ({_int(ws_sum.get("evaluated_capacity_shear"))} kesit; atanmış kombinasyonlarda eksenel, kesme, sürtünme ve PMM) ile tam proje onaylı perde tasarımı (0/{_int(ws_sum.get("evaluated_capacity_shear"))}) ayrı kabul seviyeleridir.</p>',
+            f'<p class="muted">{_esc(wall_note)}</p>',
             _table(
                 [
                     _lbl(lang, "Pier", "Perde"),
@@ -2492,21 +2572,28 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
             else []
         )
         punch_hold_rows = (
-            [[k, v] for k, v in sorted(hold_reasons.items(), key=lambda kv: (-_int(kv[1]), kv[0]))]
+            [[k, v, pu_case or "—"] for k, v in sorted(hold_reasons.items(), key=lambda kv: (-_int(kv[1]), kv[0]))]
             if hold_reasons
-            else ([["UNSPECIFIED_HOLD_REASON", _int(mf_pu.get("held_count"))]] if _int(mf_pu.get("held_count")) > 0 else [])
+            else ([["UNSPECIFIED_HOLD_REASON", _int(mf_pu.get("held_count")), pu_case or "—"]] if _int(mf_pu.get("held_count")) > 0 else [])
         )
         punch_hold_block = (
             [
                 f'<h3>{_esc(_lbl(lang, "Punching Excluded / Held Interfaces Breakdown", "Zımbalama Dışarıda Kalan / Bekleyen Kolon Gerekçeleri"))}</h3>',
                 _table(
-                    [_lbl(lang, "Reason Code", "Gerekçe"), _lbl(lang, "Count", "Adet")],
+                    [_lbl(lang, "Reason Code", "Gerekçe"), _lbl(lang, "Count", "Adet"), _lbl(lang, "Load / Combo", "Yük / Komb.")],
                     punch_hold_rows,
                 ),
             ]
             if punch_hold_rows
             else []
         )
+        def _mat_case_label(row_m: Mapping[str, Any]) -> str:
+            sc = _text(row_m.get("service_case") or mf_cp.get("service_case")).strip()
+            uc = _text(row_m.get("ultimate_case") or mf_cp.get("ultimate_case")).strip()
+            if sc and uc and sc != uc:
+                return f"{sc} / {uc}"
+            return sc or uc or "—"
+
         mat_block = [
             f'<h3>{_esc(_lbl(lang, "6.5 · Mat Foundation Contact Pressure & Punching (V34 / V35 / V36 · TS 500)", "6.5 · Radye Temel Zemin Gerilmesi ve Zımbalama (V34 / V35 / V36 · TS 500)"))}</h3>',
             *uplift_banner,
@@ -2517,6 +2604,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                     _lbl(lang, "Mat / ID", "Radye / ID"),
                     _lbl(lang, "Storey", "Kat"),
                     _lbl(lang, "Section", "Kesit"),
+                    _lbl(lang, "Load / Case", "Yük Durumu"),
                     "h (m)",
                     _lbl(lang, "Area (m²)", "Alan (m²)"),
                     _lbl(lang, "q_serv min/max (kPa)", "q_kull min/maks (kPa)"),
@@ -2527,6 +2615,7 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                     f"{_m(r).get('label')} / {_m(r).get('uid')}",
                     _m(r).get("story"),
                     _m(r).get("sect_prop"),
+                    _mat_case_label(_m(r)),
                     _fmt(_m(r).get("thickness_m"), 2),
                     _fmt(_m(r).get("area_m2"), 1),
                     f"{_fmt(_m(r).get('service_qmin_kpa'), 2)} / {_fmt(_m(r).get('service_qmax_kpa'), 2)}",

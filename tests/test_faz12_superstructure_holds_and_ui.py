@@ -175,7 +175,7 @@ class TestFaz12CoreHardeningAndHolds(unittest.TestCase):
         self.assertEqual(bad["status"], "HOLD_INVALID_DIAGONAL_GEOMETRY")
 
     def test_scwb_slab_steel_hold_and_release_gate_g5(self) -> None:
-        scwb_html = render_joints_and_scwb_html({
+        scwb_sec = {
             "scwb": {
                 "total": 2,
                 "exempt_count": 0,
@@ -191,9 +191,13 @@ class TestFaz12CoreHardeningAndHolds(unittest.TestCase):
                     "exempt": False, "satisfied": True, "case_status": "OK",
                 }],
             }
-        })
-        self.assertIn("koşullu sağlayan (HOLD — döşeme donatısı hariç)", scwb_html)
-        self.assertIn("KOŞULLU (HOLD)", scwb_html)
+        }
+        scwb_html_en = render_joints_and_scwb_html(scwb_sec, lang="en")
+        self.assertIn("conditionally satisfied (HOLD — slab steel excluded)", scwb_html_en)
+        self.assertIn("CONDITIONAL (HOLD)", scwb_html_en)
+        scwb_html_tr = render_joints_and_scwb_html(scwb_sec, lang="tr")
+        self.assertIn("koşullu sağlayan (HOLD — döşeme donatısı hariç)", scwb_html_tr)
+        self.assertIn("KOŞULLU (HOLD)", scwb_html_tr)
 
         summary = {
             "columns": {
