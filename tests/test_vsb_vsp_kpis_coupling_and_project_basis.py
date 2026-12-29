@@ -134,7 +134,7 @@ class VsbVspTests(unittest.TestCase):
         self.assertEqual(summary["beams"]["coupling_beam_uls_overlap_count"], 1)
         self.assertEqual(summary["beams"]["regular_frame_beam_uls_exceedances"], 1)
         html = render_engineer_summary_html(summary)
-        self.assertIn("0 PMM · 1 Shear · 1 Det · 1 Beam-Casc", html)
+        self.assertIn("0 direct magnified PMM · 1 capacity shear · 1 detailing · 1 connected-beam cascade", html)
         self.assertIn("Gravity-combo Ve &gt;&gt; Vd review", html)
 
     def test_coupling_beam_hold_populates_metadata_and_ids(self) -> None:

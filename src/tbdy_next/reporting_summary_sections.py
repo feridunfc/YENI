@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .engineering.preflight_diagnostics import build_diagnostic_panel
+from .report_projection_labels import remap_diagnostic_panel_row
 from .reporting_html_primitives import _table, _val
 
 __all__ = [
@@ -55,6 +56,10 @@ def _faz3_beam_and_c29_tables(building: Mapping[str, Any]) -> str:
                 ("max_box", "Max [Nmin, Nmax] box ratio"), ("max_web_tau", "Max (V+T) web ratio"),
                 ("uls_status", "ULS outcome"), ("sls_status", "Serviceability scope"),
             ), summary_row),
+            "<p>Physical beam count is the ULS denominator. Reinforced-concrete and "
+            "PROVEN_NON_CONCRETE steel beams are separate material populations. "
+            "Concurrent ULS exceedance counts, unique non-qualified beams, and selected-cage "
+            "shear Ve/Vr exceedances are different units and must not be added together.</p>",
         ])
         held = [{"member_id": b["member_id"], "status": b["uls_status"],
                  "issues": ", ".join(b["demand_coverage"]["issues"])}
@@ -107,7 +112,8 @@ def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
     if not isinstance(panel, list) or not panel:
         panel = build_diagnostic_panel(preflight)
     rows = [
-        {
+        remap_diagnostic_panel_row({
+            "check_id": p.get("check_id"),
             "biomarker": p.get("biomarker") or p.get("check_id"),
             "tbdy_clause": p.get("tbdy_clause") or "TBDY 2018",
             "measured_value": p.get("measured_value") or "—",
@@ -116,7 +122,7 @@ def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
             "remediation_hint": p.get("remediation_hint") or (
                 ", ".join(p.get("reasons") or ()) or "—"
             ),
-        }
+        })
         for p in panel
         if isinstance(p, Mapping)
     ]
@@ -127,9 +133,12 @@ def _preflight_audit_section(preflight: Mapping[str, Any] | None) -> str:
         f'<strong>Gate decision:</strong> {_val(preflight.get("gate_decision"))} · '
         f'<strong>Counts:</strong> {_val(counts_txt or "—")} · '
         f'<strong>Result SHA-256:</strong> {_val(preflight.get("result_sha256"))}</p>'
+        '<p>Stiffness-profile PASS means the Table 4.2 template/profile is configured. '
+        'It is not object-level verification of every column, wall, or slab. '
+        'Object-level stiffness remains incomplete while those families still await .e2k evidence.</p>'
         + _table(
             (
-                ("biomarker", "Biomarker"),
+                ("biomarker", "Check"),
                 ("tbdy_clause", "TBDY Clause"),
                 ("measured_value", "Measured Value"),
                 ("reference_range", "Reference Range"),
@@ -196,6 +205,13 @@ def _column_axial_html(result: Mapping[str, Any], receipt_sha: str,
 def _column_pmm_html(result: Mapping[str, Any], receipt_sha: str, reinforcement: dict | None = None,
                      selection: Mapping[str, Any] | None = None) -> str:
     if result.get("scope") == "ALL_COLUMNS" or result.get("member_id") == "ALL":
+        members = list(result.get("members") or ())
+        native_exceed_members = [
+            m for m in members
+            if isinstance(m, Mapping) and int(m.get("observed_exceedance_count") or 0) > 0
+        ]
+        native_exceed_rows = sum(int(m.get("observed_exceedance_count") or 0) for m in native_exceed_members)
+        native_ids = ", ".join(str(m.get("member_id")) for m in native_exceed_members) or "none"
         member_rows = [
             {
                 "member_id": m.get("member_id"),
@@ -206,12 +222,15 @@ def _column_pmm_html(result: Mapping[str, Any], receipt_sha: str, reinforcement:
                 "exceed": m.get("observed_exceedance_count", 0),
                 "reason": m.get("reason"),
             }
-            for m in result.get("members") or ()
+            for m in members
         ]
         return (
             '<section class="percheck"><h2>4.4 · Column PMM (all columns population)</h2>'
             f'<p>{_val(result.get("evaluated_column_count"))}/{_val(result.get("expected_column_count"))} columns · '
-            f'{_val(result["status"])} · {_val(result["evaluated_station_count"])}/{_val(result["expected_station_count"])} stations.</p>'
+            f'{_val(result["status"])} · {_val(result["evaluated_station_count"])}/{_val(result["expected_station_count"])} stations. '
+            f'Native ETABS PMM station-row exceedances: {_val(native_exceed_rows)} '
+            f'on {_val(len(native_exceed_members))} columns ({_val(native_ids)}). '
+            'This native check is separate from the postprocessor magnified design PMM and connected-beam cascade.</p>'
             + _table(
                 (("member_id", "Member ID"), ("story", "Story"), ("section", "Section"),
                  ("status", "Status"), ("stations", "Stations"), ("exceed", "Exceedances"), ("reason", "Note")),

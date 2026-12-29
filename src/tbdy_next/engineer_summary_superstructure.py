@@ -201,11 +201,42 @@ def build_table42_modifiers(report: Mapping[str, Any]) -> dict[str, Any]:
     total = len(beam_sections)
     compliant = sum(1 for b in beam_sections if b["compliant"])
     beam_obs = f"{compliant}/{total} kesit 0.35" if beam_sections else "—"
+    preflight = _m(report.get("preflight_model_audit"))
+    if not preflight:
+        preflight = _m(_m(report.get("analysis_setup_reconciliation")).get("preflight_model_audit"))
+    stiff_details: dict[str, Any] = {}
+    for check in _seq(preflight.get("checks")):
+        row = _m(check)
+        if _text(row.get("id") or row.get("check_id")) == "cracked_section_modifiers":
+            stiff_details = dict(_m(row.get("details")))
+            break
+    audit = _m(_m(report.get("analysis_setup_reconciliation")).get("cracked_section_stiffness_audit"))
+    columns_ok = stiff_details.get("all_columns_match_0_70")
+    if columns_ok is None:
+        columns_ok = audit.get("all_columns_match_0_70")
+    walls_ok = stiff_details.get("all_area_properties_match_table_4_2")
+    walls_audited = stiff_details.get("wall_slab_modifiers_audited") is True
+    area_n = stiff_details.get("area_properties_checked")
+    column_obs = (
+        "0.70 verified from sealed Table 4.2 audit"
+        if columns_ok is True
+        else "ETABS .e2k doğrulaması bekliyor"
+    )
+    wall_obs = (
+        f"0.50 verified from sealed area-property audit ({area_n} properties)"
+        if walls_ok is True and walls_audited
+        else "ETABS .e2k doğrulaması bekliyor"
+    )
+    slab_obs = (
+        f"0.25 verified from sealed area-property audit ({area_n} properties)"
+        if walls_ok is True and walls_audited
+        else "ETABS .e2k doğrulaması bekliyor"
+    )
     ref = [
         {"family": "Kiriş (Eğilme — I2/I3)", "target": "0.35", "observed": beam_obs},
-        {"family": "Kolon (Eğilme — I2/I3)", "target": "0.70", "observed": "ETABS .e2k doğrulaması bekliyor"},
-        {"family": "Perde (Düzlem İçi — f11/f22/f12)", "target": "0.50", "observed": "ETABS .e2k doğrulaması bekliyor"},
-        {"family": "Perde / Döşeme (Düzlem Dışı — m11/m22/m12)", "target": "0.25", "observed": "ETABS .e2k doğrulaması bekliyor"},
+        {"family": "Kolon (Eğilme — I2/I3)", "target": "0.70", "observed": column_obs},
+        {"family": "Perde (Düzlem İçi — f11/f22/f12)", "target": "0.50", "observed": wall_obs},
+        {"family": "Perde / Döşeme (Düzlem Dışı — m11/m22/m12)", "target": "0.25", "observed": slab_obs},
     ]
     r03 = _m(report.get("analysis_setup"))
     r03_rec = _m(report.get("analysis_setup_reconciliation"))
@@ -243,8 +274,11 @@ def render_table42_modifiers_html(data: Mapping[str, Any]) -> list[str]:
     if r03_st or r03_mod:
         extra = f" (R03 kapı: {r03_st}" + (f", rijitlik kontrolü: {r03_mod}" if r03_mod else "") + ")"
         out.append(
-            f'<p class="muted"><strong>Kapsam Notu:</strong> Yukarıdaki kiriş tablosu yalnızca .e2k kesit tanımlarını gösterir; '
-            f'bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{_esc(extra)}.</p>'
+            f'<p class="muted"><strong>Kapsam Notu:</strong> Pre-flight stiffness PASS means the Table 4.2 profile is configured. '
+            f'Sealed audit rows above are the object/property evidence already recorded for this run. '
+            f'Families that still say .e2k verification is pending remain HOLD. '
+            f'Overall stiffness compliance is not an engineering release PASS. '
+            f'Bina geneli obje-bazlı rijitlik çarpanı doğrulaması R03 analiz temelinde ayrı denetlenir{_esc(extra)}.</p>'
         )
     return out
 
@@ -299,8 +333,6 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
     drift_rows: list[dict[str, Any]] = []
     for item in _seq(_m(r.get("story_drift")).get("items")):
         item = _m(item)
-        if not item.get("primary_direction"):
-            continue
         direction = _text(item.get("direction")).strip().upper()
         r_val = ry if direction == "Y" else rx
         ratio = _num(item.get("etabs_story_drift_ratio"))
@@ -321,6 +353,7 @@ def build_drifts_periods_diaphragm(report: Mapping[str, Any]) -> dict[str, Any]:
             "effective_drift_ratio": eff,
             "ratio_0008": (eff / 0.008) if eff is not None else None,
             "ratio_0016": (eff / 0.016) if eff is not None else None,
+            "primary_direction": bool(item.get("primary_direction")),
         })
 
     period_raw = _m(r.get("equivalent_period_table"))
@@ -389,6 +422,7 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
         rows = [[
             d.get("story"),
             f"{d.get('case')} / {d.get('direction')}",
+            "primary" if d.get("primary_direction") else "cross",
             _fmt(d.get("height_m"), 2),
             _fmt(d.get("delta_mm"), 3),
             _fmt(d.get("drift_ratio"), 6),
@@ -397,9 +431,20 @@ def render_drifts_periods_diaphragm_html(data: Mapping[str, Any]) -> list[str]:
             _fmt(d.get("ratio_0016"), 3),
         ] for d in drift_rows]
         out.append(_table(
-            ["Kat", "Yük / Yön", "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
+            ["Kat", "Yük / Yön", "Direction role", "h (m)", "Δ_max (mm)", "ETABS Δ/h", "(R/I)·Δ/h", "Oran / 0.008", "Oran / 0.016"],
             rows,
         ))
+        shown = len(drift_rows)
+        primary_n = sum(1 for d in drift_rows if d.get("primary_direction"))
+        source_exc = [
+            d for d in drift_rows
+            if d.get("primary_direction") and _num(d.get("ratio_0008")) is not None and _num(d.get("ratio_0008")) > 1.0
+        ]
+        out.append(
+            f'<p class="muted">Drift coverage: {shown} source story-case-direction rows shown '
+            f'({primary_n} primary). Source-scenario pre-check observations with (R/I)·Δ/h / 0.008 &gt; 1: '
+            f'{len(source_exc)}. TBDY 4.9 compliance remains NOT_PROVEN; this table is not a proven code violation.</p>'
+        )
         verified_note = ""
         if data.get("lambda_drift_verified") is not None:
             cls_txt = _text(data.get("drift_limit_class_verified"))
@@ -1102,6 +1147,15 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     satisfied_count = 0
     below_count = 0
     boundary_count = 0
+    exclusive_counts = {
+        "EXEMPT": 0,
+        "CONDITIONAL_SATISFIED": 0,
+        "BELOW_1_0": 0,
+        "BOUNDARY_REVIEW": 0,
+        "BLOCKED_DEPENDENCY": 0,
+        "UNCLASSIFIED": 0,
+    }
+    exempt_and_satisfied = 0
     min_ratio: float | None = None
     for j in scwb_joints:
         if not isinstance(j, Mapping):
@@ -1166,6 +1220,21 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             below_count += 1
         if (not exempt) and ratio is not None and (min_ratio is None or ratio < min_ratio):
             min_ratio = ratio
+        if exempt:
+            exclusive = "EXEMPT"
+            if sat is True:
+                exempt_and_satisfied += 1
+        elif sat is True:
+            exclusive = "CONDITIONAL_SATISFIED"
+        elif ratio is not None and ratio < 1.0:
+            exclusive = "BELOW_1_0"
+        elif sat is None and ("BOUNDARY" in case_st.upper() or (ratio is not None and ratio >= 1.0)):
+            exclusive = "BOUNDARY_REVIEW"
+        elif "BLOCKED" in case_st.upper() or "BLOCKED" in _text(j.get("status")).upper():
+            exclusive = "BLOCKED_DEPENDENCY"
+        else:
+            exclusive = "UNCLASSIFIED"
+        exclusive_counts[exclusive] = exclusive_counts.get(exclusive, 0) + 1
 
         gov_label = ""
         if gov_case:
@@ -1184,6 +1253,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "norm_ratio": ratio,
             "exempt": exempt,
             "satisfied": sat,
+            "exclusive_disposition": exclusive,
             "case_status": case_st,
             "status": _text(j.get("status")),
         })
@@ -1209,6 +1279,8 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "satisfied_count": satisfied_count,
             "below_1_0_count": below_count,
             "boundary_review_count": boundary_count,
+            "exclusive_disposition_counts": exclusive_counts,
+            "exempt_and_satisfied_count": exempt_and_satisfied,
             "min_ratio_non_exempt": min_ratio,
             "slab_steel_participation_included": False,
             "qualification_status": "HOLD_SLAB_STEEL_EXCLUDED_CONDITIONAL",
@@ -1250,10 +1322,32 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any]) -> str:
             if slab_excl
             else "sağlayan"
         )
+        excl = _m(sc.get("exclusive_disposition_counts"))
+        excl_sum = sum(int(excl.get(k) or 0) for k in excl)
         parts.append(_kv([
-            ("Tekil Birleşim·Yön Kontrolü", f"{sc.get('total', 0)}{dedup_note} · Muaf (Nd ≤ 0.10 fck Ac): {sc.get('exempt_count', 0)}"),
-            ("Sağlayan / Aşım / Sınır İnceleme", f"{sc.get('satisfied_count', 0)} {sat_label} · {sc.get('below_1_0_count', 0)} aşım (<1.0) · {sc.get('boundary_review_count', 0)} sınır inceleme (≈1.00)"),
-            ("Minimum Oran (Muaf Olmayan)", _fmt(sc.get("min_ratio_non_exempt"), 3)),
+            ("Unique joint-direction checks", f"{sc.get('total', 0)}{dedup_note}"),
+            ("Raw column-end rows", sc.get("raw_entry_count") or sc.get("total", 0)),
+            (
+                "Mutually exclusive disposition",
+                " · ".join(
+                    f"{key}={excl.get(key, 0)}"
+                    for key in (
+                        "EXEMPT",
+                        "CONDITIONAL_SATISFIED",
+                        "BELOW_1_0",
+                        "BOUNDARY_REVIEW",
+                        "BLOCKED_DEPENDENCY",
+                        "UNCLASSIFIED",
+                    )
+                )
+                + f" · sum={excl_sum}",
+            ),
+            (
+                "Exemption overlap with ratio-satisfied rows",
+                f"{sc.get('exempt_count', 0)} exemptions; {sc.get('exempt_and_satisfied_count', 0)} of those also have reference_satisfied=true. "
+                f"The older overlapping count {sc.get('satisfied_count', 0)} {sat_label} is not a partition of {sc.get('total', 0)}.",
+            ),
+            ("Minimum ratio among non-exempt checks", _fmt(sc.get("min_ratio_non_exempt"), 3)),
         ]))
         s_rows = []
         for r in _seq(sc.get("bottom_rows")):

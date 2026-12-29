@@ -199,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     audit_cmd.add_argument("--sd1", type=float, default=None, help="Optional DD-2 SD1 for spectrum coefficient checks")
     audit_cmd.add_argument("--declared-d", type=float, default=None, help="Optional declared overstrength factor D for seismic combos")
     audit_cmd.add_argument("--occupancy-class", type=str, default=None, help="Optional TBDY Table 4.3 occupancy class (e.g. office, school, warehouse)")
+    audit_cmd.add_argument("--coupling-beam-role", choices=("none", "present"), default=None, help="Declare coupled-wall coupling beams: none keeps wall-to-wall beams as ordinary 0.35 beams")
     audit_cmd.add_argument("--occupancy-min-n", type=float, default=None, help="Minimum live-load mass participation factor n (defaults via occupancy-class or 0.3)")
     audit_cmd.add_argument("--case", default=None, help="Optional modal load case name (auto-derived from spectrum ModalCase if omitted)")
     audit_cmd.add_argument("--scope", choices=("upper", "lower"), default="upper")
@@ -241,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_cmd.add_argument("--strict-preflight", dest="strict_preflight", action="store_true", default=True, help="Stop with exit 2/3 when pre-flight audit does not qualify (default)")
     proj_cmd.add_argument("--allow-unqualified-preflight", dest="strict_preflight", action="store_false", help="Explicitly bypass fail-closed pre-flight blocking for diagnostics only")
     proj_cmd.add_argument("--occupancy-class", type=str, default=None, help="Optional TBDY Table 4.3 occupancy class (e.g. office, school, warehouse)")
+    proj_cmd.add_argument("--coupling-beam-role", choices=("none", "present"), default=None, help="Declare coupled-wall coupling beams: none keeps wall-to-wall beams as ordinary 0.35 beams")
     proj_cmd.add_argument("--occupancy-min-n", type=float, default=None, help="Minimum live-load mass participation factor n (defaults via occupancy-class or 0.3)")
     proj_cmd.add_argument("--pier-forces", type=Path, help="Optional pier_forces.json for offline whole-building replay")
     proj_cmd.add_argument("--analysis-archive", type=Path, help="Optional analysis_archive.json for offline whole-building replay")
@@ -509,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
         from .project_runner import merge_project_parameters, merge_report_metadata, run_project
         from .reporting import ReportUnavailable
         try:
-            proj_params, r08_params = merge_project_parameters(
+            proj_params, r08_params, basis_overrides = merge_project_parameters(
                 project_basis_path=args.project_basis,
                 project_parameters_path=args.project_parameters,
                 project_i=args.project_i,
@@ -528,6 +530,8 @@ def main(argv: list[str] | None = None) -> int:
                 subgrade_k=args.subgrade_k,
                 story_breakdown=args.story_breakdown,
             )
+            if basis_overrides:
+                rep_meta["project_basis_overrides"] = basis_overrides
             code, summary = run_project(
                 out_dir=args.out,
                 source_path=args.source,
@@ -542,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
                 strict_preflight=args.strict_preflight,
                 occupancy_class=args.occupancy_class,
                 occupancy_min_n=args.occupancy_min_n,
+                coupling_beam_role=args.coupling_beam_role,
                 pier_forces_path=args.pier_forces,
                 analysis_archive_path=args.analysis_archive,
                 sls_shell_source_path=args.sls_shell_source,
@@ -735,11 +740,17 @@ def main(argv: list[str] | None = None) -> int:
                     declared_d=args.declared_d,
                     occupancy_min_n=args.occupancy_min_n,
                     occupancy_class=args.occupancy_class,
+                    coupling_beam_role=args.coupling_beam_role,
                 )
                 audit = record["preflight_audit"]
                 model_name = record.get("model_filename")
             else:
                 snapshot = read_json(args.input)
+                if args.coupling_beam_role:
+                    pre = dict(snapshot.get("preflight_inputs") or {})
+                    pre["coupling_beam_role"] = args.coupling_beam_role
+                    snapshot = dict(snapshot)
+                    snapshot["preflight_inputs"] = pre
                 offline_profile = args.profile
                 is_coeff = args.mode == "coefficient" or (
                     isinstance(offline_profile, str)

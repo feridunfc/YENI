@@ -15,7 +15,13 @@ from typing import Any
 
 from ..canonical import digest
 from ..model_profile import resolve_model_profile
-from .analysis_setup import _audit_cracked_section_modifiers, audit_seismic_100_30_combinations
+from .analysis_setup import (
+    COUPLING_BEAM_HOLD_STATUSES,
+    _audit_cracked_section_modifiers,
+    audit_seismic_100_30_combinations,
+    flatten_combination_leaves,
+    index_combination_rows,
+)
 from .design_assignments import design_assignments, project_role_catalog
 from .preflight_diagnostics import build_diagnostic_panel
 
@@ -257,19 +263,75 @@ def _check_combination_book(snapshot: Mapping[str, Any], prof: Mapping[str, Any]
             "scale_mismatch_count": len(ortho["scale_mismatches"]),
             "missing_sign_patterns": ortho["missing_sign_patterns"],
             "ez_mismatch_count": len(ortho["ez_mismatches"]),
+            "flattened_seismic_combos": ortho.get("flattened_seismic_combos") or [],
         }
-        if ortho["non_100_30_combos"]:
+        pair_audits = [ortho]
+        two_stage = prof.get("two_stage_basement_spectrum")
+        if isinstance(two_stage, Mapping):
+            lower = audit_seismic_100_30_combinations(
+                combo_rows,
+                spectrum_x=two_stage["lower_x"],
+                spectrum_y=two_stage["lower_y"],
+                declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
+                require_unit_or_d_major=enforce_coeff,
+                require_four_signs=enforce_coeff,
+                vertical_case=vert_case,
+                sds=sds_val if enforce_coeff else None,
+                dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+            )
+            upper = audit_seismic_100_30_combinations(
+                combo_rows,
+                spectrum_x=two_stage["upper_x"],
+                spectrum_y=two_stage["upper_y"],
+                declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
+                require_unit_or_d_major=enforce_coeff,
+                require_four_signs=enforce_coeff,
+                vertical_case=vert_case,
+                sds=sds_val if enforce_coeff else None,
+                dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+            )
+            pair_audits = [lower, upper]
+            details["two_stage_coefficient_audits"] = [
+                {
+                    "spectrum_x": item["spectrum_x"],
+                    "spectrum_y": item["spectrum_y"],
+                    "status": item["status"],
+                    "evaluated_seismic_combos": item["evaluated_seismic_combos"],
+                    "exact_100_30_count": item["exact_100_30_count"],
+                    "flattened_seismic_combos": item.get("flattened_seismic_combos") or [],
+                }
+                for item in pair_audits
+            ]
+        evaluated_total = sum(int(item["evaluated_seismic_combos"] or 0) for item in pair_audits)
+        details["evaluated_seismic_combos"] = evaluated_total
+        if evaluated_total == 0:
             return _check(
                 "combination_book",
                 "FAIL",
-                [f"SEISMIC_100_30_{ortho['status']}"],
+                ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
                 details,
             )
-        if enforce_coeff and ortho["status"] != "EXACT_100_30_VERIFIED":
+        if any(item["non_100_30_combos"] for item in pair_audits):
+            bad = next(item for item in pair_audits if item["non_100_30_combos"])
             return _check(
                 "combination_book",
                 "FAIL",
-                [f"SEISMIC_COEFFICIENT_AUDIT_{ortho['status']}"],
+                [f"SEISMIC_100_30_{bad['status']}"],
+                details,
+            )
+        if enforce_coeff and any(item["status"] != "EXACT_100_30_VERIFIED" for item in pair_audits):
+            bad = next(item for item in pair_audits if item["status"] != "EXACT_100_30_VERIFIED")
+            return _check(
+                "combination_book",
+                "FAIL",
+                [f"SEISMIC_COEFFICIENT_AUDIT_{bad['status']}"],
+                details,
+            )
+        if any(int(item["evaluated_seismic_combos"] or 0) == 0 for item in pair_audits):
+            return _check(
+                "combination_book",
+                "FAIL",
+                ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
                 details,
             )
     return _check("combination_book", "PASS", [], details)
@@ -352,9 +414,39 @@ def _audit_area_modifiers(
             })
     bsmnt_basis = "TBDY_TABLE_4_2_BASEMENT_WALL" if used_basement_t42 else "TBDY_TABLE_4_2"
     prop_by_name = {str(entry["name"]): entry for entry in area_mods}
-    overrides = (pre or {}).get("area_assignment_modifier_overrides")
+    pre_map = pre or {}
+    table_status = str(pre_map.get("area_assignment_modifier_table_status") or "").strip().upper()
+    unread = (
+        pre_map.get("area_assignment_modifier_table_unread") is True
+        or table_status in ("CAPTURE_ERROR", "UNREAD")
+    )
+    hold_reason = pre_map.get("area_assignment_modifier_overrides_hold")
+    if unread:
+        return "HOLD", ["AREA_ASSIGNMENT_MODIFIER_TABLE_UNREAD"], {
+            "wall_slab_modifiers_audited": True,
+            "basement_wall_modifier_basis": bsmnt_basis,
+            "area_properties_checked": len(area_mods),
+            "all_area_properties_match_table_4_2": not mismatched,
+            "area_assignment_modifier_table_status": table_status or "UNREAD",
+        }
+    if isinstance(hold_reason, str) and hold_reason.strip():
+        return "HOLD", [hold_reason.strip()], {
+            "wall_slab_modifiers_audited": True,
+            "basement_wall_modifier_basis": bsmnt_basis,
+            "area_properties_checked": len(area_mods),
+            "all_area_properties_match_table_4_2": not mismatched,
+        }
+    overrides = pre_map.get("area_assignment_modifier_overrides")
     overrides_checked = 0
     mismatched_overrides: list[dict[str, Any]] = []
+    if overrides is None:
+        return "HOLD", ["AREA_ASSIGNMENT_MODIFIER_TABLE_UNREAD"], {
+            "wall_slab_modifiers_audited": True,
+            "basement_wall_modifier_basis": bsmnt_basis,
+            "area_properties_checked": len(area_mods),
+            "all_area_properties_match_table_4_2": not mismatched,
+            "area_assignment_modifier_table_status": table_status or "UNREAD",
+        }
     if overrides is not None:
         if not isinstance(overrides, Sequence) or isinstance(overrides, (str, bytes)):
             return "HOLD", ["AREA_ASSIGNMENT_OVERRIDES_MALFORMED"], {
@@ -488,6 +580,8 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
             "coupling_beam_section_count": len(audit.get("coupling_beam_sections", ())),
             "all_coupling_beams_match_0_15": audit.get("all_coupling_beams_match_0_15", True),
             "mixed_coupling_beam_sections": list(audit.get("mixed_coupling_beam_sections", ())),
+            "wall_to_wall_beam_count": len(audit.get("wall_to_wall_beam_uids", ())),
+            "coupling_beam_role": audit.get("coupling_beam_role"),
             "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
             "all_steel_uncracked": audit.get("all_steel_uncracked", True),
             "wall_slab_modifiers_audited": False,
@@ -500,6 +594,30 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         details.update(a_details)
         return _check("cracked_section_modifiers", a_st, a_reasons, details)
 
+    if st in COUPLING_BEAM_HOLD_STATUSES:
+        details = {
+            "status": st,
+            "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
+            "all_beams_match_0_35": audit.get("all_beams_match_0_35"),
+            "coupling_beam_section_count": len(audit.get("coupling_beam_sections", ())),
+            "all_coupling_beams_match_0_15": audit.get("all_coupling_beams_match_0_15", True),
+            "mixed_coupling_beam_sections": list(audit.get("mixed_coupling_beam_sections", ())),
+            "wall_to_wall_beam_count": len(audit.get("wall_to_wall_beam_uids", ())),
+            "coupling_beam_role": audit.get("coupling_beam_role"),
+            "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
+            "all_steel_uncracked": audit.get("all_steel_uncracked", True),
+            "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
+        }
+        reasons = [str(st)]
+        status = "HOLD"
+        if area_mods is not None:
+            a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
+            details.update(a_details)
+            reasons.extend(a_reasons)
+            if a_st == "FAIL":
+                status = "FAIL"
+        return _check("cracked_section_modifiers", status, reasons, details)
+
     details = {
         "status": st,
         "all_columns_match_0_70": audit.get("all_columns_match_0_70"),
@@ -507,6 +625,8 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         "coupling_beam_section_count": len(audit.get("coupling_beam_sections", ())),
         "all_coupling_beams_match_0_15": audit.get("all_coupling_beams_match_0_15", True),
         "mixed_coupling_beam_sections": list(audit.get("mixed_coupling_beam_sections", ())),
+        "wall_to_wall_beam_count": len(audit.get("wall_to_wall_beam_uids", ())),
+        "coupling_beam_role": audit.get("coupling_beam_role"),
         "non_rc_steel_section_count": len(audit.get("non_rc_steel_sections", ())),
         "all_steel_uncracked": audit.get("all_steel_uncracked", True),
         "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
@@ -544,7 +664,37 @@ def _check_modal_mass_participation(snapshot: Mapping[str, Any]) -> dict[str, An
     modal = pre.get("modal_participation")
     if not isinstance(modal, Mapping):
         return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_MISSING"])
-    two_stage_req = pre.get("rigid_basement_present") is True or modal.get("two_stage_required") is True
+    defined_cases = pre.get("defined_case_names") if isinstance(pre.get("defined_case_names"), Sequence) else ()
+    modal_case_names = [
+        str(name) for name in defined_cases
+        if isinstance(name, str) and "modal" in name.casefold()
+    ]
+    by_case = modal.get("by_case") if isinstance(modal.get("by_case"), Mapping) else None
+    two_stage_req = (
+        pre.get("rigid_basement_present") is True
+        or modal.get("two_stage_required") is True
+        or (isinstance(by_case, Mapping) and len(by_case) >= 2)
+        or len(modal_case_names) >= 2
+    )
+    if two_stage_req and isinstance(by_case, Mapping) and len(by_case) >= 2 and not (
+        isinstance(modal.get("upper"), Mapping) and isinstance(modal.get("basement"), Mapping)
+    ):
+        reasons = []
+        details_cases: dict[str, Any] = {}
+        for case_name, raw in sorted(by_case.items()):
+            pair = _normalize_modal_pair(raw) if isinstance(raw, Mapping) else None
+            if pair is None:
+                return _check("modal_mass_participation", "HOLD", ["MODAL_PARTICIPATION_INVALID"])
+            ux, uy, from_pct = pair
+            details_cases[str(case_name)] = {"ux_cumulative": ux, "uy_cumulative": uy}
+            if ux < MODAL_MASS_THRESHOLD or uy < MODAL_MASS_THRESHOLD:
+                reasons.append(f"TBDY_4_8_2_3_MODAL_MASS_BELOW_95_PCT:{case_name}")
+        details = {
+            "two_stage_basement_verified": not reasons,
+            "by_case": details_cases,
+            "threshold": MODAL_MASS_THRESHOLD,
+        }
+        return _check("modal_mass_participation", "FAIL" if reasons else "PASS", reasons, details)
     if two_stage_req:
         upper_raw = modal.get("upper")
         bsmnt_raw = modal.get("basement")
@@ -849,6 +999,11 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         "expected_axes": expected_axes,
         "beta_scaling_recorded": isinstance(scaling, Mapping),
     }
+    if isinstance(scaling, Mapping):
+        details["beta_x"] = scaling.get("beta_x")
+        details["beta_y"] = scaling.get("beta_y")
+        details["governing_gamma_e"] = scaling.get("governing_gamma_e")
+        details["v08_status"] = scaling.get("status")
     if curve_details:
         details["spectrum_curves"] = curve_details
     if eccen_by_case:
@@ -966,9 +1121,45 @@ def audit_tbdy_model_preflight(
 
 
 def _discover_horizontal_spectrum_cases(defs: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    pairs = _discover_horizontal_spectrum_pairs(defs)
+    if not pairs:
+        return None, None
+    return pairs[0]
+
+
+def _discover_horizontal_spectrum_pairs(defs: Mapping[str, Any]) -> list[tuple[str, str]]:
     x_cases = sorted(str(k) for k, v in defs.items() if isinstance(v, Mapping) and v.get("axis") == "U1")
     y_cases = sorted(str(k) for k, v in defs.items() if isinstance(v, Mapping) and v.get("axis") == "U2")
-    return (x_cases[0] if x_cases else None, y_cases[0] if y_cases else None)
+    pairs: list[tuple[str, str]] = []
+    used_y: set[str] = set()
+    by_modal: dict[str, dict[str, list[str]]] = {}
+    for name in x_cases + y_cases:
+        entry = defs.get(name) if isinstance(defs.get(name), Mapping) else {}
+        modal = str(entry.get("modal_case") or "").strip()
+        axis = "U1" if name in x_cases else "U2"
+        if modal:
+            by_modal.setdefault(modal, {"U1": [], "U2": []})[axis].append(name)
+    if by_modal:
+        for modal in sorted(by_modal):
+            xs = sorted(by_modal[modal]["U1"])
+            ys = sorted(by_modal[modal]["U2"])
+            if len(xs) == 1 and len(ys) == 1:
+                pairs.append((xs[0], ys[0]))
+                used_y.add(ys[0])
+        if pairs:
+            return pairs
+    unused_y = [name for name in y_cases]
+    for x_name in x_cases:
+        stem = x_name[:-1] if x_name[-1:].upper() == "X" else x_name
+        match = next((y for y in unused_y if y[:-1] == stem and y[-1:].upper() == "Y"), None)
+        if match is None and len(x_cases) == 1 and len(y_cases) == 1:
+            match = y_cases[0]
+        if match is not None:
+            pairs.append((x_name, match))
+            unused_y.remove(match)
+    if not pairs and x_cases and y_cases:
+        pairs.append((x_cases[0], y_cases[0]))
+    return pairs
 
 
 def _check_generic_spectrum(
@@ -981,13 +1172,14 @@ def _check_generic_spectrum(
     defs = pre.get("spectrum_definitions")
     if not isinstance(defs, Mapping) or not defs:
         return _check("spectrum_axis_and_scaling", "HOLD", ["SPECTRUM_DEFINITIONS_MISSING"]), None, None
-    spec_x, spec_y = _discover_horizontal_spectrum_cases(defs)
+    pairs = _discover_horizontal_spectrum_pairs(defs)
+    spec_x, spec_y = (pairs[0] if pairs else (None, None))
     reasons: list[str] = []
     if spec_x is None:
         reasons.append("SPECTRUM_U1_MISSING")
     if spec_y is None:
         reasons.append("SPECTRUM_U2_MISSING")
-    checked_cases = [c for c in (spec_x, spec_y) if c is not None]
+    checked_cases = sorted({name for pair in pairs for name in pair})
     eccen_by_case: dict[str, float] = {}
     for case_name in checked_cases:
         entry = defs[case_name]
@@ -1009,8 +1201,13 @@ def _check_generic_spectrum(
     details: dict[str, Any] = {
         "discovered_u1_case": spec_x,
         "discovered_u2_case": spec_y,
+        "discovered_spectrum_pairs": [{"spectrum_x": a, "spectrum_y": b} for a, b in pairs],
         "eccen_ratio_by_case": eccen_by_case,
         "beta_scaling_recorded": isinstance(scaling, Mapping),
+        "beta_x": scaling.get("beta_x") if isinstance(scaling, Mapping) else None,
+        "beta_y": scaling.get("beta_y") if isinstance(scaling, Mapping) else None,
+        "governing_gamma_e": scaling.get("governing_gamma_e") if isinstance(scaling, Mapping) else None,
+        "v08_status": scaling.get("status") if isinstance(scaling, Mapping) else None,
         "sds": eff_sds,
         "sd1": _finite(sd1) if sd1 is not None else _finite(pre.get("sd1")),
     }
@@ -1042,32 +1239,13 @@ def _has_gravity_1_4g_1_6q(
         return False
     dead_set = set(dead_patterns)
     live_set = set(live_patterns)
-    combo_op: dict[str, str] = {}
-    combo_terms: dict[str, list[tuple[str, Fraction]]] = {}
-    for row in combo_rows:
-        nm = row.get("Name")
-        if not nm:
-            continue
-        name = str(nm)
-        op = row.get("Type")
-        if op and str(op) != "None":
-            combo_op[name] = str(op)
-        ref = row.get("LoadName")
-        sf = row.get("SF")
-        if ref and str(ref) != "None" and sf not in (None, "", "None"):
-            try:
-                fac = Fraction(str(sf))
-            except (ValueError, ZeroDivisionError):
-                continue
-            combo_terms.setdefault(name, []).append((str(ref), fac))
+    combo_op, combo_terms = index_combination_rows(combo_rows)
     t_dead = Fraction(7, 5)
     t_live = Fraction(8, 5)
-    for name, terms in combo_terms.items():
+    for name in combo_terms:
         if combo_op.get(name) != "Linear Add":
             continue
-        acc: dict[str, Fraction] = {}
-        for ref, fac in terms:
-            acc[ref] = acc.get(ref, Fraction(0)) + fac
+        acc = flatten_combination_leaves(name, combo_op, combo_terms)
         dead_ok = all(acc.get(d) == t_dead for d in dead_set)
         live_ok = all(acc.get(l) == t_live for l in live_set)
         if dead_ok and live_ok:
@@ -1100,24 +1278,50 @@ def _check_generic_combinations(
     gravity_ok = _has_gravity_1_4g_1_6q(combo_rows, dead_pats, live_pats)
     if dead_pats and live_pats and not gravity_ok:
         reasons.append("MISSING_GRAVITY_1_4G_1_6Q")
-    ortho = audit_seismic_100_30_combinations(
-        combo_rows,
-        spectrum_x=spec_x,
-        spectrum_y=spec_y,
-        declared_overstrength_d=declared_d if declared_d is not None else _finite(pre.get("declared_overstrength_d")),
-        require_unit_or_d_major=True,
-        require_four_signs=True,
-        vertical_case=str(vert_case) if isinstance(vert_case, str) and vert_case.strip() else None,
-        sds=eff_sds,
-        dead_patterns=dead_pats,
-    )
-    if ortho["status"] != "EXACT_100_30_VERIFIED":
-        reasons.append(f"SEISMIC_COEFFICIENT_AUDIT_{ortho['status']}")
+    defs = pre.get("spectrum_definitions") if isinstance(pre.get("spectrum_definitions"), Mapping) else {}
+    pairs = _discover_horizontal_spectrum_pairs(defs) if defs else []
+    if spec_x and spec_y and (spec_x, spec_y) not in pairs:
+        pairs = [(spec_x, spec_y), *pairs]
+    if not pairs and spec_x and spec_y:
+        pairs = [(spec_x, spec_y)]
+    pair_audits = []
+    declared = declared_d if declared_d is not None else _finite(pre.get("declared_overstrength_d"))
+    vert = str(vert_case) if isinstance(vert_case, str) and vert_case.strip() else None
+    for pair_x, pair_y in pairs:
+        ortho = audit_seismic_100_30_combinations(
+            combo_rows,
+            spectrum_x=pair_x,
+            spectrum_y=pair_y,
+            declared_overstrength_d=declared,
+            require_unit_or_d_major=True,
+            require_four_signs=True,
+            vertical_case=vert,
+            sds=eff_sds,
+            dead_patterns=dead_pats,
+        )
+        pair_audits.append(ortho)
+        if ortho["evaluated_seismic_combos"] == 0:
+            reasons.append(f"SEISMIC_COEFFICIENT_AUDIT_NO_ORTHOGONAL_SEISMIC_COMBOS:{pair_x}/{pair_y}")
+        elif ortho["status"] != "EXACT_100_30_VERIFIED":
+            reasons.append(f"SEISMIC_COEFFICIENT_AUDIT_{ortho['status']}:{pair_x}/{pair_y}")
+    ortho = pair_audits[0] if pair_audits else {
+        "status": "NO_ORTHOGONAL_SEISMIC_COMBOS",
+        "evaluated_seismic_combos": 0,
+        "exact_100_30_count": 0,
+        "scale_mismatches": [],
+        "ez_mismatches": [],
+        "flattened_seismic_combos": [],
+    }
     details: dict[str, Any] = {
         "spectrum_x": spec_x,
         "spectrum_y": spec_y,
+        "spectrum_pairs": [{"spectrum_x": a, "spectrum_y": b} for a, b in pairs],
         "gravity_1_4g_1_6q_present": gravity_ok,
         "orthogonal_audit": ortho,
+        "pair_audits": pair_audits,
+        "flattened_seismic_combos": [
+            row for item in pair_audits for row in (item.get("flattened_seismic_combos") or [])
+        ],
     }
     status = "FAIL" if reasons else "PASS"
     return _check("combination_coefficients", status, reasons, details)
@@ -1142,6 +1346,11 @@ TBDY_TABLE_4_3_LIVE_PARTICIPATION: dict[str, float] = {
     "depot": 0.80,
     "archive": 0.80,
 }
+TBDY_TABLE_4_3_N_VALUES = frozenset({0.30, 0.60, 0.80})
+_TABLE_4_3_OCCUPANCY_ALIASES = {
+    "residential_office": "office",
+    "school_public": "school",
+}
 
 
 def tbdy_table_4_3_min_n(occupancy_class: str) -> float:
@@ -1149,16 +1358,43 @@ def tbdy_table_4_3_min_n(occupancy_class: str) -> float:
     if not isinstance(occupancy_class, str):
         raise ValueError(f"UNKNOWN_TBDY_TABLE_4_3_OCCUPANCY:{occupancy_class}")
     key = occupancy_class.strip().lower()
+    key = _TABLE_4_3_OCCUPANCY_ALIASES.get(key, key)
     if key not in TBDY_TABLE_4_3_LIVE_PARTICIPATION:
         raise ValueError(f"UNKNOWN_TBDY_TABLE_4_3_OCCUPANCY:{occupancy_class}")
     return TBDY_TABLE_4_3_LIVE_PARTICIPATION[key]
 
 
+def _is_valid_table_4_3_n(value: Any) -> bool:
+    n = _finite(value)
+    if n is None:
+        return False
+    return any(abs(n - allowed) <= 1e-9 for allowed in TBDY_TABLE_4_3_N_VALUES)
+
+
+def resolve_table_4_3_occupancy(
+    occupancy_class: str | None,
+    occupancy_min_n: float | None,
+) -> tuple[str | None, float | None, str | None]:
+    """Resolve Table 4.3 occupancy. Missing class HOLDs; disagreement or invalid n is rejected."""
+    class_text = occupancy_class.strip() if isinstance(occupancy_class, str) else ""
+    if occupancy_min_n is not None and not _is_valid_table_4_3_n(occupancy_min_n):
+        raise ValueError(f"INVALID_TBDY_TABLE_4_3_N:{occupancy_min_n}")
+    if not class_text:
+        return None, None, "OCCUPANCY_CLASS_MISSING"
+    class_n = tbdy_table_4_3_min_n(class_text)
+    if occupancy_min_n is not None and abs(float(occupancy_min_n) - class_n) > 1e-9:
+        raise ValueError(
+            f"OCCUPANCY_CLASS_MIN_N_DISAGREEMENT:{class_text}:{float(occupancy_min_n):g}!={class_n:g}"
+        )
+    return class_text, class_n, None
+
+
 def _check_generic_mass_source(
     snapshot: Mapping[str, Any],
     *,
-    occupancy_min_n: float = 0.3,
+    occupancy_min_n: float | None = None,
     occupancy_class: str | None = None,
+    occupancy_hold: str | None = None,
 ) -> dict[str, Any]:
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     ms = pre.get("mass_source")
@@ -1171,23 +1407,60 @@ def _check_generic_mass_source(
         dead_f = 0.0
     live_f = _finite(ms.get("live_factor"))
     reasons: list[str] = []
+    holds: list[str] = []
+    live_patterns = pre.get("live_patterns")
+    definitions_missing = (
+        pre.get("load_pattern_definitions_present") is False
+        or ms.get("load_pattern_definitions_missing") is True
+        or (live_f is None and not live_patterns)
+    )
+    if definitions_missing:
+        holds.append("LOAD_PATTERN_DEFINITIONS_MISSING")
     if dead_f is None:
         reasons.append("MASS_SOURCE_DEAD_FACTOR_MISSING")
     elif abs(dead_f - 1.0) > 1e-4:
         reasons.append(f"MASS_SOURCE_DEAD_FACTOR_INVALID:{dead_f:g}")
     if live_f is None:
-        reasons.append("MASS_SOURCE_LIVE_FACTOR_MISSING")
-    elif live_f < occupancy_min_n - 1e-6:
+        multipliers = ms.get("multipliers") if isinstance(ms.get("multipliers"), Mapping) else {}
+        live_like = [
+            float(v) for v in multipliers.values()
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and 0.0 < float(v) < 1.0 - 1e-9
+        ]
+        if live_like:
+            live_f = min(live_like)
+            details_live_from_multipliers = True
+        else:
+            details_live_from_multipliers = False
+        if live_f is None:
+            if holds:
+                holds.append("MASS_SOURCE_LIVE_FACTOR_PENDING_PATTERN_DEFINITIONS")
+            else:
+                reasons.append("MASS_SOURCE_LIVE_FACTOR_MISSING")
+    else:
+        details_live_from_multipliers = False
+    if occupancy_hold:
+        holds.append(occupancy_hold)
+    elif occupancy_min_n is None:
+        holds.append("OCCUPANCY_CLASS_MISSING")
+    if live_f is not None and occupancy_min_n is not None and live_f < occupancy_min_n - 1e-6:
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<{occupancy_min_n:g}")
+    elif live_f is not None and occupancy_min_n is None and live_f <= 0.0:
+        reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<0.3")
     if ms.get("weight_includes_live") is True or ms.get("live_only_weight_excluded") is False:
         reasons.append("WEIGHT_MUST_EXCLUDE_LIVE")
     doubled = _detect_self_mass_double_count(ms)
     if doubled:
         reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
-    status = "FAIL" if reasons else "PASS"
+    status = "FAIL" if reasons else ("HOLD" if holds else "PASS")
     details: dict[str, Any] = {
         "dead_factor": dead_f,
         "live_factor": live_f,
+        "live_pattern_factors": ms.get("live_pattern_factors") or {
+            k: v for k, v in (ms.get("multipliers") or {}).items()
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and 0.0 < float(v) < 1.0 - 1e-9
+        },
+        "mass_source_multipliers": ms.get("multipliers") or {},
+        "live_factor_from_multipliers": details_live_from_multipliers,
         "occupancy_class": occupancy_class,
         "occupancy_min_n": occupancy_min_n,
         "weight_includes_live": ms.get("weight_includes_live"),
@@ -1197,7 +1470,7 @@ def _check_generic_mass_source(
     return _check(
         "mass_source_and_weight",
         status,
-        reasons,
+        reasons + holds,
         details,
     )
 
@@ -1215,10 +1488,8 @@ def audit_tbdy_model_by_coefficients(
     """Model-independent TBDY-2018 pre-flight audit using numerical coefficients only."""
     if not isinstance(snapshot, Mapping):
         raise TypeError("snapshot must be a mapping")
-    eff_min_n = (
-        float(occupancy_min_n)
-        if occupancy_min_n is not None
-        else (tbdy_table_4_3_min_n(occupancy_class) if occupancy_class is not None else 0.3)
+    resolved_class, eff_min_n, occupancy_hold = resolve_table_4_3_occupancy(
+        occupancy_class, occupancy_min_n,
     )
     spec_check, spec_x, spec_y = _check_generic_spectrum(snapshot, sds=sds, sd1=sd1)
     checks = [
@@ -1227,7 +1498,12 @@ def audit_tbdy_model_by_coefficients(
         _check_modal_mass_participation(snapshot),
         spec_check,
         _check_generic_combinations(snapshot, spec_x=spec_x, spec_y=spec_y, sds=sds, declared_d=declared_d),
-        _check_generic_mass_source(snapshot, occupancy_min_n=eff_min_n, occupancy_class=occupancy_class),
+        _check_generic_mass_source(
+            snapshot,
+            occupancy_min_n=eff_min_n,
+            occupancy_class=resolved_class,
+            occupancy_hold=occupancy_hold,
+        ),
         _check_story_and_basement_topology(snapshot),
     ]
     counts = dict(sorted(Counter(c["status"] for c in checks).items()))

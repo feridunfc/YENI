@@ -675,7 +675,9 @@ def evaluate_c29_joint_detail(
 
     beam_map = {b["member_id"]: b for b in ((stages.get("beam_r10") or {}).get("beams") or [])}
     rowsets = (((source.get("column_axial") or {}).get("r10_source") or {}).get("beam_force_source") or {}).get("rowsets") or {}
-    design_groups = ((source.get("analysis_basis") or {}).get("design_groups") or {})
+    from .beam_independent_design import assigned_design_groups
+
+    design_groups = assigned_design_groups(source, stages)
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
 
     column_bars = {}

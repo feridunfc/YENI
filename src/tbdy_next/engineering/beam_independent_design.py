@@ -20,13 +20,18 @@ from .rebar_selection import normalize_beam_selection_policy, select_beam_statio
 SCHEMA = "tbdy.next.beam-independent-design.v1"
 
 
+def assigned_design_groups(source, stages=None, plan=None):
+    """Prefer adopted analysis-basis groups; otherwise use the sealed assigned design groups."""
+    plan = plan or ((stages or {}).get("column_axial") or {}).get("combination_plan") or {}
+    basis = (source.get("analysis_basis") or {}).get("design_groups") or {}
+    if basis.get("gravity") or basis.get("ductile"):
+        return basis
+    return (plan.get("design_assignment") or {}).get("groups") or {}
+
+
 def _assigned_case_steps(source, stages):
     plan = (stages.get("column_axial") or {}).get("combination_plan") or {}
-    groups = (
-        (source.get("analysis_basis") or {}).get("design_groups")
-        or (plan.get("design_assignment") or {}).get("groups")
-        or {}
-    )
+    groups = assigned_design_groups(source, stages, plan)
     cases = set(groups.get("gravity", ())) | set(groups.get("ductile", ()))
     semantics = {case["name"]: case.get("force_semantics") for case in plan.get("combinations", ())}
     step_types = {"STATIC_SIGNED_VECTOR": ("Single Value",), "SCALAR_COMPONENT_ENVELOPE": ("Max", "Min")}

@@ -66,6 +66,7 @@ def _resolve_run_preflight_audit(report: Mapping[str, Any]) -> dict[str, Any]:
     """Resolve sealed pre-flight audit + Blood Panel diagnostic rows without mutating source."""
     from .engineering.model_audit_gate import audit_tbdy_model_by_coefficients
     from .engineering.preflight_diagnostics import build_diagnostic_panel
+    from .report_projection_labels import remap_diagnostic_panel_row
 
     raw = report.get("preflight_model_audit")
     if not isinstance(raw, Mapping):
@@ -76,6 +77,7 @@ def _resolve_run_preflight_audit(report: Mapping[str, Any]) -> dict[str, Any]:
         panel = raw.get("diagnostic_panel")
         if not isinstance(panel, list) or not panel:
             panel = build_diagnostic_panel(raw)
+        panel = [remap_diagnostic_panel_row(item) for item in panel if isinstance(item, Mapping)]
         return {
             **dict(raw),
             "diagnostic_panel": panel,
@@ -1006,7 +1008,8 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                             sds=_opt_num("sds"),
                             sd1=_opt_num("sd1"),
                             declared_d=_opt_num("declared_d"),
-                            occupancy_min_n=_opt_num("occupancy_min_n") if _opt_num("occupancy_min_n") is not None else 0.3,
+                            occupancy_min_n=_opt_num("occupancy_min_n"),
+                            occupancy_class=body.get("occupancy_class") if isinstance(body.get("occupancy_class"), str) else None,
                             scope=str(body.get("scope") or "upper"),
                         )
                 except (ModelProfileError, ValueError, TypeError, KeyError) as exc:

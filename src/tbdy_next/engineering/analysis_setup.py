@@ -6,6 +6,7 @@ from copy import deepcopy
 from hashlib import sha256
 import math
 import re
+from collections.abc import Sequence
 from typing import Any, Mapping
 
 from ..compiled_dag import canonical_json
@@ -374,12 +375,37 @@ def _is_steel_section(row: Mapping[str, Any]) -> bool:
     return shape.startswith("steel ")
 
 
+_COUPLING_ROLE_NONE = frozenset({"none", "not_applicable", "absent", "no", "ordinary_beams"})
+_COUPLING_ROLE_PRESENT = frozenset({"present", "coupled", "yes"})
+COUPLING_BEAM_HOLD_STATUSES = frozenset({
+    "COUPLING_BEAM_ROLE_UNDECLARED",
+    "COUPLING_BEAM_ROLE_INVALID",
+    "COUPLING_BEAM_ROLE_CONFLICT",
+    "COUPLING_BEAM_IDENTITIES_MISSING",
+})
+
+
+def normalize_coupling_beam_role(value: Any) -> str | None:
+    """Return NONE, PRESENT, INVALID, or None when the engineer role is omitted."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    key = text.casefold().replace("-", "_")
+    if key in _COUPLING_ROLE_NONE:
+        return "NONE"
+    if key in _COUPLING_ROLE_PRESENT:
+        return "PRESENT"
+    return "INVALID"
+
+
 def detect_coupling_beam_uids_from_geometry(
     beam_rows: Sequence[Mapping[str, Any]],
     wall_rows: Sequence[Mapping[str, Any]],
     point_rows: Sequence[Mapping[str, Any]],
 ) -> set[str]:
-    """Identify beam UIDs whose two ends sit on distinct horizontal wall panel edges."""
+    """Identify wall-to-wall beam candidates. Geometry alone does not prove a coupled-wall coupling-beam role."""
     if not beam_rows or not wall_rows or not point_rows:
         return set()
     points: dict[str, tuple[float, float, float]] = {}
@@ -450,6 +476,8 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
             "beam_sections": [],
             "coupling_beam_sections": [],
             "mixed_coupling_beam_sections": [],
+            "wall_to_wall_beam_uids": [],
+            "coupling_beam_role": None,
             "all_columns_match_0_70": False,
             "all_beams_match_0_35": False,
             "all_coupling_beams_match_0_15": True,
@@ -467,10 +495,31 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
     beam_uids = {str(r.get("UniqueName")) for r in beam_conn_rows if r.get("UniqueName") is not None}
 
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    role = normalize_coupling_beam_role(pre.get("coupling_beam_role"))
     explicit_cb_sections = {str(x) for x in (pre.get("coupling_beam_sections") or ()) if x}
     explicit_cb_uids = {str(x) for x in (pre.get("coupling_beam_uids") or ()) if x}
-    geom_cb_uids = detect_coupling_beam_uids_from_geometry(beam_conn_rows, wall_conn_rows, point_coord_rows)
-    cb_uids = explicit_cb_uids | geom_cb_uids
+    wall_to_wall_uids = detect_coupling_beam_uids_from_geometry(beam_conn_rows, wall_conn_rows, point_coord_rows)
+    hold_status: str | None = None
+    if role == "INVALID":
+        hold_status = "COUPLING_BEAM_ROLE_INVALID"
+        explicit_cb_sections = set()
+        cb_uids: set[str] = set()
+    elif role == "NONE" and (explicit_cb_uids or explicit_cb_sections):
+        hold_status = "COUPLING_BEAM_ROLE_CONFLICT"
+        explicit_cb_sections = set()
+        cb_uids = set()
+    elif explicit_cb_uids or explicit_cb_sections:
+        cb_uids = set(explicit_cb_uids)
+    elif role == "PRESENT":
+        hold_status = "COUPLING_BEAM_IDENTITIES_MISSING"
+        cb_uids = set()
+    elif role == "NONE":
+        cb_uids = set()
+    elif wall_to_wall_uids:
+        hold_status = "COUPLING_BEAM_ROLE_UNDECLARED"
+        cb_uids = set()
+    else:
+        cb_uids = set()
 
     col_sec_names: set[str] = set()
     beam_sec_names: set[str] = set()
@@ -596,11 +645,13 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
     all_cb_ok = all(e["matches_tbdy_table_4_2"] for e in coupling_entries)
     has_mixed_cb = bool(mixed_coupling_beam_sections)
     all_steel_uncracked = all(e["uncracked_1_0"] for e in steel_entries)
-    status = (
-        "ETABS_TABLE_4_2_MODIFIERS_VERIFIED"
-        if all_cols_ok and all_beams_ok and all_cb_ok and not has_mixed_cb and all_steel_uncracked
-        else "MODIFIERS_INCOMPLETE_OR_MISMATCHED"
-    )
+    modifiers_ok = all_cols_ok and all_beams_ok and all_cb_ok and not has_mixed_cb and all_steel_uncracked
+    if hold_status and modifiers_ok:
+        status = hold_status
+    elif modifiers_ok:
+        status = "ETABS_TABLE_4_2_MODIFIERS_VERIFIED"
+    else:
+        status = "MODIFIERS_INCOMPLETE_OR_MISMATCHED"
     return {
         "schema": "tbdy.next.cracked-stiffness-table-4-2-audit.v1",
         "code_ref": "TBDY 2018 §4.5.8 / Tablo 4.2",
@@ -611,12 +662,14 @@ def _audit_cracked_section_modifiers(snapshot: Mapping[str, Any]) -> dict[str, A
         "beam_sections": beam_entries,
         "coupling_beam_sections": coupling_entries,
         "mixed_coupling_beam_sections": sorted(mixed_coupling_beam_sections),
+        "wall_to_wall_beam_uids": sorted(wall_to_wall_uids),
+        "coupling_beam_role": role,
         "non_rc_steel_sections": steel_entries,
         "all_columns_match_0_70": all_cols_ok,
         "all_beams_match_0_35": all_beams_ok,
         "all_coupling_beams_match_0_15": all_cb_ok,
         "all_steel_uncracked": all_steel_uncracked,
-        "notes": "Wall/slab area modifiers and TS500 creep ratio Rm require separate review.",
+        "notes": "Wall-to-wall geometry is a candidate only. Table 4.2 coupling-beam 0.15 applies only to a declared coupled-wall coupling-beam role. Wall/slab area modifiers and TS500 creep ratio Rm require separate review.",
     }
 
 
@@ -741,6 +794,69 @@ def project_analysis_setup_reconciliation(
     }
 
 
+def index_combination_rows(
+    combo_rows: Sequence[Mapping[str, Any]],
+) -> tuple[dict[str, str], dict[str, list[tuple[str, Any]]]]:
+    """Index combination operators and signed factors."""
+    from fractions import Fraction
+
+    combo_op: dict[str, str] = {}
+    combo_terms: dict[str, list[tuple[str, Fraction]]] = {}
+    for row in combo_rows:
+        if not isinstance(row, Mapping):
+            continue
+        name = row.get("Name")
+        if not name:
+            continue
+        nm = str(name)
+        op = row.get("Type")
+        if op and str(op) != "None":
+            combo_op[nm] = str(op)
+        ref = row.get("LoadName")
+        sf = row.get("SF")
+        if ref and str(ref) != "None" and sf not in (None, "", "None"):
+            try:
+                fac = Fraction(str(sf))
+            except (ValueError, ZeroDivisionError):
+                continue
+            combo_terms.setdefault(nm, []).append((str(ref), fac))
+    return combo_op, combo_terms
+
+
+def _envelope_is_single_leaf(name: str, combo_op: Mapping[str, str], combo_terms: Mapping[str, Sequence[tuple[str, Any]]]) -> bool:
+    return combo_op.get(name) == "Envelope" and len(combo_terms.get(name) or ()) == 1
+
+
+def flatten_combination_leaves(
+    name: str,
+    combo_op: Mapping[str, str],
+    combo_terms: Mapping[str, Sequence[tuple[str, Any]]],
+    seen: frozenset[str] | None = None,
+) -> dict[str, Any]:
+    """Flatten Linear Add and single-leaf Envelope wrappers onto leaf load names."""
+    from fractions import Fraction
+
+    seen = seen or frozenset()
+    if name in seen:
+        return {}
+    op = combo_op.get(name)
+    terms = list(combo_terms.get(name) or ())
+    if op == "Linear Add" or _envelope_is_single_leaf(name, combo_op, combo_terms):
+        out: dict[str, Fraction] = {}
+        nxt = seen | {name}
+        for ref, fac in terms:
+            if ref in combo_terms and (
+                combo_op.get(ref) == "Linear Add" or _envelope_is_single_leaf(ref, combo_op, combo_terms)
+            ):
+                sub = flatten_combination_leaves(ref, combo_op, combo_terms, nxt)
+                for key, val in sub.items():
+                    out[key] = out.get(key, Fraction(0)) + fac * val
+            else:
+                out[ref] = out.get(ref, Fraction(0)) + fac
+        return out
+    return {}
+
+
 def audit_seismic_100_30_combinations(
     combo_rows: Sequence[Mapping[str, Any]],
     *,
@@ -758,43 +874,7 @@ def audit_seismic_100_30_combinations(
     from ..earthquake_combinations import coefficient_subcondition
     from ..source_control_bundle import MET
 
-    combo_op: dict[str, str] = {}
-    combo_terms: dict[str, list[tuple[str, Fraction]]] = {}
-    for row in combo_rows:
-        name = row.get("Name")
-        if not name:
-            continue
-        nm = str(name)
-        op = row.get("Type")
-        if op and str(op) != "None":
-            combo_op[nm] = str(op)
-        ref = row.get("LoadName")
-        sf = row.get("SF")
-        if ref and str(ref) != "None" and sf not in (None, "", "None"):
-            try:
-                fac = Fraction(str(sf))
-            except (ValueError, ZeroDivisionError):
-                continue
-            combo_terms.setdefault(nm, []).append((str(ref), fac))
-
-    target_cases = {spectrum_x, spectrum_y}
-    if vertical_case:
-        target_cases.add(vertical_case)
-    target_cases.update(str(p) for p in dead_patterns if p)
-
-    def _flatten(name: str, seen: frozenset[str]) -> dict[str, Fraction]:
-        if name in seen or combo_op.get(name) != "Linear Add":
-            return {}
-        out: dict[str, Fraction] = {}
-        nxt = seen | {name}
-        for ref, fac in combo_terms.get(name, ()):
-            if ref in target_cases:
-                out[ref] = out.get(ref, Fraction(0)) + fac
-            elif ref in combo_terms and combo_op.get(ref) == "Linear Add":
-                sub = _flatten(ref, nxt)
-                for k, v in sub.items():
-                    out[k] = out.get(k, Fraction(0)) + fac * v
-        return out
+    combo_op, combo_terms = index_combination_rows(combo_rows)
 
     allowed_majors = [1.0]
     if declared_overstrength_d is not None and math.isfinite(float(declared_overstrength_d)) and float(declared_overstrength_d) > 1.0:
@@ -810,11 +890,13 @@ def audit_seismic_100_30_combinations(
     ez_mismatches: list[dict[str, Any]] = []
     ez_checked = 0
     expected_ez = (2.0 / 3.0) * float(sds) if (sds is not None and math.isfinite(float(sds)) and float(sds) > 0.0) else None
+    flattened_seismic_combos: list[dict[str, Any]] = []
+    observed_majors: list[float] = []
 
     for nm in sorted(combo_terms):
         if combo_op.get(nm) != "Linear Add":
             continue
-        coeffs = _flatten(nm, frozenset())
+        coeffs = flatten_combination_leaves(nm, combo_op, combo_terms)
         fx = coeffs.get(spectrum_x, Fraction(0))
         fy = coeffs.get(spectrum_y, Fraction(0))
         if vertical_case and expected_ez is not None:
@@ -836,11 +918,20 @@ def audit_seismic_100_30_combinations(
         evaluated += 1
         sub = coefficient_subcondition(fx, fy)
         major_val = max(abs(float(fx)), abs(float(fy)))
+        observed_majors.append(major_val)
+        flattened_seismic_combos.append({
+            "combination": nm,
+            "opened_x": spectrum_x,
+            "opened_y": spectrum_y,
+            "coefficient_x": float(fx),
+            "coefficient_y": float(fy),
+            "opened_leaves": {k: float(v) for k, v in sorted(coeffs.items()) if k in {spectrum_x, spectrum_y} or (vertical_case and k == vertical_case)},
+        })
         if not any(abs(major_val - m) <= 1e-6 for m in allowed_majors):
             scale_mismatches.append({
                 "combination": nm,
                 "major_coefficient": major_val,
-                "allowed_majors": allowed_majors,
+                "allowed_majors": list(allowed_majors),
             })
         dom = sub["dominant_direction"]
         if dom in ("X", "Y"):
@@ -867,6 +958,34 @@ def audit_seismic_100_30_combinations(
         "X": sorted(required_signs - observed_signs["X"]),
         "Y": sorted(required_signs - observed_signs["Y"]),
     }
+
+    if require_unit_or_d_major and observed_majors:
+        gravity_factors = (1.0, 1.2, 1.4)
+        non_unit = sorted({round(m, 6) for m in observed_majors if abs(m - 1.0) > 1e-6 and m > 1.0})
+        base_ds: list[float] = []
+        if declared_overstrength_d is not None and math.isfinite(float(declared_overstrength_d)) and float(declared_overstrength_d) > 1.0:
+            base_ds.append(float(declared_overstrength_d))
+        for major in non_unit:
+            if any(abs(major - factor * base) <= 1e-4 for base in non_unit for factor in (1.2, 1.4) if base < major):
+                continue
+            if major not in base_ds:
+                base_ds.append(major)
+        allowed_majors = [1.0]
+        for base in base_ds:
+            for factor in gravity_factors:
+                allowed_majors.append(factor * base)
+        scale_mismatches = [
+            {
+                "combination": nm,
+                "major_coefficient": major,
+                "allowed_majors": allowed_majors,
+            }
+            for nm, major in (
+                (row["combination"], max(abs(row["coefficient_x"]), abs(row["coefficient_y"])))
+                for row in flattened_seismic_combos
+            )
+            if not any(abs(major - allowed) <= 1e-4 for allowed in allowed_majors)
+        ]
 
     if evaluated == 0:
         status = "NO_ORTHOGONAL_SEISMIC_COMBOS"
@@ -895,5 +1014,6 @@ def audit_seismic_100_30_combinations(
         "missing_sign_patterns": missing_sign_patterns,
         "ez_checked_combos": ez_checked,
         "ez_mismatches": ez_mismatches,
+        "flattened_seismic_combos": flattened_seismic_combos,
         "all_match_100_30": status == "EXACT_100_30_VERIFIED",
     }

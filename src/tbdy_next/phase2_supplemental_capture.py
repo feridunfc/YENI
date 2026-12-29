@@ -294,16 +294,25 @@ def capture_phase2_supplemental_bundle(
     )
     sls_name = roles["gravity_service_combination"]
     uls_name = roles["gravity_ultimate_combination"]
+    from .engineering.equivalent_storey_forces import discover_equivalent_static_cases
+
+    spectrum_cases = [roles["spectrum_case_x"], roles["spectrum_case_y"]]
+    two_stage = prof.get("two_stage_basement_spectrum")
+    if isinstance(two_stage, MappingABC):
+        spectrum_cases.extend(
+            two_stage[k] for k in ("lower_x", "lower_y", "upper_x", "upper_y") if two_stage.get(k)
+        )
     eq_cfg = prof.get("equivalent_static_cases")
     if isinstance(eq_cfg, MappingABC):
         eq_x = eq_cfg["X"]
         eq_y = eq_cfg["Y"]
-        eq_allowed = (eq_x, eq_y, roles["spectrum_case_x"], roles["spectrum_case_y"])
+        eq_allowed = (eq_x, eq_y, *spectrum_cases)
         eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
         if eq_x not in eq_cases or eq_y not in eq_cases:
             raise SourceError("EQUIVALENT_STATIC_CASES_MISSING")
     else:
-        eq_allowed = (roles["spectrum_case_x"], roles["spectrum_case_y"])
+        discovered = discover_equivalent_static_cases(defined_cases, spectrum_cases)
+        eq_allowed = (*discovered, *spectrum_cases) if discovered else tuple(spectrum_cases)
         eq_cases = tuple(c for c in defined_cases if c in eq_allowed)
         if not eq_cases:
             raise SourceError("SPECTRUM_CASES_MISSING")

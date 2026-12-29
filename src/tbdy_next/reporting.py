@@ -487,7 +487,9 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             + (printable_support_summary(report["support_decision_report"]) if report.get("support_decision_report") else "")
             + (("<h3>G1 Supervisor decisions</h3>" + _table((("gap","GAP"),("status","Project status"),
                 ("supervisor_approval","Supervisor decision")), review_rows)) if packet.get("supervisor_acceptance")
-               else ("<h3>G1 Supervisor closure candidates</h3>" + _table((("gap","GAP"),("closure_ready","Ready for review"),
+               else ("<h3>G1 Supervisor closure candidates</h3>"
+                "<p>G1 pre-flight PASS is not GAP closure. Supervisor decisions remain PENDING until recorded.</p>"
+                + _table((("gap","GAP"),("closure_ready","Ready for review"),
                 ("supervisor_approval","Supervisor decision")), review_rows) if review_rows else ""))
             + (("<h3>G2 Supervisor review</h3>" + _table((("gap","GAP"),("status","Project status"),
                  ("closure_ready","Ready for review")), [{"gap":k,**v} for k,v in building["g2_contract"]["gaps"].items()]))
@@ -876,8 +878,9 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
             ' · Calculated ' + _val(drift_check.get("evaluated_story_case_direction_count")) +
             ' / ' + _val(drift_check.get("expected_story_case_direction_count")) +
             '. Results use ETABS Drift × story height. '
-            'Nonconcurrent RSX/RSY joint maxima were kept as individual values.</p>'
-            ' TBDY compliance is NOT_PROVEN.</p>' +
+            'Nonconcurrent RSX/RSY joint maxima were kept as individual values. '
+            'Any source-scenario effective-drift ratio above 0.008 is a pre-check observation only. '
+            'TBDY 4.9 compliance remains NOT_PROVEN and is not a proven code violation.</p>' +
             _table(drift_cols, drift_check.get("items", [])) +
             '<h3>Missing story, case and direction results</h3>' +
             _table((("story", "Story"), ("case", "Case"), ("direction", "Direction")),

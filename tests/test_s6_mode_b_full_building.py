@@ -18,6 +18,13 @@ class ModeBFullBuildingTests(TestCase):
         assignment, ref_cases = _cap.build_profile_design_assignment({}, model_profile=prof)
         self.assertEqual(assignment, _cap.DEFAULT_DESIGN_ASSIGNMENT)
         self.assertEqual(ref_cases, _cap.DEFAULT_REFERENCE_STATIC_CASES)
+        assignment_all, ref_all = _cap.build_profile_design_assignment(
+            {}, model_profile=prof, scope="all"
+        )
+        self.assertEqual(assignment_all, _cap.DEFAULT_DESIGN_ASSIGNMENT)
+        self.assertEqual(ref_all, _cap.DEFAULT_REFERENCE_STATIC_CASES)
+        with self.assertRaisesRegex(ValueError, "PROFILE_DESIGN_GROUPS_INCOMPLETE"):
+            _cap.build_profile_design_assignment({}, model_profile=prof, scope="lower")
 
     def test_profile_design_assignment_mode_b_maps_ductile_upper(self) -> None:
         prof = resolve_model_profile("ETEX_TBDY2018_SINGLE_STAGE_V1")

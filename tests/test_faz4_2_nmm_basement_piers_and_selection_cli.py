@@ -136,6 +136,7 @@ class RunProjectSelectionCliTests(unittest.TestCase):
             "engineering_release": "NOT_READY",
         }
         with mock.patch("tbdy_next.project_runner.prepare_pipeline_source", side_effect=_fake_prepare), \
+             mock.patch("tbdy_next.project_runner._resolve_offline_preflight", return_value={"gate_decision": "QUALIFIED_FOR_CALCULATION", "status_counts": {"PASS": 7}}), \
              mock.patch("tbdy_next.project_runner.EnginePipelineRunner") as runner_cls, \
              mock.patch("tbdy_next.project_runner._emit_outputs", return_value=fake_manifest):
             runner_cls.return_value.run.return_value = {}

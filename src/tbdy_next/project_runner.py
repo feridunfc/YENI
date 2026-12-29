@@ -53,6 +53,37 @@ def load_project_basis_bundle(project_basis_path: Path | None) -> dict[str, Any]
     return extract_runner_inputs_from_project_basis(loaded)
 
 
+_SEALED_ENGINEERING_KEYS = (
+    "I", "HN", "SDS", "SD1", "Ss", "S1", "SiteClass", "Rx", "Ry", "Dx", "Dy",
+)
+
+
+def _engineering_values_differ(left: Any, right: Any) -> bool:
+    if left is None or right is None:
+        return left != right
+    try:
+        return abs(float(left) - float(right)) > 1e-9
+    except (TypeError, ValueError):
+        return str(left).strip() != str(right).strip()
+
+
+def _apply_sealed_or_record(
+    merged: dict[str, Any],
+    recorded: dict[str, Any],
+    key: str,
+    attempted: Any,
+    *,
+    sealed_locked: bool,
+) -> None:
+    if attempted is None:
+        return
+    if sealed_locked and key in merged and merged.get(key) is not None:
+        if _engineering_values_differ(merged[key], attempted):
+            recorded[key] = {"sealed": merged[key], "attempted": attempted}
+        return
+    merged[key] = attempted
+
+
 def merge_project_parameters(
     *,
     project_basis_path: Path | None = None,
@@ -64,37 +95,55 @@ def merge_project_parameters(
     r08_r: float | None = None,
     r08_d: float | None = None,
     r08_ch: float | None = None,
-) -> tuple[dict[str, Any], dict[str, Any] | None]:
+) -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
     merged: dict[str, Any] = {}
+    recorded: dict[str, Any] = {}
     basis_bundle = load_project_basis_bundle(project_basis_path)
+    sealed_locked = basis_bundle is not None
     if basis_bundle is not None:
         merged.update(basis_bundle["seismic_parameters"])
     if project_parameters_path is not None:
         loaded = read_json(project_parameters_path)
         if not isinstance(loaded, dict):
             raise ValueError("PROJECT_PARAMETERS_JSON_MUST_BE_OBJECT")
-        merged.update(loaded)
-    if project_i is not None:
-        merged["I"] = project_i
-    if project_hn is not None:
-        merged["HN"] = project_hn
-    if project_sds is not None:
-        merged["SDS"] = project_sds
-    if project_site_class is not None:
-        merged["SiteClass"] = project_site_class
+        for key, value in loaded.items():
+            if sealed_locked and key in _SEALED_ENGINEERING_KEYS:
+                _apply_sealed_or_record(merged, recorded, key, value, sealed_locked=True)
+            else:
+                merged[key] = value
+    _apply_sealed_or_record(merged, recorded, "I", project_i, sealed_locked=sealed_locked)
+    _apply_sealed_or_record(merged, recorded, "HN", project_hn, sealed_locked=sealed_locked)
+    _apply_sealed_or_record(merged, recorded, "SDS", project_sds, sealed_locked=sealed_locked)
+    _apply_sealed_or_record(merged, recorded, "SiteClass", project_site_class, sealed_locked=sealed_locked)
     if r08_r is not None:
-        merged.setdefault("Rx", r08_r)
-        merged.setdefault("Ry", r08_r)
+        if sealed_locked:
+            _apply_sealed_or_record(merged, recorded, "Rx", r08_r, sealed_locked=True)
+            _apply_sealed_or_record(merged, recorded, "Ry", r08_r, sealed_locked=True)
+        else:
+            merged.setdefault("Rx", r08_r)
+            merged.setdefault("Ry", r08_r)
     if r08_d is not None:
-        merged.setdefault("Dx", r08_d)
-        merged.setdefault("Dy", r08_d)
-    eff_r = r08_r if r08_r is not None else merged.get("Rx")
-    eff_d = r08_d if r08_d is not None else merged.get("Dx")
+        if sealed_locked:
+            _apply_sealed_or_record(merged, recorded, "Dx", r08_d, sealed_locked=True)
+            _apply_sealed_or_record(merged, recorded, "Dy", r08_d, sealed_locked=True)
+        else:
+            merged.setdefault("Dx", r08_d)
+            merged.setdefault("Dy", r08_d)
+    if sealed_locked:
+        eff_r = merged.get("Rx")
+        eff_d = merged.get("Dx")
+        if r08_r is not None and _engineering_values_differ(eff_r, r08_r):
+            recorded["r08_R"] = {"sealed": eff_r, "attempted": r08_r}
+        if r08_d is not None and _engineering_values_differ(eff_d, r08_d):
+            recorded["r08_D"] = {"sealed": eff_d, "attempted": r08_d}
+    else:
+        eff_r = r08_r if r08_r is not None else merged.get("Rx")
+        eff_d = r08_d if r08_d is not None else merged.get("Dx")
     r08_params = {
         k: v for k, v in (("R", eff_r), ("D", eff_d), ("Ch", r08_ch))
         if v is not None
     } or None
-    return merged, r08_params
+    return merged, r08_params, recorded
 
 
 def merge_report_metadata(
@@ -148,7 +197,7 @@ def _detect_profile_from_payload(payload: Mapping[str, Any]) -> str | None:
 
 def _preflight_exit_code(audit: Mapping[str, Any] | None) -> int:
     if not isinstance(audit, Mapping):
-        return 0
+        return 2
     decision = audit.get("gate_decision")
     if decision == "QUALIFIED_FOR_CALCULATION":
         return 0
@@ -290,8 +339,13 @@ def _resolve_offline_preflight(
     project_parameters: Mapping[str, Any] | None = None,
     occupancy_class: str | None = None,
     occupancy_min_n: float | None = None,
+    coupling_beam_role: str | None = None,
 ) -> dict[str, Any] | None:
     snap = dict(payload)
+    if coupling_beam_role:
+        pre = dict(snap.get("preflight_inputs") or {})
+        pre["coupling_beam_role"] = coupling_beam_role
+        snap["preflight_inputs"] = pre
     if not isinstance(snap.get("analysis_setup"), Mapping) and isinstance(snap.get("vs04_basis_probe"), Mapping):
         from .engineering.analysis_setup import audit_model_analysis_setup
         snap["analysis_setup"] = audit_model_analysis_setup(snap["vs04_basis_probe"])
@@ -307,8 +361,24 @@ def _resolve_offline_preflight(
             occupancy_min_n=occupancy_min_n,
             scope=audit_scope,
         )
-    if not profile_id or not isinstance(payload.get("preflight_inputs"), Mapping):
-        return None
+    if not isinstance(payload.get("preflight_inputs"), Mapping):
+        return {
+            "gate_decision": "HOLD_MISSING_INPUT",
+            "status_counts": {"HOLD": 1},
+            "diagnostic_panel": [],
+            "result_sha256": None,
+            "formal_compliance": "NOT_PROVEN",
+            "engineering_release": "NOT_READY",
+            "reasons": ["PREFLIGHT_INPUTS_MISSING"],
+        }
+    if not profile_id:
+        profile_id = GENERIC_PROFILE_ID
+        return audit_tbdy_model_by_coefficients(
+            snap,
+            occupancy_class=occupancy_class,
+            occupancy_min_n=occupancy_min_n,
+            scope=audit_scope,
+        )
     return audit_tbdy_model_preflight(snap, profile=profile_id, scope=audit_scope)
 
 
@@ -327,6 +397,7 @@ def run_project(
     strict_preflight: bool = True,
     occupancy_class: str | None = None,
     occupancy_min_n: float | None = None,
+    coupling_beam_role: str | None = None,
     pier_forces_path: Path | None = None,
     analysis_archive_path: Path | None = None,
     sls_shell_source_path: Path | None = None,
@@ -353,6 +424,19 @@ def run_project(
     if docx_out is not None and docx_template is None:
         raise ValueError("DOCX_OUT_REQUIRES_DOCX_TEMPLATE")
 
+    for optional_json in (
+        column_selection_path,
+        beam_selection_path,
+        slab_selection_path,
+        sls_shell_source_path,
+        raft_shell_source_path,
+        pier_forces_path,
+        analysis_archive_path,
+        signoff_path,
+    ):
+        if optional_json is not None:
+            _read_json_file_safe(optional_json)
+
     signoff_doc = _read_json_file_safe(signoff_path) if signoff_path is not None else None
     slab_selection = _read_json_file_safe(slab_selection_path) if slab_selection_path is not None else None
     slab_applied_live = False
@@ -362,14 +446,37 @@ def run_project(
     if project_basis_path is not None:
         basis_bundle = load_project_basis_bundle(project_basis_path)
         if basis_bundle is not None:
-            proj_params = {**basis_bundle["seismic_parameters"], **proj_params}
-            if r08_parameters is None and basis_bundle["r08_parameters"]:
-                r08_parameters = basis_bundle["r08_parameters"]
-            if occupancy_class is None:
-                occupancy_class = basis_bundle["occupancy_class"]
-            if occupancy_min_n is None:
-                occupancy_min_n = basis_bundle["occupancy_min_n"]
+            recorded_overrides: dict[str, Any] = dict(meta.get("project_basis_overrides") or {})
+            sealed_params = dict(basis_bundle["seismic_parameters"])
+            for key, value in list(proj_params.items()):
+                if key in _SEALED_ENGINEERING_KEYS and key in sealed_params and sealed_params.get(key) is not None:
+                    if _engineering_values_differ(sealed_params[key], value):
+                        recorded_overrides[key] = {"sealed": sealed_params[key], "attempted": value}
+                    proj_params[key] = sealed_params[key]
+            proj_params = {**proj_params, **sealed_params}
+            if basis_bundle["r08_parameters"]:
+                sealed_r08 = dict(basis_bundle["r08_parameters"])
+                if isinstance(r08_parameters, Mapping):
+                    for rk, rv in r08_parameters.items():
+                        if rk in sealed_r08 and _engineering_values_differ(sealed_r08[rk], rv):
+                            recorded_overrides[f"r08_{rk}"] = {"sealed": sealed_r08[rk], "attempted": rv}
+                r08_parameters = {**sealed_r08, **({"Ch": r08_parameters["Ch"]} if isinstance(r08_parameters, Mapping) and r08_parameters.get("Ch") is not None else {})}
+            if occupancy_class is not None and basis_bundle["occupancy_class"] and occupancy_class != basis_bundle["occupancy_class"]:
+                recorded_overrides["occupancy_class"] = {
+                    "sealed": basis_bundle["occupancy_class"],
+                    "attempted": occupancy_class,
+                }
+            occupancy_class = basis_bundle["occupancy_class"]
+            if occupancy_min_n is not None and basis_bundle["occupancy_min_n"] is not None:
+                if _engineering_values_differ(basis_bundle["occupancy_min_n"], occupancy_min_n):
+                    recorded_overrides["occupancy_min_n"] = {
+                        "sealed": basis_bundle["occupancy_min_n"],
+                        "attempted": occupancy_min_n,
+                    }
+            occupancy_min_n = basis_bundle["occupancy_min_n"]
             meta["project_basis"] = basis_bundle["drift_basis"]
+            if recorded_overrides:
+                meta["project_basis_overrides"] = recorded_overrides
             basis_sha = basis_bundle["drift_basis"]["result_sha256"]
     effective_source = source_path
     effective_pier_path = pier_forces_path
@@ -432,15 +539,22 @@ def run_project(
                 project_parameters=proj_params,
                 occupancy_class=occupancy_class,
                 occupancy_min_n=occupancy_min_n,
+                coupling_beam_role=coupling_beam_role,
             )
-            if audit is not None and audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
-                return _preflight_exit_code(audit), {
+            if audit is None or audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
+                blocked = audit if isinstance(audit, Mapping) else {
+                    "gate_decision": "HOLD_MISSING_INPUT",
+                    "status_counts": {"HOLD": 1},
+                    "diagnostic_panel": [],
+                    "result_sha256": None,
+                }
+                return _preflight_exit_code(blocked), {
                     "status": "PREFLIGHT_BLOCKED",
                     "profile_id": profile_id,
-                    "gate_decision": audit.get("gate_decision"),
-                    "status_counts": audit.get("status_counts"),
-                    "diagnostic_panel": audit.get("diagnostic_panel", []),
-                    "result_sha256": audit.get("result_sha256"),
+                    "gate_decision": blocked.get("gate_decision"),
+                    "status_counts": blocked.get("status_counts"),
+                    "diagnostic_panel": blocked.get("diagnostic_panel", []),
+                    "result_sha256": blocked.get("result_sha256"),
                     "formal_compliance": "NOT_PROVEN",
                     "engineering_release": "NOT_READY",
                 }
@@ -598,6 +712,7 @@ def run_project(
             declared_d=_optional_float(proj_params.get("Dx") if "Dx" in proj_params else proj_params.get("D")),
             occupancy_class=occupancy_class,
             occupancy_min_n=occupancy_min_n,
+            coupling_beam_role=coupling_beam_role,
         )
         audit = snap.get("preflight_audit") or {}
         if audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":

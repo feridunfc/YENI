@@ -192,8 +192,9 @@ class VsdTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             basis_path = Path(tmp) / "project_basis.verified.json"
             basis_path.write_text(json.dumps(sealed), encoding="utf-8")
-            merged, r08 = merge_project_parameters(project_basis_path=basis_path, project_sds=0.90)
-            self.assertEqual(merged["SDS"], 0.90)  # CLI flag overrides sealed value
+            merged, r08, recorded = merge_project_parameters(project_basis_path=basis_path, project_sds=0.90)
+            self.assertEqual(merged["SDS"], 0.85)
+            self.assertEqual(recorded["SDS"], {"sealed": 0.85, "attempted": 0.90})
             self.assertEqual(merged["Rx"], 6.0)
             self.assertEqual(r08, {"R": 6.0, "D": 2.5})
 

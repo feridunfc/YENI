@@ -188,6 +188,7 @@ def _make_preflight_stub(model_path: str):
         "Beam Object Connectivity": (["UniqueName", "Story"], [], {}),
         "Wall Property Definitions - Specified": (["Name"], [{"Name": "W25"}], {}),
         "Slab Property Definitions": (["Name"], [{"Name": "S15"}], {}),
+        "Area Assignments - Property Modifiers": (["UniqueName", "F11Mod", "F22Mod", "F12Mod", "M11Mod", "M22Mod", "M12Mod"], [], {}),
         "Modal Participating Mass Ratios": (
             ["Case", "Mode", "Period", "UX", "UY", "SumUX", "SumUY"],
             [{"Case": "Modal", "Mode": "1", "Period": "0.52", "UX": "0.96", "UY": "0.97", "SumUX": "0.96", "SumUY": "0.97"}],

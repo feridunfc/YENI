@@ -160,6 +160,7 @@ class _FakeSap:
             "Wall Property Definitions - Specified": (["Name"], [{"Name": "W1"}], {}),
             "Slab Property Definitions": (["Name"], [{"Name": "S1"}], {}),
             "Area Assignments - Section Properties": (["UniqueName", "SectProp"], [{"UniqueName": "A1", "SectProp": "W1"}, {"UniqueName": "A2", "SectProp": "S1"}], {}),
+            "Area Assignments - Property Modifiers": (["UniqueName", "F11Mod", "F22Mod", "F12Mod", "M11Mod", "M22Mod", "M12Mod"], [], {}),
             "Modal Participating Mass Ratios": (["Case", "SumUX", "SumUY"], [{"Case": "Modal", "SumUX": "0.97", "SumUY": "0.96"}], {}),
         }
         if include_restraints:
@@ -186,6 +187,9 @@ class _FakeSap:
 
     def GetPresentUnits(self):
         return 6
+
+    def SetPresentUnits(self, code: int):
+        return 0 if code == 6 else 1
 
 
 class Faz16V33AndBasementRestraintTests(unittest.TestCase):

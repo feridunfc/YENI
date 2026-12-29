@@ -436,3 +436,257 @@ def evaluate_modal_base_shear_scaling(source, evidence, stages, forces, *, packe
         "formal_compliance": "NOT_PROVEN",
         "directions": rows,
     }
+
+
+def _static_direction_for_spectrum(forces, rs_case, axis):
+    """Bind a spectrum case to its own ~Static counterpart; never reuse another pair."""
+    wanted = "~Static" + str(rs_case)
+    directions = [item for item in (forces.get("directions") or ()) if isinstance(item, dict)]
+    exact = next(
+        (item for item in directions if item.get("case") == wanted and item.get("axis") == axis),
+        None,
+    )
+    if exact is not None:
+        return exact
+    matches = [
+        item for item in directions
+        if item.get("axis") == axis and str(item.get("case") or "").endswith(str(rs_case))
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    axis_matches = [item for item in directions if item.get("axis") == axis]
+    return axis_matches[0] if len(axis_matches) == 1 else None
+
+
+def _governing_required_scale(rows, axis):
+    values = []
+    for row in rows:
+        if row.get("axis") != axis:
+            continue
+        number = _number(row.get("required_scale_factor"))
+        if number is not None:
+            values.append(number)
+    if not values:
+        return None
+    return str(max(values))
+
+
+def discover_equivalent_static_cases(defined_cases, spectrum_cases=()):
+    """Discover primary equivalent-static cases without project-name literals."""
+    names = [str(c) for c in (defined_cases or ()) if c]
+    spectra = [str(c) for c in (spectrum_cases or ()) if c]
+    found: list[str] = []
+    for spectrum in spectra:
+        candidate = "~Static" + spectrum
+        if candidate in names and candidate not in found:
+            found.append(candidate)
+    if found:
+        return tuple(found)
+    for name in names:
+        if not name.startswith("~Static"):
+            continue
+        if "+Ecc" in name or "-Ecc" in name:
+            continue
+        if name not in found:
+            found.append(name)
+    return tuple(found)
+
+
+def _packet_tables(packet):
+    if not packet:
+        return {}, "Same-solution Base Reactions and Story Forces were not supplied"
+    verify(packet)
+    record = packet["capture"]
+    verify(record)
+    return record.get("table_reads", {}) or {}, None
+
+
+def _base_reaction_row(tables, case, case_type):
+    capture = tables.get("Base Reactions") or {}
+    rows = capture.get("rows") or []
+    matching = [
+        row for row in rows
+        if isinstance(row, dict) and row.get("OutputCase") == case and row.get("CaseType") == case_type
+    ]
+    if not matching:
+        return None
+    maxima = [row for row in matching if str(row.get("StepType") or "") in ("Max", "Maximum")]
+    chosen = maxima[0] if maxima else matching[0]
+    return chosen
+
+
+def project_native_storey_forces(packet, *, spectrum_cases=(), static_cases=(), weights=None):
+    """Fill V07 storey shears from captured equivalent-static Base Reactions and Story Forces."""
+    tables, issue = _packet_tables(packet)
+    if issue or not tables:
+        return None
+    solved = packet.get("solved_cases") or []
+    defined = list(solved) if isinstance(solved, (list, tuple)) else []
+    cases = tuple(static_cases) or discover_equivalent_static_cases(defined, spectrum_cases)
+    if not cases:
+        captured_static = []
+        for row in ((tables.get("Base Reactions") or {}).get("rows") or []):
+            name = row.get("OutputCase") if isinstance(row, dict) else None
+            if (isinstance(row, dict) and row.get("CaseType") == "LinStatic" and name
+                    and (not defined or name in defined) and name not in captured_static):
+                captured_static.append(name)
+        cases = tuple(captured_static)
+    if not cases:
+        return None
+    weight_by_story = {}
+    if isinstance(weights, dict):
+        for row in weights.get("results") or ():
+            if isinstance(row, dict) and row.get("story") and row.get("individual_seismic_weight_kn_candidate") is not None:
+                weight_by_story[str(row["story"])] = row.get("individual_seismic_weight_kn_candidate")
+    directions = []
+    expected_rows = 0
+    for case in cases:
+        reaction_row = _base_reaction_row(tables, case, "LinStatic")
+        if reaction_row is None:
+            continue
+        fx = _number(reaction_row.get("FX"))
+        fy = _number(reaction_row.get("FY"))
+        axis = "X" if fx is not None and (fy is None or abs(fx) >= abs(fy)) else "Y"
+        reaction = fx if axis == "X" else fy
+        story_rows = [
+            row for row in ((tables.get("Story Forces") or {}).get("rows") or [])
+            if isinstance(row, dict) and row.get("OutputCase") == case and row.get("Location") == "Bottom"
+        ]
+        loads = []
+        component = "V" + axis
+        for row in story_rows:
+            story = row.get("Story")
+            cut = _number(row.get(component))
+            loads.append({
+                "story": story,
+                "wi_kn": str(weight_by_story[story]) if story in weight_by_story else None,
+                "cut_kn": _delta(cut),
+                "etabs_fi_kn": None,
+                "_cut": cut,
+            })
+        if loads:
+            first_abs = abs(loads[0]["_cut"]) if loads[0]["_cut"] is not None else Decimal(0)
+            last_abs = abs(loads[-1]["_cut"]) if loads[-1]["_cut"] is not None else Decimal(0)
+            ordered = loads if first_abs >= last_abs else list(reversed(loads))
+            above = Decimal(0)
+            for row in reversed(ordered):
+                bottom = row["_cut"]
+                row["etabs_fi_kn"] = _delta(above - bottom if bottom is not None else None)
+                above = bottom if bottom is not None else above
+            loads = ordered
+        for row in loads:
+            row.pop("_cut", None)
+        expected_rows += len(loads)
+        directions.append({
+            "axis": axis,
+            "case": case,
+            "equivalent_base_shear_kn": str(abs(reaction)) if reaction is not None else None,
+            "reaction_kn": _delta(reaction),
+            "rows": loads,
+        })
+    if not directions:
+        return None
+    return {
+        "method": "NATIVE_EQUIVALENT_STATIC_TABLES",
+        "generation": packet.get("generation"),
+        "capture_sha256": packet.get("payload_sha256"),
+        "source_issue": issue,
+        "expected_rows": expected_rows,
+        "directions": directions,
+        "static_cases": list(cases),
+    }
+
+
+def evaluate_native_modal_base_shear_scaling(packet, forces, *, spectrum_pairs=()):
+    """Compute V08 beta once from native static and spectrum base shears."""
+    if not forces or not packet:
+        return None
+    tables, issue = _packet_tables(packet)
+    if issue or not tables:
+        return None
+    rs_defs = {}
+    rs_table = tables.get("Load Case Definitions - Response Spectrum") or {}
+    for row in rs_table.get("rows") or ():
+        if isinstance(row, dict) and row.get("Name") is not None:
+            rs_defs[str(row["Name"])] = row
+    pairs = list(spectrum_pairs)
+    if not pairs:
+        u1 = sorted(name for name, row in rs_defs.items() if row.get("LoadName") == "U1")
+        u2 = sorted(name for name, row in rs_defs.items() if row.get("LoadName") == "U2")
+        for x_name in u1:
+            stem = x_name[:-1] if x_name[-1:].upper() == "X" else x_name
+            match = next((y for y in u2 if y[:-1] == stem and y[-1:].upper() == "Y"), None)
+            if match:
+                pairs.append((x_name, match))
+        if not pairs and u1 and u2:
+            pairs.append((u1[0], u2[0]))
+    governing_gamma_e = "0.90"
+    gamma_e_basis = (
+        "TBDY 2018 §4.8.3.1 fail-closed conservative gamma_E=0.90; "
+        "A1/B2/B3 irregularity inventory and basement-boundary qualification "
+        "are not yet formally closed (inventory_complete=False)."
+    )
+    rows = []
+    for pair in pairs:
+        for axis, rs_case in (("X", pair[0]), ("Y", pair[1])):
+            direction = _static_direction_for_spectrum(forces, rs_case, axis)
+            if not isinstance(direction, dict):
+                continue
+            vte = _number(direction.get("equivalent_base_shear_kn"))
+            modal_row = _base_reaction_row(tables, rs_case, "LinRespSpec")
+            if modal_row is None or vte is None or vte <= 0:
+                continue
+            v_modal_signed = _number(modal_row.get("F" + axis))
+            if v_modal_signed is None:
+                continue
+            v_modal = abs(v_modal_signed)
+            if v_modal <= 0:
+                continue
+            branch_090 = eq_4_31_base_scale(
+                equivalent_base_shear_kn=str(vte),
+                modal_base_shear_kn=str(v_modal),
+                irregularity_A1_B2_B3_any=True,
+                irregularity_inventory_complete=True,
+                basement_boundary_qualified=True,
+            )
+            required_factor = Decimal(str(branch_090["required_scale_factor"]))
+            rs_def = rs_defs.get(rs_case) or {}
+            applied_sf = _number(rs_def.get("TransAccSF"))
+            rows.append({
+                "axis": axis,
+                "modal_case": rs_case,
+                "static_case": direction.get("case"),
+                "equivalent_base_shear_kn": str(vte),
+                "modal_base_shear_kn": str(v_modal),
+                "modal_to_equivalent_ratio": str(v_modal / vte),
+                "governing_gamma_e": governing_gamma_e,
+                "minimum_modal_base_shear_kn": str(branch_090.get("minimum_modal_base_shear_kn")),
+                "required_scale_factor": str(required_factor),
+                "scaling_required": required_factor > Decimal(1),
+                "applied_trans_acc_sf": str(applied_sf) if applied_sf is not None else None,
+                "recommended_trans_acc_sf": str(applied_sf * required_factor) if applied_sf is not None and applied_sf > 0 else None,
+                "status": "SCALING_REQUIRED" if required_factor > Decimal(1) else "WITHIN_LIMIT",
+            })
+    if not rows:
+        return None
+    any_scaling_required = any(row["scaling_required"] for row in rows)
+    beta_x = _governing_required_scale(rows, "X")
+    beta_y = _governing_required_scale(rows, "Y")
+    return {
+        "schema": "tbdy.next.modal-base-shear-scaling.v1",
+        "code_ref": "TBDY 2018 §4.8.3.1 / Eq. 4.31",
+        "generation": forces.get("generation") or packet.get("generation"),
+        "capture_sha256": packet.get("payload_sha256"),
+        "evaluated_directions": len(rows),
+        "expected_directions": 2 * max(len(pairs), 1),
+        "governing_gamma_e": governing_gamma_e,
+        "gamma_e_basis": gamma_e_basis,
+        "beta_x": beta_x,
+        "beta_y": beta_y,
+        "any_scaling_required": any_scaling_required,
+        "status": "SCALING_REQUIRED" if any_scaling_required else "WITHIN_LIMIT",
+        "engineering_release": "NOT_READY",
+        "formal_compliance": "NOT_PROVEN",
+        "directions": rows,
+        "source_issue": issue,
+    }

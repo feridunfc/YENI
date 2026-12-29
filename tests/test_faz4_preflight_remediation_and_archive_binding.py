@@ -103,6 +103,7 @@ class AnalysisArchiveBindingTests(unittest.TestCase):
             }
             with mock.patch("tbdy_next.phase2_capture.run_phase2_capture", return_value={"run_dir": str(cap_dir), "model_profile": "ETEX_TBDY2018_TWO_STAGE_V2"}), \
                  mock.patch("tbdy_next.project_runner.prepare_pipeline_source", side_effect=_fake_prepare), \
+                 mock.patch("tbdy_next.project_runner._resolve_offline_preflight", return_value={"gate_decision": "QUALIFIED_FOR_CALCULATION", "status_counts": {"PASS": 7}}), \
                  mock.patch("tbdy_next.project_runner.EnginePipelineRunner") as runner_cls, \
                  mock.patch("tbdy_next.project_runner._emit_outputs", return_value=fake_manifest):
                 runner_cls.return_value.run.return_value = {}

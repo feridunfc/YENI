@@ -163,9 +163,22 @@ def _modal_tables(db, cases, highest):
             raise SourceError("WALL_DATABASE_SELECTION_RESTORE_FAILED")
 
 
+def _coord_in_archived_metres(pos, archived):
+    """Compare COM cartesian lengths with table metres, including a 1000x COM scale."""
+    if len(pos) != 3 or len(archived) != 3:
+        return None
+    if dist(pos, archived) <= 0.001:
+        return list(pos)
+    scaled = [value * 1000.0 for value in pos]
+    if dist(scaled, archived) <= 0.001:
+        return scaled
+    return None
+
+
 def _point_basis(sap, point, archived):
     pos = _native(sap.PointElm.GetCoordCartesian(point, 0.0, 0.0, 0.0, "Global"), "GetCoordCartesian")
-    if len(pos) != 3 or dist(pos, archived) > 0.001:
+    pos = _coord_in_archived_metres(pos, archived)
+    if pos is None:
         raise SourceError("WALL_ANALYSIS_JOINT_COORDINATES_DIFFER:" + point)
     try:
         (matrix,) = _native(

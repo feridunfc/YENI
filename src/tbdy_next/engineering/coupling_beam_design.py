@@ -178,7 +178,9 @@ def evaluate_coupling_beams(
     beam_r10 = (stages.get("beam_r10") or {}).get("beams") or []
     beam_map = {b["member_id"]: b for b in beam_r10}
     rowsets = (((source.get("column_axial") or {}).get("r10_source") or {}).get("beam_force_source") or {}).get("rowsets") or {}
-    design_groups = ((source.get("analysis_basis") or {}).get("design_groups") or {})
+    from .beam_independent_design import assigned_design_groups
+
+    design_groups = assigned_design_groups(source, stages)
     all_cases = set(design_groups.get("gravity", ())) | set(design_groups.get("ductile", ()))
     seismic_cases = set(design_groups.get("ductile", ()))
 
@@ -229,7 +231,10 @@ def evaluate_coupling_beams(
         rs = rowsets.get(uid)
         if (not b or not rs or (covered_beams is not None and uid not in covered_beams)
                 or not seismic_cases.intersection(rs.get("LoadCase", ()))
-                or b.get("selected_design", {}).get("status") != "CONDITIONAL_DESIGN_CALCULATED"):
+                or b.get("selected_design", {}).get("status") not in {
+                    "CONDITIONAL_DESIGN_CALCULATED",
+                    "NUMERICAL_EXCEEDANCE",
+                }):
             blocked_count += 1
             b_row = b_conn_by_uid.get(uid) or {}
             sect_name = str(b.get("section") or f_assign.get(uid) or "").strip() if b else str(f_assign.get(uid) or "").strip()

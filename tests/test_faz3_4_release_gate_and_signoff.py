@@ -46,6 +46,13 @@ def _all_clear_summary() -> dict:
             "storey_theta": {
                 "rows": [["S1", "RSX/X", "1", "1", "1", "1", "0.012", "0.085"]],
             },
+            "modal_base_shear_scaling": {
+                "evaluated_directions": 2,
+                "governing_gamma_e": "0.90",
+                "beta_x": 1.0,
+                "beta_y": 1.0,
+                "status": "WITHIN_LIMIT",
+            },
         },
         "columns": {
             "expected_count": 12,
@@ -218,6 +225,7 @@ class ReleaseGateTests(unittest.TestCase):
 
             with (
                 mock.patch("tbdy_next.project_runner.prepare_pipeline_source", return_value=fake_prepared),
+                mock.patch("tbdy_next.project_runner._resolve_offline_preflight", return_value={"gate_decision": "QUALIFIED_FOR_CALCULATION", "status_counts": {"PASS": 7}}),
                 mock.patch("tbdy_next.project_runner.EnginePipelineRunner", _FakeRunner),
                 mock.patch("tbdy_next.reporting.build_complete_report", return_value={"run_id": run_id, "model": "S.EDB"}),
                 mock.patch("tbdy_next.reporting.build_printable_html", return_value="<html></html>"),

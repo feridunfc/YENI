@@ -403,6 +403,25 @@ def evaluate_supplemental_evidence(
                 )
                 if scaling is not None:
                     updated["modal_base_shear_scaling"] = scaling
+    if eq_static_payload is not None and (
+        updated.get("equivalent_storey_forces") is None or updated.get("modal_base_shear_scaling") is None
+    ):
+        from .equivalent_storey_forces import (
+            evaluate_native_modal_base_shear_scaling,
+            project_native_storey_forces,
+        )
+
+        static_packet = eq_static_payload["packet"]
+        native_forces = updated.get("equivalent_storey_forces") or project_native_storey_forces(
+            static_packet, weights=stages.get("r08_second_order"),
+        )
+        if native_forces is not None:
+            updated["equivalent_storey_forces"] = native_forces
+            native_scaling = updated.get("modal_base_shear_scaling") or evaluate_native_modal_base_shear_scaling(
+                static_packet, native_forces,
+            )
+            if native_scaling is not None:
+                updated["modal_base_shear_scaling"] = native_scaling
     if member_drift_payload is not None:
         from ..effective_drift_readiness import inspect_member_drift
 

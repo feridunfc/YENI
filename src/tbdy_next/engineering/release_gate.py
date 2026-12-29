@@ -387,6 +387,14 @@ def _eval_global_stability(summary: Mapping[str, Any]) -> dict[str, Any]:
         holds.append(f"SECOND_ORDER_THETA_ROW_MALFORMED:{theta_malformed}")
     if theta_exc > 0:
         fails.append(f"SECOND_ORDER_THETA_EXCEEDANCE:{theta_exc}")
+    scaling = _m(gb.get("modal_base_shear_scaling"))
+    if not scaling:
+        scaling = _m(summary.get("modal_base_shear_scaling"))
+    evaluated_v08 = _nonneg_int(scaling.get("evaluated_directions")) or 0
+    beta_x = _num(scaling.get("beta_x"))
+    beta_y = _num(scaling.get("beta_y"))
+    if evaluated_v08 <= 0 and beta_x is None and beta_y is None:
+        holds.append("V08_BETA_MISSING")
     status = "FAIL" if fails else ("HOLD" if holds else "PASS")
     return _gate(
         "G4_GLOBAL_SEISMIC_STABILITY",
@@ -400,6 +408,8 @@ def _eval_global_stability(summary: Mapping[str, Any]) -> dict[str, Any]:
             "theta_malformed": theta_malformed,
             "drift_exceedances": drift_exc,
             "theta_exceedances": theta_exc,
+            "v08_evaluated_directions": evaluated_v08,
+            "gamma_e": scaling.get("governing_gamma_e"),
         },
     )
 
@@ -865,6 +875,49 @@ def _eval_oracle_closure(oracle_reconciliation: Mapping[str, Any] | None) -> dic
     }
 
 
+def _sha256_hex(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+def _bind_oracle_to_run(
+    oracle_reconciliation: Mapping[str, Any] | None,
+    summary: Mapping[str, Any],
+    closure: dict[str, Any],
+) -> dict[str, Any]:
+    """Require the Stage-4 oracle to carry the same run id, input hash and result hash."""
+    if not isinstance(oracle_reconciliation, Mapping):
+        return closure
+    src = _m(summary)
+    prov = _m(src.get("provenance"))
+    run_id = str(src.get("run_id") or "").strip()
+    input_sha = prov.get("input_sha256")
+    results_sha = prov.get("results_sha256")
+    oracle_run = str(oracle_reconciliation.get("run_id") or "").strip()
+    oracle_input = oracle_reconciliation.get("input_sha256")
+    oracle_results = oracle_reconciliation.get("results_sha256")
+    bound = dict(closure)
+    bound["run_id"] = oracle_run or None
+    bound["input_sha256"] = oracle_input
+    bound["results_sha256"] = oracle_results
+    if not run_id or not _sha256_hex(input_sha) or not _sha256_hex(results_sha):
+        bound["closed"] = False
+        bound["status"] = "HOLD_ORACLE_RUN_BINDING_MISSING"
+        return bound
+    if not oracle_run or not _sha256_hex(oracle_input) or not _sha256_hex(oracle_results):
+        bound["closed"] = False
+        bound["status"] = "HOLD_ORACLE_RUN_BINDING_MISSING"
+        return bound
+    if oracle_run != run_id or oracle_input != input_sha or oracle_results != results_sha:
+        bound["closed"] = False
+        bound["status"] = "FAIL_ORACLE_RUN_BINDING_MISMATCH"
+        return bound
+    return bound
+
+
 def evaluate_stage4_signoff_readiness(
     summary: Mapping[str, Any],
     *,
@@ -881,7 +934,7 @@ def evaluate_stage4_signoff_readiness(
     """
     src = _m(summary)
     gate = evaluate_release_gate(src, signoff=signoff, signing_secret=signing_secret)
-    oracle = _eval_oracle_closure(oracle_reconciliation)
+    oracle = _bind_oracle_to_run(oracle_reconciliation, src, _eval_oracle_closure(oracle_reconciliation))
     blockers: list[str] = []
     if not gate["technical_gates_clear"]:
         blockers.append("TECHNICAL_GATES_NOT_CLEAR")
@@ -909,18 +962,57 @@ def evaluate_stage4_signoff_readiness(
     return {**record, "result_sha256": _digest(record)}
 
 
-def audit_stage4_evidence_pack(evidence_items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def _e4_source_hash_run_ok(
+    rec: Mapping[str, Any],
+    *,
+    expected_run_id: str | None = None,
+    expected_input_sha256: str | None = None,
+    expected_results_sha256: str | None = None,
+) -> bool:
+    source = str(rec.get("source") or "").strip()
+    run_id = str(rec.get("run_id") or "").strip()
+    input_sha = rec.get("input_sha256")
+    results_sha = rec.get("results_sha256") or rec.get("result_sha256")
+    if not source or not run_id or not _sha256_hex(input_sha) or not _sha256_hex(results_sha):
+        return False
+    if expected_run_id and run_id != expected_run_id:
+        return False
+    if expected_input_sha256 and input_sha != expected_input_sha256:
+        return False
+    if expected_results_sha256 and results_sha != expected_results_sha256:
+        return False
+    return True
+
+
+def audit_stage4_evidence_pack(
+    evidence_items: Sequence[Mapping[str, Any]],
+    *,
+    expected_run_id: str | None = None,
+    expected_input_sha256: str | None = None,
+    expected_results_sha256: str | None = None,
+) -> dict[str, Any]:
     """Audit E0–E4 evidence class distribution; E4 independent verification never auto-releases."""
     counts: dict[str, int] = {cls: 0 for cls in sorted(EVIDENCE_CLASSES)}
     invalid_count = 0
+    verified_e4 = 0
     for item in _seq(evidence_items):
         rec = _m(item)
         cls = str(rec.get("evidence_class") or "").strip().upper()
-        if cls in EVIDENCE_CLASSES:
-            counts[cls] += 1
-        else:
+        if cls not in EVIDENCE_CLASSES:
             invalid_count += 1
-    has_independent_e4 = counts["E4"] > 0
+            continue
+        if cls == "E4" and not _e4_source_hash_run_ok(
+            rec,
+            expected_run_id=expected_run_id,
+            expected_input_sha256=expected_input_sha256,
+            expected_results_sha256=expected_results_sha256,
+        ):
+            invalid_count += 1
+            continue
+        counts[cls] += 1
+        if cls == "E4":
+            verified_e4 += 1
+    has_independent_e4 = verified_e4 > 0
     status = (
         "E4_INDEPENDENT_EVIDENCE_PRESENT_NOT_RELEASED"
         if (has_independent_e4 and invalid_count == 0)
@@ -1002,7 +1094,9 @@ def build_closure_dashboard(
                 "failed_columns": _nonneg_int(fc_cont.get("failed_columns")) or 0,
             },
         },
-        "stage4_oracle_closure": _eval_oracle_closure(oracle_reconciliation),
+        "stage4_oracle_closure": _bind_oracle_to_run(
+            oracle_reconciliation, src, _eval_oracle_closure(oracle_reconciliation),
+        ),
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
     }

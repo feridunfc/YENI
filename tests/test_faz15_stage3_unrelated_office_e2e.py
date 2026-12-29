@@ -326,6 +326,7 @@ class _FakeSap:
             "Wall Property Definitions - Specified": (["Name"], [{"Name": "PRD_25"}], {}),
             "Slab Property Definitions": (["Name"], [{"Name": "DOS_15"}], {}),
             "Area Assignments - Section Properties": (["UniqueName", "SectProp"], [{"UniqueName": "A1", "SectProp": "PRD_25"}, {"UniqueName": "A2", "SectProp": "DOS_15"}], {}),
+            "Area Assignments - Property Modifiers": (["UniqueName", "F11Mod", "F22Mod", "F12Mod", "M11Mod", "M22Mod", "M12Mod"], [], {}),
             "Modal Participating Mass Ratios": (["Case", "SumUX", "SumUY"], [{"Case": "MODAL_OFIS", "SumUX": "0.97", "SumUY": "0.96"}], {}),
         }
         self.DatabaseTables = _FakeDb(tables)
@@ -343,6 +344,9 @@ class _FakeSap:
 
     def GetPresentUnits(self):
         return 6
+
+    def SetPresentUnits(self, code: int):
+        return 0 if code == 6 else 1
 
 
 class Faz15Stage3UnrelatedOfficeE2ETests(unittest.TestCase):
@@ -377,7 +381,8 @@ class Faz15Stage3UnrelatedOfficeE2ETests(unittest.TestCase):
             self.assertEqual(audit_summary["profile_id"], GENERIC_PROFILE_ID)
             self.assertEqual(audit_summary["status_counts"], {"PASS": 7})
             self.assertTrue(audit_html.is_file())
-            self.assertIn("Biomarker", audit_html.read_text(encoding="utf-8"))
+            self.assertIn(">Check<", audit_html.read_text(encoding="utf-8"))
+            self.assertNotIn("Biomarker", audit_html.read_text(encoding="utf-8"))
             self.assertIn("QUALIFIED_FOR_CALCULATION", audit_html.read_text(encoding="utf-8"))
 
             run_out = root / "receipts"

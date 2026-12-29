@@ -331,7 +331,57 @@ def verify_project_basis_record(doc: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("PROJECT_BASIS_SEAL_MISMATCH")
     if not isinstance(doc.get("project_parameters"), Mapping):
         raise ValueError("PROJECT_BASIS_PARAMETERS_MISSING")
+    _recheck_sealed_engineering_fields(doc)
     return dict(doc)
+
+
+def _recheck_sealed_engineering_fields(doc: Mapping[str, Any]) -> None:
+    """Recompute Table 3.1/3.2/3.3/4.3 fields; a matching seal is not enough."""
+    pp = doc["project_parameters"]
+    derived = doc.get("derived") if isinstance(doc.get("derived"), Mapping) else {}
+    try:
+        bks = int(pp.get("BKS"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:BKS") from exc
+    if bks not in BKS_TO_I:
+        raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:BKS:{bks}")
+    i_expected = BKS_TO_I[bks]
+    try:
+        i_obs = float(pp.get("I"))
+        n_obs = float(pp.get("n_live"))
+        sds = float(pp.get("SDS"))
+        hn_m = float(pp.get("H_N"))
+        rx = float(pp.get("R_X"))
+        ry = float(pp.get("R_Y"))
+        dx = float(pp.get("D_X"))
+        dy = float(pp.get("D_Y"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH") from exc
+    if not math.isclose(i_obs, i_expected, abs_tol=1e-6):
+        raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:I:{i_obs}!={i_expected}")
+    if derived.get("i_factor") is not None and not math.isclose(float(derived["i_factor"]), i_expected, abs_tol=1e-6):
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:derived.i_factor")
+    occ = str(pp.get("occupancy_class") or "").strip().casefold()
+    if occ not in OCCUPANCY_TO_N:
+        raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:occupancy_class:{occ}")
+    n_expected = OCCUPANCY_TO_N[occ]
+    if not math.isclose(n_obs, n_expected, abs_tol=1e-9):
+        raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:n_live:{n_obs}!={n_expected}")
+    if derived.get("n_live") is not None and not math.isclose(float(derived["n_live"]), n_expected, abs_tol=1e-9):
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:derived.n_live")
+    soil = str(pp.get("site_class") or "").strip().upper()
+    if soil not in VALID_SOIL_CLASSES:
+        raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:site_class:{soil}")
+    if not (2.5 <= rx <= 8.0 and 2.5 <= ry <= 8.0):
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:R")
+    if not (1.5 <= dx <= 3.0 and 1.5 <= dy <= 3.0):
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:D")
+    dts = compute_dts(sds, bks)
+    bys = compute_bys(dts, hn_m)
+    if str(pp.get("DTS") or "") != dts or str(derived.get("dts") or dts) != dts:
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:DTS")
+    if int(pp.get("BYS")) != bys or int(derived.get("bys") or bys) != bys:
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:BYS")
 
 
 def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str, Any]:
