@@ -129,6 +129,39 @@ def build_seismic_and_modal(report: Mapping[str, Any]) -> dict[str, Any]:
                 "origin": _text(f.get("origin")),
                 "basis": _text(f.get("basis")),
             })
+    if not any(item.get("key") == "n" for item in seismic_params):
+        pb = _m(r.get("project_basis"))
+        pb_pp = _m(pb.get("project_parameters")) or pb
+        pf = _m(r.get("preflight_model_audit"))
+        if not pf:
+            pf = _m(_m(r.get("analysis_setup_reconciliation")).get("preflight_model_audit"))
+        ms_details: Mapping[str, Any] = {}
+        for chk in _seq(pf.get("checks")):
+            cm = _m(chk)
+            if _text(cm.get("id") or cm.get("check_id")) == "mass_source_and_weight":
+                ms_details = _m(cm.get("details"))
+                break
+        n_val = _num(pb_pp.get("n_live"))
+        if n_val is not None:
+            occ = _text(pb_pp.get("occupancy_class")).strip()
+            seismic_params.append({
+                "key": "n",
+                "label": "Hareketli Yük Katılım Katsayısı (n)",
+                "value": n_val,
+                "origin": _text(pb.get("basis_status")) or "ENGINEER_VERIFIED_INPUT",
+                "basis": f"TBDY Tablo 4.3 ({occ})" if occ else "TBDY Tablo 4.3",
+            })
+        else:
+            ms_n = _num(ms_details.get("live_factor"))
+            if ms_n is not None:
+                occ = _text(ms_details.get("occupancy_class")).strip()
+                seismic_params.append({
+                    "key": "n",
+                    "label": "Hareketli Yük Katılım Katsayısı (n)",
+                    "value": ms_n,
+                    "origin": "MODEL_MASS_SOURCE",
+                    "basis": f"TBDY Tablo 4.3 ({occ})" if occ else "ETABS Mass Source",
+                })
 
     materials: list[dict[str, Any]] = []
     for row in _seq(r.get("material_member_groups")):
@@ -623,7 +656,49 @@ def build_irregularities(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def render_irregularities_html(sec: Mapping[str, Any]) -> str:
+_IRREG_EN_PHRASES: tuple[tuple[str, str], ...] = (
+    ("DÜZENSİZLİK YOK (≥0.80)", "NO IRREGULARITY (≥0.80)"),
+    ("DÜZENSİZLİK YOK", "NO IRREGULARITY"),
+    ("B1 GÖZLENİYOR", "B1 OBSERVED"),
+    ("A1 GÖZLENİYOR", "A1 OBSERVED"),
+    ("B2 GÖZLENİYOR", "B2 OBSERVED"),
+    ("B2 AŞIM", "B2 EXCEEDED"),
+    ("Aşım Yok", "No Exceedance"),
+    ("Burulma Düzensizliği", "Torsional Irregularity"),
+    ("Döşeme Süreksizlikleri (Boşluk ≤ 1/3)", "Slab Discontinuities (Opening ≤ 1/3)"),
+    ("Planda Çıkıntılar (a/L ≤ %20)", "Plan Projections (a/L ≤ 20%)"),
+    ("Zayıf Kat — Dayanım Düzensizliği", "Weak Storey — Strength Irregularity"),
+    ("Yumuşak Kat — Rijitlik Düzensizliği", "Soft Storey — Stiffness Irregularity"),
+    ("Düşey Taşıyıcı Eleman Süreksizliği", "Vertical Structural Element Discontinuity"),
+    ("Yumuşak Kat", "Soft Storey"),
+    ("Zayıf Kat", "Weak Storey"),
+    ("kat·yön > 1.20", "storey·dir > 1.20"),
+    ("kat·yön", "storey·dir"),
+    ("kat incelendi", "storeys evaluated"),
+    ("çıkıntı", "projections"),
+    ("geçiş/süreksizlik satırı", "transition/discontinuity rows"),
+    ("eleman", "elements"),
+    ("aşım", "exceedances"),
+    ("Maks η_bi", "Max η_bi"),
+    ("Min η_ci", "Min η_ci"),
+)
+
+
+def _translate_irreg_text(value: Any, *, lang: str) -> str:
+    txt = _text(value)
+    if not txt or lang == "tr":
+        return txt
+    en_txt = txt
+    for tr_phrase, en_phrase in _IRREG_EN_PHRASES:
+        if tr_phrase in en_txt:
+            en_txt = en_txt.replace(tr_phrase, en_phrase)
+    if lang == "bilingual":
+        return f"{txt} / {en_txt}" if en_txt != txt else txt
+    return en_txt
+
+
+def render_irregularities_html(sec: Mapping[str, Any], *, lang: str = "en") -> str:
+    lang = normalize_report_lang(lang)
     sec = _m(sec)
     a1 = _m(sec.get("a1"))
     a2 = _m(sec.get("a2"))
@@ -634,39 +709,84 @@ def render_irregularities_html(sec: Mapping[str, Any]) -> str:
     if not _seq(a1.get("items")) and not _seq(a2.get("rows")) and not _seq(a3.get("rows")) and b1.get("eta_ci_min") is None and not _seq(b3.get("rows")):
         return ""
 
+    summary_rows = [
+        [_translate_irreg_text(cell, lang=lang) for cell in _seq(row)]
+        for row in _seq(sec.get("summary_rows"))
+    ]
     parts: list[str] = [
-        "<h3>3.1 · Düzensizlikler Özet Tablosu</h3>",
-        _table(["Kod", "Düzensizlik Türü", "Yönetici Değer", "Durum"], _seq(sec.get("summary_rows"))),
+        f'<h3>{_esc(_lbl(lang, "3.1 · Irregularities Summary Table", "3.1 · Düzensizlikler Özet Tablosu"))}</h3>',
+        _table(
+            [
+                _lbl(lang, "Code", "Kod"),
+                _lbl(lang, "Irregularity Type", "Düzensizlik Türü"),
+                _lbl(lang, "Governing Value", "Yönetici Değer"),
+                _lbl(lang, "Status", "Durum"),
+            ],
+            summary_rows,
+            _lbl(lang, "No data.", "Veri yok."),
+        ),
     ]
 
     if _seq(a1.get("items")):
-        parts.append("<h3>3.2 · A1 — Burulma Düzensizliği (η_bi = Δ_max / Δ_ort)</h3>")
+        parts.append(f'<h3>{_esc(_lbl(lang, "3.2 · A1 — Torsional Irregularity (η_bi = Δ_max / Δ_avg)", "3.2 · A1 — Burulma Düzensizliği (η_bi = Δ_max / Δ_ort)"))}</h3>')
         a1_rows = [[
             it.get("story"), it.get("direction"), it.get("source_case"),
-            _fmt(it.get("eta_bi"), 3), _fmt(it.get("limit"), 2), it.get("status"),
+            _fmt(it.get("eta_bi"), 3), _fmt(it.get("limit"), 2), _translate_irreg_text(it.get("status"), lang=lang),
         ] for it in _seq(a1.get("items"))]
-        parts.append(_table(["Kat", "Yön", "Durum", "η_bi", "Sınır", "Sonuç"], a1_rows))
+        parts.append(_table(
+            [
+                _lbl(lang, "Storey", "Kat"),
+                _lbl(lang, "Direction", "Yön"),
+                _lbl(lang, "Case", "Durum"),
+                "η_bi",
+                _lbl(lang, "Limit", "Sınır"),
+                _lbl(lang, "Result", "Sonuç"),
+            ],
+            a1_rows,
+            _lbl(lang, "No data.", "Veri yok."),
+        ))
 
     if _seq(a2.get("rows")):
-        parts.append("<h3>3.3 · A2 — Döşeme Süreksizlikleri (A2-I)</h3>")
-        parts.append(_table(_seq(a2.get("headers")), _seq(a2.get("rows"))))
+        parts.append(f'<h3>{_esc(_lbl(lang, "3.3 · A2 — Slab Discontinuities (A2-I)", "3.3 · A2 — Döşeme Süreksizlikleri (A2-I)"))}</h3>')
+        parts.append(_table(_seq(a2.get("headers")), _seq(a2.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
 
     if _seq(a3.get("rows")):
-        parts.append(f"<h3>3.4 · A3 — Planda Çıkıntılar (Öncelikli 10 / {a3.get('total_rows', 0)} satır)</h3>")
-        parts.append(_table(_seq(a3.get("headers")), _seq(a3.get("rows"))))
+        total_a3 = a3.get("total_rows", 0)
+        parts.append(
+            f'<h3>{_esc(_lbl(lang, f"3.4 · A3 — Plan Projections (Top 10 / {total_a3} rows)", f"3.4 · A3 — Planda Çıkıntılar (Öncelikli 10 / {total_a3} satır)"))}</h3>'
+        )
+        parts.append(_table(_seq(a3.get("headers")), _seq(a3.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
 
     if b1.get("eta_ci_min") is not None or b2.get("evaluated_count") is not None:
-        parts.append("<h3>3.5 · B1 (Zayıf Kat) ve B2 (Yumuşak Kat) Özeti</h3>")
+        parts.append(f'<h3>{_esc(_lbl(lang, "3.5 · B1 (Weak Storey) & B2 (Soft Storey) Summary", "3.5 · B1 (Zayıf Kat) ve B2 (Yumuşak Kat) Özeti"))}</h3>')
+        b1_st_disp = _translate_irreg_text(b1.get("status"), lang=lang)
+        b2_st_disp = _translate_irreg_text(b2.get("status"), lang=lang)
+        pair_unit = _lbl(lang, "storey·dir", "kat·yön")
         parts.append(_kv([
-            ("B1 Min η_ci (Sınır ≥ 0.80)", f"{_fmt(b1.get('eta_ci_min'), 3)} · {b1.get('status')} ({b1.get('computed_pairs')}/{b1.get('expected_pairs')} kat·yön)"),
-            ("B2 Yumuşak Kat (Sınır η_ki ≤ 2.00)", f"Değerlendirilen: {b2.get('evaluated_count')}/{b2.get('expected_count')} · Aşım: {b2.get('threshold_exceeded_comparisons')} · {b2.get('status')}"),
+            (
+                _lbl(lang, "B1 Min η_ci (Limit ≥ 0.80)", "B1 Min η_ci (Sınır ≥ 0.80)"),
+                f"{_fmt(b1.get('eta_ci_min'), 3)} · {b1_st_disp} ({b1.get('computed_pairs')}/{b1.get('expected_pairs')} {pair_unit})",
+            ),
+            (
+                _lbl(lang, "B2 Soft Storey (Limit η_ki ≤ 2.00)", "B2 Yumuşak Kat (Sınır η_ki ≤ 2.00)"),
+                _lbl(
+                    lang,
+                    f"Evaluated: {b2.get('evaluated_count')}/{b2.get('expected_count')} · Exceedances: {b2.get('threshold_exceeded_comparisons')} · {b2_st_disp}",
+                    f"Değerlendirilen: {b2.get('evaluated_count')}/{b2.get('expected_count')} · Aşım: {b2.get('threshold_exceeded_comparisons')} · {b2_st_disp}",
+                ),
+            ),
         ]))
 
     if _seq(b3.get("rows")):
-        parts.append("<h3>3.6 · B3 — Düşey Taşıyıcı Süreksizliği</h3>")
-        parts.append(_table(_seq(b3.get("headers")), _seq(b3.get("rows"))))
+        parts.append(f'<h3>{_esc(_lbl(lang, "3.6 · B3 — Vertical Structural Element Discontinuity", "3.6 · B3 — Düşey Taşıyıcı Süreksizliği"))}</h3>')
+        parts.append(_table(_seq(b3.get("headers")), _seq(b3.get("rows")), _lbl(lang, "No data.", "Veri yok.")))
 
-    return _section("3. Bina Düzensizlikleri (TBDY 2018 Tablo 3.6 — A1..B3)", parts)
+    sec_title = (
+        "3. Bina Düzensizlikleri (TBDY 2018 Tablo 3.6 — A1..B3)"
+        if lang == "tr"
+        else "3. Bina Düzensizlikleri (Structural Irregularities — TBDY 2018 Table 3.6 A1..B3)"
+    )
+    return _section(sec_title, parts)
 
 
 # ---------------- Chapter 4 Additions: Column Axial & Capacity Shear / Confinement ----------------
@@ -1091,24 +1211,61 @@ def build_wall_overturning_alpha_s(report: Mapping[str, Any]) -> dict[str, Any]:
     return {"rows": table_rows, "bases": bases}
 
 
-def render_wall_overturning_alpha_s_html(data: Mapping[str, Any]) -> list[str]:
+_ALPHA_S_EN_PHRASES: tuple[tuple[str, str], ...] = (
+    ("≥0.75 Perdeli", "≥0.75 Wall System"),
+    ("0.40–0.75 Karma", "0.40–0.75 Dual System"),
+    ("<0.40 Çerçeve Baskın (TBDY 4.3.4.5)", "<0.40 Frame-Dominant (TBDY 4.3.4.5)"),
+    ("Modal Taban Reaksiyonu (M_0)", "Modal Base Reaction (M_0)"),
+    ("Üstyapı Tabanı Modal Ölçekli M_0", "Upper-Structure Base Modal-Scaled M_0"),
+)
+
+
+def _translate_alpha_s_text(value: Any, *, lang: str) -> str:
+    txt = _text(value)
+    if not txt or lang == "tr":
+        return txt
+    en_txt = txt
+    for tr_phrase, en_phrase in _ALPHA_S_EN_PHRASES:
+        if tr_phrase in en_txt:
+            en_txt = en_txt.replace(tr_phrase, en_phrase)
+    if lang == "bilingual":
+        return f"{txt} / {en_txt}" if en_txt != txt else txt
+    return en_txt
+
+
+def render_wall_overturning_alpha_s_html(data: Mapping[str, Any], *, lang: str = "en") -> list[str]:
+    lang = normalize_report_lang(lang)
     d = _m(data)
     table_rows = _seq(d.get("rows"))
     if not table_rows:
         return []
     headers = [
-        "Seviye", "Perdeler",
+        _lbl(lang, "Level", "Seviye"),
+        _lbl(lang, "Walls", "Perdeler"),
         "ΣM_dev,X (kNm)", "M_0,X (kNm)", "α_S,X (%)",
         "ΣM_dev,Y (kNm)", "M_0,Y (kNm)", "α_S,Y (%)",
-        "Sistem Sınıfı",
+        _lbl(lang, "System Class", "Sistem Sınıfı"),
     ]
+    disp_rows = [
+        [
+            *_seq(row)[:-1],
+            _translate_alpha_s_text(_seq(row)[-1], lang=lang),
+        ] if len(_seq(row)) >= 1 else []
+        for row in table_rows
+    ]
+    alpha_heading = (
+        "6.3 · Perde Devrilme Momenti Oranı (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)"
+        if lang == "tr"
+        else "6.3 · Perde Devrilme Momenti Oranı (Wall Overturning Moment Ratio α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)"
+    )
     out = [
-        "<h3>6.3 · Perde Devrilme Momenti Oranı (α_S = ΣM_dev / M_0 — TBDY 4.3.4.5)</h3>",
-        _table(headers, table_rows),
+        f"<h3>{_esc(alpha_heading)}</h3>",
+        _table(headers, disp_rows, _lbl(lang, "No data.", "Veri yok.")),
     ]
     bases = _seq(d.get("bases"))
     if bases:
-        out.append(f'<p class="muted">{_esc("M_0 dayanağı: " + "; ".join(str(b) for b in bases))}</p>')
+        basis_txt = "; ".join(_translate_alpha_s_text(b, lang=lang) for b in bases)
+        out.append(f'<p class="muted">{_esc(_lbl(lang, "M_0 basis: ", "M_0 dayanağı: ") + basis_txt)}</p>')
     return out
 
 

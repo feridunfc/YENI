@@ -844,7 +844,18 @@ def _append_formal_report_sections(document: Any, summary: Mapping[str, Any]) ->
                 f"HN={_fmt(cov.get('hn_m'), 2) or '—'} m",
             ),
             ("DD-3 λ Öteleme Katsayısı", dd3_val),
+            (
+                "Hareketli Yük Katılımı (n / Kullanım)",
+                (
+                    f"n={_fmt(cov.get('n_live'), 2) or '—'} "
+                    f"({_txt(cov.get('occupancy_class'))} · {_txt(cov.get('n_live_status'), 'HOLD_N_LIVE_UNDECLARED')})"
+                    if cov.get("occupancy_class")
+                    else f"n={_fmt(cov.get('n_live'), 2) or '—'} ({_txt(cov.get('n_live_status'), 'HOLD_N_LIVE_UNDECLARED')})"
+                ),
+            ),
         ]
+        if cov.get("etabs_version"):
+            cov_rows.append(("ETABS Sürümü", _txt(cov.get("etabs_version"))))
         if cov.get("project_basis_verified_by"):
             cov_rows.append(("Proje Temeli Doğrulayan", _txt(cov.get("project_basis_verified_by"))))
         cov_rows.append(("Mühendislik Sürüm Durumu", _txt(cov.get("engineering_release"), "NOT_READY")))

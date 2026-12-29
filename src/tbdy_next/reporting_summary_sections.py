@@ -306,3 +306,76 @@ def _column_pmm_html(result: Mapping[str, Any], receipt_sha: str, reinforcement:
         + candidate_summary
         + f'<p>Calculation receipt SHA-256 {_val(receipt_sha)}</p></section>'
     )
+
+
+def _verified_project_basis(
+    report: Mapping[str, Any],
+) -> tuple[Mapping[str, Any] | None, Mapping[str, Any], str]:
+    pb = report.get("project_basis")
+    if not (isinstance(pb, Mapping) and pb.get("basis_status") == "ENGINEER_VERIFIED_INPUT"):
+        return None, {}, "—"
+    pp = pb.get("project_parameters")
+    pb_pp = pp if isinstance(pp, Mapping) else {}
+    pb_sha_short = str(pb.get("result_sha256") or "")[:16] or "—"
+    return pb, pb_pp, pb_sha_short
+
+
+def _printable_top_banners(report: Mapping[str, Any]) -> tuple[str, str]:
+    top_release_banner = (
+        '<div class="top-release-banner">'
+        '<strong>Formal compliance:</strong> NOT_PROVEN · '
+        '<strong>Engineering release:</strong> NOT_READY'
+        '</div>'
+    )
+    pb, pb_pp, pb_sha_short = _verified_project_basis(report)
+    if pb is None:
+        return top_release_banner, ""
+    rx_v = pb_pp.get("R_X")
+    ry_v = pb_pp.get("R_Y")
+    r_disp = f"{rx_v}/{ry_v}" if rx_v is not None or ry_v is not None else "—"
+    dx_v = pb_pp.get("D_X")
+    dy_v = pb_pp.get("D_Y")
+    d_disp = f"{dx_v}/{dy_v}" if dx_v is not None or dy_v is not None else "—"
+    pb_parts = [
+        f"<strong>Project Basis:</strong> {_val(pb.get('basis_status'))}",
+        f"<strong>Verified by:</strong> {_val(pb.get('verified_by') or '—')}",
+        f"<strong>DD:</strong> {_val(pb_pp.get('DD') or 'DD-2')}",
+        f"<strong>SiteClass:</strong> {_val(pb_pp.get('site_class') or '—')}",
+        f"<strong>R:</strong> {_val(r_disp)}",
+        f"<strong>I/BKS:</strong> {_val(pb_pp.get('I') or '—')}/{_val(pb_pp.get('BKS') or '—')}",
+        f"<strong>D:</strong> {_val(d_disp)}",
+        f"<strong>n:</strong> {_val(pb_pp.get('n_live') if pb_pp.get('n_live') is not None else '—')}",
+        f"<strong>λ:</strong> {_val(pb_pp.get('lambda_drift') if pb_pp.get('lambda_drift') is not None else '—')}",
+        f"<strong>has_rigid_basement:</strong> {_val(pb_pp.get('has_rigid_basement') if pb_pp.get('has_rigid_basement') is not None else '—')}",
+        f"<strong>bearing_limit_kpa:</strong> {_val(pb_pp.get('bearing_limit_kpa') if pb_pp.get('bearing_limit_kpa') is not None else '—')}",
+        f"<strong>sha256:</strong> {_val(pb_sha_short)}",
+    ]
+    return top_release_banner, '<div class="project-basis-bar">' + " · ".join(pb_parts) + "</div>"
+
+
+def _printable_seismic_review_and_rows(
+    report: Mapping[str, Any],
+    profile: Mapping[str, Any],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    pb, pb_pp, pb_sha_short = _verified_project_basis(report)
+    review = profile.get("review") or {}
+    review_lines: list[str] = []
+    if pb is not None:
+        review_lines.append(
+            f'<p>Strength-design input review · ENGINEER_VERIFIED_INPUT '
+            f'(verified by {_val(pb.get("verified_by") or "—")} · sealed {_val(pb_sha_short)})</p>'
+        )
+        if review:
+            review_lines.extend('<p>' + _val(issue) + '</p>' for issue in review.get("issues", ()))
+    elif review:
+        review_lines.append('<p>Strength-design input review · ' + _val(review["status"]) + '</p>')
+        review_lines.extend('<p>' + _val(issue) + '</p>' for issue in review["issues"])
+    param_rows = [dict(key=k, **v) for k, v in profile["fields"].items()]
+    if pb is not None and pb_pp.get("n_live") is not None and "n" not in profile["fields"]:
+        param_rows.append({
+            "key": "n",
+            "value": pb_pp.get("n_live"),
+            "origin": "ENGINEER_VERIFIED_INPUT",
+            "basis": f"TBDY Table 4.3 ({pb_pp.get('occupancy_class') or 'declared'})",
+        })
+    return review_lines, param_rows

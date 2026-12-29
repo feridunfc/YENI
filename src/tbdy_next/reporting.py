@@ -93,6 +93,8 @@ from .reporting_summary_sections import (
     _column_pmm_html,
     _faz3_beam_and_c29_tables,
     _preflight_audit_section,
+    _printable_seismic_review_and_rows,
+    _printable_top_banners,
 )
 from .reporting_legacy import (
     _build_legacy_report,
@@ -629,17 +631,16 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
                               '</h2><p>Source-based check. Formal compliance is NOT_PROVEN.</p>' +
                               _table(columns, items) + '</section>')
     vs04_sections = []
+    top_release_banner, project_basis_bar = _printable_top_banners(report)
     profile = report.get("seismic_project_profile") or {}
     if profile.get("fields"):
         review = profile.get("review") or {}
         height = profile.get("height_basis") or {}
         physical = height.get("physical") or {}
-        section = ['<section><h2>Seismic project parameters</h2>']
-        if review:
-            section.append('<p>Strength-design input review · ' + _val(review["status"]) + '</p>')
-            section.extend('<p>' + _val(issue) + '</p>' for issue in review["issues"])
+        review_lines, param_rows = _printable_seismic_review_and_rows(report, profile)
+        section = ['<section><h2>Seismic project parameters</h2>', *review_lines]
         section.append(_table((("key", "Parameter"), ("value", "Value"), ("origin", "Source"), ("basis", "Basis")),
-                              [dict(key=k, **v) for k, v in profile["fields"].items()]))
+                              param_rows))
         if physical:
             section.append(_table((("storey", "Physical storey"), ("height_m", "Storey height (m)")), physical["storeys"]))
             section.append('<p>Profile base (m) ' + _val(height["profile_base_m"]) + ' · Physical roof (m) ' +
@@ -1315,6 +1316,8 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
 * {{box-sizing:border-box}} body {{font:12px/1.48 system-ui,Arial,sans-serif; color:#1c3045; margin:22px auto; max-width:1450px; padding:0 18px}}
 h1 {{font-size:24px; margin:0 0 4px}} h2 {{font-size:17px; padding-top:10px; border-top:2px solid #d3dce7; margin:20px 0 8px}}
 h3 {{font-size:14px}} .muted {{color:#52687f}} .warning {{padding:9px 13px; border-left:4px solid #986a16; background:#fbf4e9; margin:15px 0}}
+.top-release-banner {{border:2px solid #b23b3b; background:#fdf1f1; border-radius:4px; padding:9px 13px; margin:10px 0; color:#8d2020}}
+.project-basis-bar {{border:1px solid #2b6cb0; background:#edf5fc; border-radius:4px; padding:8px 12px; margin:8px 0 12px; font-size:11px; color:#153657}}
 .grid {{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}} .grid div {{background:#f2f6fa;padding:11px;border:1px solid #d9e2ea}}
 table {{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:10px}}
 th,td {{border:1px solid #d4deea;padding:4px 5px;text-align:left;overflow-wrap:anywhere}}
@@ -1326,6 +1329,8 @@ th {{background:#e8eff7;font-weight:650}} tr:nth-child(even) td {{background:#f7
 {raft_css if report.get("raft_column_report") else ""}</style></head><body>
 <div class="toolstrip">Press <strong>Ctrl+P</strong> to print or save as PDF.</div>
 <h1>TBDY Next Engine — Engineering Check Report</h1>
+{top_release_banner}
+{project_basis_bar}
 {example_notice}
 {preflight_section}
 {building_section}

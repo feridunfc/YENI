@@ -92,6 +92,7 @@ WHEEL_TESTS = (
     "test_docx_formal_report_projection",
     "test_slice_b_and_d_e2e_gates",
     "test_slice_e1_transparency_and_invariants",
+    "test_slice_f1_e2_report_clarity",
 )
 
 

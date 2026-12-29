@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "50d2a63c736c46b6b7ee37d23a0209ffd9602561",
+    "inspected_base_commit": "b712cb2e1be07e13ccb3cd5e2918ce2c38fc6c50",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-E1-TRANSPARENCY-INVARIANTS-20261229",
+    "evidence_id": "EV-SLICE-F1-F2-E2-UX-CLARITY-20261229",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -25721,6 +25721,50 @@
         "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
         "wheel_sha256": "e821ea99bd915b266e01a3466ff924f6def9a111f38d81894c7e28d1576e83e3",
         "wheel_tests": "848/848 PASS (skipped=6, 165.898s)",
+        "g2_files_touched": 0,
+        "added_src_project_literals": 0
+      },
+      "limits": [
+        "formal_compliance=NOT_PROVEN",
+        "engineering_release=NOT_READY",
+        "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
+      ]
+    },
+    {
+      "id": "EV-SLICE-F1-F2-E2-UX-CLARITY-20261229",
+      "date": "2026-12-29",
+      "commit": "b712cb2e1be07e13ccb3cd5e2918ce2c38fc6c50",
+      "branch": "baseline/local_import",
+      "kind": "slice_f1_f2_e2_workspace_basis_strip_report_clarity_and_etabs_version",
+      "work_commits": [
+        "b712cb2e1be07e13ccb3cd5e2918ce2c38fc6c50"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "14156b2d950892ac3ffe1d2fe6f19e660b9e0dfafd7512f6358e932ff9fbc4bf",
+      "diff_sha256": "cbe9a407ff4eaa0e6eb39b234f2904880a9711534936dbe0709b1f78839d14c5",
+      "tested_files": [
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/reporting_docx.py",
+        "src/tbdy_next/reporting_summary_sections.py",
+        "src/tbdy_next/static/workspace.html",
+        "src/tbdy_next/static/workspace.js",
+        "tests/test_slice_f1_e2_report_clarity.py",
+        "tests/test_workspace_project_basis_strip.cjs",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_SNAPSHOT_CJS_AND_WHEEL_VERIFICATION",
+      "summary": "Delivered Slice F1 + F2 + E2: read-only top Project Basis Strip in workspace.html/workspace.js (R, I/BKS, D, n, DD/Soil, Basement, lambda, q_allow with HOLD badges, zero fabricated defaults, one-click Edit Project Basis, and live basement sync/mismatch indicator); read-only sap.GetVersion() etabs_version capture & Cover/DOCX projection; n_live/occupancy in Cover/1.1/DOCX; Europe/Istanbul (UTC+03:00) timestamps; physical-vs-ETABS story count disclosure; transparent C03 preflight-beta-vs-V08 and C05 Project-Basis-lambda-vs-G4 binding disclosures; EN/TR language leak cleanup; and report.html first-screen NOT_READY/NOT_PROVEN banner + sealed project_basis bar/review sync (extracted into reporting_summary_sections.py keeping reporting.py at 1,370 < 1,400 lines).",
+      "verification": {
+        "offline_python_tests": "2595/2595 PASS (skipped=2, 360.823s)",
+        "offline_cjs_tests": "13/13 PASS",
+        "golden_records": "44 (36 NUMERICAL_MATCH, 4 ENGINEERING_INTERPRETATION_DIFFERENCE, 4 INSUFFICIENT_SOURCE)",
+        "wheel_sha256": "034fb9ed2573cf2e048f65852068e85fcb3f1e032c160fa8b63bf74aedd2167d",
+        "wheel_tests": "855/855 PASS (skipped=6, 185.637s)",
         "g2_files_touched": 0,
         "added_src_project_literals": 0
       },

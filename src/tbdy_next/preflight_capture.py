@@ -822,6 +822,7 @@ def build_preflight_snapshot_from_tables(
     generation_proof: Mapping[str, Any] | None = None,
     base_shear_scaling: Mapping[str, Any] | None = None,
     model_profile: Any = None,
+    etabs_version: str | None = None,
 ) -> dict[str, Any]:
     """Assemble a normalized pre-flight audit snapshot from ETABS API lists and tables."""
     spec_case_names = {str(r["Name"]) for r in spectrum_def_rows if r.get("Name")}
@@ -1101,7 +1102,34 @@ def build_preflight_snapshot_from_tables(
     }
     if model_profile is not None:
         snapshot["model_profile"] = model_profile
+    if isinstance(etabs_version, str) and etabs_version.strip():
+        snapshot["etabs_version"] = etabs_version.strip()
     return snapshot
+
+
+def _read_etabs_version(sap: Any) -> str | None:
+    """Safely read ETABS version via SapModel.GetVersion() without mutating model."""
+    try:
+        getter = getattr(sap, "GetVersion", None)
+        if not callable(getter):
+            return None
+        raw = getter()
+    except Exception:
+        return None
+    candidate: Any = None
+    if isinstance(raw, str):
+        candidate = raw
+    elif isinstance(raw, (tuple, list)):
+        if not raw:
+            return None
+        # CSI OAPI returns (Version, MyVersionNumber, ret) or (Version, ret)
+        if len(raw) >= 2 and isinstance(raw[-1], int) and raw[-1] != 0:
+            return None
+        candidate = raw[0]
+    if isinstance(candidate, str):
+        cleaned = candidate.strip()
+        return cleaned if cleaned else None
+    return None
 
 
 def _read_api_name_list(api_obj: Any, label: str) -> list[str]:
@@ -1416,6 +1444,7 @@ def capture_preflight_on_sap(
         required_cases=required_cases,
     )
 
+    etabs_version = _read_etabs_version(sap)
     snapshot = build_preflight_snapshot_from_tables(
         load_patterns=lp_names,
         load_cases=lc_names,
@@ -1452,6 +1481,7 @@ def capture_preflight_on_sap(
         generation_proof=gen_proof,
         base_shear_scaling=_bind_live_native_v08_scaling(sap, lc_names, t_spec_defs),
         model_profile=profile_id_for_snap,
+        etabs_version=etabs_version,
     )
     if use_coeff:
         audit = audit_tbdy_model_by_coefficients(
