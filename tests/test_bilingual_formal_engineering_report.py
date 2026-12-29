@@ -253,11 +253,135 @@ class BilingualFormalEngineeringReportTests(unittest.TestCase):
             "engineer_summary_formal_report.py",
             "engineer_summary_report.py",
             "engineer_summary_superstructure.py",
+            "engineering/project_basis.py",
+            "engineering/report_card_coverage.py",
             "project_runner.py",
+            "reporting.py",
             "cli.py",
             "web.py",
         ):
             self.assertNotIn(rel, src)
+
+    def test_report_card_coverage_v05_and_v34_v36_mat_engine_binding(self) -> None:
+        from tbdy_next.engineering.report_card_coverage import report_card_coverage
+
+        stages = {
+            "building_design": {
+                "checks": [],
+                "area_population": {},
+                "mat_foundation": {
+                    "total_mat_panels": 4,
+                    "contact_pressure": {"evaluated_panel_count": 4, "bearing_status": "HOLD_BEARING_LIMIT_NOT_DECLARED"},
+                    "punching": {"evaluated_count": 20, "total_interfaces": 24, "exceedance_count": 2, "held_count": 4},
+                },
+                "foundation_continuation": {"evaluated_columns": 40, "expected_columns": 40, "failed_columns": 3},
+            },
+            "result": {"first_95_mode_x": 12, "first_95_mode_y": 14},
+        }
+        evidence = {
+            "equivalent_storey_forces": {
+                "expected_rows": 8,
+                "directions": [
+                    {"axis": "X", "rows": [{"etabs_fi_kn": 100.0}]},
+                    {"axis": "Y", "rows": [{"etabs_fi_kn": 110.0}]},
+                ],
+            },
+        }
+        cov = report_card_coverage(stages, evidence, ("equivalent-static-source",))
+        cards = {c["card"]: c for c in cov["cards"]}
+        self.assertEqual(cards["V05"]["disposition"], "LINKED_REFERENCE")
+        self.assertEqual(cards["V05"]["evaluated"], 2)
+        self.assertEqual(cards["V33"]["disposition"], "HOLD_MISSING_INPUT")
+        self.assertEqual(cards["V34"]["disposition"], "DELIVERED_SCOPED_RESULT")
+        self.assertEqual(cards["V34"]["evaluated"], 4)
+        self.assertEqual(cards["V35"]["disposition"], "DELIVERED_SCOPED_RESULT")
+        self.assertEqual(cards["V35"]["evaluated"], 20)
+        self.assertEqual(cards["V36"]["disposition"], "DELIVERED_SCOPED_RESULT")
+        self.assertEqual(cards["V36"]["evaluated"], 40)
+
+        # Without mat_foundation or static forces, V05 and V34-V36 stay fail-closed HOLD
+        empty_cov = report_card_coverage({"building_design": {"checks": []}}, {}, ())
+        empty_cards = {c["card"]: c for c in empty_cov["cards"]}
+        for cid in ("V05", "V33", "V34", "V35", "V36"):
+            self.assertEqual(empty_cards[cid]["disposition"], "HOLD_MISSING_INPUT")
+
+    def test_project_basis_extended_fields_close_tier1_holds_fail_closed(self) -> None:
+        from tbdy_next.engineering.project_basis import (
+            extract_runner_inputs_from_project_basis,
+            validate_and_seal_project_basis,
+        )
+
+        # Fail-closed: a2_present without a2_a3_reviewed must reject
+        with self.assertRaises(ValueError):
+            validate_and_seal_project_basis({
+                "verified_by": "Eng Test",
+                "sds": 0.9,
+                "soil_class": "ZC",
+                "bks": 3,
+                "occupancy_class": "residential_office",
+                "hn_m": 20.0,
+                "rx": 7.0,
+                "ry": 7.0,
+                "dx": 2.5,
+                "dy": 2.5,
+                "lambda_drift": 0.45,
+                "a2_present": True,
+            })
+
+        sealed = validate_and_seal_project_basis({
+            "verified_by": "Eng Test",
+            "sds": 0.9,
+            "soil_class": "ZC",
+            "bks": 3,
+            "occupancy_class": "residential_office",
+            "hn_m": 20.0,
+            "rx": 7.0,
+            "ry": 7.0,
+            "dx": 2.5,
+            "dy": 2.5,
+            "lambda_drift": 0.45,
+            "bearing_limit_kpa": 250.0,
+            "has_rigid_basement": False,
+            "has_coupling_beams": False,
+            "a2_a3_reviewed": True,
+            "a2_present": False,
+            "a3_present": False,
+        })
+        extracted = extract_runner_inputs_from_project_basis(sealed)
+        self.assertAlmostEqual(extracted["bearing_limit_kpa"], 250.0)
+        self.assertIs(extracted["drift_basis"]["has_rigid_basement"], False)
+        self.assertIs(extracted["drift_basis"]["a2_a3_reviewed"], True)
+
+        # Verify Tier 1 HOLDs drop to 0 when verified project_basis is attached, while Tier 3 stays fail-closed
+        rep = _rich_synthetic_report()
+        # Remove mixed coupling beam defect so coupling role is clean for this test
+        rep["preflight_model_audit"]["checks"][0]["details"]["mixed_coupling_beam_sections"] = []
+        rep["preflight_model_audit"]["checks"][0]["details"]["all_coupling_beams_match_0_15"] = None
+        summary_before = build_engineer_summary(rep)
+        summary_before["slabs_and_supports"]["mat_foundation"] = {
+            "total_mat_panels": 2,
+            "contact_pressure": {
+                "evaluated_panel_count": 2,
+                "service_qmax_kpa": 180.0,
+                "bearing_status": "HOLD_BEARING_LIMIT_NOT_DECLARED",
+            },
+        }
+        formal_before = build_formal_report_sections(summary_before)
+        t1_before = {item["code"] for item in formal_before["hold_triage"]["tier1_engineer_inputs"]}
+        self.assertTrue({"PB-DD3", "PB-BEARING", "PB-A2A3", "PB-BASEMENT", "PB-COUPLING"}.issubset(t1_before))
+
+        summary_after = {**summary_before, "project_basis": sealed}
+        formal_after = build_formal_report_sections(summary_after)
+        self.assertEqual(formal_after["hold_triage"]["counts"]["tier1_engineer_inputs"], 0)
+        self.assertGreaterEqual(formal_after["hold_triage"]["counts"]["tier3_normative_scope"], 2)
+        c_by_id = {r["code"]: r for r in formal_after["executive_control_gates"]}
+        self.assertEqual(c_by_id["C05"]["status"], "WITHIN_EVALUATED_SCOPE")
+        self.assertIn("q_max/q_allow=180.0/250.0 kPa (OK)", c_by_id["C12"]["note"])
+        html_tr = render_engineer_summary_html(summary_after, lang="tr")
+        self.assertIn('id="sec-hold-triage"', html_tr)
+        self.assertIn("0.2 HOLD Ayrıştırması", html_tr)
+        self.assertIn("NOT_READY", html_tr)
+        self.assertIn("NOT_PROVEN", html_tr)
 
     def test_cli_lang_argument_parses_tr_and_bilingual(self) -> None:
         with TemporaryDirectory() as tmp:

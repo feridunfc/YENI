@@ -1883,6 +1883,14 @@
     setVal('pbLambda', pick('lambda_drift', 'lambda_drift'));
     setVal('pbDriftClass', pick('drift_limit_class', 'drift_limit_class') || '0.008');
     setVal('pbFlexCert', pick('flexible_infill_certified', 'flexible_infill_certified'));
+    setVal('pbBearingKpa', pick('bearing_limit_kpa', 'bearing_limit_kpa'));
+    const hb = pick('has_rigid_basement', 'has_rigid_basement');
+    if (hb === true || hb === false) setVal('pbHasBasement', String(hb));
+    const hc = pick('has_coupling_beams', 'has_coupling_beams');
+    if (hc === true || hc === false) setVal('pbHasCoupling', String(hc));
+    setVal('pbA2A3Reviewed', pick('a2_a3_reviewed', 'a2_a3_reviewed'));
+    setVal('pbA2Present', pick('a2_present', 'a2_present'));
+    setVal('pbA3Present', pick('a3_present', 'a3_present'));
     if (vb && vb.verified_by) setVal('pbVerifiedBy', vb.verified_by);
     if (vb && vb.derived) {
       statusEl.textContent = 'Doğrulandı & Mühürlendi: ' + String(vb.verified_by || '') +
@@ -1924,6 +1932,12 @@
       lambda_drift: byId('pbLambda')?.value || null,
       drift_limit_class: byId('pbDriftClass')?.value || '0.008',
       flexible_infill_certified: Boolean(byId('pbFlexCert')?.checked),
+      bearing_limit_kpa: byId('pbBearingKpa')?.value || null,
+      has_rigid_basement: byId('pbHasBasement')?.value === '' ? null : byId('pbHasBasement')?.value,
+      has_coupling_beams: byId('pbHasCoupling')?.value === '' ? null : byId('pbHasCoupling')?.value,
+      a2_a3_reviewed: Boolean(byId('pbA2A3Reviewed')?.checked) ? true : null,
+      a2_present: Boolean(byId('pbA2Present')?.checked) ? true : null,
+      a3_present: Boolean(byId('pbA3Present')?.checked) ? true : null,
       verified_by: byId('pbVerifiedBy')?.value || '',
     };
     try {

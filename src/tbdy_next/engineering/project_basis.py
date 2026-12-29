@@ -54,6 +54,19 @@ def _opt_pos_float(value: Any, name: str) -> float | None:
     return _pos_float(value, name)
 
 
+def _opt_tri_bool(value: Any, name: str) -> bool | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return value
+    s = str(value).strip().lower()
+    if s in ("true", "1", "yes", "evet"):
+        return True
+    if s in ("false", "0", "no", "hayir", "hayır"):
+        return False
+    raise ValueError(f"INVALID_PROJECT_BASIS_{name.upper()}")
+
+
 def compute_dts(sds: float, bks: int) -> str:
     """TBDY 2018 Table 3.2 Earthquake Design Class (DTS)."""
     if bks not in BKS_TO_I:
@@ -199,6 +212,10 @@ def infer_project_basis_hints(source_or_summary: Mapping[str, Any]) -> dict[str,
         "lambda_drift": _opt_param(("lambda_drift", "lambda"), "λ = Sae(DD-3)/Sae(DD-2)"),
         "drift_limit_class": _field_entry(str(proj.get("drift_limit_class") or "0.008"), "DEFAULT_UNVERIFIED", note="0.008 brittle infill, or 0.016 only with §1.4 test certificate."),
         "flexible_infill_certified": _field_entry(bool(proj.get("flexible_infill_certified", False)), "DEFAULT_UNVERIFIED", required=False, note="Required true if drift_limit_class = 0.016."),
+        "bearing_limit_kpa": _field_entry(proj.get("bearing_limit_kpa"), "MODEL_EXTRACTED" if proj.get("bearing_limit_kpa") is not None else "REQUIRED_ENGINEER_INPUT", required=False, note="Soil allowable/design bearing capacity q_allow (kPa) for mat foundation V34."),
+        "has_rigid_basement": _field_entry(proj.get("has_rigid_basement"), "MODEL_EXTRACTED" if proj.get("has_rigid_basement") is not None else "REQUIRED_ENGINEER_INPUT", required=False, note="Confirm whether rigid perimeter basement walls exist (TBDY §3.3.1.1 / Table 4.2)."),
+        "has_coupling_beams": _field_entry(proj.get("has_coupling_beams"), "MODEL_EXTRACTED" if proj.get("has_coupling_beams") is not None else "REQUIRED_ENGINEER_INPUT", required=False, note="Confirm whether dedicated coupling beams (I=0.15) exist in this model."),
+        "a2_a3_reviewed": _field_entry(bool(proj.get("a2_a3_reviewed", False)), "DEFAULT_UNVERIFIED", required=False, note="Engineer-reviewed plan opening (A2) and projection (A3) declaration."),
     }
     missing = [k for k, v in fields.items() if v["required"] and v["value"] is None]
     if gb.get("has_effective_drift") is False and "lambda_drift" not in missing:
@@ -266,8 +283,32 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
     if drift_limit_class == "0.016" and not flex_cert:
         raise ValueError("DRIFT_0_016_REQUIRES_SECTION_1_4_FLEXIBLE_INFILL_CERTIFICATE")
 
+    bearing_limit_kpa = _opt_pos_float(raw_inputs.get("bearing_limit_kpa"), "bearing_limit_kpa")
+    has_rigid_basement = _opt_tri_bool(raw_inputs.get("has_rigid_basement"), "has_rigid_basement")
+    has_coupling_beams = _opt_tri_bool(raw_inputs.get("has_coupling_beams"), "has_coupling_beams")
+    a2_a3_reviewed = _opt_tri_bool(raw_inputs.get("a2_a3_reviewed"), "a2_a3_reviewed")
+    a2_present = _opt_tri_bool(raw_inputs.get("a2_present"), "a2_present")
+    a3_present = _opt_tri_bool(raw_inputs.get("a3_present"), "a3_present")
+    if (a2_present is True or a3_present is True) and a2_a3_reviewed is not True:
+        raise ValueError("A2_A3_PRESENT_REQUIRES_A2_A3_REVIEWED_TRUE")
+    a2_a3_note = str(raw_inputs.get("a2_a3_note") or "").strip()[:240]
+
     dts = compute_dts(sds, bks)
     bys = compute_bys(dts, hn_m)
+
+    optional_pp: dict[str, Any] = {}
+    if bearing_limit_kpa is not None:
+        optional_pp["bearing_limit_kpa"] = bearing_limit_kpa
+    if has_rigid_basement is not None:
+        optional_pp["has_rigid_basement"] = has_rigid_basement
+    if has_coupling_beams is not None:
+        optional_pp["has_coupling_beams"] = has_coupling_beams
+    if a2_a3_reviewed is not None:
+        optional_pp["a2_a3_reviewed"] = a2_a3_reviewed
+        optional_pp["a2_present"] = bool(a2_present)
+        optional_pp["a3_present"] = bool(a3_present)
+        if a2_a3_note:
+            optional_pp["a2_a3_note"] = a2_a3_note
 
     record: dict[str, Any] = {
         "schema": SCHEMA,
@@ -301,6 +342,7 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
             "BYS": bys,
             "occupancy_class": occ,
             "n_live": n_live,
+            **optional_pp,
         },
         "formal_compliance": "NOT_PROVEN",
         "engineering_release": "NOT_READY",
@@ -382,6 +424,10 @@ def _recheck_sealed_engineering_fields(doc: Mapping[str, Any]) -> None:
         raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:DTS")
     if int(pp.get("BYS")) != bys or int(derived.get("bys") or bys) != bys:
         raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:BYS")
+    if pp.get("bearing_limit_kpa") is not None:
+        _pos_float(pp.get("bearing_limit_kpa"), "bearing_limit_kpa")
+    if (pp.get("a2_present") is True or pp.get("a3_present") is True) and pp.get("a2_a3_reviewed") is not True:
+        raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:a2_a3_reviewed")
 
 
 def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -410,17 +456,22 @@ def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str
     rx = seismic_params.get("Rx")
     dx = seismic_params.get("Dx")
     r08_params = {k: v for k, v in (("R", rx), ("D", dx)) if v is not None}
+    drift_basis: dict[str, Any] = {
+        "lambda_drift": pp.get("lambda_drift"),
+        "drift_limit_class": pp.get("drift_limit_class"),
+        "flexible_infill_certified": bool(pp.get("flexible_infill_certified", False)),
+        "verified_by": verified.get("verified_by"),
+        "verified_at_utc": verified.get("verified_at_utc"),
+        "result_sha256": verified.get("result_sha256"),
+    }
+    for opt_k in ("bearing_limit_kpa", "has_rigid_basement", "has_coupling_beams", "a2_a3_reviewed", "a2_present", "a3_present", "a2_a3_note"):
+        if opt_k in pp:
+            drift_basis[opt_k] = pp[opt_k]
     return {
         "seismic_parameters": seismic_params,
         "r08_parameters": r08_params,
         "occupancy_class": pp.get("occupancy_class"),
         "occupancy_min_n": pp.get("n_live"),
-        "drift_basis": {
-            "lambda_drift": pp.get("lambda_drift"),
-            "drift_limit_class": pp.get("drift_limit_class"),
-            "flexible_infill_certified": bool(pp.get("flexible_infill_certified", False)),
-            "verified_by": verified.get("verified_by"),
-            "verified_at_utc": verified.get("verified_at_utc"),
-            "result_sha256": verified.get("result_sha256"),
-        },
+        "bearing_limit_kpa": pp.get("bearing_limit_kpa"),
+        "drift_basis": drift_basis,
     }

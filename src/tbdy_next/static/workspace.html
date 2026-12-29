@@ -385,6 +385,12 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
               <label>λ (DD3/DD2) * <input id="pbLambda" type="number" step="0.01" min="0" style="width:100%"></label>
               <label>Öteleme Sınırı * <select id="pbDriftClass" style="width:100%"><option value="0.008">0.008 (gevrek dolgu)</option><option value="0.016">0.016 (§1.4 belgeli esnek)</option></select></label>
               <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbFlexCert" type="checkbox"> Esnek Derz Sertifikalı</label>
+              <label>Zemin Taşıma Gücü q_allow (kPa) <input id="pbBearingKpa" type="number" step="10" min="0" placeholder="ör. 250" style="width:100%"></label>
+              <label>Rijit Bodrum Perdesi <select id="pbHasBasement" style="width:100%"><option value="">Belirsiz (HOLD)</option><option value="false">Yok (Temel üstü)</option><option value="true">Var (TBDY §3.3.1.1)</option></select></label>
+              <label>Bağ Kirişi (I=0.15) <select id="pbHasCoupling" style="width:100%"><option value="">Belirsiz (HOLD)</option><option value="false">Yok</option><option value="true">Var</option></select></label>
+              <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbA2A3Reviewed" type="checkbox"> A2/A3 Plan İncelendi</label>
+              <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbA2Present" type="checkbox"> A2 Boşluk Var (&gt;1/3)</label>
+              <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbA3Present" type="checkbox"> A3 Çıkıntı Var (&gt;%20)</label>
               <label>Doğrulayan Mühendis * <input id="pbVerifiedBy" type="text" placeholder="Ad Soyad / Sicil" style="width:100%"></label>
             </div>
             <div id="deskProjectBasisHints" class="desk-table-wrap" style="margin-top:8px"></div>

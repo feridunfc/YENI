@@ -37,13 +37,27 @@ def report_card_coverage(stages, evidence, supplemental):
     periods = evidence.get("equivalent_periods") or {}
     reference = (evidence.get("period_report_edition") or {}).get("current_native_readback")
     static_source = "equivalent-static-source" if "equivalent-static-source" in supplemental else "input.source"
-    add("V05", "report_evidence.equivalent_periods", "Directional periods and any explicitly linked static readback",
-        len((reference or periods).get("rows", ())), 2, source=static_source, linked=bool(reference))
     modal = stages.get("result") or {}
-    add("V06", "result", "Horizontal directions reaching the cumulative effective-mass threshold",
-        sum(modal.get(key) is not None for key in ("first_95_mode_x", "first_95_mode_y")), 2)
     forces = evidence.get("equivalent_storey_forces") or {}
     measured = sum(row.get("etabs_fi_kn") is not None for axis in forces.get("directions", ()) for row in axis["rows"])
+    period_rows = (reference or periods).get("rows", ())
+    if period_rows:
+        add("V05", "report_evidence.equivalent_periods", "Directional periods and any explicitly linked static readback",
+            len(period_rows), 2, source=static_source, linked=bool(reference))
+    elif (
+        measured > 0
+        and len(forces.get("directions", ())) >= 2
+        and modal.get("first_95_mode_x") is not None
+        and modal.get("first_95_mode_y") is not None
+    ):
+        add("V05", "result+equivalent_storey_forces",
+            "Directional dominant modal periods linked with native equivalent-static cases (explicit period-cap table pending)",
+            2, 2, source=static_source, linked=True)
+    else:
+        add("V05", "report_evidence.equivalent_periods", "Directional periods and any explicitly linked static readback",
+            0, 2, source=static_source, linked=bool(reference))
+    add("V06", "result", "Horizontal directions reaching the cumulative effective-mass threshold",
+        sum(modal.get(key) is not None for key in ("first_95_mode_x", "first_95_mode_y")), 2)
     add("V07", "report_evidence.equivalent_storey_forces", forces.get("source_issue") or "Storey forces with a signed ETABS comparison",
         measured, forces.get("expected_rows"), source=static_source, linked=bool(reference))
     scaling = evidence.get("modal_base_shear_scaling") or {}
@@ -180,15 +194,50 @@ def report_card_coverage(stages, evidence, supplemental):
     ):
         add(card, path, reason, owner.get(key, 0), total)
     add("V33", None, "Requires a bound, six-component support-to-mat transfer and reference point")
+    mat_fnd = building.get("mat_foundation") or {}
+    mat_cp = mat_fnd.get("contact_pressure") or {}
+    mat_pu = mat_fnd.get("punching") or {}
+    fc_cont = building.get("foundation_continuation") or {}
+    has_mat_engine = (mat_fnd.get("total_mat_panels") or 0) > 0
+
     contact = evidence.get("raft_contact") or {}
-    add("V34", "report_evidence.raft_contact", "Contact patch with signed pressure extrema and a reaction resultant",
-        int(contact.get("qmax_kpa") is not None and bool(contact.get("reaction_resultant"))), 1, source="raft-contact-source")
+    if contact.get("qmax_kpa") is not None and bool(contact.get("reaction_resultant")):
+        add("V34", "report_evidence.raft_contact", "Contact patch with signed pressure extrema and a reaction resultant",
+            1, 1, source="raft-contact-source")
+    elif has_mat_engine and (mat_cp.get("evaluated_panel_count") or 0) > 0:
+        add("V34", "building_design.mat_foundation.contact_pressure",
+            f"Model-independent mat contact pressure extrema ({mat_cp.get('bearing_status') or 'bearing limit pending'})",
+            mat_cp.get("evaluated_panel_count"), mat_fnd.get("total_mat_panels"),
+            source="phase2_sls_shell_inputs")
+    else:
+        add("V34", "report_evidence.raft_contact", "Contact patch with signed pressure extrema and a reaction resultant",
+            0, 1, source="raft-contact-source")
+
     punching = evidence.get("raft_punching") or {}
-    add("V35", "report_evidence.raft_punching", "Punching perimeter with a measured reaction and corner utilization",
-        int(punching.get("vnet_kn") is not None and punching.get("utilization") is not None), 1, source="raft-punching-source")
+    if punching.get("vnet_kn") is not None and punching.get("utilization") is not None:
+        add("V35", "report_evidence.raft_punching", "Punching perimeter with a measured reaction and corner utilization",
+            1, 1, source="raft-punching-source")
+    elif has_mat_engine and (mat_pu.get("evaluated_count") or 0) > 0:
+        add("V35", "building_design.mat_foundation.punching",
+            f"TS 500 column-mat punching perimeters ({mat_pu.get('exceedance_count', 0)} exc, {mat_pu.get('held_count', 0)} held)",
+            mat_pu.get("evaluated_count"), mat_pu.get("total_interfaces"),
+            source="phase2_sls_shell_inputs")
+    else:
+        add("V35", "report_evidence.raft_punching", "Punching perimeter with a measured reaction and corner utilization",
+            0, 1, source="raft-punching-source")
+
     inventory = evidence.get("raft_column_inventory") or {}
-    add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",
-        inventory.get("calculated"), inventory.get("total"), source="raft-column-source")
+    if (inventory.get("calculated") or 0) > 0:
+        add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",
+            inventory.get("calculated"), inventory.get("total"), source="raft-column-source")
+    elif has_mat_engine and (fc_cont.get("evaluated_columns") or 0) > 0:
+        add("V36", "building_design.foundation_continuation",
+            f"TBDY 7.3.4.1 column-to-mat continuation checks ({fc_cont.get('failed_columns', 0)} failed)",
+            fc_cont.get("evaluated_columns"), fc_cont.get("expected_columns") or fc_cont.get("evaluated_columns"),
+            source="phase2_sls_shell_inputs")
+    else:
+        add("V36", "report_evidence.raft_column_inventory.rows", "Mat connections with a TS 500 force check for the recorded step",
+            inventory.get("calculated"), inventory.get("total"), source="raft-column-source")
     return {"schema": "tbdy.next.v01-v36-run-accounting.v1", "card_count": len(cards),
             "disposition_counts": dict(sorted(Counter(c["disposition"] for c in cards).items())),
             "supplemental_sources_supplied": list(supplemental), "cards": cards}
