@@ -1,10 +1,17 @@
 """Invariant checks between report.html and engineer_summary.html projections."""
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
+from tbdy_next.canonical import digest
 from tbdy_next.engineer_summary_report import build_engineer_summary, render_engineer_summary_html
+from tbdy_next.engineering.project_basis import (
+    extract_runner_inputs_from_project_basis,
+    validate_and_seal_project_basis,
+    verify_project_basis_record,
+)
 from tbdy_next.engineering.release_gate import evaluate_release_gate
 from tbdy_next.reporting import build_complete_report, build_printable_html
 
@@ -168,3 +175,163 @@ class ReportProjectionInvariantTests(unittest.TestCase):
         for html in (report_html, summary_html):
             for token in _MEDICAL:
                 self.assertNotIn(token, html)
+
+    def test_cross_section_single_value_and_no_nan_invariants(self) -> None:
+        report = _synthetic_complete_report()
+        report["seismic_project_profile"] = {
+            "fields": {
+                "SDS": {"value": 0.72, "origin": "PROJECT_INPUT"},
+                "SD1": {"value": 0.36, "origin": "PROJECT_INPUT"},
+                "SiteClass": {"value": "ZC", "origin": "PROJECT_INPUT"},
+                "BKS": {"value": 3, "origin": "PROJECT_INPUT"},
+                "I": {"value": 1.0, "origin": "PROJECT_INPUT"},
+                "DTS": {"value": "2", "origin": "DERIVED"},
+                "HN": {"value": 18.0, "origin": "PROJECT_INPUT"},
+                "BYS": {"value": 5, "origin": "DERIVED"},
+                "Rx": {"value": 7.0, "origin": "PROJECT_INPUT"},
+                "Ry": {"value": 6.0, "origin": "PROJECT_INPUT"},
+                "Dx": {"value": 2.5, "origin": "PROJECT_INPUT"},
+                "Dy": {"value": 2.5, "origin": "PROJECT_INPUT"},
+                "DampRatio": {"value": 0.05, "origin": "PROJECT_INPUT"},
+            }
+        }
+        report["modal_base_shear_scaling"] = {
+            "status": "WITHIN_LIMIT",
+            "evaluated_directions": 2,
+            "governing_gamma_e": "0.90",
+            "beta_x": 1.0,
+            "beta_y": 1.0,
+            "directions": [],
+        }
+        summary = build_engineer_summary(report)
+        smap = {
+            row["key"]: row.get("value")
+            for row in summary["seismic_and_modal"]["seismic_params"]
+            if row.get("key")
+        }
+        formal = summary["formal_report_sections"]
+        cover = formal["cover_and_spectrum"]
+        rcmp = formal["r_selection_comparison"]
+        ge = formal["gamma_e_reconciliation"]
+        mbs = summary["global_behavior"]["modal_base_shear_scaling"]
+
+        pairs = (
+            ("DTS", smap.get("DTS"), cover.get("dts")),
+            ("HN", smap.get("HN"), cover.get("hn_m")),
+            ("Rx", smap.get("Rx"), rcmp.get("entered_rx")),
+            ("Ry", smap.get("Ry"), rcmp.get("entered_ry")),
+            ("beta_x", mbs.get("beta_x"), ge.get("beta_x")),
+            ("beta_y", mbs.get("beta_y"), ge.get("beta_y")),
+            ("engineering_release", summary.get("engineering_release"), cover.get("engineering_release")),
+            ("formal_compliance", summary.get("formal_compliance"), cover.get("formal_compliance")),
+        )
+        for name, left, right in pairs:
+            self.assertIsNotNone(left, f"Expected non-None {name} in source section")
+            self.assertIsNotNone(right, f"Expected non-None {name} in target section")
+            self.assertEqual(left, right, f"Cross-section mismatch for {name}: {left!r} != {right!r}")
+
+        for lang in ("en", "tr", "bilingual"):
+            rendered = render_engineer_summary_html(summary, lang=lang)
+            for bad in ("#YOK", "#REF!", "#N/A"):
+                self.assertNotIn(bad, rendered, f"Found {bad!r} in lang={lang}")
+            self.assertIsNone(
+                re.search(r">\s*nan\s*<", rendered, re.IGNORECASE),
+                f"Found NaN table cell in lang={lang}",
+            )
+            for token in _MEDICAL:
+                self.assertNotIn(token, rendered, f"Found medical label {token!r} in lang={lang}")
+
+    def test_project_basis_rejects_inverted_lambda_and_sae_mismatch(self) -> None:
+        base = {
+            "sds": 0.72,
+            "soil_class": "ZC",
+            "bks": 3,
+            "occupancy_class": "residential_office",
+            "hn_m": 18.0,
+            "rx": 7.0,
+            "ry": 7.0,
+            "dx": 2.5,
+            "dy": 2.5,
+            "drift_limit_class": "0.008",
+            "verified_by": "Lead Eng",
+        }
+        sealed = validate_and_seal_project_basis({
+            **base,
+            "lambda_drift": 0.403,
+            "sae_dd2": 0.525,
+            "sae_dd3": 0.2116,
+        })
+        self.assertEqual(sealed["project_parameters"]["sae_dd2"], 0.525)
+        self.assertEqual(sealed["project_parameters"]["sae_dd3"], 0.2116)
+        verify_project_basis_record(sealed)
+        extracted = extract_runner_inputs_from_project_basis(sealed)
+        self.assertEqual(extracted["drift_basis"]["lambda_drift"], 0.403)
+        self.assertEqual(extracted["drift_basis"]["sae_dd2"], 0.525)
+        self.assertEqual(extracted["drift_basis"]["sae_dd3"], 0.2116)
+
+        for bad_lambda in (1.0, 2.450):
+            with self.assertRaises(ValueError) as ctx:
+                validate_and_seal_project_basis({**base, "lambda_drift": bad_lambda})
+            self.assertEqual(str(ctx.exception), "LAMBDA_DRIFT_OUT_OF_RANGE_MUST_BE_LT_1_0")
+
+        for sae_dd3 in (0.525, 0.60):
+            with self.assertRaises(ValueError) as ctx:
+                validate_and_seal_project_basis({
+                    **base,
+                    "lambda_drift": 0.403,
+                    "sae_dd2": 0.525,
+                    "sae_dd3": sae_dd3,
+                })
+            self.assertEqual(str(ctx.exception), "SAE_DD3_MUST_BE_LT_SAE_DD2")
+
+        with self.assertRaises(ValueError) as ctx:
+            validate_and_seal_project_basis({
+                **base,
+                "lambda_drift": 0.60,
+                "sae_dd2": 1.0,
+                "sae_dd3": 0.40,
+            })
+        self.assertTrue(str(ctx.exception).startswith("LAMBDA_DRIFT_SAE_RATIO_MISMATCH"))
+
+        tampered_unsigned = {k: v for k, v in sealed.items() if k != "result_sha256"}
+        tampered_unsigned["project_parameters"] = {
+            **tampered_unsigned["project_parameters"],
+            "lambda_drift": 2.450,
+        }
+        tampered = {**tampered_unsigned, "result_sha256": digest(tampered_unsigned)}
+        with self.assertRaises(ValueError) as ctx:
+            verify_project_basis_record(tampered)
+        self.assertEqual(str(ctx.exception), "LAMBDA_DRIFT_OUT_OF_RANGE_MUST_BE_LT_1_0")
+
+    def test_a1_torsion_rows_never_accept_gravity_only_load_case_silently(self) -> None:
+        gravity_only_cases = {"dead", "live", "lc_dl", "grav_ult", "grav_service"}
+        report = _synthetic_complete_report()
+        report["checks"] = [
+            {
+                "check_id": "a1_torsion_x",
+                "category": "A1",
+                "items": [
+                    {"story": "+4.50", "direction": "X", "source_case": "RSX", "eta_bi": 1.15, "limit": 1.2, "status": "NOT_OBSERVED"},
+                ],
+            },
+            {
+                "check_id": "a1_torsion_y",
+                "category": "A1",
+                "items": [
+                    {"story": "+4.50", "direction": "Y", "source_case": "RSY", "eta_bi": 1.28, "limit": 1.2, "status": "OBSERVED"},
+                ],
+            },
+        ]
+        summary = build_engineer_summary(report)
+        items = summary["irregularities"]["a1"]["items"]
+        self.assertEqual(len(items), 2)
+        for item in items:
+            src_case = str(item.get("source_case") or "").strip()
+            self.assertTrue(src_case, f"A1 torsion row missing source_case: {item!r}")
+            self.assertNotIn(src_case.casefold(), gravity_only_cases, f"Gravity-only load case in A1 row: {item!r}")
+
+        if (SEALED_ROOT / SEALED_RUN).is_dir():
+            sealed_summary = build_engineer_summary(build_complete_report(SEALED_ROOT, SEALED_RUN))
+            for item in sealed_summary["irregularities"]["a1"]["items"]:
+                src_case = str(item.get("source_case") or "").strip()
+                self.assertNotIn(src_case.casefold(), gravity_only_cases, f"Gravity-only load case in sealed A1 row: {item!r}")

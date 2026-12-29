@@ -38,6 +38,7 @@ from .engineer_summary_formal_report import (
     render_formal_report_toc_html,
     render_gamma_e_and_sway_note_html,
     render_hold_triage_html,
+    render_model_load_role_map_html,
     render_table42_full_matrix_html,
     render_ts500_materials_html,
     report_chrome_labels,
@@ -351,9 +352,11 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
     schedule = _m(report.get("column_candidate_schedule"))
     schedule_rows = _seq(schedule.get("rows"))
     schedule_by_id = {_text(_m(r).get("member_id")): _m(r) for r in schedule_rows}
+    r08_members = _m(_m(report.get("r08_local_slenderness")).get("per_member"))
     status_counts = _count_map(design.get("column_status_counts"))
 
     columns = _seq(design.get("columns"))
+    col_by_id = {_text(_m(c).get("member_id")): _m(c) for c in columns}
     by_storey: dict[str, dict[str, int]] = {}
     failed_columns: list[dict[str, Any]] = []
     hold_reasons: dict[str, int] = {}
@@ -409,8 +412,23 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
 
     critical_rows = []
     for _score, _index, row in scored[:_MAX_CRITICAL_COLUMNS]:
+        uid = _text(row.get("member_id"))
+        col_item = _m(col_by_id.get(uid))
+        r08_item = _m(r08_members.get(uid))
+        gov_case = (
+            _text(row.get("governing_case")).strip()
+            or _text(row.get("governing_combo")).strip()
+            or _text(row.get("governing_combination")).strip()
+            or _text(row.get("pmm_governing_case")).strip()
+            or _text(row.get("axial_governing_case")).strip()
+            or _text(_m(r08_item.get("magnified_selected_pmm")).get("governing_combination")).strip()
+            or _text(col_item.get("governing_combination")).strip()
+            or _text(col_item.get("governing_case")).strip()
+            or _text(_m(col_item.get("magnified_selected_pmm")).get("governing_combination")).strip()
+            or "—"
+        )
         critical_rows.append({
-            "member_id": _text(row.get("member_id")),
+            "member_id": uid,
             "label": _text(row.get("label")),
             "story": _text(row.get("story")),
             "section": _text(row.get("section")),
@@ -418,6 +436,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             "rho_percent": _num(row.get("rho_percent")),
             "pmm_max_utilization": _num(row.get("pmm_max_utilization")),
             "magnified_pmm_utilization": _num(row.get("magnified_pmm_utilization")),
+            "governing_case": gov_case,
             "pmm_satisfied": row.get("pmm_satisfied"),
             "all_tbdy_checks_met": row.get("all_tbdy_checks_met"),
             "selection_status": _text(row.get("selection_status")),
@@ -525,6 +544,13 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
 
     governing = []
     for score, _index, beam in scored[:_MAX_GOVERNING_BEAMS]:
+        gov_case = (
+            _text(beam.get("governing_case")).strip()
+            or _text(beam.get("governing_combo")).strip()
+            or _text(beam.get("governing_combination")).strip()
+            or _text(_m(beam.get("governing_stirrup")).get("load_case")).strip()
+            or "—"
+        )
         governing.append({
             "member_id": _text(beam.get("member_id")),
             "label": _text(beam.get("label")),
@@ -532,6 +558,7 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
             "section_name": _text(beam.get("section_name")),
             "uls_status": _text(beam.get("uls_status")),
             "governing_ratio": None if score == -math.inf else score,
+            "governing_case": gov_case,
             "torsion_classification": _text(beam.get("torsion_classification")),
         })
 
@@ -1489,6 +1516,22 @@ def _render_global(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         _text(theta.get("title")) or "V04 Storey Second-Order Indicator (theta_II)",
         "V04 Kat İkinci Mertebe Göstergesi (θII)",
     )
+    formal = _m(summary.get("formal_report_sections")) or build_formal_report_sections(summary)
+    tbi = _m(_m(formal.get("gamma_e_reconciliation")).get("theta_basement_inclusion"))
+    tbi_status = _text(tbi.get("status")) or "BASEMENT_INCLUSION_UNDECLARED"
+    tbi_stories = ", ".join(_seq(tbi.get("theta_stories"))) or "—"
+    tbi_decl = tbi.get("has_rigid_basement_declared")
+    tbi_decl_txt = (
+        _lbl(lang, "Yes", "Var")
+        if tbi_decl is True
+        else (_lbl(lang, "No", "Yok") if tbi_decl is False else _lbl(lang, "Undeclared", "Beyan Edilmedi"))
+    )
+    theta_basement_note = (
+        f'<p class="muted"><strong>{_esc(_lbl(lang, "θII Basement Scope Disclosure:", "θII Bodrum Kapsam Beyanı:"))}</strong> '
+        f'{_esc(tbi_status)} · '
+        f'{_esc(_lbl(lang, "Rigid basement declared", "Rijit bodrum beyanı"))}: {_esc(tbi_decl_txt)} · '
+        f'{_esc(_lbl(lang, "θII storeys", "θII katları"))}: {_esc(tbi_stories)}</p>'
+    )
     body = [
         f'<p class="muted">{_esc(behavior.get("modal_note") or _lbl(lang, "No modal-mass note supplied.", "Modal kütle notu sağlanmadı."))}</p>',
         render_gamma_e_and_sway_note_html(summary, lang=lang),
@@ -1504,6 +1547,7 @@ def _render_global(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         f"<h3>{_esc(theta_heading)}</h3>",
         _table(headers, rows[:_TABLE_LIMIT], _lbl(lang, "No storey second-order table supplied.", "Kat ikinci mertebe tablosu sağlanmadı.")),
         _truncation_note(min(len(rows), _TABLE_LIMIT), len(rows), _lbl(lang, "storey theta_II rows", "kat θII satırı"), lang=lang),
+        theta_basement_note,
         f'<p class="muted">{_esc(theta.get("note"))}</p>' if _text(theta.get("note")) else "",
         *_render_story_sway_html(behavior),
         *_render_spectral_policy_html(behavior),
@@ -1549,6 +1593,7 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         _fmt(item.get("rho_percent"), 2),
         _fmt(item.get("pmm_max_utilization")),
         _fmt(item.get("magnified_pmm_utilization")),
+        item.get("governing_case") or item.get("governing_combo") or "—",
         item.get("pmm_satisfied"),
         item.get("all_tbdy_checks_met"),
     ] for item in critical]
@@ -1779,6 +1824,7 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                 _lbl(lang, "rho %", "Donatı Oranı ρ (%)"),
                 _lbl(lang, "Maximum PMM utilization", "Maksimum PMM Oranı"),
                 _lbl(lang, "Magnified PMM utilization", "Büyütülmüş PMM Oranı"),
+                _lbl(lang, "Load / Combo", "Yük / Komb."),
                 _lbl(lang, "PMM OK", "PMM Uygun"),
                 _lbl(lang, "TBDY Ties OK", "TBDY Etriye Uygun"),
             ],
@@ -1816,6 +1862,7 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         item.get("section_name"),
         item.get("uls_status"),
         _fmt(item.get("governing_ratio"), 4),
+        item.get("governing_case") or item.get("governing_combo") or "—",
         item.get("torsion_classification"),
     ] for item in gov]
 
@@ -1960,6 +2007,7 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
                 _lbl(lang, "Section", "Kesit"),
                 _lbl(lang, "ULS Status", "ULS Durumu"),
                 _lbl(lang, "Governing Ratio", "Yönetici Oran"),
+                _lbl(lang, "Load / Combo", "Yük / Komb."),
                 _lbl(lang, "Torsion Class", "Burulma Sınıfı"),
             ],
             gov_rows,
@@ -2323,6 +2371,10 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
             if bc
             else ""
         )
+        pu_case = _text(mf_pu.get("case")).strip()
+        pu_case_txt = (
+            _lbl(lang, f" · case {pu_case or '—'}", f" · yük {pu_case or '—'}")
+        )
         mat_kv = [
             (
                 _lbl(lang, "Mat Status / Panels", "Radye Durumu / Paneller"),
@@ -2346,8 +2398,8 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
                 _lbl(lang, "Column-Mat Punching (V35/V36 · TS 500)", "Kolon-Radye Zımbalama (V35/V36 · TS 500)"),
                 _lbl(
                     lang,
-                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held){branch_txt}",
-                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} değerlendirilen ({_int(mf_pu.get('within_limit_count'))} uygun, {_int(mf_pu.get('exceedance_count'))} aşım, {_int(mf_pu.get('held_count'))} HOLD){branch_txt}",
+                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} evaluated ({_int(mf_pu.get('within_limit_count'))} OK, {_int(mf_pu.get('exceedance_count'))} exc, {_int(mf_pu.get('held_count'))} held){branch_txt}{pu_case_txt}",
+                    f"{_int(mf_pu.get('evaluated_count'))}/{_int(mf_pu.get('total_interfaces'))} değerlendirilen ({_int(mf_pu.get('within_limit_count'))} uygun, {_int(mf_pu.get('exceedance_count'))} aşım, {_int(mf_pu.get('held_count'))} HOLD){branch_txt}{pu_case_txt}",
                 ),
             ),
         ]
@@ -2379,10 +2431,27 @@ def _render_walls_joints_slabs(summary: Mapping[str, Any], *, lang: str = "en") 
             if mf_cp.get("compression_only_linear_uplift_detected") is True
             else []
         )
+        punch_hold_rows = (
+            [[k, v] for k, v in sorted(hold_reasons.items(), key=lambda kv: (-_int(kv[1]), kv[0]))]
+            if hold_reasons
+            else ([["UNSPECIFIED_HOLD_REASON", _int(mf_pu.get("held_count"))]] if _int(mf_pu.get("held_count")) > 0 else [])
+        )
+        punch_hold_block = (
+            [
+                f'<h3>{_esc(_lbl(lang, "Punching Excluded / Held Interfaces Breakdown", "Zımbalama Dışarıda Kalan / Bekleyen Kolon Gerekçeleri"))}</h3>',
+                _table(
+                    [_lbl(lang, "Reason Code", "Gerekçe"), _lbl(lang, "Count", "Adet")],
+                    punch_hold_rows,
+                ),
+            ]
+            if punch_hold_rows
+            else []
+        )
         mat_block = [
             f'<h3>{_esc(_lbl(lang, "6.5 · Mat Foundation Contact Pressure & Punching (V34 / V35 / V36 · TS 500)", "6.5 · Radye Temel Zemin Gerilmesi ve Zımbalama (V34 / V35 / V36 · TS 500)"))}</h3>',
             *uplift_banner,
             _kv(mat_kv),
+            *punch_hold_block,
             _table(
                 [
                     _lbl(lang, "Mat / ID", "Radye / ID"),
@@ -2509,11 +2578,12 @@ def render_engineer_summary_html(summary: Mapping[str, Any], *, lang: str = "en"
     delivered_cards, held_cards = _render_cards(summary, lang=report_lang)
     print_link = f"/report/print?run_id={_esc(run_id)}" if run_id else "/report/print"
     sec1_base = render_seismic_and_modal_html(_m(summary.get("seismic_and_modal")), lang=report_lang)
+    role_map_html = render_model_load_role_map_html(summary, lang=report_lang)
     ts500_html = render_ts500_materials_html(summary, lang=report_lang)
     t42_full_html = render_table42_full_matrix_html(summary, lang=report_lang)
     sec1_extra = (
-        f'<div class="formal-supplement">{ts500_html}{t42_full_html}</div>'
-        if (ts500_html or t42_full_html)
+        f'<div class="formal-supplement">{role_map_html}{ts500_html}{t42_full_html}</div>'
+        if (role_map_html or ts500_html or t42_full_html)
         else ""
     )
     sec1_html = f'<div id="sec-1">{sec1_base}{sec1_extra}</div>'

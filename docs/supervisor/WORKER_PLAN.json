@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-29",
-  "inspected_base": "63371cc08c718b5871b5f24460ffac841392cb7b",
+  "inspected_base": "50d2a63c736c46b6b7ee37d23a0209ffd9602561",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SLICES-AD-V36-LIVE-DOCX-ORACLE-20261229",
+  "evidence_id": "EV-SLICE-E1-TRANSPARENCY-INVARIANTS-20261229",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
