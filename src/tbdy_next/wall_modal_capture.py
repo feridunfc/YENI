@@ -199,16 +199,38 @@ def capture_wall_modes(sap, parent, file_sha):
     from .engineering.gravity_wall_cut import joint_action_at_origin
 
     first = parent["column_axial"]["demand_support"]["force_source"]["expected_modal_modes"]
-    if len(first) != 1:
-        raise SourceError("ONE_MODAL_CASE_REQUIRED_FOR_WALL_CAPTURE")
-    modal, modes = next(iter(first.items()))
+    if not first:
+        return seal(
+            {
+                "schema": "tbdy.next.original-wall-modal-cuts.v1",
+                "status": "SCOPED_SKIP_NO_MODAL_CASE",
+                "modal_case": None,
+                "modes": [],
+                "static_cases": [],
+                "units": 6,
+                "selection_restored": True,
+                "model_sha256": file_sha,
+                "tables": {},
+                "panels": {},
+                "point_bases": {},
+            }
+        )
+    preferred_modal = parent.get("modal_case")
+    if preferred_modal in first:
+        ordered_modals = [preferred_modal, *[k for k in sorted(first) if k != preferred_modal]]
+    else:
+        ordered_modals = sorted(first) if len(first) > 1 else list(first)
     definitions = parent["vs04_basis_probe"]["table_reads"]
     spectra = sorted({r["Name"] for r in definitions["Load Case Definitions - Response Spectrum"]["rows"]})
     names = _catalog_names(sap.LoadCases.GetNameList(0, [], 0))
     combos = _catalog_names(sap.RespCombo.GetNameList(0, []))
-    seismic = {r["Name"] for r in definitions["Load Pattern Definitions"]["rows"] if r["Type"] == "Seismic"}
+    seismic = {
+        r["Name"]
+        for r in definitions["Load Pattern Definitions"]["rows"]
+        if str(r.get("Type") or "").strip() in ("Seismic", "Quake")
+    }
     static_loads = defaultdict(list)
-    for row in definitions["Load Case Definitions - Linear Static"]["rows"]:
+    for row in ((definitions.get("Load Case Definitions - Linear Static") or {}).get("rows") or ()):
         static_loads[row["Name"]].append(row)
     roster = parent["column_axial"]["demand_support"]["force_source"]["output_selection_during"]["cases"]
     statics = sorted(
@@ -218,8 +240,6 @@ def capture_wall_modes(sap, parent, file_sha):
         and roster.get(k)
         and all(r["LoadType"] == "Load" and r["LoadName"] in seismic for r in rows)
     )
-    selected = [modal] + statics
-    tables = _modal_tables(sap.DatabaseTables, selected + spectra, max(modes))
     plans, coords = wall_cut_plan(parent)
     setup = sap.Results.Setup
     flags = get_results_setup_state(setup, cases=names, combos=combos)
@@ -227,73 +247,84 @@ def capture_wall_modes(sap, parent, file_sha):
     basis = {}
     for p in sorted({p for plan in plans.values() for _, p in plan["corners"]}):
         basis[p] = _point_basis(sap, p, coords[p])
-    panels = {}
-    try:
-        _native(setup.DeselectAllCasesAndCombosForOutput(), "Clear result flags")
-        for case in selected:
-            _native(setup.SetCaseSelectedForOutput(case, True), "Select " + case)
-        _native(setup.SetOptionModeShape(1, max(modes), True), "Select all mode shapes")
-        during = get_results_setup_state(setup, cases=names, combos=combos)
-        if (
-            {k for k, v in during["cases"].items() if v} != set(selected)
-            or any(during["combos"].values())
-            or not _mode_shape_option(setup)[2]
-        ):
-            raise SourceError("WALL_NATIVE_MODAL_SELECTION_NOT_CONFIRMED")
-        for uid, plan in plans.items():
-            n, *columns = _native(
-                sap.Results.AreaJointForceShell(uid, 0, 0, *([] for _ in range(12))),
-                "AreaJointForceShell " + uid,
-            )
-            if len(columns) != 12 or any(len(column) != n for column in columns):
-                raise SourceError("UNEXPECTED_SHELL_JOINT_FORCE_ABI:" + uid)
-            cases = defaultdict(dict)
-            for obj, elm, point, case, step, num, *forces in zip(*columns):
-                corner = elm, point
-                if obj != uid or corner not in plan["corners"]:
-                    continue
-                if (
-                    (case == modal and (step != "Mode" or num not in modes))
-                    or (case in statics and num != 0)
-                    or case not in selected
-                ):
-                    raise SourceError("UNEXPECTED_WALL_CASE_OR_STEP:" + uid)
-                key = case, int(num)
-                if corner in cases[key]:
-                    raise SourceError("DUPLICATE_MODAL_CORNER_RESULT:" + uid)
-                pos, axes = basis[point]
-                cases[key][corner] = joint_action_at_origin(forces, axes, pos, plan["origin_m"])
-            if set(cases) != {(modal, m) for m in modes} | {(s, 0) for s in statics} or any(
-                set(v) != plan["corners"] for v in cases.values()
-            ):
-                raise SourceError("INCOMPLETE_SIGNED_WALL_CUT:" + uid)
-            panels[uid] = {
-                "story": plan["story"],
-                "origin_m": plan["origin_m"],
-                "corners": sorted(plan["corners"]),
-                "rows": [
-                    [case, mode, *map(fsum, zip(*actions.values()))]
-                    for (case, mode), actions in sorted(cases.items())
-                ],
-            }
-    finally:
+
+    by_modal_case: dict[str, dict[str, Any]] = {}
+    for modal in ordered_modals:
+        modes = first[modal]
+        selected = [modal] + statics
+        tables = _modal_tables(sap.DatabaseTables, selected + spectra, max(modes))
+        panels = {}
         try:
-            restore_results_setup_state(setup, flags)
+            _native(setup.DeselectAllCasesAndCombosForOutput(), "Clear result flags")
+            for case in selected:
+                _native(setup.SetCaseSelectedForOutput(case, True), "Select " + case)
+            _native(setup.SetOptionModeShape(1, max(modes), True), "Select all mode shapes")
+            during = get_results_setup_state(setup, cases=names, combos=combos)
+            if (
+                {k for k, v in during["cases"].items() if v} != set(selected)
+                or any(during["combos"].values())
+                or not _mode_shape_option(setup)[2]
+            ):
+                raise SourceError("WALL_NATIVE_MODAL_SELECTION_NOT_CONFIRMED")
+            for uid, plan in plans.items():
+                n, *columns = _native(
+                    sap.Results.AreaJointForceShell(uid, 0, 0, *([] for _ in range(12))),
+                    "AreaJointForceShell " + uid,
+                )
+                if len(columns) != 12 or any(len(column) != n for column in columns):
+                    raise SourceError("UNEXPECTED_SHELL_JOINT_FORCE_ABI:" + uid)
+                cases = defaultdict(dict)
+                for obj, elm, point, case, step, num, *forces in zip(*columns):
+                    corner = elm, point
+                    if obj != uid or corner not in plan["corners"]:
+                        continue
+                    if (
+                        (case == modal and (step != "Mode" or num not in modes))
+                        or (case in statics and num != 0)
+                        or case not in selected
+                    ):
+                        raise SourceError("UNEXPECTED_WALL_CASE_OR_STEP:" + uid)
+                    key = case, int(num)
+                    if corner in cases[key]:
+                        raise SourceError("DUPLICATE_MODAL_CORNER_RESULT:" + uid)
+                    pos, axes = basis[point]
+                    cases[key][corner] = joint_action_at_origin(forces, axes, pos, plan["origin_m"])
+                if set(cases) != {(modal, m) for m in modes} | {(s, 0) for s in statics} or any(
+                    set(v) != plan["corners"] for v in cases.values()
+                ):
+                    raise SourceError("INCOMPLETE_SIGNED_WALL_CUT:" + uid)
+                panels[uid] = {
+                    "story": plan["story"],
+                    "origin_m": plan["origin_m"],
+                    "corners": sorted(plan["corners"]),
+                    "rows": [
+                        [case, mode, *map(fsum, zip(*actions.values()))]
+                        for (case, mode), actions in sorted(cases.items())
+                    ],
+                }
         finally:
-            _native(setup.SetOptionModeShape(*old), "Restore mode shape option")
-        if _mode_shape_option(setup) != old:
-            raise SourceError("WALL_NATIVE_MODAL_SELECTION_RESTORE_FAILED")
-    return seal(
-        {
-            "schema": "tbdy.next.original-wall-modal-cuts.v1",
-            "modal_case": modal,
-            "modes": modes,
-            "static_cases": statics,
-            "units": 6,
-            "selection_restored": True,
-            "model_sha256": file_sha,
-            "tables": tables,
-            "panels": panels,
-            "point_bases": basis,
-        }
-    )
+            try:
+                restore_results_setup_state(setup, flags)
+            finally:
+                _native(setup.SetOptionModeShape(*old), "Restore mode shape option")
+            if _mode_shape_option(setup) != old:
+                raise SourceError("WALL_NATIVE_MODAL_SELECTION_RESTORE_FAILED")
+        by_modal_case[modal] = {"modes": modes, "tables": tables, "panels": panels}
+
+    primary_modal = ordered_modals[0]
+    primary_data = by_modal_case[primary_modal]
+    payload: dict[str, Any] = {
+        "schema": "tbdy.next.original-wall-modal-cuts.v1",
+        "modal_case": primary_modal,
+        "modes": primary_data["modes"],
+        "static_cases": statics,
+        "units": 6,
+        "selection_restored": True,
+        "model_sha256": file_sha,
+        "tables": primary_data["tables"],
+        "panels": primary_data["panels"],
+        "point_bases": basis,
+    }
+    if len(ordered_modals) > 1:
+        payload["by_modal_case"] = by_modal_case
+    return seal(payload)

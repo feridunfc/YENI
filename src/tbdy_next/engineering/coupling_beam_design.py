@@ -98,17 +98,22 @@ def _ts500_bond_lengths_mm(diameter_mm: float, fyd_mpa: float, fctd_mpa: float) 
     }
 
 
+def _is_finite_num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
 def _wall_geometries(source: Mapping[str, Any], points: Mapping[str, tuple[float, float, float]]) -> dict[str, dict[str, Any]]:
     tables = (source.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
     wrows = (tables.get("Wall Object Connectivity") or {}).get("rows") or []
     assigns = {
         r["UniqueName"]: r["SectProp"]
         for r in ((tables.get("Area Assignments - Section Properties") or {}).get("rows") or [])
-        if r.get("PropType") == "Wall"
+        if r.get("PropType") == "Wall" and r.get("UniqueName")
     }
     thicks = {
         r["Name"]: float(r["Thickness"]) * 1000.0
         for r in ((tables.get("Wall Property Definitions - Specified") or {}).get("rows") or [])
+        if r.get("Name")
     }
     pier_rows = (
         ((source.get("pier_section_forces") or {}).get("read") or {})
@@ -118,11 +123,16 @@ def _wall_geometries(source: Mapping[str, Any], points: Mapping[str, tuple[float
         .get("rows")
         or []
     )
-    piers = {r["UniqueName"]: (None if r.get("PierName") in ("", "None") else r.get("PierName")) for r in pier_rows}
+    piers = {r["UniqueName"]: (None if r.get("PierName") in ("", "None") else r.get("PierName")) for r in pier_rows if r.get("UniqueName")}
     out: dict[str, dict[str, Any]] = {}
     for wr in wrows:
-        uid = wr["UniqueName"]
-        coords = [points[wr["UniquePt" + str(k)]] for k in range(1, 5)]
+        uid = wr.get("UniqueName")
+        if not uid:
+            continue
+        pt_ids = [wr.get("UniquePt" + str(k)) for k in range(1, 5)]
+        if any(pid not in points for pid in pt_ids):
+            continue
+        coords = [points[pid] for pid in pt_ids]
         xs = [c[0] for c in coords]
         ys = [c[1] for c in coords]
         zs = [c[2] for c in coords]
@@ -194,15 +204,22 @@ def evaluate_coupling_beams(
     }
     col_joints: dict[str, list[tuple[str, float]]] = {}
     for cr in c_conn:
-        cid = cr["UniqueName"]
+        cid = cr.get("UniqueName")
+        if not cid:
+            continue
         dims = rect_sects.get(f_assign.get(cid, ""), (0.0, 0.0))
         min_side = min(dims)
         for end_k in ("UniquePtI", "UniquePtJ"):
-            col_joints.setdefault(cr[end_k], []).append((cid, min_side))
+            pt_id = cr.get(end_k)
+            if pt_id:
+                col_joints.setdefault(pt_id, []).append((cid, min_side))
 
     beam_vectors = {}
     for uid, b in beam_map.items():
-        pi, pj = points[b["point_i"]], points[b["point_j"]]
+        pi = points.get(b.get("point_i"))
+        pj = points.get(b.get("point_j"))
+        if pi is None or pj is None:
+            continue
         dx, dy = pj[0] - pi[0], pj[1] - pi[1]
         L = math.hypot(dx, dy)
         beam_vectors[uid] = (pi, pj, dx / L if L > 0 else 0.0, dy / L if L > 0 else 0.0)
@@ -229,12 +246,82 @@ def evaluate_coupling_beams(
 
         b = beam_map.get(uid)
         rs = rowsets.get(uid)
-        if (not b or not rs or (covered_beams is not None and uid not in covered_beams)
-                or not seismic_cases.intersection(rs.get("LoadCase", ()))
-                or b.get("selected_design", {}).get("status") not in {
-                    "CONDITIONAL_DESIGN_CALCULATED",
-                    "NUMERICAL_EXCEEDANCE",
-                }):
+
+        def _beam_inputs_ready(member: Any, force_rs: Any) -> bool:
+            if not isinstance(member, Mapping) or not isinstance(force_rs, Mapping):
+                return False
+            if uid not in beam_vectors:
+                return False
+            if covered_beams is not None and uid not in covered_beams:
+                return False
+            if not seismic_cases.intersection(force_rs.get("LoadCase") or ()):
+                return False
+            if not all(isinstance(force_rs.get(k), (list, tuple)) and force_rs.get(k) for k in ("LoadCase", "V2", "P", "T")):
+                return False
+            if (member.get("selected_design") or {}).get("status") not in {
+                "CONDITIONAL_DESIGN_CALCULATED",
+                "NUMERICAL_EXCEEDANCE",
+            }:
+                return False
+            ends = member.get("ends")
+            if not isinstance(ends, Mapping):
+                return False
+            for side in ("I", "J"):
+                end_side = ends.get(side)
+                if not isinstance(end_side, Mapping):
+                    return False
+                sel = end_side.get("engineer_selection")
+                if not isinstance(sel, Mapping):
+                    return False
+                if "bars" in sel and not sel.get("bars"):
+                    return False
+                if not (_is_finite_num(sel.get("max_longitudinal_diameter_mm")) and float(sel["max_longitudinal_diameter_mm"]) > 0.0):
+                    return False
+                cap = sel.get("capacity")
+                if not (
+                    isinstance(cap, Mapping)
+                    and _is_finite_num(cap.get("positive_m3_knm"))
+                    and _is_finite_num(cap.get("negative_m3_knm"))
+                ):
+                    return False
+            stirrups = member.get("engineer_stirrups")
+            if not isinstance(stirrups, Mapping):
+                return False
+            if not (
+                _is_finite_num(stirrups.get("effective_depth_mm"))
+                and float(stirrups["effective_depth_mm"]) > 0.0
+                and _is_finite_num(stirrups.get("vr_max_kn"))
+                and float(stirrups["vr_max_kn"]) > 0.0
+            ):
+                return False
+            for zone in ("confinement", "span"):
+                z_map = stirrups.get(zone)
+                if not (
+                    isinstance(z_map, Mapping)
+                    and _is_finite_num(z_map.get("vr_conservative_kn"))
+                    and float(z_map["vr_conservative_kn"]) > 0.0
+                ):
+                    return False
+            shear_ve = member.get("engineer_shear_ve")
+            if not (isinstance(shear_ve, Mapping) and _is_finite_num(shear_ve.get("gravity_shear_vdy_kn"))):
+                return False
+            offs = member.get("end_offsets_mm")
+            if not (isinstance(offs, Mapping) and _is_finite_num(offs.get("I")) and _is_finite_num(offs.get("J"))):
+                return False
+            if not (
+                _is_finite_num(member.get("clear_span_mm"))
+                and _is_finite_num(member.get("length_mm"))
+                and _is_finite_num(member.get("width_mm"))
+                and float(member["width_mm"]) > 0.0
+                and _is_finite_num(member.get("height_mm"))
+                and float(member["height_mm"]) > 0.0
+                and _is_finite_num(member.get("fyk_mpa"))
+                and float(member["fyk_mpa"]) > 0.0
+            ):
+                return False
+            return True
+
+        if not _beam_inputs_ready(b, rs):
             blocked_count += 1
             b_row = b_conn_by_uid.get(uid) or {}
             sect_name = str(b.get("section") or f_assign.get(uid) or "").strip() if b else str(f_assign.get(uid) or "").strip()
@@ -303,7 +390,9 @@ def evaluate_coupling_beams(
             coplanar_walls = []
             perp_walls = []
             for wid in wids:
-                w = walls[wid]
+                w = walls.get(wid)
+                if w is None:
+                    continue
                 dot = abs(ux * w["dir_xy"][0] + uy * w["dir_xy"][1])
                 if dot >= 0.99:
                     coplanar_walls.append(w)
@@ -371,6 +460,23 @@ def evaluate_coupling_beams(
 
         ln_model_mm = float(b["clear_span_mm"])
         ln_phys_mm = float(b["length_mm"]) - face_deductions_mm["I"] - face_deductions_mm["J"]
+        if ln_phys_mm <= 0.0:
+            blocked_count += 1
+            records.append({
+                "member_id": uid,
+                "label": str(b.get("label") or "").strip(),
+                "story": str(b.get("story") or "").strip(),
+                "section": str(b.get("section") or b.get("section_name") or f_assign.get(uid) or "").strip(),
+                "width_mm": bw,
+                "height_mm": h,
+                "end_wall_ids": {"I": list(role["ends"][0]), "J": list(role["ends"][1])},
+                "ln_over_h_physical": None,
+                "ln_over_h_basis": "NONPOSITIVE_PHYSICAL_CLEAR_SPAN",
+                "applicability": role["status"],
+                "status": "HOLD",
+                "reason": "NONPOSITIVE_PHYSICAL_CLEAR_SPAN",
+            })
+            continue
         ln_over_h_phys = ln_phys_mm / h if h > 0 else 0.0
         coplanar_coupled_opening = coplanar_above_floor["I"] and coplanar_above_floor["J"]
         structural_role = (

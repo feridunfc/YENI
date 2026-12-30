@@ -212,7 +212,7 @@ def render_beta_and_shears_html(behavior: Mapping[str, Any], *, lang: str = "en"
     directions = _seq(scaling.get("directions"))
 
     if directions:
-        out.append("<h3>1.1 · TBDY 4.8.3.1 Base Shear &amp; Modal Scaling (V08 &beta;<sub>E</sub>)</h3>")
+        out.append("<h3>1.1 · TBDY 4.8.4.1 Base Shear &amp; Modal Scaling (V08 &beta;<sub>E</sub>)</h3>")
         rows: list[list[str]] = []
         for item in directions:
             d = _m(item)

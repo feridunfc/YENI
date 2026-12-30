@@ -63,6 +63,14 @@ def _valid_generic_combos(
             rows.append({"Name": nm_y, "Type": "None", "LoadName": spec_x, "SF": f"{0.3 * sx:g}"})
             rows.append({"Name": nm_y, "Type": "None", "LoadName": spec_y, "SF": f"{sy}"})
             idx += 1
+    rows.extend([
+        {"Name": "SEIS_X_09G", "Type": "Linear Add", "LoadName": dead, "SF": "0.9"},
+        {"Name": "SEIS_X_09G", "Type": "None", "LoadName": spec_x, "SF": "1"},
+        {"Name": "SEIS_X_09G", "Type": "None", "LoadName": spec_y, "SF": "0.3"},
+        {"Name": "SEIS_Y_09G", "Type": "Linear Add", "LoadName": dead, "SF": "0.9"},
+        {"Name": "SEIS_Y_09G", "Type": "None", "LoadName": spec_x, "SF": "0.3"},
+        {"Name": "SEIS_Y_09G", "Type": "None", "LoadName": spec_y, "SF": "1"},
+    ])
     return rows
 
 
@@ -346,17 +354,33 @@ class TestFaz11LiveBiomarkers(unittest.TestCase):
         res_zero = audit_tbdy_model_by_coefficients(build_preflight_snapshot_from_tables(**kw_zero), sds=1.0)
         self.assertEqual(_check_map(res_zero)["mass_source_and_weight"]["status"], "FAIL")
 
-        # WGHT combo containing live pattern -> FAIL
+        # Valid G + 0.3Q seismic weight combo matching Mass Source -> PASS
         kw_w = _base_table_kwargs()
         kw_w["combo_rows"] = [
             *_valid_generic_combos(),
-            {"Name": "WGHT", "Type": "Linear Add", "LoadName": "G_SELF", "SF": "1.0"},
-            {"Name": "WGHT", "Type": "None", "LoadName": "Q_LIVE", "SF": "0.3"},
+            {"Name": "G+0.3Q", "Type": "Linear Add", "LoadName": "G_SELF", "SF": "1.0"},
+            {"Name": "G+0.3Q", "Type": "None", "LoadName": "Q_LIVE", "SF": "0.3"},
         ]
-        res_w = audit_tbdy_model_by_coefficients(build_preflight_snapshot_from_tables(**kw_w), sds=1.0)
+        res_w = audit_tbdy_model_by_coefficients(
+            build_preflight_snapshot_from_tables(**kw_w), sds=1.0, occupancy_class="office",
+        )
         ms_w = _check_map(res_w)["mass_source_and_weight"]
-        self.assertEqual(ms_w["status"], "FAIL")
-        self.assertIn("WEIGHT_MUST_EXCLUDE_LIVE", ms_w["reasons"])
+        self.assertEqual(ms_w["status"], "PASS")
+        self.assertEqual(ms_w["reasons"], [])
+
+        # Mismatched weight combo vs Mass Source (0.6 vs 0.3) -> FAIL
+        kw_wm = _base_table_kwargs()
+        kw_wm["combo_rows"] = [
+            *_valid_generic_combos(),
+            {"Name": "G+0.6Q", "Type": "Linear Add", "LoadName": "G_SELF", "SF": "1.0"},
+            {"Name": "G+0.6Q", "Type": "None", "LoadName": "Q_LIVE", "SF": "0.6"},
+        ]
+        res_wm = audit_tbdy_model_by_coefficients(
+            build_preflight_snapshot_from_tables(**kw_wm), sds=1.0, occupancy_class="office",
+        )
+        ms_wm = _check_map(res_wm)["mass_source_and_weight"]
+        self.assertEqual(ms_wm["status"], "FAIL")
+        self.assertIn("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH", ms_wm["reasons"])
 
         # Ambiguous default mass source -> HOLD
         kw_amb = _base_table_kwargs()
@@ -625,10 +649,11 @@ class TestFaz11CliHtmlAndRunner(unittest.TestCase):
                 rec = capture_live_preflight_snapshot(99, profile="auto", mode="auto", sds=1.0, sd1=0.45, occupancy_class="office")
             self.assertEqual(rec["preflight_audit"]["profile_id"], GENERIC_PROFILE_ID)
             self.assertEqual(rec["preflight_audit"]["mode"], GENERIC_MODE)
-            self.assertEqual(rec["preflight_audit"]["status_counts"], {"PASS": 6, "FAIL": 1})
-            # Only base_shear_scaling is pending on raw live capture without V08.
+            self.assertEqual(rec["preflight_audit"]["status_counts"], {"PASS": 6, "HOLD": 1})
+            # Pure Response Spectrum model without static reference cases emits HOLD pending V08.
             sp = _check_map(rec["preflight_audit"])["spectrum_axis_and_scaling"]
-            self.assertEqual(sp["reasons"], ["BETA_SCALING_PENDING_V08"])
+            self.assertEqual(sp["status"], "HOLD")
+            self.assertEqual(sp["reasons"], ["EQUIVALENT_STATIC_REFERENCE_CASE_ABSENT", "BETA_SCALING_PENDING_V08"])
             mm = _check_map(rec["preflight_audit"])["modal_mass_participation"]
             self.assertEqual(mm["status"], "PASS")
             self.assertTrue(mm["details"]["normalized_from_percent"])

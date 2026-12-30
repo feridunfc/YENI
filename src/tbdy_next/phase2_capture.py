@@ -154,7 +154,9 @@ def build_profile_design_assignment(
         gravity = sorted(set(gravity) | set(soil_combos))
     if not ductile or not gravity:
         raise ValueError("PROFILE_DESIGN_GROUPS_INCOMPLETE")
-    eq_cases = (model_profile.get("case_roles") or {}).get("equivalent_static_cases")
+    eq_cases = model_profile.get("equivalent_static_cases")
+    if not isinstance(eq_cases, Mapping):
+        eq_cases = (model_profile.get("case_roles") or {}).get("equivalent_static_cases")
     ref_static_cases = tuple(eq_cases.values()) if isinstance(eq_cases, Mapping) else ()
     return (
         {
@@ -342,11 +344,65 @@ def run_phase2_supplemental_capture(
     }
 
 
+def _resolve_live_modal_case_from_probe(
+    basis_probe: Mapping[str, Any],
+    *,
+    prof: Mapping[str, Any] | None = None,
+    scope: str = "upper",
+) -> str:
+    """Resolve active scope's modal case from Response Spectrum -> ModalCase (fail-closed)."""
+    reads = basis_probe.get("table_reads") or {}
+    spec_rows = (reads.get("Load Case Definitions - Response Spectrum") or {}).get("rows") or ()
+    summary_rows = (reads.get("Load Case Definitions - Summary") or {}).get("rows") or ()
+    defined = extract_defined_case_names(dict(basis_probe))
+    spec_modal_map = {
+        str(r["Name"]).strip(): str(r["ModalCase"]).strip()
+        for r in spec_rows
+        if isinstance(r, Mapping) and r.get("Name") and r.get("ModalCase") not in (None, "", "None")
+    }
+    if prof is not None:
+        ts = prof.get("two_stage_basement_spectrum")
+        if scope == "lower" and isinstance(ts, Mapping):
+            target_specs = (ts["lower_x"], ts["lower_y"])
+        else:
+            roles = prof["case_roles"]
+            target_specs = (roles["spectrum_case_x"], roles["spectrum_case_y"])
+        modals = [spec_modal_map[s] for s in target_specs if s in spec_modal_map]
+        distinct = sorted(set(modals))
+        if len(distinct) == 1:
+            return distinct[0]
+        if len(distinct) > 1:
+            raise ValueError("MODAL_CASE_AMBIGUOUS:" + ",".join(distinct))
+    else:
+        modals = [
+            str(r["ModalCase"]).strip()
+            for r in spec_rows
+            if isinstance(r, Mapping)
+            and str(r.get("LoadName") or "").strip() in ("U1", "U2")
+            and r.get("ModalCase") not in (None, "", "None")
+        ]
+        distinct = sorted(set(modals))
+        if len(distinct) == 1:
+            return distinct[0]
+        if len(distinct) > 1:
+            raise ValueError("MODAL_CASE_AMBIGUOUS:" + ",".join(distinct))
+    if "Modal" in defined:
+        return "Modal"
+    modal_summary = [
+        str(r["Name"]).strip()
+        for r in summary_rows
+        if isinstance(r, Mapping) and r.get("Name") and "modal" in str(r.get("Type") or "").casefold()
+    ]
+    if len(modal_summary) == 1:
+        return modal_summary[0]
+    raise ValueError("MODAL_CASE_AMBIGUOUS_OR_MISSING")
+
+
 def run_phase2_capture(
     *,
     etabs_pid: int | None,
     out_dir: Path,
-    modal_case: str = "Modal",
+    modal_case: str | None = None,
     wall_modes: bool = True,
     with_supplemental: bool = False,
     sidecar_dir: Path | None = None,
@@ -400,6 +456,11 @@ def run_phase2_capture(
             else:
                 raise ValueError(f"MODEL_PROFILE_AUTO_DETECT_{det['status']}")
         probe = capture_basis_probe(sap)
+        resolved_modal = (
+            modal_case.strip()
+            if isinstance(modal_case, str) and modal_case.strip()
+            else _resolve_live_modal_case_from_probe(probe, prof=active_prof, scope=design_scope)
+        )
         spec_cases = (
             {
                 active_prof["case_roles"]["spectrum_case_x"],
@@ -408,12 +469,13 @@ def run_phase2_capture(
             if active_prof is not None
             else {"RSX", "RSY"}
         )
-        required = extract_defined_case_names(probe) | {modal_case} | spec_cases
+        required = extract_defined_case_names(probe) | {resolved_modal} | spec_cases
         verify_cases_solved(sap, required)
-        return {"model_filename": filename, "basis_probe": probe, "profile": active_prof}
+        return {"model_filename": filename, "basis_probe": probe, "profile": active_prof, "modal_case": resolved_modal}
 
     pre = _with_etabs(etabs_pid, _preprobe)
     prof = pre["profile"]
+    effective_modal_case = pre["modal_case"]
 
     if prof is not None and design_assignment is None:
         design_assignment, reference_static_cases = build_profile_design_assignment(
@@ -443,7 +505,7 @@ def run_phase2_capture(
         )
         quick_kwargs["include_preflight"] = True
 
-    payload = read_quick_suite_from_running_etabs(modal_case, **quick_kwargs)
+    payload = read_quick_suite_from_running_etabs(effective_modal_case, **quick_kwargs)
 
     plan = column_strength_plan(payload, request)
     if plan["blockers"]:
@@ -494,6 +556,7 @@ def run_phase2_capture(
         "observed_edb_sha256": archive["observed_edb_sha256"],
         "parent_input_sha256": parent_sha,
         "combination_graph_sha256": request["combination_graph_sha256"],
+        "modal_case": effective_modal_case,
         "wall_modes": wall_modes,
         **extra,
     }

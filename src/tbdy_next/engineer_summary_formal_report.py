@@ -205,7 +205,7 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     )
     sae_dd2 = _num(pb_pp.get("sae_dd2")) or _num(dpd.get("sae_dd2"))
     sae_dd3 = _num(pb_pp.get("sae_dd3")) or _num(dpd.get("sae_dd3"))
-    drift_limit_class = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or None
+    drift_limit_class = _text(dpd.get("drift_limit_class_verified") or dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or None
     physical = _m(summary.get("physical_scope"))
     etabs_version = (
         _text(prov.get("etabs_version")).strip()
@@ -246,12 +246,22 @@ def _build_cover_and_spectrum(summary: Mapping[str, Any]) -> dict[str, Any]:
     else:
         earthquake_level = "HOLD_DD_UNDECLARED"
         earthquake_level_origin = "HOLD_DD_UNDECLARED"
+    if earthquake_level_origin in ("HOLD_DD_UNDECLARED", "PROJECT_DEFAULT") or earthquake_level.startswith("HOLD_DD_UNDECLARED"):
+        code_basis = "TBDY 2018 (DD: HOLD, DGT) + TS 500"
+    else:
+        code_basis = f"TBDY 2018 ({earthquake_level}, DGT) + TS 500"
+    exec_mode = _text(summary.get("execution_mode") or prov.get("execution_mode")).strip()
+    proj_ts = _text(summary.get("projection_generated_at_utc") or prov.get("projection_generated_at_utc")).strip()
+    model_warn = _text(summary.get("model_filename_warning") or prov.get("model_filename_warning")).strip()
     return {
-        "code_basis": "TBDY 2018 (DD-2, DGT) + TS 500",
+        "code_basis": code_basis,
         "performance_target": "Controlled Damage (KH)",
         "etabs_version": etabs_version,
         "captured_at_utc": _text(summary.get("captured_at_utc")).strip() or None,
         "project_basis_verified_at_utc": _text(pb.get("verified_at_utc")).strip() or None,
+        **({"execution_mode": exec_mode} if exec_mode else {}),
+        **({"projection_generated_at_utc": proj_ts} if proj_ts else {}),
+        **({"model_filename_warning": model_warn} if model_warn else {}),
         "earthquake_level": earthquake_level,
         "earthquake_level_origin": earthquake_level_origin,
         "site_class": _m(smap.get("SiteClass")).get("value") or pb_pp.get("site_class"),
@@ -492,8 +502,8 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
     elif cb_ok is False:
         cb_obs = "Coupling beam I2/I3 != 0.15 in sealed audit"
         cb_st = "NON_COMPLIANT"
-    elif has_coupling_decl is False:
-        cb_obs = f"Not applicable (engineer confirmed no coupling beams: {pb_by or 'project_basis'})"
+    elif has_coupling_decl is False or _text(stiff.get("coupling_beam_role")).strip().lower() == "none":
+        cb_obs = f"Not applicable (engineer confirmed no coupling beams: {pb_by or 'coupling_beam_role=none'})"
         cb_st = "NOT_APPLICABLE_NO_COUPLING_BEAMS"
     else:
         cb_obs = "No dedicated coupling-beam section verified"
@@ -766,6 +776,48 @@ def _build_theta_basement_inclusion(summary: Mapping[str, Any], pb_pp: Mapping[s
     }
 
 
+_B3_CONTINUOUS_STATUSES = frozenset((
+    "direct column",
+    "direct wall",
+    "supported wall junction",
+    "continuous",
+    "no discontinuity",
+))
+_B3_UNVERIFIED_TOKENS = ("unverified", "unresolved", "hold", "incomplete", "not_proven", "pending")
+
+
+def _classify_b3_rows(b3: Mapping[str, Any]) -> tuple[bool, bool]:
+    """Return (has_proven_b3_discontinuity, b3_inventory_complete) without false B3=True."""
+    b3_rows = [_seq(r) for r in _seq(b3.get("rows"))]
+    b3_note = _text(b3.get("note")).strip().lower()
+    has_b3 = False
+    has_unverified = False
+    for r in b3_rows:
+        if not r:
+            continue
+        if len(r) >= 8:
+            geom_status = _text(r[7]).strip()
+            direct_recv = _text(r[5]).strip()
+        else:
+            geom_status = _text(r[-1]).strip()
+            direct_recv = ""
+        geom_low = geom_status.lower()
+        row_low = " ".join(_text(c).strip().lower() for c in r)
+        if geom_low in _B3_CONTINUOUS_STATUSES or any(st in row_low for st in ("direct column", "direct wall", "supported wall junction")):
+            continue
+        if (
+            any(tok in geom_low for tok in _B3_UNVERIFIED_TOKENS)
+            or (not geom_low and any(tok in row_low for tok in _B3_UNVERIFIED_TOKENS))
+            or (direct_recv.lower() == "unverified" and geom_low not in _B3_CONTINUOUS_STATUSES)
+        ):
+            has_unverified = True
+            continue
+        if geom_low or "discontinuity" in row_low or "3.6.2.4" in row_low:
+            has_b3 = True
+    inventory_complete = bool(b3_rows) and not has_unverified and ("incomplete" not in b3_note)
+    return has_b3, inventory_complete
+
+
 def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
     pb_pp, _pb_by = _verified_project_basis_params(summary)
     irr = _m(summary.get("irregularities"))
@@ -778,7 +830,7 @@ def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
     eta_bi_max = _num(a1.get("max_eta_bi"))
     eta_ci_min = _num(b1.get("eta_ci_min"))
     has_b2 = _int(b2.get("threshold_exceeded_comparisons")) > 0
-    has_b3 = len(_seq(b3.get("rows"))) > 0
+    has_b3, b3_inventory_complete = _classify_b3_rows(b3)
     a2_status = " ".join(_text(c) for r in _seq(irr.get("summary_rows")) for c in _seq(r) if _text(_seq(r)[0]) == "A2").upper()
     a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
     has_a2 = (pb_pp.get("a2_present") is True) if a2_a3_reviewed else ("GÖZLEN" in a2_status or "EXCEED" in a2_status)
@@ -799,20 +851,34 @@ def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
         },
         observed_gamma_e=obs_gamma_e,
     )
+    req_gamma_e = ge["required_gamma_e"]
+    basis = ge["basis"]
+    reason = ge["reason"]
+    ge_status = ge["status"]
+    if not b3_inventory_complete and (req_gamma_e is None or req_gamma_e < 0.90):
+        req_gamma_e = 0.90
+        basis = f"{basis} · CONSERVATIVE_B3_INVENTORY_INCOMPLETE"
+        if obs_gamma_e is not None and obs_gamma_e < 0.90 - 1e-6:
+            ge_status = "FAIL"
+            reason = "TBDY_4_8_4_1_GAMMA_E_BELOW_0_90_INCOMPLETE_INVENTORY"
+        elif obs_gamma_e is not None:
+            ge_status = "PASS"
+            reason = None
     if obs_gamma_e is None:
         recon_status = "HOLD_V08_BETA_AND_GAMMA_E_MISSING"
-    elif ge["status"] == "FAIL":
+    elif ge_status == "FAIL":
         recon_status = "FAIL_GAMMA_E_TOO_LOW"
-    elif ge["status"] == "HOLD":
+    elif ge_status == "HOLD":
         recon_status = "HOLD_GAMMA_E_ENGINEER_CONFIRMATION"
     else:
         recon_status = "RECONCILED_CONSERVATIVE"
     return {
-        "required_gamma_e": ge["required_gamma_e"],
+        "required_gamma_e": req_gamma_e,
         "observed_gamma_e": obs_gamma_e,
-        "basis": ge["basis"],
-        "reason": ge["reason"],
+        "basis": basis,
+        "reason": reason,
         "flags": ge["flags"],
+        "inventory_complete": b3_inventory_complete,
         "a2_input_held": a2_hold,
         "status": recon_status,
         "beta_x": _num(mbs.get("beta_x")),
@@ -820,6 +886,115 @@ def _build_gamma_e_reconciliation(summary: Mapping[str, Any]) -> dict[str, Any]:
         "theta_ii_vs_q_sway_separate": True,
         "theta_basement_inclusion": _build_theta_basement_inclusion(summary, pb_pp),
     }
+
+
+_POSITIVE_EXECUTIVE_STATUSES = frozenset((
+    "PASS",
+    "OK",
+    "WITHIN_LIMIT",
+    "WITHIN_EVALUATED_SCOPE",
+    "EVALUATED",
+    "VERIFIED_FROM_AUDIT",
+))
+
+
+def _eval_c02_modal_mass(
+    summary: Mapping[str, Any],
+    modal_pf: Mapping[str, Any],
+) -> tuple[int, int, int, int, str, str]:
+    """Evaluate C02 modal mass participation >= 95% without trusting bare mode counts."""
+    modal_sec = _m(_m(summary.get("seismic_and_modal")).get("modal"))
+    modal_modes = _int(modal_sec.get("total_modes"))
+    pf_status = _text(modal_pf.get("status")).strip().upper()
+    pf_det = _m(modal_pf.get("details"))
+    pf_reasons = [_text(r).strip() for r in _seq(modal_pf.get("reasons")) if _text(r).strip()]
+
+    def _norm_ratio(val: Any) -> float | None:
+        num = _num(val)
+        if num is None or num < 0:
+            return None
+        return num / 100.0 if (num > 1.0 and num <= 100.0) else num
+
+    observed_pairs: list[tuple[str, float, float]] = []
+    by_case = _m(pf_det.get("by_case"))
+    if by_case:
+        for cname, raw_pair in sorted(by_case.items()):
+            pm = _m(raw_pair)
+            ux = _norm_ratio(pm.get("ux_cumulative"))
+            uy = _norm_ratio(pm.get("uy_cumulative"))
+            if ux is not None and uy is not None:
+                observed_pairs.append((_text(cname), ux, uy))
+    elif isinstance(pf_det.get("upper"), Mapping) and isinstance(pf_det.get("basement"), Mapping):
+        for stage_lbl in ("upper", "basement"):
+            pm = _m(pf_det.get(stage_lbl))
+            ux = _norm_ratio(pm.get("ux_cumulative"))
+            uy = _norm_ratio(pm.get("uy_cumulative"))
+            if ux is not None and uy is not None:
+                observed_pairs.append((stage_lbl, ux, uy))
+    else:
+        ux = _norm_ratio(pf_det.get("ux_cumulative"))
+        uy = _norm_ratio(pf_det.get("uy_cumulative"))
+        if ux is not None and uy is not None:
+            observed_pairs.append(("modal", ux, uy))
+
+    if not observed_pairs:
+        modal_rows = [_seq(r) for r in _seq(modal_sec.get("rows"))]
+        max_ux: float | None = None
+        max_uy: float | None = None
+        for r in modal_rows:
+            if len(r) >= 5:
+                ux_p = _num(r[3])
+                uy_p = _num(r[4])
+                if ux_p is not None:
+                    ux_r = ux_p / 100.0 if ux_p > 1.0 else ux_p
+                    max_ux = ux_r if max_ux is None else max(max_ux, ux_r)
+                if uy_p is not None:
+                    uy_r = uy_p / 100.0 if uy_p > 1.0 else uy_p
+                    max_uy = uy_r if max_uy is None else max(max_uy, uy_r)
+        if max_ux is not None and max_uy is not None:
+            observed_pairs.append(("modal_table", max_ux, max_uy))
+
+    pairs_below = sum(1 for _, ux, uy in observed_pairs if ux < 0.95 - 1e-9 or uy < 0.95 - 1e-9)
+    pair_notes = [
+        f"{lbl}: SumUX={ux * 100:.1f}%, SumUY={uy * 100:.1f}%"
+        if lbl != "modal" and lbl != "modal_table"
+        else f"SumUX={ux * 100:.1f}%, SumUY={uy * 100:.1f}%"
+        for lbl, ux, uy in observed_pairs
+    ]
+    ratio_summary = "; ".join(pair_notes) if pair_notes else "SumUX/SumUY missing"
+    evaluated = modal_modes if modal_modes > 0 else len(observed_pairs)
+    expected = max(modal_modes, len(observed_pairs), 1) if (modal_modes > 0 or observed_pairs) else 0
+
+    if pairs_below > 0:
+        c02_st = "EXCEEDANCE"
+        c02_exc = pairs_below
+        c02_held = 0
+    elif pf_status == "FAIL":
+        is_below_reason = any("BELOW_95" in rs for rs in pf_reasons)
+        c02_st = "EXCEEDANCE" if is_below_reason else "HOLD_PARTIAL_AUDIT"
+        c02_exc = 1 if is_below_reason else 0
+        c02_held = 0 if is_below_reason else 1
+    elif not observed_pairs:
+        c02_st = "HOLD_PARTIAL_AUDIT" if (modal_modes > 0 or modal_pf) else "HOLD_MISSING_INPUT"
+        c02_exc = 0
+        c02_held = 1
+    elif pf_status == "PASS":
+        c02_st = "PASS"
+        c02_exc = 0
+        c02_held = 0
+    elif pf_status in ("HOLD", ""):
+        c02_st = "HOLD_PARTIAL_AUDIT" if pf_status == "" else "HOLD_MISSING_INPUT"
+        c02_exc = 0
+        c02_held = 1
+    else:
+        c02_st = pf_status
+        c02_exc = 0
+        c02_held = 1
+
+    note = f"{modal_modes} modes captured; {ratio_summary}"
+    if pf_reasons and c02_st != "PASS":
+        note += f" ({', '.join(pf_reasons[:2])})"
+    return evaluated, expected, c02_exc, c02_held, c02_st, note
 
 
 def _build_executive_control_gates(
@@ -857,7 +1032,7 @@ def _build_executive_control_gates(
     ) -> dict[str, Any]:
         safe_status = status
         if expected <= 0 or evaluated <= 0:
-            if safe_status in ("PASS", "OK", "WITHIN_LIMIT"):
+            if safe_status.strip().upper() in _POSITIVE_EXECUTIVE_STATUSES:
                 safe_status = "HOLD_ZERO_DENOMINATOR"
         return {
             "code": code,
@@ -878,7 +1053,6 @@ def _build_executive_control_gates(
     t42_hold = sum(1 for r in table42_matrix if str(r.get("status", "")).startswith("HOLD"))
     t42_st = "NON_COMPLIANT" if t42_bad > 0 else ("HOLD_PARTIAL_AUDIT" if t42_hold > 0 else "VERIFIED_FROM_AUDIT")
 
-    modal_modes = _int(_m(_m(summary.get("seismic_and_modal")).get("modal")).get("total_modes"))
     modal_pf = next(
         (
             _m(c)
@@ -887,7 +1061,7 @@ def _build_executive_control_gates(
         ),
         {},
     )
-    modal_st = _text(modal_pf.get("status")) or ("EVALUATED_NO_PREFLIGHT" if modal_modes > 0 else "HOLD_MISSING_INPUT")
+    c02_eval, c02_exp, c02_exc, c02_held, c02_st, c02_note = _eval_c02_modal_mass(summary, modal_pf)
 
     spec_details = _preflight_check_details(summary, "spectrum_axis_and_scaling")
     pf_bx = _num(spec_details.get("beta_x"))
@@ -905,7 +1079,11 @@ def _build_executive_control_gates(
 
     irr_summary = _seq(irr.get("summary_rows"))
     a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
-    irr_obs = sum(1 for r in irr_summary if "GÖZLEN" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper())
+    irr_obs = sum(
+        1 for r in irr_summary
+        if "GÖZLEN" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper()
+        and not (a2_a3_reviewed and _text(_seq(r)[0]) in ("A2", "A3"))
+    )
     irr_hold = sum(
         1 for r in irr_summary
         if "HOLD" in _text(_seq(r)[3] if len(_seq(r)) > 3 else "").upper()
@@ -923,13 +1101,17 @@ def _build_executive_control_gates(
     drift_exp = _int(drift_sum.get("expected_count"))
     drift_rows = [_m(r) for r in _seq(dpd.get("drift_rows"))]
     lam_val = _num(dpd.get("lambda_drift_verified")) or _num(pb_pp.get("lambda_drift")) or _num(dpd.get("lambda_dd3"))
-    drift_lim_cls = _text(dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or "0.008"
+    drift_lim_cls = _text(dpd.get("drift_limit_class_verified") or dpd.get("drift_limit_class") or pb_pp.get("drift_limit_class")) or "0.008"
     drift_lim_num = 0.016 if drift_lim_cls == "0.016" else 0.008
     if lam_val is not None:
-        drift_exc = sum(
-            1 for r in drift_rows
-            if _num(r.get("effective_drift_ratio")) is not None and (_num(r.get("effective_drift_ratio")) * lam_val) > drift_lim_num
-        )
+        scaled_vals = [
+            _num(r.get("effective_drift_ratio")) * lam_val
+            for r in drift_rows
+            if _num(r.get("effective_drift_ratio")) is not None
+        ]
+        drift_exc = sum(1 for v in scaled_vals if v > drift_lim_num)
+        max_scaled = max(scaled_vals) if scaled_vals else None
+        unscaled_exc = sum(1 for r in drift_rows if (_num(r.get("ratio_0008")) or 0.0) > 1.0)
         drift_st = "EXCEEDANCE" if drift_exc > 0 else "WITHIN_EVALUATED_SCOPE"
         drift_note = f"DD-3 λ={lam_val:.3f} (limit {drift_lim_cls}, verified{f' by {pb_by}' if pb_by else ''})"
         gate_eval = evaluate_release_gate(summary)
@@ -955,6 +1137,11 @@ def _build_executive_control_gates(
                         m_cnt = re.match(r"(\d+)", rs_text[len(prefix):].strip())
                         if m_cnt:
                             g4_drift_exc = max(g4_drift_exc, int(m_cnt.group(1)))
+            if drift_exc == 0 and max_scaled is not None:
+                drift_note += (
+                    f"; λ-scaled max={max_scaled:.6f} <= {drift_lim_cls} (0 scaled exc), "
+                    f"while G4 pre-check flags {max(unscaled_exc, g4_drift_exc or 1)} unscaled (R/I)·Δ/h > 0.008"
+                )
             drift_exc = max(drift_exc, g4_drift_exc or 1)
         if g4_status in ("FAIL", "HOLD"):
             g4_reasons = [display_release_gate_reason(rs, summary) for rs in _seq(g4.get("reasons"))]
@@ -977,13 +1164,81 @@ def _build_executive_control_gates(
     col_eval = _int(cols.get("total_schedule_rows"))
     col_fail = len(_seq(cols.get("failed_columns")))
     col_hold = _int(_m(cols.get("status_counts")).get("hold"))
-    col_st = "EXCEEDANCE" if col_fail > 0 else ("HOLD_MISSING_INPUT" if col_eval == 0 or col_hold > 0 else "WITHIN_EVALUATED_SCOPE")
+    col_brk = _m(cols.get("failed_columns_breakdown"))
+    col_shear_eng = _m(_m(cols.get("column_engineering")).get("shear_confinement"))
+    col_pmm_cnt = _int(col_brk.get("pmm_exceeded"))
+    col_shear_cnt = _int(col_shear_eng.get("exceedances")) or _int(col_brk.get("shear_exceeded"))
+    col_det_cnt = _int(col_brk.get("detailing_crosstie"))
+    col_fnd_cnt = _int(col_brk.get("foundation_continuation")) or _int(_m(ss.get("foundation_continuation")).get("failed_columns"))
+    col_casc_cnt = _int(col_brk.get("cascaded_connected_beam"))
+    col_8c_cnt = _int(cols.get("seismic_8corner_review_count")) or _int(
+        _m(_m(gb.get("spectral_demand_policy")).get("columns_pmm_envelope")).get("bound_review_required")
+    )
+    col_st = "EXCEEDANCE" if (col_fail > 0 or col_shear_cnt > 0) else ("HOLD_MISSING_INPUT" if col_eval == 0 or col_hold > 0 else "WITHIN_EVALUATED_SCOPE")
+    pmm_tag = "static/gravity PMM" if col_8c_cnt > 0 else "PMM"
+    c07_note = (
+        f"{col_pmm_cnt} {pmm_tag}, {col_shear_cnt} shear, {col_det_cnt} detailing, "
+        f"{col_fnd_cnt} fnd-cont, {col_casc_cnt} beam-cascade (gate FAIL={col_fail}, HOLD={col_hold})"
+    )
+    if col_8c_cnt > 0:
+        c07_note += f"; {col_8c_cnt} seismic 8-corner >1.0 (GAP-018 review, not gate FAIL)"
+    if col_shear_eng.get("non_seismic_governing_only") is True:
+        c07_note += "; Ve/Vr governing combo=non-seismic static"
 
+    t42_cb_row = next((_m(r) for r in table42_matrix if _m(r).get("key") == "coupling_beam"), {})
+    stiff_details = _preflight_check_details(summary, "cracked_section_modifiers")
+    cb_role = _text(stiff_details.get("coupling_beam_role")).strip().lower()
+    cb_not_applicable = (
+        pb_pp.get("has_coupling_beams") is False
+        or cb_role == "none"
+        or t42_cb_row.get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+    )
+    cb_effective_fail = 0 if cb_not_applicable else _int(coupling.get("failed_count"))
+    cb_effective_blocked = 0 if cb_not_applicable else _int(coupling.get("blocked_count"))
     bm_exp = _int(beams.get("beam_count"))
-    bm_fail = _int(beams.get("non_qualified_total"))
-    bm_sls_exc = _int(_m(beams.get("serviceability")).get("deflection_exceedances"))
-    cb_fail = _int(coupling.get("failed_count"))
-    bm_st = "EXCEEDANCE" if (bm_fail > 0 or bm_sls_exc > 0 or cb_fail > 0) else ("HOLD_MISSING_INPUT" if bm_exp == 0 else "WITHIN_EVALUATED_SCOPE")
+    bm_eval = _int(beams["uls_evaluated_count"]) if "uls_evaluated_count" in beams else bm_exp
+    bm_incomp = _int(beams.get("uls_incomplete_count"))
+    bm_spec_rev = _int(beams.get("uls_spectral_review_count"))
+    bm_uls_exc = _int(beams["uls_proven_exceedance_count"]) if "uls_proven_exceedance_count" in beams else _int(beams.get("non_qualified_total"))
+    bm_sls_def_exc = _int(_m(beams.get("serviceability")).get("deflection_exceedances"))
+    bm_sls_crk_exc = _int(_m(beams.get("serviceability")).get("crack_exceedances"))
+    bm_sls_exc = bm_sls_def_exc + bm_sls_crk_exc
+    uls_id_set = set(_seq(beams.get("uls_proven_exceedance_ids")))
+    sls_id_set = set(_seq(beams.get("sls_exceedance_member_ids")))
+    cb_id_set = set() if cb_not_applicable else set(_seq(beams.get("coupling_beam_failed_member_ids")))
+    ids_complete = (
+        (bm_uls_exc == 0 or bool(uls_id_set))
+        and (bm_sls_exc == 0 or bool(sls_id_set))
+        and (cb_effective_fail == 0 or bool(cb_id_set))
+    )
+    if ids_complete and (uls_id_set or sls_id_set or cb_id_set):
+        c08_exc = len(uls_id_set | sls_id_set | cb_id_set)
+        sls_disp_cnt = len(sls_id_set)
+    else:
+        reg_uls_exc = (
+            _int(beams["regular_frame_beam_uls_exceedances"])
+            if (cb_effective_fail > 0 and "regular_frame_beam_uls_exceedances" in beams and "uls_proven_exceedance_count" not in beams)
+            else bm_uls_exc
+        )
+        c08_exc = reg_uls_exc + bm_sls_exc + cb_effective_fail
+        sls_disp_cnt = bm_sls_exc
+    c08_held = bm_incomp + cb_effective_blocked
+    bm_st = (
+        "EXCEEDANCE"
+        if c08_exc > 0
+        else (
+            "HOLD_MISSING_INPUT"
+            if (bm_exp == 0 or bm_eval == 0)
+            else ("HOLD_PARTIAL_AUDIT" if (c08_held > 0 or bm_spec_rev > 0) else "WITHIN_EVALUATED_SCOPE")
+        )
+    )
+    cb_note_part = "coupling beams: N/A (role=none)" if cb_not_applicable else f"coupling fail={cb_effective_fail}"
+    additive_sum = bm_uls_exc + sls_disp_cnt + cb_effective_fail
+    overlap_tag = ", overlap-deduplicated" if c08_exc != additive_sum else ""
+    c08_note = (
+        f"{c08_exc} exceeded ({bm_uls_exc} proven ULS, {sls_disp_cnt} SLS, {cb_note_part}{overlap_tag}; "
+        f"{bm_spec_rev} GAP-018 spectral-bound review [not physical exceedance], {bm_incomp} incomplete)"
+    )
 
     w_eval = _int(ws.get("evaluated_capacity_shear"))
     w_exp = _int(ws.get("physical_walls")) or w_eval
@@ -1004,10 +1259,28 @@ def _build_executive_control_gates(
     scwb_tot = _int(scwb.get("total"))
     scwb_excl = _m(scwb.get("exclusive_disposition_counts"))
     scwb_below = _int(scwb_excl.get("BELOW_1_0"))
+    scwb_non_seis_only = scwb.get("non_seismic_governing_only") is True
+    scwb_single_col = _int(scwb.get("single_column_joint_count"))
+    scwb_sai = _m(scwb.get("seismic_axial_interval_summary"))
+    scwb_sai_eval = _int(scwb_sai.get("evaluated_count"))
     jsh_tot = _int(jsh.get("total"))
     jsh_cats = _m(jsh.get("category_counts"))
     jsh_hold = _int(jsh_cats.get("wall_coupled_hold")) + _int(jsh_cats.get("unverified_face_offsets"))
-    j_st = "EXCEEDANCE" if scwb_below > 0 else ("HOLD_CONDITIONAL_SLAB_AND_OFFSET" if (scwb_tot + jsh_tot) > 0 else "HOLD_MISSING_INPUT")
+    if scwb_below > 0:
+        j_st = "EXCEEDANCE"
+    elif scwb_non_seis_only:
+        j_st = "HOLD_NON_SEISMIC_SCWB_BASIS"
+    elif (scwb_tot + jsh_tot) > 0:
+        j_st = "HOLD_CONDITIONAL_SLAB_AND_OFFSET"
+    else:
+        j_st = "HOLD_MISSING_INPUT"
+    c11_note = f"SCWB below 1.0={scwb_below}; slab steel excluded (conditional)"
+    if scwb_non_seis_only:
+        c11_note += f"; HOLD_NON_SEISMIC_SCWB_BASIS (combos: {', '.join(_seq(scwb.get('governing_combos')))})"
+    if scwb_single_col > 0:
+        c11_note += f"; single-col/top joints={scwb_single_col}"
+    if scwb_sai_eval > 0:
+        c11_note += f"; seismic axial interval={_int(scwb_sai.get('sufficient_count'))}/{scwb_sai_eval} sufficient"
 
     mat_tot = _int(mf.get("total_mat_panels"))
     mat_cp = _m(mf.get("contact_pressure"))
@@ -1026,16 +1299,16 @@ def _build_executive_control_gates(
 
     return [
         _row("C01", "Effective Stiffness Modifiers", "Etkin Kesit Rijitlik Çarpanları", "TBDY §4.5.8 / Tablo 4.2", t42_verified, len(table42_matrix), t42_bad, t42_hold, t42_st, f"{t42_verified}/{len(table42_matrix)} matrix rows verified/scoped"),
-        _row("C02", "Modal Mass Participation (≥95%)", "Modal Kütle Katılımı (≥%95)", "TBDY §4.8.2 / Ek 4B", modal_modes, max(modal_modes, 1) if modal_modes else 0, 0, 0 if modal_modes > 0 else 1, modal_st, f"{modal_modes} modes captured"),
-        _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.3.1 / §4.8.4.1", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, c03_note),
+        _row("C02", "Modal Mass Participation (≥95%)", "Modal Kütle Katılımı (≥%95)", "TBDY §4.8.2 / Ek 4B", c02_eval, c02_exp, c02_exc, c02_held, c02_st, c02_note),
+        _row("C03", "Base Shear Scaling (β & γE)", "Taban Kesme Ölçeği (β ve γE)", "TBDY §4.8.4.1 (Eq. 4.31)", beta_eval, 2, 1 if gamma_e.get("status") == "FAIL_GAMMA_E_TOO_LOW" else 0, max(0, 2 - beta_eval), beta_st, c03_note),
         _row("C04", "Irregularities (A1–A3, B1–B3)", "Düzensizlikler (A1–A3, B1–B3)", "TBDY §3.6 / Tablo 3.6", len(irr_summary) - irr_hold, len(irr_summary), irr_obs, irr_hold, irr_st, f"{irr_obs} observed, {irr_hold} HOLD" + (" (A2/A3 engineer-reviewed)" if a2_a3_reviewed else "")),
         _row("C05", "Interstorey Drift (λ·δ/h)", "Göreli Kat Ötelemesi (λ·δ/h)", "TBDY §4.9.1", drift_eval, drift_exp, drift_exc, max(0, drift_exp - drift_eval), drift_st, drift_note),
         _row("C06", "Second-Order Effects (θII)", "İkinci Mertebe Etkileri (θII)", "TBDY §4.9.2", len(theta_rows), len(theta_rows), 0, 0 if theta_rows else 1, theta_st, f"max θII={_fmt(max_theta, 5)}; separate from TS 500 Q sway"),
-        _row("C07", "Columns (Axial / PMM / Shear)", "Kolonlar (Eksenel / PMM / Kesme)", "TBDY §7.3 / TS 500", col_eval, col_exp, col_fail, col_hold, col_st, f"{col_fail} gate FAIL, {col_hold} HOLD"),
-        _row("C08", "Beams & Coupling Beams", "Kirişler ve Bağ Kirişleri", "TBDY §7.4 / §7.6.8", bm_exp, bm_exp, bm_fail + cb_fail, _int(coupling.get("blocked_count")), bm_st, f"{bm_fail} beam ULS, {bm_sls_exc} beam SLS, {cb_fail} coupling fail"),
+        _row("C07", "Columns (Axial / PMM / Shear)", "Kolonlar (Eksenel / PMM / Kesme)", "TBDY §7.3 / TS 500", col_eval, col_exp, col_fail if col_fail > 0 else col_shear_cnt, col_hold, col_st, c07_note),
+        _row("C08", "Beams & Coupling Beams", "Kirişler ve Bağ Kirişleri", "TBDY §7.4 / §7.6.8", bm_eval, bm_exp, c08_exc, c08_held, bm_st, c08_note),
         _row("C09", "Shear Walls (Component Checks)", "Perdeler (Bileşen Kontrolleri)", "TBDY §7.6", w_eval, w_exp, w_exc, w_hold, w_st, f"Full qualified 0/{w_exp}; component shear {w_sat}/{w_eval}"),
         _row("C10", "Slabs (Flexure V27 + SLS V28/V31)", "Döşemeler (Eğilme + Sehim/Çatlak)", "TS 500 §11 / §13", sf_eval, sf_exp, sf_exc + ssls_exc, ssls_fe_hold, slab_st, f"Flexure exc={sf_exc}, SLS exc={ssls_exc}, FE-HOLD={ssls_fe_hold}"),
-        _row("C11", "Joints & SCWB (V22 / V21)", "Birleşim Bölgeleri ve Güçlü Kolon", "TBDY §7.3.5 / §7.5.2", scwb_tot + jsh_tot, scwb_tot + jsh_tot, scwb_below, jsh_hold, j_st, f"SCWB below 1.0={scwb_below}; slab steel excluded (conditional)"),
+        _row("C11", "Joints & SCWB (V22 / V21)", "Birleşim Bölgeleri ve Güçlü Kolon", "TBDY §7.3.5 / §7.5.2", scwb_tot + jsh_tot, scwb_tot + jsh_tot, scwb_below, jsh_hold, j_st, c11_note),
         _row("C12", "Foundation & Supports (V33–V36)", "Temel, Radye ve Mesnetler", "TBDY §16 / TS 500 §8.3", mat_eval, mat_tot, sup_fail, sup_hold if sup_hold else (1 if mat_eval == 0 else 0), fnd_st, f"mat panels {mat_eval}/{mat_tot}, failed supports={sup_fail}{bearing_note}"),
     ]
 
@@ -1412,13 +1685,29 @@ def render_cover_and_r_page_html(summary: Mapping[str, Any], *, lang: str = "en"
 
     ts_disp = _format_timestamp_with_istanbul(cov.get("captured_at_utc"))
     pb_ts_disp = _format_timestamp_with_istanbul(cov.get("project_basis_verified_at_utc"))
+    proj_ts_disp = _format_timestamp_with_istanbul(cov.get("projection_generated_at_utc"))
 
     cover_pairs = [
         (_lbl(lang, "Code Basis", "Yönetmelik Temeli"), cov.get("code_basis")),
         (_lbl(lang, "ETABS Version", "ETABS Sürümü"), cov.get("etabs_version") or "—"),
         *(
+            [(_lbl(lang, "Execution Mode", "Çalıştırma Modu"), cov.get("execution_mode"))]
+            if cov.get("execution_mode")
+            else []
+        ),
+        *(
+            [(_lbl(lang, "Model File Warning", "Model Dosyası Uyarısı"), cov.get("model_filename_warning"))]
+            if cov.get("model_filename_warning")
+            else []
+        ),
+        *(
             [(_lbl(lang, "Captured", "Yakalama Zamanı"), ts_disp)]
             if ts_disp
+            else []
+        ),
+        *(
+            [(_lbl(lang, "Projection Generated", "Projeksiyon Üretim Zamanı"), proj_ts_disp)]
+            if proj_ts_disp
             else []
         ),
         *(

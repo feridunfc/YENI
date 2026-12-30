@@ -40,7 +40,7 @@ def _area_population(source):
         result["wall"] = sum(r.get("PropType") == "Wall" for r in assignments.values())
         floors = [r for r in assignments.values() if r.get("PropType") == "Slab"]
         if properties is not None and all(r.get("SectProp") in properties for r in floors):
-            types = Counter(properties[r["SectProp"]]["PropType"] for r in floors)
+            types = Counter(properties[r["SectProp"]].get("PropType") for r in floors)
             result["mat"] = types["Mat"]
             if set(types) <= {"Slab", "Mat", "Ribbed", "Waffle", "Drop"}:
                 result["slab"] = len(floors) - types["Mat"]
@@ -64,7 +64,7 @@ def building_results(source, stages, evidence):
     frames = (stages.get("r08_local_slenderness") or {}).get("building_frame_design") or {}
     storeys, column_rows = {}, []
     for uid, physical in (columns or {}).items():
-        story = physical["Story"]
+        story = physical.get("Story") or ""
         outcome = closure.get(uid, {})
         frame = frames.get("storeys", {}).get(story, {}).get("columns", {}).get(uid, {})
         counts = storeys.setdefault(story, {"expected": 0, "conditional": 0, "hold": 0, "failed": 0})
@@ -72,7 +72,7 @@ def building_results(source, stages, evidence):
         state = ("failed" if outcome.get("normative_failures") else "conditional"
                  if outcome.get("status") == "R14_NUMERICALLY_CLOSED_WITH_OPEN_SOURCE_GATES" else "hold")
         counts[state] += 1
-        column_rows.append({"member_id": uid, "label": physical["ColumnBay"], "story": story, "status": state,
+        column_rows.append({"member_id": uid, "label": physical.get("ColumnBay") or physical.get("Label") or uid, "story": story, "status": state,
             "basis": frame.get("basis"), "reason": frame.get("reason") or frames.get("hold"),
             "failures": outcome.get("normative_failures", []),
             "open_gates": outcome.get("open_gates", ["COLUMN_DESIGN_INPUT_UNAVAILABLE"])})
@@ -82,11 +82,13 @@ def building_results(source, stages, evidence):
     for uid, physical in (beams or {}).items():
         selected = calculated.get(uid, {}).get("selected_design") or {}
         beam_counts[selected.get("status", "HOLD")] += 1
+        resistances = selected.get("resistances_kn") or {}
         for check, utilization in selected.get("utilizations", {}).items():
             if governing is None or utilization > governing["utilization"]:
-                governing = {"member_id": uid, "label": physical["BeamBay"], "story": physical["Story"],
-                             "check": check, "utilization": utilization, "full_ve_kn": selected["full_ve_kn"],
-                             "resistance_kn": selected["resistances_kn"][check]}
+                governing = {"member_id": uid, "label": physical.get("BeamBay") or physical.get("Label") or uid,
+                             "story": physical.get("Story") or "",
+                             "check": check, "utilization": utilization, "full_ve_kn": selected.get("full_ve_kn"),
+                             "resistance_kn": resistances.get(check)}
     checks = []
     def add(name, expected, evaluated, outcome):
         checks.append({"name": name, "expected": expected, "evaluated": evaluated, "outcome": outcome})
@@ -129,7 +131,7 @@ def building_results(source, stages, evidence):
     detailing = frame_confinement(source, columns, beams, stages)
     section_table = (source.get("vs06_b1_geometry_source") or {}).get("table_reads", {})
     assignments = _inventory(section_table.get("Area Assignments - Section Properties"), "UniqueName")
-    walls = None if assignments is None else {uid: row for uid, row in assignments.items() if row["PropType"] == "Wall"}
+    walls = None if assignments is None else {uid: row for uid, row in assignments.items() if row.get("PropType") == "Wall"}
     boundaries = wall_boundaries(source, stages, evidence, walls)
     pier_design = wall_sections(source, stages, boundaries)
     bulk = pier_design["batch"]["counts"]

@@ -210,6 +210,9 @@ def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
         or _m(snapshot.get("capture_metadata")).get("etabs_version")
         or report.get("etabs_version")
     ).strip()
+    exec_mode = _text(report.get("execution_mode")).strip() or ("ARCHIVED_REPLAY" if report.get("source_mode") else "")
+    proj_ts = _text(report.get("projection_generated_at_utc")).strip()
+    model_name = _text(report.get("model")).strip()
     return {
         "input_sha256": _text(provenance.get("input_sha256")),
         "results_sha256": _text(snapshot.get("results_sha256") or dsp.get("snapshot_results_sha256")),
@@ -218,6 +221,9 @@ def _build_provenance(report: Mapping[str, Any]) -> dict[str, str]:
         "method_schema": _text(method.get("schema")),
         "python_version": _text(method.get("python_version")),
         **({"etabs_version": etabs_ver} if etabs_ver else {}),
+        **({"execution_mode": exec_mode} if exec_mode else {}),
+        **({"projection_generated_at_utc": proj_ts} if proj_ts else {}),
+        **({"model_filename_warning": "MODEL_FILENAME_IS_ET_TEXT_LOCK_NOT_EDB"} if model_name.lower().endswith(".$et") else {}),
     }
 
 
@@ -457,6 +463,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
     pmm_exc_cnt = 0
     shear_exc_cnt = 0
     det_fail_cnt = 0
+    fnd_cont_cnt = 0
     casc_beam_cnt = 0
     clear_or_mesh_cnt = 0
     for fc in failed_columns:
@@ -466,8 +473,14 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
             pmm_exc_cnt += 1
         if "COLUMN_CAPACITY_SHEAR_VE_EXCEEDS_TS500_VR" in rs:
             shear_exc_cnt += 1
-        if "COLUMN_TRANSVERSE_AND_CROSSTIE_TBDY_RULES_NOT_MET" in rs:
+        if (
+            "COLUMN_TRANSVERSE_AND_CROSSTIE_TBDY_RULES_NOT_MET" in rs
+            or "SELECTED_COLUMN_TRANSVERSE_CHECK_FAILED" in rs
+            or ("COLUMN_CONFINEMENT:" in rs and "FOUNDATION_DEPTH_BELOW_CONTINUATION" not in rs)
+        ):
             det_fail_cnt += 1
+        if "FOUNDATION_DEPTH_BELOW_CONTINUATION" in rs or "FOUNDATION_CONTINUATION" in rs:
+            fnd_cont_cnt += 1
         if "CONNECTED_BEAM_" in rs:
             casc_beam_cnt += 1
         if "MODEL_CLEAR_LENGTH_UNRESOLVED" in rs or "ETABS_WALL_COUPLED_COLUMN_MESH" in rs:
@@ -477,9 +490,19 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "pmm_exceeded": pmm_exc_cnt,
         "shear_exceeded": shear_exc_cnt,
         "detailing_crosstie": det_fail_cnt,
+        "foundation_continuation": fnd_cont_cnt,
         "cascaded_connected_beam": casc_beam_cnt,
         "clear_length_or_mesh": clear_or_mesh_cnt,
     }
+    sp_col_env = _m(_m(design.get("spectral_demand_policy")).get("columns_pmm_envelope"))
+    if sp_col_env:
+        col_8corner_rev = _int(sp_col_env.get("bound_review_required"))
+    else:
+        col_8corner_rev = sum(
+            1
+            for rm in r08_members.values()
+            if _text(_m(_m(rm).get("spectral_envelope_pmm_scenario")).get("status")) == "CONSERVATIVE_CORNER_EXCEEDS_1_0_CONCURRENT_VECTOR_REQUIRED"
+        )
 
     cl_pm = _m(_m(_m(report.get("r10_live")).get("physical_clear_lengths")).get("per_member"))
     cl_counts: dict[str, int] = {}
@@ -506,6 +529,7 @@ def _build_columns(report: Mapping[str, Any]) -> dict[str, Any]:
         "clear_length_reason_breakdown": clear_length_reason_breakdown,
         "failed_columns": failed_columns,
         "failed_columns_breakdown": failed_columns_breakdown,
+        "seismic_8corner_review_count": col_8corner_rev,
         "critical_schedule_rows": critical_rows,
         "total_schedule_rows": len(schedule_rows),
     }
@@ -664,11 +688,59 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
     cb_uls_overlap_count = len(cb_id_set & nonq_all_ids)
     regular_frame_nonq_count = max(0, non_qualified_total - cb_uls_overlap_count)
 
+    if beams:
+        uls_incomplete_count = sum(
+            1
+            for b in beams
+            if _text(b.get("uls_status")).strip().upper() in ("DEMAND_SCOPE_INCOMPLETE", "HOLD", "UNRESOLVED", "")
+        )
+        uls_evaluated_count = max(0, len(beams) - uls_incomplete_count)
+        uls_proven_ids = sorted({
+            _text(b.get("member_id"))
+            for b in beams
+            if _text(b.get("uls_status")).strip().upper() in ("EXCEEDANCE_DETECTED", "EXCEEDANCE", "FAIL", "FAILED")
+            and _text(b.get("member_id"))
+        })
+        uls_proven_exceedance_count = sum(
+            1
+            for b in beams
+            if _text(b.get("uls_status")).strip().upper() in ("EXCEEDANCE_DETECTED", "EXCEEDANCE", "FAIL", "FAILED")
+        )
+        uls_spectral_review_count = sum(
+            1
+            for b in beams
+            if _text(b.get("uls_status")).strip().upper() == "SPECTRAL_BOUND_REVIEW_REQUIRED"
+        )
+    else:
+        uls_evaluated_count = qualified if (beam_count > 0 and qualified > 0) else 0
+        uls_incomplete_count = max(0, beam_count - uls_evaluated_count)
+        uls_proven_ids = []
+        uls_proven_exceedance_count = 0
+        uls_spectral_review_count = 0
+    bsls_exc_ids = sorted({
+        _text(r.get("uid"))
+        for r in beam_sls_rows
+        if (_text(r.get("deflection_status")) == "Exceeds limit" or _text(r.get("crack_status")) == "Exceeds limit")
+        and _text(r.get("uid"))
+    })
+    cb_fail_ids = sorted({
+        _text(cb.get("member_id"))
+        for cb in coupling_beams
+        if _is_failed(cb.get("status")) and _text(cb.get("member_id"))
+    })
+
     return {
         "beam_count": beam_count,
         "status_counts": _count_map(design.get("beam_status_counts")),
         "qualified_beam_count": qualified,
         "qualified_coverage_pct": _coverage_pct(qualified, beam_count),
+        "uls_evaluated_count": uls_evaluated_count,
+        "uls_incomplete_count": uls_incomplete_count,
+        "uls_proven_exceedance_count": uls_proven_exceedance_count,
+        "uls_spectral_review_count": uls_spectral_review_count,
+        "uls_proven_exceedance_ids": uls_proven_ids,
+        "sls_exceedance_member_ids": bsls_exc_ids,
+        "coupling_beam_failed_member_ids": cb_fail_ids,
         "rebar_basis": "ENGINEER_SELECTED_CAGE_CANDIDATE" if any((b.get("ends") or {}).get("I") for b in beams) else "MODEL_EXISTING",
         "native_force_vectors_checked": _int(independent.get("native_force_vectors_checked")),
         "uls_status": _text(independent.get("uls_axial_flexure_torsion_status")),
@@ -1077,10 +1149,23 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     ).get("preflight_model_audit")
     preflight_summary = None
     if isinstance(raw_preflight, Mapping) and raw_preflight.get("checks"):
+        checks_list = list(raw_preflight.get("checks") or ())
+        check_details_by_id = {
+            _text(_m(c).get("id") or _m(c).get("check_id")): _m(_m(c).get("details"))
+            for c in checks_list
+            if isinstance(c, Mapping)
+        }
         panel = raw_preflight.get("diagnostic_panel")
         if not isinstance(panel, list) or not panel:
             panel = build_diagnostic_panel(raw_preflight)
-        panel = [remap_diagnostic_panel_row(item) for item in panel if isinstance(item, Mapping)]
+        panel = [
+            remap_diagnostic_panel_row(
+                item,
+                details=check_details_by_id.get(_text(item.get("check_id") or item.get("id"))),
+            )
+            for item in panel
+            if isinstance(item, Mapping)
+        ]
         preflight_summary = {
             "profile_id": _text(raw_preflight.get("profile_id")),
             "mode": _text(raw_preflight.get("mode")),
@@ -1088,7 +1173,7 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
             "gate_decision": _text(raw_preflight.get("gate_decision")),
             "eligible_for_calculation": bool(raw_preflight.get("eligible_for_calculation")),
             "status_counts": dict(_m(raw_preflight.get("status_counts"))),
-            "checks": list(raw_preflight.get("checks") or ()),
+            "checks": checks_list,
             "diagnostic_panel": panel,
             "result_sha256": _text(raw_preflight.get("result_sha256")),
             **(
@@ -1101,17 +1186,24 @@ def build_engineer_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     dom_periods = source.get("dominant_modal_periods")
     if isinstance(dom_periods, Mapping) and (dom_periods.get("x") or dom_periods.get("y")):
         seismic_and_modal = {**seismic_and_modal, "dominant_modal_periods": dict(dom_periods)}
+    prov_doc = _build_provenance(source)
+    model_str = _text(source.get("model"))
+    exec_mode = _text(prov_doc.get("execution_mode")).strip()
+    proj_ts = _text(prov_doc.get("projection_generated_at_utc")).strip()
     summary_doc = {
         "schema": SCHEMA,
         "run_id": _text(source.get("run_id")),
-        "model": _text(source.get("model")),
+        "model": model_str,
         "captured_at_utc": _text(source.get("captured_at_utc")),
         "source_mode": _text(source.get("source_mode")),
+        **({"execution_mode": exec_mode} if exec_mode else {}),
+        **({"projection_generated_at_utc": proj_ts} if proj_ts else {}),
+        **({"model_filename_warning": "MODEL_FILENAME_IS_ET_TEXT_LOCK_NOT_EDB"} if model_str.strip().lower().endswith(".$et") else {}),
         "engineering_release": release,
         "formal_compliance": compliance,
         **({"preflight_model_audit": preflight_summary} if preflight_summary is not None else {}),
         **({"project_basis": dict(_m(source.get("project_basis")))} if _m(source.get("project_basis")) else {}),
-        "provenance": _build_provenance(source),
+        "provenance": prov_doc,
         "physical_scope": _build_physical_scope(source),
         "coverage": _build_coverage(source),
         "seismic_and_modal": seismic_and_modal,
@@ -1236,7 +1328,8 @@ _PREFLIGHT_REMEDIATION_TR: dict[str, str] = {
     "Switch ETABS units to kN-m-C (API code 6) and re-audit.": "ETABS birimlerini kN-m-C (API kodu 6) yapıp yeniden denetleyin.",
     "Provide ETABS present units code (6 for kN-m-C).": "ETABS mevcut birim kodunu sağlayın (kN-m-C için 6).",
     "Run a single-session read-only capture to prove analysis generation.": "Analiz üretimini kanıtlamak için tek oturumlu salt-okunur yakalama çalıştırın.",
-    "Compute and record TBDY §4.8.3.1 base-shear scaling beta factors (V08).": "TBDY §4.8.3.1 taban kesme ölçeği β katsayılarını (V08) hesaplayıp kaydedin.",
+    "Compute and record TBDY §4.8.3.1 base-shear scaling beta factors (V08).": "TBDY §4.8.4.1 taban kesme ölçeği β katsayılarını (V08) hesaplayıp kaydedin.",
+    "Compute and record TBDY §4.8.4.1 base-shear scaling beta factors (V08).": "TBDY §4.8.4.1 taban kesme ölçeği β katsayılarını (V08) hesaplayıp kaydedin.",
     "Assign TBDY Table 4.2 modifiers: wall 0.50/0.25, basement_wall f11=f22=0.80 f12=0.50 m=0.50 (or conservative 0.50/0.25), slab 0.25.": "TBDY Tablo 4.2 çarpanlarını atayın: perde 0.50/0.25, bodrum perdesi f11=f22=0.80 f12=0.50 m=0.50 (veya muhafazakâr 0.50/0.25), döşeme 0.25.",
     "Set column I2/I3=0.70, beam I2/I3=0.35, coupling=0.15, and steel=1.00.": "Kolon I2/I3=0.70, kiriş I2/I3=0.35, bağ kirişi=0.15 ve çelik=1.00 olarak ayarlayın.",
     "Increase modal modes until cumulative SumUX and SumUY both reach >= 95%.": "Kümülatif SumUX ve SumUY >= %95 olana kadar modal mod sayısını artırın.",
@@ -1316,15 +1409,30 @@ def _render_header(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         )
     else:
         story_disp = phys_cnt
+    model_disp = summary.get("model")
+    if summary.get("model_filename_warning") or _text(model_disp).strip().lower().endswith(".$et"):
+        model_disp = f"{model_disp} [WARNING: MODEL_FILENAME_IS_ET_TEXT_LOCK_NOT_EDB]"
+    exec_mode = _text(summary.get("execution_mode") or prov.get("execution_mode")).strip()
+    proj_ts = _text(summary.get("projection_generated_at_utc") or prov.get("projection_generated_at_utc")).strip()
     return "".join([
         "<header>",
         f"<h1>{_esc(chrome['h1'])}</h1>",
         f'<p class="sub">{_esc(chrome["subtitle"])}</p>',
         _kv([
-            (_lbl(lang, "Model", "Model"), summary.get("model")),
+            (_lbl(lang, "Model", "Model"), model_disp),
             (_lbl(lang, "Run ID", "Koşu Kimliği (Run ID)"), summary.get("run_id")),
             (_lbl(lang, "Captured", "Yakalama Zamanı"), _format_timestamp_with_istanbul(summary.get("captured_at_utc"))),
+            *(
+                [(_lbl(lang, "Projection generated", "Projeksiyon Üretim Zamanı"), _format_timestamp_with_istanbul(proj_ts))]
+                if proj_ts
+                else []
+            ),
             (_lbl(lang, "Source mode", "Kaynak Modu"), summary.get("source_mode")),
+            *(
+                [(_lbl(lang, "Execution mode", "Çalıştırma Modu"), exec_mode)]
+                if exec_mode
+                else []
+            ),
             (_lbl(lang, "Schema", "Şema"), summary.get("schema")),
             (_lbl(lang, "Physical storeys", "Fiziksel Kat Sayısı"), story_disp),
             (_lbl(lang, "Input sha256", "Girdi sha256"), prov.get("input_sha256")),
@@ -1347,23 +1455,29 @@ def _render_banner(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     if isinstance(pf, Mapping) and pf.get("checks"):
         counts = _m(pf.get("status_counts"))
         counts_txt = " / ".join(f"{k}:{v}" for k, v in sorted(counts.items()))
+        check_details_by_id = {
+            _text(_m(c).get("id") or _m(c).get("check_id")): _m(_m(c).get("details"))
+            for c in _seq(pf.get("checks"))
+        }
         panel = pf.get("diagnostic_panel")
         if not isinstance(panel, list) or not panel:
             panel = build_diagnostic_panel(pf)
-        bp_rows = [
-            [
-                _localize_preflight_check_label(_m(p), lang=lang),
-                _m(p).get("tbdy_clause") or "TBDY 2018",
-                _m(p).get("measured_value") or "—",
-                _m(p).get("reference_range") or "—",
-                remap_diagnostic_panel_row(_m(p)).get("status"),
+        bp_rows = []
+        for p in panel:
+            pm = _m(p)
+            cid = _text(pm.get("check_id") or pm.get("id"))
+            rem = remap_diagnostic_panel_row(pm, details=check_details_by_id.get(cid))
+            bp_rows.append([
+                _localize_preflight_check_label(rem, lang=lang),
+                rem.get("tbdy_clause") or "TBDY 2018",
+                rem.get("measured_value") or "—",
+                rem.get("reference_range") or "—",
+                rem.get("status"),
                 _localize_preflight_remediation(
-                    _m(p).get("remediation_hint") or (", ".join(_seq(_m(p).get("reasons"))) or "—"),
+                    rem.get("remediation_hint") or (", ".join(_seq(rem.get("reasons"))) or "—"),
                     lang=lang,
                 ),
-            ]
-            for p in panel
-        ]
+            ])
         pf_note = _lbl(
             lang,
             "Stiffness-profile PASS means the Table 4.2 template is configured. "
@@ -1550,15 +1664,31 @@ def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
     pmm_failed = len(_seq(columns.get("failed_columns")))
     shear_failed = _int(_m(_m(columns.get("column_engineering")).get("shear_confinement")).get("exceedances"))
     brk = _m(columns.get("failed_columns_breakdown"))
+    fnd_cont_cnt = _int(brk.get("foundation_continuation"))
+    col_8corner_rev = _int(columns.get("seismic_8corner_review_count")) or _int(
+        _m(_m(_m(summary.get("global_behavior")).get("spectral_demand_policy")).get("columns_pmm_envelope")).get("bound_review_required")
+    )
     if brk and pmm_failed > 0:
+        pmm_lbl_en = "direct magnified static/gravity PMM" if col_8corner_rev > 0 else "direct magnified PMM"
+        pmm_lbl_tr = "doğrudan büyütülmüş statik/düşey PMM" if col_8corner_rev > 0 else "doğrudan büyütülmüş PMM"
+        fnd_part_en = f" · {fnd_cont_cnt} fnd-cont" if fnd_cont_cnt > 0 else ""
+        fnd_part_tr = f" · {fnd_cont_cnt} temel devamı" if fnd_cont_cnt > 0 else ""
+        corner_part_en = f" · {col_8corner_rev} seismic 8-corner >1.0 (GAP-018 review)" if col_8corner_rev > 0 else ""
+        corner_part_tr = f" · {col_8corner_rev} deprem 8-köşe >1.0 (GAP-018 inceleme)" if col_8corner_rev > 0 else ""
         col_fail_label = _lbl(
             lang,
-            f"{pmm_failed} FAIL ({_int(brk.get('pmm_exceeded'))} direct magnified PMM · "
-            f"{shear_failed} capacity shear · {_int(brk.get('detailing_crosstie'))} detailing · "
-            f"{_int(brk.get('cascaded_connected_beam'))} connected-beam cascade)",
-            f"{pmm_failed} KALAN ({_int(brk.get('pmm_exceeded'))} doğrudan büyütülmüş PMM · "
-            f"{shear_failed} kapasite kesmesi · {_int(brk.get('detailing_crosstie'))} etriye/detay · "
-            f"{_int(brk.get('cascaded_connected_beam'))} bağlı kiriş kaynaklı)",
+            f"{pmm_failed} FAIL ({_int(brk.get('pmm_exceeded'))} {pmm_lbl_en} · "
+            f"{shear_failed} capacity shear · {_int(brk.get('detailing_crosstie'))} detailing"
+            f"{fnd_part_en} · {_int(brk.get('cascaded_connected_beam'))} connected-beam cascade{corner_part_en})",
+            f"{pmm_failed} KALAN ({_int(brk.get('pmm_exceeded'))} {pmm_lbl_tr} · "
+            f"{shear_failed} kapasite kesmesi · {_int(brk.get('detailing_crosstie'))} etriye/detay"
+            f"{fnd_part_tr} · {_int(brk.get('cascaded_connected_beam'))} bağlı kiriş kaynaklı{corner_part_tr})",
+        )
+    elif col_8corner_rev > 0:
+        col_fail_label = _lbl(
+            lang,
+            f"0 gate FAIL · {col_8corner_rev} seismic 8-corner >1.0 (GAP-018 review)",
+            f"0 kapı KALAN · {col_8corner_rev} deprem 8-köşe >1.0 (GAP-018 inceleme)",
         )
     else:
         col_fail_label = (
@@ -1609,6 +1739,24 @@ def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         if (sf_eval > 0 or ssls_eval > 0)
         else []
     )
+    t42_cb_row = next(
+        (
+            _m(r)
+            for r in _seq(_m(summary.get("formal_report_sections")).get("table42_full_matrix"))
+            if _m(r).get("key") == "coupling_beam"
+        ),
+        {},
+    )
+    cb_na = t42_cb_row.get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+    cb_tile_val: Any = (
+        _lbl(lang, "N/A (role=none)", "Uygulanmaz (role=none)")
+        if cb_na
+        else _lbl(
+            lang,
+            f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail',
+            f'{_int(coupling.get("satisfied_count"))} uygun / {_int(coupling.get("failed_count"))} kalan',
+        )
+    )
     tiles = [
         (_lbl(lang, "V-Cards Delivered (Scoped)", "Teslim Edilen V-Kartları (Kapsamlı)"), f'{_int(coverage.get("delivered_count"))} / {_int(coverage.get("card_count"))}', False),
         (_lbl(lang, "V-Cards Missing Input", "Eksik Girdili V-Kartları"), _int(coverage.get("held_count")), _int(coverage.get("held_count")) > 0),
@@ -1623,7 +1771,7 @@ def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             else []
         ),
         *slab_tile,
-        (_lbl(lang, "Coupling Beams (V26)", "Bağ Kirişleri (V26)"), _lbl(lang, f'{_int(coupling.get("satisfied_count"))} pass / {_int(coupling.get("failed_count"))} fail', f'{_int(coupling.get("satisfied_count"))} uygun / {_int(coupling.get("failed_count"))} kalan'), _int(coupling.get("failed_count")) > 0),
+        (_lbl(lang, "Coupling Beams (V26)", "Bağ Kirişleri (V26)"), cb_tile_val, (not cb_na) and _int(coupling.get("failed_count")) > 0),
         (_lbl(lang, "Supports / Foundation", "Mesnetler / Temel"), sup_val, sup_bad),
     ]
     html_tiles = "".join(
@@ -1718,19 +1866,38 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         item.get("reason"),
     ] for item in failed]
 
-    critical_rows = [[
-        item.get("member_id"),
-        item.get("label"),
-        item.get("story"),
-        item.get("section"),
-        item.get("tie_label"),
-        _fmt(item.get("rho_percent"), 2),
-        _fmt(item.get("pmm_max_utilization")),
-        _fmt(item.get("magnified_pmm_utilization")),
-        item.get("governing_case") or item.get("governing_combo") or "—",
-        item.get("pmm_satisfied"),
-        item.get("all_tbdy_checks_met"),
-    ] for item in critical]
+    critical_rows = []
+    for item in critical:
+        mag_u = _num(item.get("magnified_pmm_utilization"))
+        pmm_sat = item.get("pmm_satisfied")
+        tbdy_ok = item.get("all_tbdy_checks_met")
+        if mag_u is not None and mag_u > 1.0:
+            pmm_sat_disp: Any = (
+                _lbl(lang, "1st-order only (2nd-order EXCEEDED)", "Yalnızca 1. mertebe (2. mertebe AŞILDI)")
+                if pmm_sat is True
+                else pmm_sat
+            )
+            tbdy_ok_disp: Any = (
+                _lbl(lang, "False (2nd-order PMM EXCEEDED)", "False (2. mertebe PMM AŞILDI)")
+                if tbdy_ok is True
+                else tbdy_ok
+            )
+        else:
+            pmm_sat_disp = pmm_sat
+            tbdy_ok_disp = tbdy_ok
+        critical_rows.append([
+            item.get("member_id"),
+            item.get("label"),
+            item.get("story"),
+            item.get("section"),
+            item.get("tie_label"),
+            _fmt(item.get("rho_percent"), 2),
+            _fmt(item.get("pmm_max_utilization")),
+            _fmt(item.get("magnified_pmm_utilization")),
+            item.get("governing_case") or item.get("governing_combo") or "—",
+            pmm_sat_disp,
+            tbdy_ok_disp,
+        ])
 
     col_eng = _m(columns.get("column_engineering"))
     shear_eng = _m(col_eng.get("shear_confinement"))
@@ -1757,17 +1924,37 @@ def _render_columns(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         for item in failed
         if "COLUMN_CONFINEMENT" in _text(item.get("reason"))
     })
+    fnd_cont_ids = sorted({
+        _text(item.get("member_id"))
+        for item in failed
+        if "FOUNDATION_DEPTH_BELOW_CONTINUATION" in _text(item.get("reason"))
+        or "FOUNDATION_CONTINUATION" in _text(item.get("reason"))
+    })
     shear_fail_ids = sorted({_text(mid) for mid in _seq(shear_eng.get("exceedance_member_ids")) if _text(mid)})
     union_fail_ids = sorted(set(gate_fail_ids) | set(shear_fail_ids))
     native = _m(columns.get("native_etabs_pmm"))
     native_ids = ", ".join(_text(item.get("member_id")) for item in _seq(native.get("exceedance_members"))) or "—"
+    col_8corner_rev = _int(columns.get("seismic_8corner_review_count")) or _int(
+        _m(_m(_m(summary.get("global_behavior")).get("spectral_demand_policy")).get("columns_pmm_envelope")).get("bound_review_required")
+    )
+    pmm_row_lbl = (
+        _lbl(lang, "Direct magnified static/gravity PMM utilization > 1.00", "Doğrudan büyütülmüş statik/düşey PMM oranı > 1.00")
+        if col_8corner_rev > 0
+        else _lbl(lang, "Direct magnified PMM utilization > 1.00", "Doğrudan büyütülmüş PMM oranı > 1.00")
+    )
     unified_rows = [
         [_lbl(lang, "Axial load (Nd ≤ 0.40 Ac fck)", "Eksenel yük (Nd ≤ 0.40 Ac fck)"), _int(axial_eng.get("exceedances")), "—"],
-        [_lbl(lang, "Direct magnified PMM utilization > 1.00", "Doğrudan büyütülmüş PMM oranı > 1.00"), len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
+        [pmm_row_lbl, len(pmm_fail_ids), ", ".join(pmm_fail_ids) or "—"],
+        *(
+            [[_lbl(lang, "Seismic 8-corner envelope > 1.00 (GAP-018 review, not gate FAIL)", "Deprem 8-köşe zarfı > 1.00 (GAP-018 inceleme, kapı FAIL değil)"), col_8corner_rev, "—"]]
+            if col_8corner_rev > 0
+            else []
+        ),
         [_lbl(lang, "Column gate FAIL rows", "Kolon kapısı FAIL satırları"), len(gate_fail_ids), ", ".join(gate_fail_ids) or "—"],
         [_lbl(lang, "Connected-beam design exceedance among FAIL rows", "FAIL satırları içinde bağlı kiriş tasarım aşımı"), len(beam_design_ids), ", ".join(beam_design_ids) or "—"],
         [_lbl(lang, "Connected-beam shear/stirrup among FAIL rows", "FAIL satırları içinde bağlı kiriş kesme/etriye aşımı"), len(beam_shear_ids), ", ".join(beam_shear_ids) or "—"],
         [_lbl(lang, "Column confinement among FAIL rows", "FAIL satırları içinde kolon sarılma bölgesi aşımı"), len(confinement_ids), ", ".join(confinement_ids) or "—"],
+        [_lbl(lang, "Foundation continuation among FAIL rows (TBDY §7.3.4.1)", "FAIL satırları içinde temel donatı devamı aşımı (TBDY §7.3.4.1)"), len(fnd_cont_ids), ", ".join(fnd_cont_ids) or "—"],
         [_lbl(lang, f"Capacity shear Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})", f"Kapasite kesmesi Ve/Vr ({_text(shear_eng.get('basis')) or 'r10_live'})"), len(shear_fail_ids), ", ".join(shear_fail_ids) or "—"],
         [
             _lbl(lang, "Native ETABS PMM station-row exceedances", "Doğal ETABS PMM istasyon-satırı aşımları"),
@@ -2149,6 +2336,14 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
             _lbl(lang, "No beam ULS records supplied.", "Kiriş ULS kaydı sağlanmadı."),
         ),
         f'<h3>{_esc(_lbl(lang, "Coupling beams (V26 — TBDY 7.6.8)", "Bağ Kirişleri (V26 — TBDY 7.6.8)"))}</h3>',
+        *(
+            [f'<p class="muted"><strong>{_esc(_lbl(lang, "Coupling beams: N/A (role=none) — wall-to-wall beams are evaluated as regular frame beams.", "Bağ kirişleri: Uygulanmaz (role=none) — perde arası kirişler normal çerçeve kirişi olarak değerlendirilir."))}</strong></p>']
+            if any(
+                _m(r).get("key") == "coupling_beam" and _m(r).get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+                for r in _seq(_m(summary.get("formal_report_sections")).get("table42_full_matrix"))
+            )
+            else []
+        ),
         _kv([
             (_lbl(lang, "Evaluated", "Değerlendirilen"), coupling.get("evaluated_count")),
             (_lbl(lang, "Satisfied", "Sağlayan"), coupling.get("satisfied_count")),

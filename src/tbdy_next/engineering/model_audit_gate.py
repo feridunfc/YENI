@@ -66,6 +66,42 @@ def _finite(value: Any) -> float | None:
     return val if math.isfinite(val) else None
 
 
+def _table_capture_errors(snapshot: Mapping[str, Any]) -> dict[str, str]:
+    pre = snapshot.get("preflight_inputs")
+    if not isinstance(pre, Mapping):
+        return {}
+    errs = pre.get("table_capture_errors")
+    if not isinstance(errs, Mapping):
+        return {}
+    return {str(k): str(v) for k, v in errs.items()}
+
+
+def _pair_is_response_spectrum(pre: Mapping[str, Any], pair_x: str, pair_y: str) -> bool:
+    case_types = pre.get("load_case_types") if isinstance(pre.get("load_case_types"), Mapping) else {}
+    if pair_x in case_types and pair_y in case_types:
+        tx = str(case_types[pair_x]).strip().casefold()
+        ty = str(case_types[pair_y]).strip().casefold()
+        if "linear static" in tx or "linstatic" in tx or "linear static" in ty or "linstatic" in ty:
+            return False
+        if "response spectrum" in tx or "linrespspec" in tx or "response spectrum" in ty or "linrespspec" in ty:
+            return True
+    defs = pre.get("spectrum_definitions") if isinstance(pre.get("spectrum_definitions"), Mapping) else {}
+    static_cases = {str(x) for x in (pre.get("defined_seismic_static_cases") or ()) if x}
+    if pair_x in defs and pair_y in defs and pair_x not in static_cases and pair_y not in static_cases:
+        return True
+    return False
+
+
+def _is_pure_rs_missing_static_ref(pre: Mapping[str, Any], prof: Mapping[str, Any] | None = None) -> bool:
+    if pre.get("beta_scaling_required") is True:
+        return False
+    if isinstance(prof, Mapping) and isinstance(prof.get("equivalent_static_cases"), Mapping):
+        return False
+    if "defined_seismic_static_cases" in pre:
+        return not bool(pre.get("defined_seismic_static_cases"))
+    return False
+
+
 def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     meta = snapshot.get("capture_metadata")
     if not isinstance(meta, Mapping):
@@ -101,6 +137,10 @@ def _check_lock_units_generation(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 reasons.append("ANALYSIS_GENERATION_PROOF_INVALID")
                 status = "HOLD"
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    cap_errs = _table_capture_errors(snapshot)
+    if "Spring Property Definitions - Area Springs" in cap_errs and status != "FAIL":
+        reasons.append("CRITICAL_TABLE_CAPTURE_ERROR:Spring Property Definitions - Area Springs")
+        status = "HOLD"
     pdelta_conflict = (
         pre.get("geometric_pdelta_enabled") is True
         and pre.get("beta_ii_amplification_applied") is True
@@ -195,11 +235,15 @@ def _check_load_patterns_and_cases(snapshot: Mapping[str, Any], prof: Mapping[st
         if doubled:
             reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
             details["self_mass_double_count_patterns"] = doubled
-    status = "FAIL" if reasons else "PASS"
+    cap_errs = _table_capture_errors(snapshot)
+    holds: list[str] = []
+    if "Load Case Definitions - Summary" in cap_errs:
+        holds.append("CRITICAL_TABLE_CAPTURE_ERROR:Load Case Definitions - Summary")
+    status = "FAIL" if reasons else ("HOLD" if holds else "PASS")
     return _check(
         "load_patterns_and_cases",
         status,
-        reasons,
+        reasons + holds,
         details,
     )
 
@@ -238,102 +282,130 @@ def _check_combination_book(snapshot: Mapping[str, Any], prof: Mapping[str, Any]
     combo_rows = pre.get("combination_rows")
     if combo_rows is None:
         combo_rows = setup.get("combination_rows")
-    if isinstance(combo_rows, Sequence) and not isinstance(combo_rows, (str, bytes)) and combo_rows:
-        roles = prof["case_roles"]
-        enforce_coeff = pre.get("enforce_coefficient_audit") is True
-        sds_val = _finite(pre.get("sds"))
-        vert_cfg = prof.get("vertical_seismic_case")
-        vert_case = vert_cfg["name"] if (enforce_coeff and isinstance(vert_cfg, Mapping)) else None
-        ortho = audit_seismic_100_30_combinations(
+    if combo_rows is None:
+        return _check(
+            "combination_book",
+            "HOLD",
+            ["NO_ORTHOGONAL_SEISMIC_COMBOS"],
+            details,
+        )
+    if not isinstance(combo_rows, Sequence) or isinstance(combo_rows, (str, bytes)) or not combo_rows:
+        return _check(
+            "combination_book",
+            "FAIL",
+            ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
+            details,
+        )
+    roles = prof["case_roles"]
+    enforce_coeff = pre.get("enforce_coefficient_audit") is True
+    sds_val = _finite(pre.get("sds"))
+    vert_cfg = prof.get("vertical_seismic_case")
+    vert_case = vert_cfg["name"] if (enforce_coeff and isinstance(vert_cfg, Mapping)) else None
+    main_is_rs = _pair_is_response_spectrum(pre, roles["spectrum_case_x"], roles["spectrum_case_y"])
+    ortho = audit_seismic_100_30_combinations(
+        combo_rows,
+        spectrum_x=roles["spectrum_case_x"],
+        spectrum_y=roles["spectrum_case_y"],
+        declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
+        require_unit_or_d_major=enforce_coeff,
+        require_four_signs=bool(enforce_coeff and not main_is_rs),
+        is_response_spectrum=main_is_rs,
+        require_both_directions=bool(enforce_coeff and main_is_rs),
+        require_gravity_branches=bool(enforce_coeff and main_is_rs),
+        vertical_case=vert_case,
+        sds=sds_val if enforce_coeff else None,
+        dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+        live_patterns=(roles["live_load_pattern"],) if enforce_coeff else (),
+    )
+    details["coefficient_100_30_audit"] = {
+        "status": ortho["status"],
+        "evaluated_seismic_combos": ortho["evaluated_seismic_combos"],
+        "exact_100_30_count": ortho["exact_100_30_count"],
+        "non_100_30_count": len(ortho["non_100_30_combos"]),
+        "scale_mismatch_count": len(ortho["scale_mismatches"]),
+        "missing_sign_patterns": ortho["missing_sign_patterns"],
+        "ez_mismatch_count": len(ortho["ez_mismatches"]),
+        "flattened_seismic_combos": ortho.get("flattened_seismic_combos") or [],
+    }
+    pair_audits = [ortho]
+    two_stage = prof.get("two_stage_basement_spectrum")
+    if isinstance(two_stage, Mapping):
+        lower_is_rs = _pair_is_response_spectrum(pre, two_stage["lower_x"], two_stage["lower_y"])
+        upper_is_rs = _pair_is_response_spectrum(pre, two_stage["upper_x"], two_stage["upper_y"])
+        lower = audit_seismic_100_30_combinations(
             combo_rows,
-            spectrum_x=roles["spectrum_case_x"],
-            spectrum_y=roles["spectrum_case_y"],
+            spectrum_x=two_stage["lower_x"],
+            spectrum_y=two_stage["lower_y"],
             declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
             require_unit_or_d_major=enforce_coeff,
-            require_four_signs=enforce_coeff,
+            require_four_signs=bool(enforce_coeff and not lower_is_rs),
+            is_response_spectrum=lower_is_rs,
+            require_both_directions=bool(enforce_coeff and lower_is_rs),
+            require_gravity_branches=bool(enforce_coeff and lower_is_rs),
             vertical_case=vert_case,
             sds=sds_val if enforce_coeff else None,
             dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+            live_patterns=(roles["live_load_pattern"],) if enforce_coeff else (),
         )
-        details["coefficient_100_30_audit"] = {
-            "status": ortho["status"],
-            "evaluated_seismic_combos": ortho["evaluated_seismic_combos"],
-            "exact_100_30_count": ortho["exact_100_30_count"],
-            "non_100_30_count": len(ortho["non_100_30_combos"]),
-            "scale_mismatch_count": len(ortho["scale_mismatches"]),
-            "missing_sign_patterns": ortho["missing_sign_patterns"],
-            "ez_mismatch_count": len(ortho["ez_mismatches"]),
-            "flattened_seismic_combos": ortho.get("flattened_seismic_combos") or [],
-        }
-        pair_audits = [ortho]
-        two_stage = prof.get("two_stage_basement_spectrum")
-        if isinstance(two_stage, Mapping):
-            lower = audit_seismic_100_30_combinations(
-                combo_rows,
-                spectrum_x=two_stage["lower_x"],
-                spectrum_y=two_stage["lower_y"],
-                declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
-                require_unit_or_d_major=enforce_coeff,
-                require_four_signs=enforce_coeff,
-                vertical_case=vert_case,
-                sds=sds_val if enforce_coeff else None,
-                dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
-            )
-            upper = audit_seismic_100_30_combinations(
-                combo_rows,
-                spectrum_x=two_stage["upper_x"],
-                spectrum_y=two_stage["upper_y"],
-                declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
-                require_unit_or_d_major=enforce_coeff,
-                require_four_signs=enforce_coeff,
-                vertical_case=vert_case,
-                sds=sds_val if enforce_coeff else None,
-                dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
-            )
-            pair_audits = [lower, upper]
-            details["two_stage_coefficient_audits"] = [
-                {
-                    "spectrum_x": item["spectrum_x"],
-                    "spectrum_y": item["spectrum_y"],
-                    "status": item["status"],
-                    "evaluated_seismic_combos": item["evaluated_seismic_combos"],
-                    "exact_100_30_count": item["exact_100_30_count"],
-                    "flattened_seismic_combos": item.get("flattened_seismic_combos") or [],
-                }
-                for item in pair_audits
-            ]
-        evaluated_total = sum(int(item["evaluated_seismic_combos"] or 0) for item in pair_audits)
-        details["evaluated_seismic_combos"] = evaluated_total
-        if evaluated_total == 0:
-            return _check(
-                "combination_book",
-                "FAIL",
-                ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
-                details,
-            )
-        if any(item["non_100_30_combos"] for item in pair_audits):
-            bad = next(item for item in pair_audits if item["non_100_30_combos"])
-            return _check(
-                "combination_book",
-                "FAIL",
-                [f"SEISMIC_100_30_{bad['status']}"],
-                details,
-            )
-        if enforce_coeff and any(item["status"] != "EXACT_100_30_VERIFIED" for item in pair_audits):
-            bad = next(item for item in pair_audits if item["status"] != "EXACT_100_30_VERIFIED")
-            return _check(
-                "combination_book",
-                "FAIL",
-                [f"SEISMIC_COEFFICIENT_AUDIT_{bad['status']}"],
-                details,
-            )
-        if any(int(item["evaluated_seismic_combos"] or 0) == 0 for item in pair_audits):
-            return _check(
-                "combination_book",
-                "FAIL",
-                ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
-                details,
-            )
+        upper = audit_seismic_100_30_combinations(
+            combo_rows,
+            spectrum_x=two_stage["upper_x"],
+            spectrum_y=two_stage["upper_y"],
+            declared_overstrength_d=_finite(pre.get("declared_overstrength_d")),
+            require_unit_or_d_major=enforce_coeff,
+            require_four_signs=bool(enforce_coeff and not upper_is_rs),
+            is_response_spectrum=upper_is_rs,
+            require_both_directions=bool(enforce_coeff and upper_is_rs),
+            require_gravity_branches=bool(enforce_coeff and upper_is_rs),
+            vertical_case=vert_case,
+            sds=sds_val if enforce_coeff else None,
+            dead_patterns=tuple(prof.get("dead_load_patterns", ())) if enforce_coeff else (),
+            live_patterns=(roles["live_load_pattern"],) if enforce_coeff else (),
+        )
+        pair_audits = [lower, upper]
+        details["two_stage_coefficient_audits"] = [
+            {
+                "spectrum_x": item["spectrum_x"],
+                "spectrum_y": item["spectrum_y"],
+                "status": item["status"],
+                "evaluated_seismic_combos": item["evaluated_seismic_combos"],
+                "exact_100_30_count": item["exact_100_30_count"],
+                "flattened_seismic_combos": item.get("flattened_seismic_combos") or [],
+            }
+            for item in pair_audits
+        ]
+    evaluated_total = sum(int(item["evaluated_seismic_combos"] or 0) for item in pair_audits)
+    details["evaluated_seismic_combos"] = evaluated_total
+    if evaluated_total == 0:
+        return _check(
+            "combination_book",
+            "FAIL",
+            ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
+            details,
+        )
+    if any(item["non_100_30_combos"] for item in pair_audits):
+        bad = next(item for item in pair_audits if item["non_100_30_combos"])
+        return _check(
+            "combination_book",
+            "FAIL",
+            [f"SEISMIC_100_30_{bad['status']}"],
+            details,
+        )
+    if enforce_coeff and any(item["status"] != "EXACT_100_30_VERIFIED" for item in pair_audits):
+        bad = next(item for item in pair_audits if item["status"] != "EXACT_100_30_VERIFIED")
+        return _check(
+            "combination_book",
+            "FAIL",
+            [f"SEISMIC_COEFFICIENT_AUDIT_{bad['status']}"],
+            details,
+        )
+    if any(int(item["evaluated_seismic_combos"] or 0) == 0 for item in pair_audits):
+        return _check(
+            "combination_book",
+            "FAIL",
+            ["SEISMIC_100_30_NO_ORTHOGONAL_SEISMIC_COMBOS"],
+            details,
+        )
     return _check("combination_book", "PASS", [], details)
 
 
@@ -559,10 +631,16 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
     st = audit.get("status")
     pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
     area_mods = pre.get("area_property_modifiers")
+    cap_errs = _table_capture_errors(snapshot)
+    geom_cap_errs = [
+        f"CRITICAL_TABLE_CAPTURE_ERROR:{k}"
+        for k in ("Wall Object Connectivity", "Point Object Connectivity")
+        if k in cap_errs
+    ]
 
     if st == "NO_GEOMETRY_CAPTURE_TABLES":
         details: dict[str, Any] = {"status": st}
-        reasons = [st]
+        reasons = [st, *geom_cap_errs]
         status = "HOLD"
         if area_mods is not None:
             a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
@@ -588,11 +666,18 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         }
         if area_mods is None:
             if pre.get("pure_frame_no_area_elements") is True:
+                if geom_cap_errs:
+                    return _check("cracked_section_modifiers", "HOLD", geom_cap_errs, details)
                 return _check("cracked_section_modifiers", "PASS", [], details)
-            return _check("cracked_section_modifiers", "FAIL", ["AREA_MODIFIERS_MISSING"], details)
+            return _check("cracked_section_modifiers", "FAIL", ["AREA_MODIFIERS_MISSING", *geom_cap_errs], details)
         a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
         details.update(a_details)
-        return _check("cracked_section_modifiers", a_st, a_reasons, details)
+        combined_reasons = list(a_reasons) + geom_cap_errs
+        if a_st == "FAIL":
+            return _check("cracked_section_modifiers", "FAIL", combined_reasons, details)
+        if a_st == "HOLD" or geom_cap_errs:
+            return _check("cracked_section_modifiers", "HOLD", combined_reasons, details)
+        return _check("cracked_section_modifiers", "PASS", [], details)
 
     if st in COUPLING_BEAM_HOLD_STATUSES:
         details = {
@@ -608,7 +693,7 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
             "all_steel_uncracked": audit.get("all_steel_uncracked", True),
             "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
         }
-        reasons = [str(st)]
+        reasons = [str(st), *geom_cap_errs]
         status = "HOLD"
         if area_mods is not None:
             a_st, a_reasons, a_details = _audit_area_modifiers(area_mods, prof, pre=pre)
@@ -631,7 +716,7 @@ def _check_cracked_section_modifiers(snapshot: Mapping[str, Any], prof: Mapping[
         "all_steel_uncracked": audit.get("all_steel_uncracked", True),
         "missing_assignment_count": len(audit.get("missing_assignment_ids", ())),
     }
-    reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED")]
+    reasons = [str(st or "MODIFIERS_INCOMPLETE_OR_MISMATCHED"), *geom_cap_errs]
     if audit.get("mixed_coupling_beam_sections"):
         reasons.append("MIXED_REGULAR_AND_COUPLING_BEAM_SECTION")
     if audit.get("all_coupling_beams_match_0_15") is False:
@@ -1004,6 +1089,8 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
         details["beta_y"] = scaling.get("beta_y")
         details["governing_gamma_e"] = scaling.get("governing_gamma_e")
         details["v08_status"] = scaling.get("status")
+    if isinstance(pre.get("v08_bind_diagnostic"), Mapping):
+        details["v08_bind_diagnostic"] = dict(pre["v08_bind_diagnostic"])
     if curve_details:
         details["spectrum_curves"] = curve_details
     if eccen_by_case:
@@ -1015,9 +1102,12 @@ def _check_spectrum_axis_and_scaling(snapshot: Mapping[str, Any], prof: Mapping[
             "TBDY_4_5_10_2_ECCENTRICITY_BELOW_5_PCT:"
             + ",".join(f"{c}={eccen_by_case[c]:g}" for c in eccen_below_5)
         )
-    if not isinstance(scaling, Mapping):
-        reasons.append("BETA_SCALING_PENDING_V08")
     sc_fails, sc_holds = _audit_scaling_and_eccentricity_pairs(pre, scaling, details)
+    if not isinstance(scaling, Mapping):
+        if _is_pure_rs_missing_static_ref(pre, prof):
+            sc_holds.extend(["EQUIVALENT_STATIC_REFERENCE_CASE_ABSENT", "BETA_SCALING_PENDING_V08"])
+        else:
+            reasons.append("BETA_SCALING_PENDING_V08")
     reasons.extend(sc_fails)
     if reasons:
         status = "FAIL"
@@ -1196,8 +1286,12 @@ def _check_generic_spectrum(
     if eff_sds is not None and checked_cases and not curve_details:
         reasons.append("SPECTRUM_CURVE_POINTS_MISSING")
     scaling = pre.get("base_shear_scaling")
+    pure_rs_hold = False
     if not isinstance(scaling, Mapping):
-        reasons.append("BETA_SCALING_PENDING_V08")
+        if _is_pure_rs_missing_static_ref(pre):
+            pure_rs_hold = True
+        else:
+            reasons.append("BETA_SCALING_PENDING_V08")
     details: dict[str, Any] = {
         "discovered_u1_case": spec_x,
         "discovered_u2_case": spec_y,
@@ -1211,9 +1305,13 @@ def _check_generic_spectrum(
         "sds": eff_sds,
         "sd1": _finite(sd1) if sd1 is not None else _finite(pre.get("sd1")),
     }
+    if isinstance(pre.get("v08_bind_diagnostic"), Mapping):
+        details["v08_bind_diagnostic"] = dict(pre["v08_bind_diagnostic"])
     if curve_details:
         details["spectrum_curves"] = curve_details
     sc_fails, sc_holds = _audit_scaling_and_eccentricity_pairs(pre, scaling, details)
+    if pure_rs_hold:
+        sc_holds.extend(["EQUIVALENT_STATIC_REFERENCE_CASE_ABSENT", "BETA_SCALING_PENDING_V08"])
     hard_reasons = list(reasons) + sc_fails
     if hard_reasons and all(r == "SPECTRUM_CURVE_POINTS_MISSING" for r in hard_reasons):
         status = "HOLD"
@@ -1266,6 +1364,13 @@ def _check_generic_combinations(
     combo_rows = pre.get("combination_rows")
     if combo_rows is None:
         combo_rows = setup.get("combination_rows")
+    cap_errs = _table_capture_errors(snapshot)
+    if "Load Case Definitions - Summary" in cap_errs:
+        return _check(
+            "combination_coefficients",
+            "HOLD",
+            ["CRITICAL_TABLE_CAPTURE_ERROR:Load Case Definitions - Summary"],
+        )
     if not isinstance(combo_rows, Sequence) or isinstance(combo_rows, (str, bytes)) or not combo_rows:
         return _check("combination_coefficients", "HOLD", ["COMBINATION_ROWS_MISSING"])
     if spec_x is None or spec_y is None:
@@ -1288,16 +1393,21 @@ def _check_generic_combinations(
     declared = declared_d if declared_d is not None else _finite(pre.get("declared_overstrength_d"))
     vert = str(vert_case) if isinstance(vert_case, str) and vert_case.strip() else None
     for pair_x, pair_y in pairs:
+        is_rs = _pair_is_response_spectrum(pre, pair_x, pair_y)
         ortho = audit_seismic_100_30_combinations(
             combo_rows,
             spectrum_x=pair_x,
             spectrum_y=pair_y,
             declared_overstrength_d=declared,
             require_unit_or_d_major=True,
-            require_four_signs=True,
+            require_four_signs=not is_rs,
+            is_response_spectrum=is_rs,
+            require_both_directions=is_rs,
+            require_gravity_branches=is_rs,
             vertical_case=vert,
             sds=eff_sds,
             dead_patterns=dead_pats,
+            live_patterns=live_pats,
         )
         pair_audits.append(ortho)
         if ortho["evaluated_seismic_combos"] == 0:
@@ -1446,8 +1556,9 @@ def _check_generic_mass_source(
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<{occupancy_min_n:g}")
     elif live_f is not None and occupancy_min_n is None and live_f <= 0.0:
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<0.3")
-    if ms.get("weight_includes_live") is True or ms.get("live_only_weight_excluded") is False:
-        reasons.append("WEIGHT_MUST_EXCLUDE_LIVE")
+    weight_mismatches = ms.get("weight_combo_mass_source_mismatches")
+    if isinstance(weight_mismatches, Sequence) and not isinstance(weight_mismatches, (str, bytes)) and weight_mismatches:
+        reasons.append("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH")
     doubled = _detect_self_mass_double_count(ms)
     if doubled:
         reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
@@ -1463,7 +1574,8 @@ def _check_generic_mass_source(
         "live_factor_from_multipliers": details_live_from_multipliers,
         "occupancy_class": occupancy_class,
         "occupancy_min_n": occupancy_min_n,
-        "weight_includes_live": ms.get("weight_includes_live"),
+        "weight_combinations": ms.get("weight_combinations") or [],
+        "weight_combo_mass_source_mismatches": list(weight_mismatches) if isinstance(weight_mismatches, Sequence) else [],
     }
     if doubled:
         details["self_mass_double_count_patterns"] = doubled

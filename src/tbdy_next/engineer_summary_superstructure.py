@@ -14,6 +14,7 @@ No solver calls, no recalculation of ETABS demands, graceful degradation on part
 from __future__ import annotations
 
 import html
+import re
 from typing import Any, Mapping, Sequence
 
 from .engineer_summary_formal_report import _lbl, normalize_report_lang
@@ -750,9 +751,17 @@ def build_irregularities(report: Mapping[str, Any]) -> dict[str, Any]:
     b3_rows = _seq(b3_raw.get("rows"))
     b3 = {"headers": _seq(b3_raw.get("headers")), "rows": b3_rows, "note": _text(b3_raw.get("note"))}
 
+    pb = _m(r.get("project_basis"))
+    pb_pp = _m(pb.get("project_parameters")) or pb
+    a2_a3_reviewed = pb_pp.get("a2_a3_reviewed") is True
+
     a1_st = f"A1 GÖZLENİYOR ({a1_obs}/{len(a1_items)} kat·yön > 1.20)" if a1_obs else ("DÜZENSİZLİK YOK" if a1_items else "—")
-    a2_st = ", ".join(sorted({str(_seq(row)[-1]) for row in a2_rows if _seq(row)})) if a2_rows else "—"
-    a3_st = ", ".join(f"{k}: {v}" for k, v in sorted(a3_counts.items())) if a3_counts else "—"
+    if a2_a3_reviewed:
+        a2_st = "A2 GÖZLENİYOR (mühendis onaylı)" if pb_pp.get("a2_present") is True else "DÜZENSİZLİK YOK (mühendis onaylı)"
+        a3_st = "A3 GÖZLENİYOR (mühendis onaylı)" if pb_pp.get("a3_present") is True else "DÜZENSİZLİK YOK (mühendis onaylı)"
+    else:
+        a2_st = ", ".join(sorted({str(_seq(row)[-1]) for row in a2_rows if _seq(row)})) if a2_rows else "—"
+        a3_st = ", ".join(f"{k}: {v}" for k, v in sorted(a3_counts.items())) if a3_counts else "—"
     b2_exc = b2.get("threshold_exceeded_comparisons")
     b2_st = (
         f"B2 GÖZLENİYOR ({b2_exc} aşım)"
@@ -777,6 +786,7 @@ def build_irregularities(report: Mapping[str, Any]) -> dict[str, Any]:
         "b1": b1,
         "b2": b2,
         "b3": b3,
+        "a2_a3_reviewed": a2_a3_reviewed,
         "summary_rows": summary_rows,
     }
 
@@ -786,6 +796,9 @@ _IRREG_EN_PHRASES: tuple[tuple[str, str], ...] = (
     ("DÜZENSİZLİK YOK", "NO IRREGULARITY"),
     ("B1 GÖZLENİYOR", "B1 OBSERVED"),
     ("A1 GÖZLENİYOR", "A1 OBSERVED"),
+    ("A2 GÖZLENİYOR", "A2 OBSERVED"),
+    ("A3 GÖZLENİYOR", "A3 OBSERVED"),
+    ("(mühendis onaylı)", "(engineer-reviewed)"),
     ("B2 GÖZLENİYOR", "B2 OBSERVED"),
     ("B2 AŞIM", "B2 EXCEEDED"),
     ("Aşım Yok", "No Exceedance"),
@@ -831,7 +844,7 @@ def render_irregularities_html(sec: Mapping[str, Any], *, lang: str = "en") -> s
     b1 = _m(sec.get("b1"))
     b2 = _m(sec.get("b2"))
     b3 = _m(sec.get("b3"))
-    if not _seq(a1.get("items")) and not _seq(a2.get("rows")) and not _seq(a3.get("rows")) and b1.get("eta_ci_min") is None and not _seq(b3.get("rows")):
+    if not _seq(a1.get("items")) and not _seq(a2.get("rows")) and not _seq(a3.get("rows")) and b1.get("eta_ci_min") is None and not _seq(b3.get("rows")) and not sec.get("a2_a3_reviewed"):
         return ""
 
     summary_rows = [
@@ -914,10 +927,112 @@ def render_irregularities_html(sec: Mapping[str, Any], *, lang: str = "en") -> s
     return _section(sec_title, parts)
 
 
+_NON_SEISMIC_COMBO_RE = re.compile(
+    r"(?:1\.4\s*G|1\.6\s*Q|GRAV|TEMP|THERM|DEAD|LIVE|SELF)", re.IGNORECASE
+)
+_SEISMIC_COMBO_RE = re.compile(
+    r"(?:SPEC|RSX|RSY|SEIS|EQX|EQY|\bEX\b|\bEY\b)", re.IGNORECASE
+)
+
+
+def _classify_combination_roles(report: Mapping[str, Any]) -> tuple[set[str], set[str]]:
+    """Collect authoritative seismic and non-seismic combination names generically."""
+    seismic_set: set[str] = set()
+    non_seismic_set: set[str] = set()
+    r = _m(report)
+
+    def _absorb_plan(plan: Mapping[str, Any]) -> None:
+        if not plan:
+            return
+        groups = _m(_m(plan.get("design_assignment")).get("groups")) or _m(plan.get("design_groups"))
+        for gname in ("ductile", "capacity", "seismic", "earthquake"):
+            for item in _seq(groups.get(gname)):
+                s = _text(item).strip()
+                if s:
+                    seismic_set.add(s)
+        for gname in ("gravity", "service"):
+            for item in _seq(groups.get(gname)):
+                s = _text(item).strip()
+                if s:
+                    non_seismic_set.add(s)
+        for c in _seq(plan.get("combinations")):
+            cm = _m(c)
+            cname = _text(cm.get("name")).strip()
+            if not cname:
+                continue
+            sem = _text(cm.get("force_semantics")).strip().upper()
+            role = _text(cm.get("role") or cm.get("family")).strip().lower()
+            if sem == "SCALAR_COMPONENT_ENVELOPE" or role in ("ductile", "capacity", "seismic", "earthquake"):
+                seismic_set.add(cname)
+            elif role in ("gravity", "service"):
+                non_seismic_set.add(cname)
+
+    _absorb_plan(_m(_m(r.get("column_axial")).get("combination_plan")))
+    aset = _m(r.get("analysis_setup"))
+    _absorb_plan(_m(aset.get("combination_plan")))
+    _absorb_plan(aset)
+    for cname, role in _m(aset.get("combination_roles")).items():
+        cs = _text(cname).strip()
+        rl = _text(role).strip().lower()
+        if not cs:
+            continue
+        if any(tok in rl for tok in ("seis", "ductile", "capacity", "earthq", "spec")):
+            seismic_set.add(cs)
+        elif any(tok in rl for tok in ("grav", "serv", "temp", "dead", "live")):
+            non_seismic_set.add(cs)
+
+    for j in _seq(_get(r, "r10_live", "scwb_joints")):
+        jm = _m(j)
+        for s in _seq(_m(jm.get("low_axial_exception")).get("seismic_combinations")):
+            st = _text(s).strip()
+            if st:
+                seismic_set.add(st)
+        for c in _seq(_m(jm.get("seismic_axial_interval_check")).get("cases")):
+            st = _text(_m(c).get("combination")).strip()
+            if st:
+                seismic_set.add(st)
+
+    pf = _m(r.get("preflight_model_audit")) or _m(_m(r.get("analysis_setup_reconciliation")).get("preflight_model_audit"))
+    for chk in _seq(pf.get("checks")):
+        cm = _m(chk)
+        if _text(cm.get("id") or cm.get("check_id")) in ("combination_book", "combination_coefficients"):
+            det = _m(cm.get("details"))
+            for row in _seq(det.get("flattened_seismic_combos")):
+                st = _text(_m(row).get("combination")).strip()
+                if st:
+                    seismic_set.add(st)
+            for ts in _seq(det.get("two_stage_coefficient_audits")):
+                for row in _seq(_m(ts).get("flattened_seismic_combos")):
+                    st = _text(_m(row).get("combination")).strip()
+                    if st:
+                        seismic_set.add(st)
+
+    non_seismic_set -= seismic_set
+    return seismic_set, non_seismic_set
+
+
+def _combo_seismic_role(name: str, seismic_set: set[str], non_seismic_set: set[str]) -> str:
+    cname = _text(name).strip()
+    if not cname or cname == "—":
+        return "UNKNOWN"
+    if cname in seismic_set:
+        return "SEISMIC"
+    if cname in non_seismic_set:
+        return "NON_SEISMIC"
+    if seismic_set:
+        return "NON_SEISMIC"
+    if _SEISMIC_COMBO_RE.search(cname):
+        return "SEISMIC"
+    if _NON_SEISMIC_COMBO_RE.search(cname):
+        return "NON_SEISMIC"
+    return "UNKNOWN"
+
+
 # ---------------- Chapter 4 Additions: Column Axial & Capacity Shear / Confinement ----------------
 
 def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
     r = _m(report)
+    seismic_set, non_seismic_set = _classify_combination_roles(r)
     axial_tbl = _m(r.get("project_seismic_axial_table"))
     axial_rows = _seq(axial_tbl.get("rows"))
     axial_exceed = 0
@@ -944,19 +1059,40 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
     shear_basis_template = 0
     shear_exceed_ids: list[str] = []
     shear_members: list[dict[str, Any]] = []
+    gov_combos: set[str] = set()
+    shear_seismic_gov = 0
+    shear_non_seismic_gov = 0
+    spectral_shear_eval = 0
+    spectral_shear_exc = 0
+    d_limited_cnt = 0
     for mid, pm in per_member.items():
         if not isinstance(pm, Mapping):
             continue
         conf = _m(pm.get("confinement_regions"))
         cts = _m(pm.get("column_transverse_and_shear"))
-        eng_axes = _m(_get(cts, "engineer_capacity_shear_ve", "axes"))
+        eng_cap = _m(cts.get("engineer_capacity_shear_ve"))
+        eng_axes = _m(eng_cap.get("axes"))
         if eng_axes:
             axes = eng_axes
             shear_basis_selected += 1
         else:
-            axes = _m(_get(cts, "capacity_shear_ve", "axes"))
+            eng_cap = _m(cts.get("capacity_shear_ve"))
+            axes = _m(eng_cap.get("axes"))
             if axes:
                 shear_basis_template += 1
+        spec_sh = _m(eng_cap.get("spectral_shear") or cts.get("spectral_shear") or cts.get("engineer_spectral_shear"))
+        spec_d_limited = False
+        if spec_sh:
+            spectral_shear_eval += 1
+            if spec_sh.get("d_reduction_applied") is True:
+                d_limited_cnt += 1
+                spec_d_limited = True
+            if any(
+                (_num(_m(c_row).get("utilization_ts500")) or 0.0) > 1.0
+                for ax in _m(spec_sh.get("axes")).values()
+                for c_row in _seq(_m(ax).get("cases"))
+            ):
+                spectral_shear_exc += 1
         best_u: float | None = None
         best_vd: float | None = None
         best_ve: float | None = None
@@ -977,8 +1113,15 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
                     best_ve = _num(c_row.get("ve_scwb_scenario_kn")) or _num(c_row.get("ve_unreduced_kn"))
                     best_vr = _num(c_row.get("vr_ts500_min_kn"))
                     best_combo = _text(c_row.get("combination"))
+        combo_role = _combo_seismic_role(best_combo, seismic_set, non_seismic_set)
+        if best_combo:
+            gov_combos.add(best_combo)
         if best_u is not None:
             shear_evaluated += 1
+            if combo_role == "SEISMIC":
+                shear_seismic_gov += 1
+            elif combo_role == "NON_SEISMIC":
+                shear_non_seismic_gov += 1
             if best_u > 1.0:
                 shear_exceed += 1
                 shear_exceed_ids.append(str(mid))
@@ -995,6 +1138,8 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
             "ve_kn": best_ve,
             "vr_kn": best_vr,
             "combination": best_combo,
+            "combination_role": combo_role,
+            "spectral_d_limited": spec_d_limited,
             "max_ve_vr": best_u,
         })
     shear_members.sort(
@@ -1002,6 +1147,7 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
         reverse=True,
     )
     shear_basis = "ENGINEER_SELECTED_CAGE" if shear_basis_selected > 0 else ("SCENARIO_TEMPLATE_CAGE" if shear_basis_template > 0 else "")
+    shear_non_seismic_only = shear_evaluated > 0 and shear_seismic_gov == 0 and shear_non_seismic_gov > 0
 
     return {
         "axial": {
@@ -1016,6 +1162,13 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
             "exceedance_member_ids": shear_exceed_ids,
             "basis": shear_basis,
             "max_ve_vr_ratio": shear_max,
+            "governing_combos": sorted(gov_combos),
+            "seismic_governing_count": shear_seismic_gov,
+            "non_seismic_governing_count": shear_non_seismic_gov,
+            "non_seismic_governing_only": shear_non_seismic_only,
+            "spectral_shear_evaluated": spectral_shear_eval,
+            "spectral_shear_exceedances": spectral_shear_exc,
+            "spectral_shear_d_limited_count": d_limited_cnt,
             "top_members": shear_members[:15],
         },
     }
@@ -1075,6 +1228,27 @@ def render_column_engineering_html(data: Mapping[str, Any], *, lang: str = "en")
             (_lbl(lang, "Shear Cage Basis", "Kesme Kafes Dayanağı"), basis_txt),
             (_lbl(lang, "Max Ve / Vr (TS 500)", "Maksimum Ve / Vr (TS 500)"), _fmt(sh.get("max_ve_vr_ratio"), 3)),
         ]))
+        if sh.get("non_seismic_governing_only") is True:
+            combos_txt = ", ".join(_seq(sh.get("governing_combos"))) or "static"
+            spec_n = int(sh.get("spectral_shear_evaluated") or 0)
+            dlim_n = int(sh.get("spectral_shear_d_limited_count") or 0)
+            ns_en = (
+                f"NON_SEISMIC_STATIC_SHEAR_BASIS: Governing Ve/Vr rows reflect non-seismic static combinations only "
+                f"({combos_txt}) without signed seismic demand; seismic spectral/D-limited shear evaluated on {spec_n} columns "
+                f"(D-limited={dlim_n})."
+            )
+            ns_tr = (
+                f"NON_SEISMIC_STATIC_SHEAR_BASIS: Yönetici Ve/Vr satırları yalnızca deprem dışı statik kombinasyonlara dayanır "
+                f"({combos_txt}); D-sınırlı spektral deprem kesmesi {spec_n} kolonda ayrıca izlenmektedir (D-sınırlı={dlim_n})."
+            )
+            out.append(f'<div class="banner"><strong>{_esc(_lbl(lang, ns_en, ns_tr))}</strong></div>')
+        elif int(sh.get("non_seismic_governing_count") or 0) > 0:
+            ns_cnt = int(sh.get("non_seismic_governing_count") or 0)
+            s_cnt = int(sh.get("seismic_governing_count") or 0)
+            dlim_n = int(sh.get("spectral_shear_d_limited_count") or 0)
+            mix_en = f"Note: Governing Ve/Vr combo roles: {s_cnt} seismic, {ns_cnt} non-seismic static (D-limited spectral shear controls={dlim_n})."
+            mix_tr = f"Not: Yönetici Ve/Vr kombinasyon rolleri: {s_cnt} depremli, {ns_cnt} deprem dışı statik (D-sınırlı spektral kesme={dlim_n})."
+            out.append(f'<p class="muted">{_esc(_lbl(lang, mix_en, mix_tr))}</p>')
         s_rows = [[
             m.get("member_id"),
             m.get("longitudinal") or "—",
@@ -1084,7 +1258,11 @@ def render_column_engineering_html(data: Mapping[str, Any], *, lang: str = "en")
             _fmt(m.get("ve_kn"), 1) or "—",
             _fmt(m.get("vr_kn"), 1) or "—",
             _fmt(m.get("max_ve_vr"), 3),
-            m.get("combination") or "—",
+            (
+                f"{m.get('combination') or '—'} [{m.get('combination_role')}]"
+                if m.get("combination") and m.get("combination_role") in ("SEISMIC", "NON_SEISMIC")
+                else (m.get("combination") or "—")
+            ),
         ] for m in _seq(sh.get("top_members"))]
         out.append(_table(
             [
@@ -1530,6 +1708,7 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
         j_idx = (0, 1, 2, 4, 5, 9, 10, 11, 12)
     j_top = [[rs[i] if i < len(rs) else "" for i in j_idx] for _, rs in ranked[:20]]
 
+    seismic_set, non_seismic_set = _classify_combination_roles(r)
     scwb_joints = _seq(_get(r, "r10_live", "scwb_joints"))
     raw_scwb_count = len(scwb_joints)
     seen_scwb_keys: set[tuple[str, str, tuple[str, ...], tuple[str, ...]]] = set()
@@ -1548,6 +1727,15 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
     }
     exempt_and_satisfied = 0
     min_ratio: float | None = None
+    scwb_gov_combos: set[str] = set()
+    scwb_seismic_gov = 0
+    scwb_non_seismic_gov = 0
+    single_col_joint_cnt = 0
+    sai_eval = 0
+    sai_suff = 0
+    sai_inc = 0
+    sai_min_ratio: float | None = None
+    sai_combos: set[str] = set()
     for j in scwb_joints:
         if not isinstance(j, Mapping):
             continue
@@ -1592,6 +1780,23 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
 
         ex_raw = j.get("low_axial_exception")
         exempt = bool(ex_raw.get("exempt")) if isinstance(ex_raw, Mapping) else bool(ex_raw)
+        ex_status = _text(ex_raw.get("status")).strip() if isinstance(ex_raw, Mapping) else ""
+        if ex_status == "NOT_A_TWO_COLUMN_JOINT" or len(col_tuple) < 2:
+            single_col_joint_cnt += 1
+
+        sai = _m(j.get("seismic_axial_interval_check"))
+        if sai:
+            sai_eval += 1
+            if sai.get("sufficient") is True or _text(sai.get("status")).strip() == "SCWB_EQ_7_3_INTERVAL_SUFFICIENT":
+                sai_suff += 1
+            else:
+                sai_inc += 1
+            sai_r = _num(sai.get("minimum_ratio_lower"))
+            if sai_r is not None and (sai_min_ratio is None or sai_r < sai_min_ratio):
+                sai_min_ratio = sai_r
+            sai_c = _text(sai.get("governing_combination")).strip()
+            if sai_c:
+                sai_combos.add(sai_c)
 
         # Do NOT fall back to template scenario_reference_satisfied=False when engineer_selected_scwb has None (boundary review)!
         if has_sel:
@@ -1628,10 +1833,19 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
         exclusive_counts[exclusive] = exclusive_counts.get(exclusive, 0) + 1
 
         gov_label = ""
+        gov_combo_name = ""
         if gov_case:
+            gov_combo_name = _text(gov_case.get("output_case")).strip()
             sgn = gov_case.get("rotation_sign")
             sgn_txt = f" ({'+' if sgn == 1 else '-'})" if sgn in (1, -1) else ""
-            gov_label = f"{_text(gov_case.get('output_case'))}{sgn_txt}"
+            gov_label = f"{gov_combo_name}{sgn_txt}"
+        if gov_combo_name:
+            scwb_gov_combos.add(gov_combo_name)
+            role = _combo_seismic_role(gov_combo_name, seismic_set, non_seismic_set)
+            if role == "SEISMIC":
+                scwb_seismic_gov += 1
+            elif role == "NON_SEISMIC":
+                scwb_non_seismic_gov += 1
 
         recs.append({
             "joint_id": _text(j.get("joint_id")),
@@ -1649,6 +1863,12 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "status": _text(j.get("status")),
         })
     recs.sort(key=lambda x: (1 if x["exempt"] else 0, 1 if x["norm_ratio"] is None else 0, x["norm_ratio"] if x["norm_ratio"] is not None else 1e18))
+    scwb_non_seismic_only = len(scwb_gov_combos) > 0 and scwb_seismic_gov == 0 and scwb_non_seismic_gov > 0
+    scwb_basis_status = (
+        "HOLD_NON_SEISMIC_SCWB_BASIS"
+        if scwb_non_seismic_only
+        else ("PARTIAL_SINGLE_COLUMN_JOINTS" if single_col_joint_cnt > 0 else "OK")
+    )
 
     return {
         "joint_shear": {
@@ -1673,6 +1893,19 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             "exclusive_disposition_counts": exclusive_counts,
             "exempt_and_satisfied_count": exempt_and_satisfied,
             "min_ratio_non_exempt": min_ratio,
+            "governing_combos": sorted(scwb_gov_combos),
+            "seismic_governing_count": scwb_seismic_gov,
+            "non_seismic_governing_count": scwb_non_seismic_gov,
+            "non_seismic_governing_only": scwb_non_seismic_only,
+            "single_column_joint_count": single_col_joint_cnt,
+            "scwb_basis_status": scwb_basis_status,
+            "seismic_axial_interval_summary": {
+                "evaluated_count": sai_eval,
+                "sufficient_count": sai_suff,
+                "inconclusive_count": sai_inc,
+                "min_ratio_lower": sai_min_ratio,
+                "governing_combos": sorted(sai_combos),
+            },
             "slab_steel_participation_included": False,
             "qualification_status": "HOLD_SLAB_STEEL_EXCLUDED_CONDITIONAL",
             "rebar_basis": "ENGINEER_SELECTED_CANDIDATE_CAGE",
@@ -1748,6 +1981,20 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
         parts.append(
             f'<h3>{_esc(_lbl(lang, "7.2 · Strong-Column Weak-Beam Check (SCWB — TBDY 7.3.5 — ΣMr_col ≥ 1.2 ΣMr_beam · Top 20 Critical)", "7.2 · Güçlü Kolon–Zayıf Kiriş Kontrolü (SCWB — TBDY 7.3.5 — ΣMr_kol ≥ 1.2 ΣMr_kir · En Kritik 20)"))}</h3>'
         )
+        if sc.get("non_seismic_governing_only") is True:
+            gov_c_txt = ", ".join(_seq(sc.get("governing_combos"))) or "static"
+            ns_scwb_en = (
+                f"HOLD_NON_SEISMIC_SCWB_BASIS: SCWB governing static combinations contain NO seismic combinations "
+                f"(observed only: {gov_c_txt}). Seismic SCWB requires signed or interval seismic axial-moment verification."
+            )
+            ns_scwb_tr = (
+                f"HOLD_NON_SEISMIC_SCWB_BASIS: SCWB yönetici statik kombinasyonları DEPREM kombinasyonu içermemektedir "
+                f"(yalnızca gözlenen: {gov_c_txt}). Depremli SCWB için işaretli veya aralıklı deprem doğrulaması gerekir."
+            )
+            parts.append(f'<div class="banner"><strong>{_esc(_lbl(lang, ns_scwb_en, ns_scwb_tr))}</strong></div>')
+        sai_sum = _m(sc.get("seismic_axial_interval_summary"))
+        sai_eval_n = int(sai_sum.get("evaluated_count") or 0)
+        single_col_n = int(sc.get("single_column_joint_count") or 0)
         slab_excl = sc.get("slab_steel_participation_included") is False
         sat_label_tr = (
             "koşullu sağlayan (HOLD — döşeme donatısı hariç)"
@@ -1795,6 +2042,32 @@ def render_joints_and_scwb_html(sec: Mapping[str, Any], *, lang: str = "en") -> 
                 _lbl(lang, overlap_en, overlap_tr),
             ),
             (_lbl(lang, "Minimum ratio among non-exempt checks", "Muaf olmayan kontrollerde minimum oran"), _fmt(sc.get("min_ratio_non_exempt"), 3)),
+            *(
+                [(
+                    _lbl(lang, "Top-story / single-column joints (NOT_A_TWO_COLUMN_JOINT)", "Üst kat / tek kolonlu düğümler (NOT_A_TWO_COLUMN_JOINT)"),
+                    _lbl(lang, f"{single_col_n} joint-dir rows (TBDY §7.3.5.3(b) roof/single-column applicability)", f"{single_col_n} düğüm-yön satırı (TBDY §7.3.5.3(b) çatı/tek kolon uygulanabilirliği)"),
+                )]
+                if single_col_n > 0
+                else []
+            ),
+            *(
+                [(
+                    _lbl(lang, "Seismic axial interval check (TBDY 7.3.5.3)", "Depremli eksenel aralık kontrolü (TBDY 7.3.5.3)"),
+                    _lbl(
+                        lang,
+                        f"{int(sai_sum.get('sufficient_count') or 0)}/{sai_eval_n} SCWB_EQ_7_3_INTERVAL_SUFFICIENT · "
+                        f"{int(sai_sum.get('inconclusive_count') or 0)} inconclusive · "
+                        f"min ratio={_fmt(sai_sum.get('min_ratio_lower'), 3)} "
+                        f"({', '.join(_seq(sai_sum.get('governing_combos'))) or '—'})",
+                        f"{int(sai_sum.get('sufficient_count') or 0)}/{sai_eval_n} SCWB_EQ_7_3_INTERVAL_SUFFICIENT · "
+                        f"{int(sai_sum.get('inconclusive_count') or 0)} belirsiz · "
+                        f"min oran={_fmt(sai_sum.get('min_ratio_lower'), 3)} "
+                        f"({', '.join(_seq(sai_sum.get('governing_combos'))) or '—'})",
+                    ),
+                )]
+                if sai_eval_n > 0
+                else []
+            ),
         ]))
         s_rows = []
         for r in _seq(sc.get("bottom_rows")):

@@ -140,6 +140,22 @@ def _preflight_snap(area_mods=None, *, eccen: float = 0.05, with_beta: bool = Tr
         names.append(nm)
         audit.append({"combination": nm, "operator": "Envelope", "spectral_case_references": []})
     roles = prof["case_roles"]
+    dead_p = prof["dead_load_patterns"][0]
+    live_p = roles["live_load_pattern"]
+    combo_rows: list[dict] = []
+    for nm in sorted(names):
+        entry = next((r for r in audit if r["combination"] == nm), None)
+        if not entry:
+            continue
+        if entry["operator"] == "Envelope":
+            combo_rows.append({"Name": nm, "Type": "Envelope", "LoadName": dead_p, "SF": "1"})
+        elif entry["spectral_case_references"]:
+            combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": dead_p, "SF": "1"})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": live_p, "SF": "1"})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": roles["spectrum_case_x"], "SF": "1"})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": roles["spectrum_case_y"], "SF": "0.3"})
+        else:
+            combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": dead_p, "SF": "1.4"})
     pre: dict = {
         "defined_load_patterns": sorted({*prof["dead_load_patterns"], roles["live_load_pattern"]}),
         "defined_case_names": sorted({roles["spectrum_case_x"], roles["spectrum_case_y"], prof["vertical_seismic_case"]["name"]}),
@@ -148,6 +164,7 @@ def _preflight_snap(area_mods=None, *, eccen: float = 0.05, with_beta: bool = Tr
             roles["spectrum_case_x"]: {"axis": "U1", "eccen_ratio": eccen},
             roles["spectrum_case_y"]: {"axis": "U2", "eccen_ratio": eccen},
         },
+        "combination_rows": combo_rows,
         "stories": [
             {"name": "Base", "is_base": True, "height_m": None},
             {"name": "S1", "is_base": False, "height_m": 3.5},

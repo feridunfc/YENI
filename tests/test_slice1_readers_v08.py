@@ -68,16 +68,32 @@ def _wrapper_combo_rows() -> list[dict]:
             nm_xl = f"COMB_XL_{idx}"
             rows.extend([
                 {"Name": nm_xl, "Type": "Linear Add", "LoadName": "G", "SF": "1"},
+                {"Name": nm_xl, "Type": "None", "LoadName": "Q", "SF": "1"},
                 {"Name": nm_xl, "Type": "None", "LoadName": "SPEC_XL", "SF": f"{sx}"},
                 {"Name": nm_xl, "Type": "None", "LoadName": "SPEC_YL", "SF": f"{0.3 * sy:g}"},
             ])
             nm_yl = f"COMB_YL_{idx}"
             rows.extend([
                 {"Name": nm_yl, "Type": "Linear Add", "LoadName": "G", "SF": "1"},
+                {"Name": nm_yl, "Type": "None", "LoadName": "Q", "SF": "1"},
                 {"Name": nm_yl, "Type": "None", "LoadName": "SPEC_XL", "SF": f"{0.3 * sx:g}"},
                 {"Name": nm_yl, "Type": "None", "LoadName": "SPEC_YL", "SF": f"{sy}"},
             ])
             idx += 1
+    rows.extend([
+        {"Name": "COMB_X_09G", "Type": "Linear Add", "LoadName": "G", "SF": "0.9"},
+        {"Name": "COMB_X_09G", "Type": "None", "LoadName": "SPEC_X", "SF": "1"},
+        {"Name": "COMB_X_09G", "Type": "None", "LoadName": "SPEC_Y", "SF": "0.3"},
+        {"Name": "COMB_Y_09G", "Type": "Linear Add", "LoadName": "G", "SF": "0.9"},
+        {"Name": "COMB_Y_09G", "Type": "None", "LoadName": "SPEC_X", "SF": "0.3"},
+        {"Name": "COMB_Y_09G", "Type": "None", "LoadName": "SPEC_Y", "SF": "1"},
+        {"Name": "COMB_XL_09G", "Type": "Linear Add", "LoadName": "G", "SF": "0.9"},
+        {"Name": "COMB_XL_09G", "Type": "None", "LoadName": "SPEC_XL", "SF": "1"},
+        {"Name": "COMB_XL_09G", "Type": "None", "LoadName": "SPEC_YL", "SF": "0.3"},
+        {"Name": "COMB_YL_09G", "Type": "Linear Add", "LoadName": "G", "SF": "0.9"},
+        {"Name": "COMB_YL_09G", "Type": "None", "LoadName": "SPEC_XL", "SF": "0.3"},
+        {"Name": "COMB_YL_09G", "Type": "None", "LoadName": "SPEC_YL", "SF": "1"},
+    ])
     return rows
 
 

@@ -865,11 +865,15 @@ def audit_seismic_100_30_combinations(
     declared_overstrength_d: float | None = None,
     require_unit_or_d_major: bool = False,
     require_four_signs: bool = False,
+    is_response_spectrum: bool = False,
+    require_both_directions: bool = False,
+    require_gravity_branches: bool = False,
     vertical_case: str | None = None,
     sds: float | None = None,
     dead_patterns: Sequence[str] = (),
+    live_patterns: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Verify exact 100/30 orthogonal ratios, major scales, 4-sign coverage, and Ez."""
+    """Verify exact 100/30 orthogonal ratios, major scales, 4-sign/RS coverage, and Ez."""
     from fractions import Fraction
     from ..earthquake_combinations import coefficient_subcondition
     from ..source_control_bundle import MET
@@ -892,6 +896,12 @@ def audit_seismic_100_30_combinations(
     expected_ez = (2.0 / 3.0) * float(sds) if (sds is not None and math.isfinite(float(sds)) and float(sds) > 0.0) else None
     flattened_seismic_combos: list[dict[str, Any]] = []
     observed_majors: list[float] = []
+    has_1_0g_q = False
+    has_0_9g = False
+    ez_used_in_seismic = False
+    ez_signs_in_seismic: set[str] = set()
+    dead_list = [str(d) for d in dead_patterns if d]
+    live_list = [str(l) for l in live_patterns if l]
 
     for nm in sorted(combo_terms):
         if combo_op.get(nm) != "Linear Add":
@@ -916,6 +926,32 @@ def audit_seismic_100_30_combinations(
         if fx == 0 and fy == 0:
             continue
         evaluated += 1
+        if vertical_case:
+            fz_seis = coeffs.get(vertical_case, Fraction(0))
+            if fz_seis != 0:
+                ez_used_in_seismic = True
+                ez_signs_in_seismic.add("+" if fz_seis > 0 else "-")
+        if dead_list:
+            dead_vals = [float(coeffs.get(d, Fraction(0))) for d in dead_list if abs(float(coeffs.get(d, Fraction(0)))) > 1e-4]
+            if dead_vals:
+                # TBDY 2018 §4.4.2.1-4.4.2.2: G+Q+0.2*SDS*G yields dead factor >= 1.0 (typically 1.0..1.45),
+                # while 0.9G-0.2*SDS*G yields reduced positive dead factor <= 0.9 (typically 0.45..0.90).
+                uniform_dead = (max(dead_vals) - min(dead_vals)) <= 1e-3
+                d_val = dead_vals[0]
+                is_1_0g = uniform_dead and (0.99 <= d_val <= 1.55)
+                is_0_9g = uniform_dead and (0.20 <= d_val <= 0.91)
+                if live_list:
+                    has_live = any(float(coeffs.get(l, Fraction(0))) > 1e-4 for l in live_list)
+                    no_live = all(abs(float(coeffs.get(l, Fraction(0)))) <= 1e-4 for l in live_list)
+                    if is_1_0g and has_live:
+                        has_1_0g_q = True
+                    if is_0_9g and no_live:
+                        has_0_9g = True
+                else:
+                    if is_1_0g:
+                        has_1_0g_q = True
+                    if is_0_9g:
+                        has_0_9g = True
         sub = coefficient_subcondition(fx, fy)
         major_val = max(abs(float(fx)), abs(float(fy)))
         observed_majors.append(major_val)
@@ -987,14 +1023,32 @@ def audit_seismic_100_30_combinations(
             if not any(abs(major - allowed) <= 1e-4 for allowed in allowed_majors)
         ]
 
+    effective_four_signs = bool(require_four_signs and not is_response_spectrum)
+    effective_both_dirs = bool(require_both_directions or is_response_spectrum)
+    missing_principal_directions = [
+        axis for axis in ("X", "Y") if not observed_signs[axis]
+    ]
+    missing_gravity_branches: list[str] = []
+    if dead_list:
+        if not has_1_0g_q:
+            missing_gravity_branches.append("1.0G+Q")
+        if not has_0_9g:
+            missing_gravity_branches.append("0.9G")
+
     if evaluated == 0:
         status = "NO_ORTHOGONAL_SEISMIC_COMBOS"
     elif mismatched:
         status = "ORTHOGONAL_RATIO_MISMATCH"
     elif require_unit_or_d_major and scale_mismatches:
         status = "MAJOR_COEFFICIENT_INVALID"
-    elif require_four_signs and (missing_sign_patterns["X"] or missing_sign_patterns["Y"]):
+    elif effective_both_dirs and missing_principal_directions:
+        status = "MISSING_PRINCIPAL_DIRECTION"
+    elif effective_four_signs and (missing_sign_patterns["X"] or missing_sign_patterns["Y"]):
         status = "INCOMPLETE_FOUR_SIGN_ENVELOPE"
+    elif require_gravity_branches and dead_list and missing_gravity_branches:
+        status = "MISSING_GRAVITY_SEISMIC_BRANCHES"
+    elif require_gravity_branches and ez_used_in_seismic and len(ez_signs_in_seismic) < 2:
+        status = "MISSING_SIGNED_VERTICAL_SEISMIC_BRANCH"
     elif ez_mismatches:
         status = "EZ_COEFFICIENT_MISMATCH"
     else:
@@ -1005,6 +1059,7 @@ def audit_seismic_100_30_combinations(
         "code_ref": "TBDY 2018 §4.4.2.1 / Eq. 4.9",
         "spectrum_x": spectrum_x,
         "spectrum_y": spectrum_y,
+        "leaf_case_type": "RESPONSE_SPECTRUM" if is_response_spectrum else "SIGNED_STATIC",
         "status": status,
         "evaluated_seismic_combos": evaluated,
         "exact_100_30_count": exact_ok,
@@ -1012,6 +1067,14 @@ def audit_seismic_100_30_combinations(
         "scale_mismatches": scale_mismatches,
         "observed_sign_patterns": {k: sorted(v) for k, v in observed_signs.items()},
         "missing_sign_patterns": missing_sign_patterns,
+        "missing_principal_directions": missing_principal_directions,
+        "gravity_branches_observed": {
+            "has_1_0g_q": has_1_0g_q,
+            "has_0_9g": has_0_9g,
+            "ez_used_in_seismic": ez_used_in_seismic,
+            "ez_signs_in_seismic": sorted(ez_signs_in_seismic),
+        },
+        "missing_gravity_branches": missing_gravity_branches,
         "ez_checked_combos": ez_checked,
         "ez_mismatches": ez_mismatches,
         "flattened_seismic_combos": flattened_seismic_combos,

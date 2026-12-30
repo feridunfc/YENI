@@ -552,11 +552,26 @@ def evaluate_beam_independent_design(
         ties = b.get("engineer_stirrups") or {}
         def positive(value):
             return type(value) in (int, float) and math.isfinite(value) and value > 0
+        def finite_num(value):
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+        offs = b.get("end_offsets_mm")
+        offsets_ok = (
+            isinstance(offs, Mapping)
+            and finite_num(offs.get("I"))
+            and finite_num(offs.get("J"))
+        )
         base_ok = (
             stage_counts[uid] == 1
             and positive((ties.get("confinement") or {}).get("zone_length_mm"))
             and all(positive((ties.get(zone) or {}).get(k)) for zone in ("confinement", "span")
                     for k in ("diameter_mm", "asw_mm2", "spacing_mm"))
+            and positive(ties.get("fywd_mpa"))
+            and positive(ties.get("effective_depth_mm"))
+            and positive(b.get("width_mm"))
+            and positive(b.get("height_mm"))
+            and positive(b.get("length_mm"))
+            and positive(b.get("fyk_mpa"))
+            and offsets_ok
             and bool((b.get("engineer_midspan") or {}).get("bars"))
             and all(b.get("point_" + side.lower()) == member.get("UniquePt" + side)
                     and member.get("UniquePt" + side) in points for side in ("I", "J"))
@@ -607,10 +622,15 @@ def evaluate_beam_independent_design(
     col_joints: dict[str, list[tuple[str, float]]] = {}
     col_footprints: list[tuple[str, float, float, float, float, float, float]] = []
     for cr in c_conn:
-        cid = cr["UniqueName"]
+        cid = cr.get("UniqueName")
+        if not cid:
+            continue
         dims = rect_sects.get(f_assign.get(cid, ""), (0.0, 0.0))
         min_side = min(dims)
-        p1, p2 = points[cr["UniquePtI"]], points[cr["UniquePtJ"]]
+        p1 = points.get(cr.get("UniquePtI"))
+        p2 = points.get(cr.get("UniquePtJ"))
+        if p1 is None or p2 is None:
+            continue
         col_footprints.append((
             cid,
             p1[0] - min_side / 2000.0, p1[0] + min_side / 2000.0,
@@ -618,7 +638,9 @@ def evaluate_beam_independent_design(
             min(p1[2], p2[2]), max(p1[2], p2[2]),
         ))
         for end_k in ("UniquePtI", "UniquePtJ"):
-            col_joints.setdefault(cr[end_k], []).append((cid, min_side))
+            pt_id = cr.get(end_k)
+            if pt_id:
+                col_joints.setdefault(pt_id, []).append((cid, min_side))
 
     beam_segs = []
     for uid, b in beam_map.items():
