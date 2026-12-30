@@ -22,7 +22,15 @@ from .engineering.model_audit_gate import (
     audit_tbdy_model_by_coefficients,
     audit_tbdy_model_preflight,
 )
-from .etabs_source_gateway_windows import field_schema, read_table, seal, selected_cases, set_cases
+from .etabs_source_gateway_windows import (
+    field_schema,
+    read_table,
+    seal,
+    selected_cases,
+    selected_combinations,
+    set_cases,
+    set_combinations,
+)
 from .live_etabs import CAPTURE_UNIT_CODE, _with_etabs
 from .model_profile import ModelProfileError, detect_model_profile, resolve_model_profile
 
@@ -135,6 +143,118 @@ def _available_table_names(db: Any) -> list[str] | None:
     elif isinstance(raw, (list, tuple)):
         names = [str(x) for x in raw if isinstance(x, str)]
     return names or None
+
+
+def _read_catalog_table_with_status(
+    db: Any,
+    key: str,
+    available: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Read a table while distinguishing catalog-absent from actual CAPTURE_ERROR."""
+    if available is not None and key not in available:
+        return {"table_key": key, "status": "EMPTY_TABLE", "rows": [], "absent_from_catalog": True}
+    res = _read_table_with_status(db, key)
+    if (
+        available is None
+        and res.get("status") == "CAPTURE_ERROR"
+        and getattr(db, "GetAvailableTables", None) is None
+        and "ETABS_RET_CODE_1" in str(res.get("error") or "")
+    ):
+        return {"table_key": key, "status": "EMPTY_TABLE", "rows": [], "absent_from_catalog": True}
+    return res
+
+
+def _resolve_canonical_edb_path(model_filename: Any) -> str:
+    """Resolve sibling .EDB when ETABS reports a .$et text export path."""
+    raw = str(model_filename or "")
+    if not raw.strip():
+        return raw
+    path = Path(raw)
+    if path.suffix.lower() == ".$et":
+        for ext in (".EDB", ".edb"):
+            cand = path.with_suffix(ext)
+            if cand.is_file():
+                return str(cand)
+    return raw
+
+
+def _discover_seismic_static_cases(
+    sap: Any,
+    defined_cases: Sequence[str],
+    load_pattern_rows: Sequence[Mapping[str, Any]],
+    *,
+    db: Any = None,
+    case_statuses: Mapping[str, int] | None = None,
+    available_tables: Sequence[str] | None = None,
+) -> list[str]:
+    """Discover pure-seismic solved LinearStatic cases via CSI API without project literals."""
+    seismic_patterns = {
+        str(row["Name"]).strip()
+        for row in load_pattern_rows
+        if isinstance(row, Mapping)
+        and row.get("Name")
+        and str(row.get("Type") or "").strip().casefold() in ("quake", "seismic")
+    }
+    if not seismic_patterns:
+        return []
+
+    static_linear = getattr(getattr(sap, "LoadCases", None), "StaticLinear", None)
+    get_loads = getattr(static_linear, "GetLoads", None) if static_linear is not None else None
+    discovered: list[str] = []
+    if callable(get_loads):
+        for name in defined_cases:
+            cname = str(name or "").strip()
+            if not cname:
+                continue
+            if case_statuses and case_statuses.get(cname) != 4:
+                continue
+            try:
+                raw = get_loads(cname)
+            except Exception:
+                continue
+            if not isinstance(raw, (tuple, list)) or len(raw) < 5:
+                continue
+            n_loads, load_types, load_names, _sfs, ret = raw[:5]
+            if ret != 0 or type(n_loads) is not int or n_loads <= 0:
+                continue
+            if (
+                not isinstance(load_types, (tuple, list))
+                or not isinstance(load_names, (tuple, list))
+                or len(load_types) != n_loads
+                or len(load_names) != n_loads
+            ):
+                continue
+            if all(
+                str(lt).strip() == "Load" and str(ln).strip() in seismic_patterns
+                for lt, ln in zip(load_types, load_names)
+            ):
+                if cname not in discovered:
+                    discovered.append(cname)
+        return discovered
+
+    if db is None:
+        return []
+    lin_tbl = _read_catalog_table_with_status(db, "Load Case Definitions - Linear Static", available_tables)
+    if lin_tbl.get("status") != "CAPTURED":
+        return []
+    by_case: dict[str, list[Mapping[str, Any]]] = {}
+    for row in lin_tbl.get("rows") or ():
+        if isinstance(row, Mapping) and row.get("Name"):
+            by_case.setdefault(str(row["Name"]).strip(), []).append(row)
+    name_set = {str(c).strip() for c in defined_cases if c}
+    for cname, rows in by_case.items():
+        if name_set and cname not in name_set:
+            continue
+        if case_statuses and case_statuses.get(cname) != 4:
+            continue
+        if rows and all(
+            str(r.get("LoadType") or "").strip() == "Load"
+            and str(r.get("LoadName") or "").strip() in seismic_patterns
+            for r in rows
+        ):
+            if cname not in discovered:
+                discovered.append(cname)
+    return discovered
 
 
 def _read_area_modifier_override_table(db: Any) -> dict[str, Any]:
@@ -257,6 +377,10 @@ def _bind_live_native_v08_scaling(
     sap: Any,
     defined_cases: Sequence[str],
     spectrum_def_rows: Sequence[Mapping[str, Any]],
+    *,
+    profile_static_cases: Sequence[str] = (),
+    seismic_static_cases: Sequence[str] = (),
+    diagnostics: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Read solved equivalent-static/spectrum tables and bind native V08 beta once."""
     from .engineering.equivalent_storey_forces import (
@@ -265,30 +389,65 @@ def _bind_live_native_v08_scaling(
         project_native_storey_forces,
     )
 
+    def _diag(status: str, detail: str | None = None) -> None:
+        if diagnostics is not None:
+            diagnostics["status"] = status
+            if detail:
+                diagnostics["error"] = detail
+
     spectrum_cases = [
         str(row["Name"])
         for row in spectrum_def_rows
         if isinstance(row, Mapping) and row.get("Name") and str(row.get("LoadName") or "") in ("U1", "U2")
     ]
-    static_cases = discover_equivalent_static_cases(defined_cases, spectrum_cases)
+    static_cases = discover_equivalent_static_cases(
+        defined_cases,
+        spectrum_cases,
+        profile_static_cases=profile_static_cases,
+        seismic_static_cases=seismic_static_cases,
+    )
     if not static_cases or not spectrum_cases:
+        _diag("EQUIVALENT_STATIC_CASES_ABSENT")
         return None
     db = sap.DatabaseTables
     try:
         orig_cases = selected_cases(db)
-    except Exception:
+    except Exception as exc:
+        _diag("SELECTED_CASES_READ_FAILED", f"{type(exc).__name__}: {exc}")
         return None
+    orig_combos: tuple[str, ...] | None = None
+    has_combo_api = hasattr(db, "GetLoadCombinationsSelectedForDisplay") and hasattr(
+        db, "SetLoadCombinationsSelectedForDisplay"
+    )
+    if has_combo_api:
+        try:
+            orig_combos = selected_combinations(db)
+        except Exception as exc:
+            _diag("SELECTED_COMBOS_READ_FAILED", f"{type(exc).__name__}: {exc}")
+            orig_combos = None
     target_cases = tuple(dict.fromkeys([*static_cases, *spectrum_cases]))
-    changed = False
+    changed_cases = False
+    changed_combos = False
     try:
         set_cases(db, target_cases)
-        changed = True
+        changed_cases = True
         got_cases = selected_cases(db)
         if len(got_cases) != len(target_cases) or set(got_cases) != set(target_cases):
+            _diag("TEMPORARY_CASE_SELECTION_NOT_CONFIRMED")
             return None
+        if orig_combos is not None and orig_combos:
+            set_combinations(db, ())
+            changed_combos = True
+            if selected_combinations(db):
+                _diag("TEMPORARY_COMBO_CLEAR_NOT_CONFIRMED")
+                return None
         base_reactions = read_table(db, "Base Reactions")
         story_forces = read_table(db, "Story Forces")
         if base_reactions.get("status") != "CAPTURED" or story_forces.get("status") != "CAPTURED":
+            _diag(
+                "NATIVE_FORCE_TABLES_NOT_CAPTURED",
+                f"base={base_reactions.get('status')}, story={story_forces.get('status')}",
+            )
             return None
         capture = seal({
             "status": "CAPTURED",
@@ -314,18 +473,39 @@ def _bind_live_native_v08_scaling(
             "capture": capture,
         })
         forces = project_native_storey_forces(
-            packet, spectrum_cases=spectrum_cases, static_cases=static_cases,
+            packet,
+            spectrum_cases=spectrum_cases,
+            static_cases=static_cases,
         )
         scaling = evaluate_native_modal_base_shear_scaling(packet, forces)
-        return dict(scaling) if isinstance(scaling, Mapping) else None
-    except Exception:
+        if not isinstance(scaling, Mapping):
+            _diag("V08_EVALUATION_EMPTY")
+            return None
+        _diag("CAPTURED")
+        return dict(scaling)
+    except Exception as exc:
+        _diag("V08_BIND_EXCEPTION", f"{type(exc).__name__}: {exc}")
         return None
     finally:
-        if changed:
-            set_cases(db, orig_cases)
-            restored_cases = selected_cases(db)
-            if len(restored_cases) != len(orig_cases) or set(restored_cases) != set(orig_cases):
-                raise RuntimeError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED")
+        restore_failed = False
+        if changed_cases:
+            try:
+                set_cases(db, orig_cases)
+                restored_cases = selected_cases(db)
+                if len(restored_cases) != len(orig_cases) or set(restored_cases) != set(orig_cases):
+                    restore_failed = True
+            except Exception:
+                restore_failed = True
+        if changed_combos and orig_combos is not None:
+            try:
+                set_combinations(db, orig_combos)
+                restored_combos = selected_combinations(db)
+                if len(restored_combos) != len(orig_combos) or set(restored_combos) != set(orig_combos):
+                    restore_failed = True
+            except Exception:
+                restore_failed = True
+        if restore_failed:
+            raise RuntimeError("CRITICAL_ETABS_DISPLAY_SELECTION_RESTORE_FAILED")
 
 
 def _classify_load_patterns(load_pattern_rows: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[str]]:
@@ -428,18 +608,37 @@ def _parse_mass_source(
         live_pattern_factors = dict(remainder)
         live_factor = min(remainder.values()) if remainder else None
 
-    weight_includes_live = False
-    if live_set:
-        for row in combo_rows:
-            if not isinstance(row, Mapping):
+    from .engineering.analysis_setup import flatten_combination_leaves, index_combination_rows
+
+    weight_combinations: list[dict[str, Any]] = []
+    weight_mismatches: list[dict[str, Any]] = []
+    if combo_rows and dead_set and live_pattern_factors:
+        combo_op, combo_terms = index_combination_rows(combo_rows)
+        allowed_leaves = dead_set | set(live_pattern_factors)
+        for nm in sorted(combo_terms):
+            if combo_op.get(nm) != "Linear Add":
                 continue
-            cname = str(row.get("Name") or "").strip().casefold()
-            if cname == "wght" or cname.startswith("wght_") or cname.startswith("wght "):
-                ref = str(row.get("LoadName") or "")
-                sf = _to_float_or_none(row.get("SF"))
-                if ref in live_set and sf is not None and abs(sf) > 1e-9:
-                    weight_includes_live = True
-                    break
+            leaves = flatten_combination_leaves(nm, combo_op, combo_terms)
+            if not leaves or not set(leaves).issubset(allowed_leaves):
+                continue
+            if not all(abs(float(leaves.get(d, 0)) - 1.0) <= 1e-4 for d in dead_set):
+                continue
+            live_leaves = {k: float(v) for k, v in leaves.items() if k in live_pattern_factors}
+            if not live_leaves or not all(0.0 < v < 1.0 - 1e-9 for v in live_leaves.values()):
+                continue
+            mismatched_pat = {
+                k: {"combo_sf": v, "mass_source_multiplier": live_pattern_factors[k]}
+                for k, v in live_leaves.items()
+                if abs(v - live_pattern_factors[k]) > 1e-4
+            }
+            matches_ms = not mismatched_pat
+            weight_combinations.append({
+                "name": nm,
+                "live_factors": live_leaves,
+                "matches_mass_source": matches_ms,
+            })
+            if not matches_ms:
+                weight_mismatches.append({"combination": nm, "mismatches": mismatched_pat})
 
     out: dict[str, Any] = {
         "name": sel_name,
@@ -448,7 +647,8 @@ def _parse_mass_source(
         "dead_factor": dead_factor,
         "live_factor": live_factor,
         "live_pattern_factors": live_pattern_factors,
-        "weight_includes_live": weight_includes_live,
+        "weight_combinations": weight_combinations,
+        "weight_combo_mass_source_mismatches": weight_mismatches,
         "multipliers": multipliers,
         "load_pattern_definitions_missing": load_pattern_rows is not None and not bool(load_pattern_rows),
     }
@@ -823,6 +1023,10 @@ def build_preflight_snapshot_from_tables(
     base_shear_scaling: Mapping[str, Any] | None = None,
     model_profile: Any = None,
     etabs_version: str | None = None,
+    seismic_static_cases: Sequence[str] | None = None,
+    load_case_types: Mapping[str, str] | None = None,
+    table_capture_errors: Mapping[str, str] | None = None,
+    v08_bind_diagnostic: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble a normalized pre-flight audit snapshot from ETABS API lists and tables."""
     spec_case_names = {str(r["Name"]) for r in spectrum_def_rows if r.get("Name")}
@@ -1016,6 +1220,14 @@ def build_preflight_snapshot_from_tables(
         preflight_inputs["discovered_spectrum_params"] = discovered_spec_params
     if base_shear_scaling is not None:
         preflight_inputs["base_shear_scaling"] = dict(base_shear_scaling)
+    if seismic_static_cases is not None:
+        preflight_inputs["defined_seismic_static_cases"] = [str(c) for c in seismic_static_cases if c]
+    if load_case_types:
+        preflight_inputs["load_case_types"] = {str(k): str(v) for k, v in load_case_types.items()}
+    if table_capture_errors:
+        preflight_inputs["table_capture_errors"] = {str(k): str(v) for k, v in table_capture_errors.items()}
+    if v08_bind_diagnostic:
+        preflight_inputs["v08_bind_diagnostic"] = dict(v08_bind_diagnostic)
     if area_mods is not None:
         preflight_inputs["area_property_modifiers"] = area_mods
     preflight_inputs["area_assignment_modifier_table_status"] = override_status
@@ -1288,17 +1500,21 @@ def capture_preflight_on_sap(
     """Run read-only pre-flight capture & audit on an already-connected SapModel."""
     use_coeff = (mode == "coefficient") or (prof is None)
     model_filename = sap.GetModelFilename(True)
-    sha_before = _file_sha256_or_none(model_filename)
+    canonical_model_filename = _resolve_canonical_edb_path(model_filename)
+    sha_before = _file_sha256_or_none(canonical_model_filename)
     locked_before = sap.GetModelIsLocked()
     units_before = sap.GetPresentUnits()
-    # Refresh even when the enum already reads as 6: COM length getters can
-    # otherwise stay 1000x smaller than the metre tables.
-    ret = sap.SetPresentUnits(CAPTURE_UNIT_CODE)
-    if ret != 0:
-        raise RuntimeError(f"SET_UNITS_KN_M_C_FAILED:ret={ret}")
-    units_now = sap.GetPresentUnits()
-    if units_now != CAPTURE_UNIT_CODE:
-        raise RuntimeError(f"UNITS_VERIFY_FAILED:got={units_now}")
+    if locked_before is True:
+        # Refresh even when the enum already reads as 6: COM length getters can
+        # otherwise stay 1000x smaller than the metre tables.
+        ret = sap.SetPresentUnits(CAPTURE_UNIT_CODE)
+        if ret != 0:
+            raise RuntimeError(f"SET_UNITS_KN_M_C_FAILED:ret={ret}")
+        units_now = sap.GetPresentUnits()
+        if units_now != CAPTURE_UNIT_CODE:
+            raise RuntimeError(f"UNITS_VERIFY_FAILED:got={units_now}")
+    else:
+        units_now = units_before
 
     db = sap.DatabaseTables
     # Direct API avoids ETABS DatabaseTables display-filter omission of user patterns.
@@ -1326,6 +1542,16 @@ def capture_preflight_on_sap(
         else None
     )
 
+    available_tables = _available_table_names(db)
+    table_capture_errors: dict[str, str] = {}
+
+    def _read_critical_opt(key: str) -> list[dict[str, Any]]:
+        res = _read_catalog_table_with_status(db, key, available_tables)
+        if res.get("status") == "CAPTURE_ERROR":
+            table_capture_errors[key] = str(res.get("error") or "CAPTURE_ERROR")
+            return []
+        return list(res.get("rows") or [])
+
     t_lp_defs = _complete_load_pattern_definitions(
         sap, _read_optional_table(db, "Load Pattern Definitions"),
     )
@@ -1335,11 +1561,11 @@ def capture_preflight_on_sap(
         t_spec_funcs = _read_optional_table(db, "Functions - Response Spectrum - User Defined")
     t_area_mod_ov_read = _read_area_modifier_override_table(db)
     t_area_mod_ov = t_area_mod_ov_read["rows"] if t_area_mod_ov_read["status"] in ("CAPTURED", "EMPTY_TABLE") else []
-    t_spring_props = _read_optional_table(db, "Spring Property Definitions - Area Springs")
+    t_spring_props = _read_critical_opt("Spring Property Definitions - Area Springs")
     t_area_springs = _read_optional_table(db, "Area Assignments - Area Springs")
-    t_lc_summary = _read_optional_table(db, "Load Case Definitions - Summary")
-    t_wall_conn = _read_optional_table(db, "Wall Object Connectivity")
-    t_pt_coords = _read_optional_table(db, "Point Object Connectivity")
+    t_lc_summary = _read_critical_opt("Load Case Definitions - Summary")
+    t_wall_conn = _read_critical_opt("Wall Object Connectivity")
+    t_pt_coords = _read_critical_opt("Point Object Connectivity")
     t_joint_restraints = _read_optional_table(db, "Joint Assignments - Restraints")
 
     if use_coeff:
@@ -1426,8 +1652,8 @@ def capture_preflight_on_sap(
     case_statuses = _read_case_statuses(sap)
     locked_after = sap.GetModelIsLocked()
     units_after = sap.GetPresentUnits()
-    sha_after = _file_sha256_or_none(model_filename)
-    if locked_before != locked_after or units_after != CAPTURE_UNIT_CODE:
+    sha_after = _file_sha256_or_none(canonical_model_filename)
+    if locked_before != locked_after or (locked_before is True and units_after != CAPTURE_UNIT_CODE):
         raise RuntimeError("CRITICAL_ETABS_LOCK_OR_UNITS_CHANGED")
 
     gen_proof = verify_analysis_generation_proof(
@@ -1443,6 +1669,31 @@ def capture_preflight_on_sap(
         },
         required_cases=required_cases,
     )
+
+    seismic_static_cases = _discover_seismic_static_cases(
+        sap,
+        lc_names,
+        t_lp_defs,
+        db=db,
+        case_statuses=case_statuses,
+        available_tables=available_tables,
+    )
+    eq_map = prof.get("equivalent_static_cases") if (not use_coeff and isinstance(prof, Mapping)) else None
+    profile_static_cases = tuple(eq_map.values()) if isinstance(eq_map, Mapping) else ()
+    v08_diag: dict[str, Any] = {}
+    base_shear_scaling = _bind_live_native_v08_scaling(
+        sap,
+        lc_names,
+        t_spec_defs,
+        profile_static_cases=profile_static_cases,
+        seismic_static_cases=seismic_static_cases,
+        diagnostics=v08_diag,
+    )
+    load_case_types = {
+        str(row["Name"]).strip(): str(row["Type"]).strip()
+        for row in t_lc_summary
+        if isinstance(row, Mapping) and row.get("Name") and row.get("Type")
+    }
 
     etabs_version = _read_etabs_version(sap)
     snapshot = build_preflight_snapshot_from_tables(
@@ -1479,10 +1730,17 @@ def capture_preflight_on_sap(
         model_locked=locked_before,
         units=units_now,
         generation_proof=gen_proof,
-        base_shear_scaling=_bind_live_native_v08_scaling(sap, lc_names, t_spec_defs),
+        base_shear_scaling=base_shear_scaling,
         model_profile=profile_id_for_snap,
         etabs_version=etabs_version,
+        seismic_static_cases=seismic_static_cases,
+        load_case_types=load_case_types or None,
+        table_capture_errors=table_capture_errors or None,
+        v08_bind_diagnostic=v08_diag if (base_shear_scaling is None and v08_diag) else None,
     )
+    if str(canonical_model_filename) != str(model_filename):
+        snapshot["capture_metadata"]["raw_model_filename"] = str(model_filename)
+        snapshot["capture_metadata"]["model_filename"] = str(canonical_model_filename)
     if use_coeff:
         audit = audit_tbdy_model_by_coefficients(
             snapshot,
@@ -1498,7 +1756,8 @@ def capture_preflight_on_sap(
     payload: dict[str, Any] = {
         "schema": SCHEMA,
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
-        "model_filename": str(model_filename),
+        "model_filename": str(canonical_model_filename),
+        **({"raw_model_filename": str(model_filename)} if str(canonical_model_filename) != str(model_filename) else {}),
         "process_id": process_id,
         "model_locked_before": locked_before,
         "model_locked_after": locked_after,

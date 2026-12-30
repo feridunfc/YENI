@@ -100,6 +100,36 @@ def _valid_snapshot(profile_id: str, *, col_imod: float = 0.70, beam_imod: float
             {"name": "+4.50", "is_base": False, "height_m": 4.5},
         ]
     )
+    setup = _combo_setup_for(prof["combo_book_profile"])
+    names = setup["defined_combination_names"]
+    audit = setup["combination_audit"]
+    ts = prof.get("two_stage_basement_spectrum")
+    lower_x = ts["lower_x"] if ts else roles["spectrum_case_x"]
+    lower_y = ts["lower_y"] if ts else roles["spectrum_case_y"]
+    spec_x = roles["spectrum_case_x"]
+    spec_y = roles["spectrum_case_y"]
+    dead_p = prof["dead_load_patterns"][0]
+    live_p = roles["live_load_pattern"]
+    combo_rows: list[dict[str, str]] = []
+    seis_idx = 0
+    for nm in sorted(names):
+        entry = next((r for r in audit if r["combination"] == nm), None)
+        if not entry:
+            continue
+        if entry["operator"] == "Envelope":
+            combo_rows.append({"Name": nm, "Type": "Envelope", "LoadName": dead_p, "SF": "1"})
+        elif entry["spectral_case_references"]:
+            use_lower = bool(ts and (nm.startswith("EA") or "Alt" in nm or "Bap" in nm or "Temel" in nm))
+            sx_name = lower_x if use_lower else spec_x
+            sy_name = lower_y if use_lower else spec_y
+            sx_sf, sy_sf = ("1", "0.3") if (seis_idx % 2 == 0) else ("0.3", "1")
+            seis_idx += 1
+            combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": dead_p, "SF": "1"})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": live_p, "SF": "1"})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": sx_name, "SF": sx_sf})
+            combo_rows.append({"Name": nm, "Type": "None", "LoadName": sy_name, "SF": sy_sf})
+        else:
+            combo_rows.append({"Name": nm, "Type": "Linear Add", "LoadName": dead_p, "SF": "1.4"})
     return {
         "model_profile": profile_id,
         "capture_metadata": {
@@ -107,13 +137,14 @@ def _valid_snapshot(profile_id: str, *, col_imod: float = 0.70, beam_imod: float
             "model_locked": True,
             "analysis_generation_proven": True,
         },
-        "analysis_setup": _combo_setup_for(prof["combo_book_profile"]),
+        "analysis_setup": setup,
         "preflight_inputs": {
             "defined_load_patterns": sorted(set(req_patterns)),
             "defined_case_names": sorted(set(req_cases)),
             "modal_participation": {"ux_cumulative": 0.96, "uy_cumulative": 0.955},
             "spectrum_definitions": spec_defs,
             "base_shear_scaling": {"beta_x": 1.0, "beta_y": 1.0},
+            "combination_rows": combo_rows,
             "area_property_modifiers": [
                 {"name": "Wall_30cm", "role": "wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},
                 {"name": "BsmntWall_40cm", "role": "basement_wall", "f11": 0.5, "f22": 0.5, "f12": 0.5, "m11": 0.25, "m22": 0.25, "m12": 0.25},

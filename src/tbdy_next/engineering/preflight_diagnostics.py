@@ -124,7 +124,7 @@ _REASON_HINTS: tuple[tuple[str, str], ...] = (
     ("SPECTRUM_CURVE_INSUFFICIENT_POINTS", "Define at least 3 period/acceleration points in the spectrum function."),
     ("SPECTRUM_CURVE_SDS_MISMATCH", "Reconcile peak elastic spectrum Sa against declared SDS (within 5%)."),
     ("SPECTRUM_CURVE_INVALID_VALUES", "Ensure all spectrum curve (T, Sa) entries are finite non-negative numbers."),
-    ("BETA_SCALING_PENDING_V08", "Compute and record TBDY §4.8.3.1 base-shear scaling beta factors (V08)."),
+    ("BETA_SCALING_PENDING_V08", "Compute and record TBDY §4.8.4.1 base-shear scaling beta factors (V08)."),
     ("MASS_SOURCE_MISSING", "Capture Mass Source Definition table from ETABS."),
     ("MASS_SOURCE_DEFAULT_AMBIGUOUS", "Mark exactly one default Mass Source in ETABS."),
     ("MASS_SOURCE_DEAD_FACTOR_MISSING", "Include self-weight / dead load with factor 1.0 in the default Mass Source."),
@@ -304,6 +304,39 @@ def _remediation_hint(status: str, reasons: Sequence[str]) -> str:
     return "Provide missing pre-flight input and re-run audit-model."
 
 
+def _combination_book_zero_denom_status(details: Mapping[str, Any]) -> tuple[str, str] | None:
+    if not isinstance(details, Mapping):
+        return None
+    c100 = details.get("coefficient_100_30_audit")
+    two_stage = details.get("two_stage_coefficient_audits")
+    if isinstance(c100, Mapping):
+        st = str(c100.get("status") or "").strip().upper()
+        ev = c100.get("evaluated_seismic_combos")
+        if st == "NO_ORTHOGONAL_SEISMIC_COMBOS":
+            return ("FAIL", "NO_ORTHOGONAL_SEISMIC_COMBOS")
+        if isinstance(ev, int) and not isinstance(ev, bool) and ev <= 0:
+            return ("HOLD_ZERO_DENOMINATOR", "COMBINATION_100_30_ZERO_DENOMINATOR")
+    if isinstance(two_stage, Sequence) and not isinstance(two_stage, (str, bytes)) and len(two_stage) > 0:
+        any_no_ortho = False
+        has_ev = False
+        total_ev = 0
+        for item in two_stage:
+            if not isinstance(item, Mapping):
+                continue
+            st = str(item.get("status") or "").strip().upper()
+            if st == "NO_ORTHOGONAL_SEISMIC_COMBOS":
+                any_no_ortho = True
+            ev = item.get("evaluated_seismic_combos")
+            if isinstance(ev, int) and not isinstance(ev, bool):
+                has_ev = True
+                total_ev += ev
+        if any_no_ortho:
+            return ("FAIL", "NO_ORTHOGONAL_SEISMIC_COMBOS")
+        if has_ev and total_ev <= 0:
+            return ("HOLD_ZERO_DENOMINATOR", "COMBINATION_100_30_ZERO_DENOMINATOR")
+    return None
+
+
 def build_diagnostic_panel(checks_or_audit: Sequence[Mapping[str, Any]] | Mapping[str, Any]) -> list[dict[str, Any]]:
     """Build a structured biomarker diagnostic panel from checks or an audit payload."""
     if isinstance(checks_or_audit, Mapping):
@@ -318,6 +351,12 @@ def build_diagnostic_panel(checks_or_audit: Sequence[Mapping[str, Any]] | Mappin
         status = str(check.get("status") or "HOLD")
         reasons = [str(r) for r in (check.get("reasons") or ()) if r is not None]
         details = check.get("details") if isinstance(check.get("details"), Mapping) else {}
+        if cid == "combination_book" and status.strip().upper() == "PASS":
+            downgrade = _combination_book_zero_denom_status(details)
+            if downgrade is not None:
+                status, reason_code = downgrade
+                if reason_code not in reasons:
+                    reasons.append(reason_code)
         biomarker, clause, ref_range = _CHECK_META.get(
             cid,
             (cid or "Unknown Check", "TBDY 2018", "—"),

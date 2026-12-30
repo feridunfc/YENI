@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     beta_cmd = actions.add_parser(
         "apply-beta-scale",
-        help="Compute TBDY 4.8.3.1 beta_E and apply scaling to RSX/RSY on a safe ETABS copy")
+        help="Compute TBDY 4.8.4.1 beta_E and apply scaling to RSX/RSY on a safe ETABS copy")
     beta_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
     beta_cmd.add_argument("--save-as", type=Path, help="New .EDB copy path (required unless --allow-in-place)")
     beta_cmd.add_argument("--allow-in-place", action="store_true", help="Modify active .EDB after creating .bak.EDB backup")
@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         "run-live-suite",
         help="Capture a running ETABS model (read-only), run the full suite pipeline, and render reports")
     live_suite.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID")
-    live_suite.add_argument("--case", default="Modal", help="Exact modal load case name")
+    live_suite.add_argument("--case", default=None, help="Exact modal load case name (auto-resolved from Response Spectrum -> ModalCase if omitted)")
     live_suite.add_argument("--profile", default="YENI_TEMPLATE_V1", help="Model profile ID, 'auto', or path to .json file")
     live_suite.add_argument("--out", type=Path, required=True, help="Receipt root directory")
     live_suite.add_argument("--r08-r", type=float, help="Optional override for R in R08 second-order precheck")
@@ -238,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     proj_src.add_argument("--source", type=Path, help="Archived offline input.source file")
     proj_src.add_argument("--etabs-pid", type=int, help="Running ETABS process ID (read-only)")
     proj_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory")
-    proj_cmd.add_argument("--case", default="Modal", help="Exact modal load case name")
+    proj_cmd.add_argument("--case", default=None, help="Exact modal load case name (auto-resolved from Response Spectrum -> ModalCase if omitted)")
     proj_cmd.add_argument("--profile", default="auto", help="Model profile ID, 'auto', or path to .json file")
     proj_cmd.add_argument("--scope", choices=("upper", "lower", "all"), default="upper")
     proj_cmd.add_argument("--whole-building", action="store_true", help="Run full-building pipeline")
@@ -660,8 +660,10 @@ def main(argv: list[str] | None = None) -> int:
         from .engineering.design_scenario import prepare_pipeline_source
         from .engineering.pipeline import EnginePipelineRunner
         from .etabs_modal import ModalCaptureError
-        from .live_etabs import read_quick_suite_from_running_etabs
-        from .model_profile import ModelProfileError
+        from .basis_probe import capture_basis_probe
+        from .live_etabs import _with_etabs, read_quick_suite_from_running_etabs
+        from .model_profile import ModelProfileError, resolve_model_profile
+        from .phase2_capture import _resolve_live_modal_case_from_probe
         from .reporting import ReportUnavailable, build_complete_report, build_printable_html
         try:
             merged_proj_params: dict = {}
@@ -690,8 +692,19 @@ def main(argv: list[str] | None = None) -> int:
                 k: v for k, v in (("R", eff_r), ("D", eff_d), ("Ch", args.r08_ch))
                 if v is not None
             } or None
+            effective_suite_case = args.case
+            if not effective_suite_case:
+                def _resolve_suite_case(sap):
+                    bp = capture_basis_probe(sap)
+                    prof_obj = (
+                        None
+                        if str(args.profile).strip().casefold() in ("auto", "coefficient", "generic_tbdy2018_coefficient_v1")
+                        else resolve_model_profile(args.profile)
+                    )
+                    return _resolve_live_modal_case_from_probe(bp, prof=prof_obj, scope="upper")
+                effective_suite_case = _with_etabs(args.etabs_pid, _resolve_suite_case)
             payload = read_quick_suite_from_running_etabs(
-                args.case,
+                effective_suite_case,
                 with_vs04=True,
                 process_id=args.etabs_pid,
                 r08_parameters=r08_params,
@@ -710,7 +723,7 @@ def main(argv: list[str] | None = None) -> int:
             if prepared is not None:
                 prepared.archive_parent(run.root)
             stages = EnginePipelineRunner().run(
-                payload, case=args.case, run=run, input_sha=input_sha, suite=True
+                payload, case=effective_suite_case, run=run, input_sha=input_sha, suite=True
             )
             report = build_complete_report(args.out, run.run_id)
             report_html = build_printable_html(report)

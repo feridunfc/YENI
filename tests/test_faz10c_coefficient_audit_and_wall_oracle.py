@@ -43,6 +43,14 @@ def _valid_generic_combos(spec_x: str = "EQ_SPEC_X", spec_y: str = "EQ_SPEC_Y", 
             rows.append({"Name": nm_y, "Type": "None", "LoadName": spec_x, "SF": f"{0.3 * sx:g}"})
             rows.append({"Name": nm_y, "Type": "None", "LoadName": spec_y, "SF": f"{sy}"})
             idx += 1
+    rows.extend([
+        {"Name": "SEIS_X_09G", "Type": "Linear Add", "LoadName": dead, "SF": "0.9"},
+        {"Name": "SEIS_X_09G", "Type": "None", "LoadName": spec_x, "SF": "1"},
+        {"Name": "SEIS_X_09G", "Type": "None", "LoadName": spec_y, "SF": "0.3"},
+        {"Name": "SEIS_Y_09G", "Type": "Linear Add", "LoadName": dead, "SF": "0.9"},
+        {"Name": "SEIS_Y_09G", "Type": "None", "LoadName": spec_x, "SF": "0.3"},
+        {"Name": "SEIS_Y_09G", "Type": "None", "LoadName": spec_y, "SF": "1"},
+    ])
     return rows
 
 

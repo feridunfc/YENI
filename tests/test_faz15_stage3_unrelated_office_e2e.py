@@ -34,15 +34,15 @@ def _office_combos() -> list[dict[str, str]]:
         for sy in (1, -1):
             nx = f"DEP_X_{idx}"
             rows.extend([
-                {"Name": nx, "Type": "Linear Add", "LoadName": "OZ_AGIRLIK", "SF": "1.0"},
-                {"Name": nx, "Type": "None", "LoadName": "HAREKETLI", "SF": "0.3"},
+                {"Name": nx, "Type": "Linear Add", "LoadName": "OZ_AGIRLIK", "SF": "1.0" if idx <= 2 else "0.9"},
+                *([] if idx > 2 else [{"Name": nx, "Type": "None", "LoadName": "HAREKETLI", "SF": "0.3"}]),
                 {"Name": nx, "Type": "None", "LoadName": "DEPREM_X", "SF": f"{sx}"},
                 {"Name": nx, "Type": "None", "LoadName": "DEPREM_Y", "SF": f"{0.3 * sy:g}"},
             ])
             ny = f"DEP_Y_{idx}"
             rows.extend([
-                {"Name": ny, "Type": "Linear Add", "LoadName": "OZ_AGIRLIK", "SF": "1.0"},
-                {"Name": ny, "Type": "None", "LoadName": "HAREKETLI", "SF": "0.3"},
+                {"Name": ny, "Type": "Linear Add", "LoadName": "OZ_AGIRLIK", "SF": "1.0" if idx <= 2 else "0.9"},
+                *([] if idx > 2 else [{"Name": ny, "Type": "None", "LoadName": "HAREKETLI", "SF": "0.3"}]),
                 {"Name": ny, "Type": "None", "LoadName": "DEPREM_X", "SF": f"{0.3 * sx:g}"},
                 {"Name": ny, "Type": "None", "LoadName": "DEPREM_Y", "SF": f"{sy}"},
             ])

@@ -272,6 +272,30 @@ def _eval_preflight(summary: Mapping[str, Any]) -> dict[str, Any]:
         cid = str(chk.get("check_id") or chk.get("id") or "UNKNOWN").strip()
         st = str(chk.get("status") or "").strip().upper()
         reasons = _seq(chk.get("reasons"))
+        if cid == "combination_book" and st == "PASS":
+            det = _m(chk.get("details"))
+            c100 = _m(det.get("coefficient_100_30_audit"))
+            two_stage = _seq(det.get("two_stage_coefficient_audits"))
+            c100_st = str(c100.get("status") or "").strip().upper()
+            c100_ev = c100.get("evaluated_seismic_combos")
+            ts_no_ortho = any(
+                str(_m(it).get("status") or "").strip().upper() == "NO_ORTHOGONAL_SEISMIC_COMBOS"
+                for it in two_stage
+            )
+            ts_ev_vals = [
+                _m(it).get("evaluated_seismic_combos")
+                for it in two_stage
+                if isinstance(_m(it).get("evaluated_seismic_combos"), int)
+                and not isinstance(_m(it).get("evaluated_seismic_combos"), bool)
+            ]
+            if c100_st == "NO_ORTHOGONAL_SEISMIC_COMBOS" or ts_no_ortho:
+                fails.append("PREFLIGHT_CHECK_FAILED:combination_book:NO_ORTHOGONAL_SEISMIC_COMBOS")
+                continue
+            if (isinstance(c100_ev, int) and not isinstance(c100_ev, bool) and c100_ev <= 0) or (
+                ts_ev_vals and sum(ts_ev_vals) <= 0
+            ):
+                holds.append("PREFLIGHT_CHECK_NOT_PASS:combination_book:HOLD_ZERO_DENOMINATOR")
+                continue
         if st == "FAIL":
             fails.append(f"PREFLIGHT_CHECK_FAILED:{cid}")
         elif st != "PASS":

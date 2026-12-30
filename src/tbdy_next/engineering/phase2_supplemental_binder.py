@@ -154,15 +154,12 @@ def _build_diaphragm_transfer_inputs(
     slab_props: Mapping[str, Mapping[str, Any]],
     fyd_mpa: float,
     d_overstrength: float = 2.5,
+    diaphragm_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     if not isinstance(eq_tables, Mapping):
         return None
     sc_tbl = eq_tables.get("Section Cut Forces - Analysis")
-    if not isinstance(sc_tbl, Mapping) or sc_tbl.get("status") != "CAPTURED":
-        return None
-    sc_rows = list(sc_tbl.get("rows") or [])
-    if not sc_rows:
-        return None
+    sc_rows = list(sc_tbl.get("rows") or []) if (isinstance(sc_tbl, Mapping) and sc_tbl.get("status") == "CAPTURED") else []
 
     roles = resolve_case_roles(parent_payload.get("case_roles"))
     cut_force: dict[tuple[str, str], tuple[float, float]] = {}
@@ -181,8 +178,6 @@ def _build_diaphragm_transfer_inputs(
         except (TypeError, ValueError):
             continue
         cut_force[(str(name).strip(), case)] = (f1, f2)
-    if not cut_force:
-        return None
 
     probe = (parent_payload.get("vs04_diaphragm_probe") or {}).get("diaphragm_tables") or {}
     dia_defs = _rows(shell_tables, "Diaphragm Definitions") or _rows(probe, "Diaphragm Definitions")
@@ -206,86 +201,94 @@ def _build_diaphragm_transfer_inputs(
     if not pairs:
         return None
 
-    def _elev(name: str) -> float:
-        m = re.search(r"([+-]?\d+(?:\.\d+)?)", name)
-        return float(m.group(1)) if m else 0.0
-
-    geo_tables = (parent_payload.get("vs06_b1_geometry_source") or {}).get("table_reads") or {}
-    geom_cap = (parent_payload.get("geometry_capture") or {}).get("tables") or {}
-    sd_rows = _rows(geo_tables, "Story Definitions") or _rows(geom_cap, "Story Definitions")
-    story_names = {s for s, _ in pairs}
-    if sd_rows:
-        ordered_desc = [
-            str(r.get("Story") or r.get("Name") or "").strip()
-            for r in sd_rows
-            if str(r.get("Story") or r.get("Name") or "").strip() in story_names
-        ]
-        story_order = list(dict.fromkeys(reversed(ordered_desc)))
-    else:
-        story_order = []
-    if len(story_order) < len(story_names):
-        story_order = sorted(story_names, key=_elev)
-
-    upper_map = {
-        story_order[i]: (story_order[i + 1] if i + 1 < len(story_order) else None)
-        for i in range(len(story_order))
-    }
-
-    h_vals: list[float] = []
-    for key, val in slab_props.items():
-        if not isinstance(val, Mapping):
-            continue
-        prop_type = str(val.get("PropType") or "").strip().lower()
-        if prop_type == "mat" or "found" in str(key).lower() or "mat" in str(key).lower():
-            continue
-        thick = _float(val, ("Thickness", "SlabThickness"), None)
-        if thick is not None and thick > 0.0:
-            h_vals.append(thick * 1000.0 if thick < 5.0 else thick)
-    h_vals.sort()
-    h_mm = h_vals[len(h_vals) // 2] if h_vals else 150.0
-
-    l_eff_mm = 6000.0
-    rho_min = 0.002
-    asb_mm2 = rho_min * h_mm * l_eff_mm
-    asa_each_mm2 = 2.0 * math.pi * (16.0**2) / 4.0
-    role = "CANDIDATE_DIAPHRAGM_TRANSFER_ESTIMATE"
+    rebar_map = (
+        diaphragm_rebar_map
+        if isinstance(diaphragm_rebar_map, Mapping)
+        else (
+            parent_payload.get("diaphragm_collector_rebar")
+            if isinstance(parent_payload.get("diaphragm_collector_rebar"), Mapping)
+            else None
+        )
+    )
 
     interfaces: dict[str, Any] = {}
     for story, diaphragm in sorted(pairs):
-        lower_cut = f"SC_DIAPH_{story}_{diaphragm}"
-        if not any(k[0] == lower_cut for k in cut_force):
-            lower_cut = f"SC_STORY_{story}"
-        upper_story = upper_map.get(story)
-        upper_cut = f"SC_STORY_{upper_story}" if upper_story else None
+        rebar = (
+            (rebar_map.get(f"{story}:{diaphragm}") or rebar_map.get(diaphragm))
+            if isinstance(rebar_map, Mapping)
+            else None
+        )
+        asa_each = _float(rebar, ("asa_each_mm2",), None) if isinstance(rebar, Mapping) else None
+        asb_val = _float(rebar, ("asb_mm2",), None) if isinstance(rebar, Mapping) else None
+        rebar_ok = (
+            asa_each is not None
+            and asb_val is not None
+            and asa_each >= 0.0
+            and asb_val >= 0.0
+            and (asa_each > 0.0 or asb_val > 0.0)
+        )
+
+        # Require compatible same-object/same-pier lower and upper cuts (never SC_DIAPH minus SC_STORY).
+        lower_cut_name: str | None = None
+        upper_cut_name: str | None = None
+        if isinstance(rebar, Mapping):
+            lc_raw = rebar.get("lower_cut_name")
+            uc_raw = rebar.get("upper_cut_name")
+            if isinstance(lc_raw, str) and lc_raw.strip() and isinstance(uc_raw, str) and uc_raw.strip():
+                lower_cut_name = lc_raw.strip()
+                upper_cut_name = uc_raw.strip()
+        if lower_cut_name is None or upper_cut_name is None:
+            cand_lower = f"SC_DIAPH_{story}_{diaphragm}_LOWER"
+            cand_upper = f"SC_DIAPH_{story}_{diaphragm}_UPPER"
+            if any(k[0] == cand_lower for k in cut_force) and any(k[0] == cand_upper for k in cut_force):
+                lower_cut_name = cand_lower
+                upper_cut_name = cand_upper
 
         gov: tuple[str, str, float, float, float] | None = None
-        for axis, case, idx in (("X", roles["spectrum_case_x"], 0), ("Y", roles["spectrum_case_y"], 1)):
-            entry = cut_force.get((lower_cut, case))
-            if entry is None:
-                continue
-            v_lower = entry[idx]
-            v_upper = 0.0 if upper_cut is None else cut_force.get((upper_cut, case), (0.0, 0.0))[idx]
-            delta = abs(v_lower - v_upper)
-            if gov is None or delta > gov[3]:
-                gov = (axis, case, v_lower, delta, v_upper)
+        if rebar_ok and lower_cut_name and upper_cut_name and cut_force:
+            for axis, case, idx in (("X", roles["spectrum_case_x"], 0), ("Y", roles["spectrum_case_y"], 1)):
+                e_low = cut_force.get((lower_cut_name, case))
+                e_up = cut_force.get((upper_cut_name, case))
+                if e_low is None or e_up is None:
+                    continue
+                v_lower = e_low[idx]
+                v_upper = e_up[idx]
+                delta = abs(v_lower - v_upper)
+                if gov is None or delta > gov[3]:
+                    gov = (axis, case, v_lower, delta, v_upper)
+
         if gov is None:
+            interfaces[f"{story}:{diaphragm}"] = {
+                "interface_id": None,
+                "direction": None,
+                "load_state_id": None,
+                "v_lower_kn": None,
+                "v_upper_kn": None,
+                "asa_each_mm2": None,
+                "asb_mm2": None,
+                "fyd_mpa": float(fyd_mpa),
+                "status": "HOLD",
+                "reason": "DIAPHRAGM_COMPATIBLE_PIER_CUTS_OR_COLLECTOR_REBAR_MISSING",
+            }
             continue
 
         axis, case, v_lower, _delta, v_upper = gov
+        mu_val = _float(rebar, ("mu",), 1.0) if isinstance(rebar, Mapping) else 1.0
         interfaces[f"{story}:{diaphragm}"] = {
-            "interface_id": lower_cut,
+            "interface_id": lower_cut_name,
+            "upper_interface_id": upper_cut_name,
             "direction": axis,
             "load_state_id": case,
             "v_lower_kn": v_lower,
             "v_upper_kn": v_upper,
             "d_overstrength": float(d_overstrength),
-            "already_d_amplified": False,
-            "asa_each_mm2": asa_each_mm2,
-            "asb_mm2": asb_mm2,
+            "already_d_amplified": bool(rebar.get("already_d_amplified", False)) if isinstance(rebar, Mapping) else False,
+            "asa_each_mm2": float(asa_each),
+            "asb_mm2": float(asb_val),
             "fyd_mpa": float(fyd_mpa),
-            "mu": 1.0,
-            "asb_consumed_by_flexure": False,
-            "transfer_steel_role": role,
+            "mu": float(mu_val if mu_val is not None else 1.0),
+            "asb_consumed_by_flexure": bool(rebar.get("asb_consumed_by_flexure", False)) if isinstance(rebar, Mapping) else False,
+            "transfer_steel_role": "DECLARED_COLLECTOR_CHORD_STEEL",
         }
 
     if not interfaces:
@@ -367,6 +370,7 @@ def bind_phase2_sls_shell_inputs(
     fyk_mpa: float = DEFAULT_FYK_MPA,
     beam_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
     slab_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
+    diaphragm_rebar_map: Mapping[str, Mapping[str, Any]] | None = None,
     partition_condition: str | None = None,
     environment_class: str | None = None,
 ) -> dict[str, Any]:
@@ -862,6 +866,7 @@ def bind_phase2_sls_shell_inputs(
         slab_props=slab_props,
         fyd_mpa=fyd_mpa,
         d_overstrength=d_overstrength,
+        diaphragm_rebar_map=diaphragm_rebar_map,
     )
     mat_foundation_inputs = build_mat_foundation_inputs(
         parent_payload,
@@ -869,11 +874,17 @@ def bind_phase2_sls_shell_inputs(
         slab_rebar_map=slab_rebar_map,
     )
 
+    diaphragm_interfaces = (diaphragm_transfer_inputs or {}).get("interfaces") or {}
     summary: dict[str, Any] = {
         "slab_flexure_panel_count": len(slab_flexure_panels),
         "slab_serviceability_panel_count": len(slab_serviceability_panels),
         "beam_serviceability_beam_count": len(beam_serviceability_beams),
-        "diaphragm_transfer_interface_count": len((diaphragm_transfer_inputs or {}).get("interfaces") or {}),
+        "diaphragm_transfer_interface_count": sum(
+            1 for v in diaphragm_interfaces.values() if isinstance(v, Mapping) and v.get("status") != "HOLD"
+        ),
+        "diaphragm_transfer_held_count": sum(
+            1 for v in diaphragm_interfaces.values() if isinstance(v, Mapping) and v.get("status") == "HOLD"
+        ),
         "skipped_error_beams": sorted(str(k) for k in errors),
         "fe_singularity_suspected_panel_count": fe_singularity_suspected_count,
         "uls_fe_singularity_suspected_panel_count": uls_fe_singularity_suspected_count,

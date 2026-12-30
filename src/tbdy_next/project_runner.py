@@ -250,6 +250,7 @@ def _emit_outputs(
         )
         pb_tmp.replace(pb_target)
     report = build_complete_report(out_dir, run_id)
+    report["execution_mode"] = mode
     report_html = build_printable_html(report)
     default_html = run_dir / "report.html"
     default_html.parent.mkdir(parents=True, exist_ok=True)
@@ -360,12 +361,30 @@ def _resolve_offline_preflight(
     occupancy_class: str | None = None,
     occupancy_min_n: float | None = None,
     coupling_beam_role: str | None = None,
+    equivalent_static_path: Path | None = None,
 ) -> dict[str, Any] | None:
     snap = dict(payload)
-    if coupling_beam_role:
-        pre = dict(snap.get("preflight_inputs") or {})
-        pre["coupling_beam_role"] = coupling_beam_role
+    if isinstance(snap.get("preflight_inputs"), Mapping):
+        pre = dict(snap["preflight_inputs"])
+        if coupling_beam_role:
+            pre["coupling_beam_role"] = coupling_beam_role
+        if equivalent_static_path is not None and pre.get("base_shear_scaling") is None:
+            try:
+                from .engineering.equivalent_storey_forces import (
+                    evaluate_native_modal_base_shear_scaling,
+                    project_native_storey_forces,
+                )
+
+                eq_doc = _read_json_file_safe(equivalent_static_path)
+                forces = project_native_storey_forces(eq_doc)
+                scaling = evaluate_native_modal_base_shear_scaling(eq_doc, forces)
+                if isinstance(scaling, Mapping):
+                    pre["base_shear_scaling"] = dict(scaling)
+            except (SourceError, OSError, ValueError, KeyError, TypeError):
+                pass
         snap["preflight_inputs"] = pre
+    elif coupling_beam_role:
+        snap["preflight_inputs"] = {"coupling_beam_role": coupling_beam_role}
     if not isinstance(snap.get("analysis_setup"), Mapping) and isinstance(snap.get("vs04_basis_probe"), Mapping):
         from .engineering.analysis_setup import audit_model_analysis_setup
         snap["analysis_setup"] = audit_model_analysis_setup(snap["vs04_basis_probe"])
@@ -407,7 +426,7 @@ def run_project(
     out_dir: Path,
     source_path: Path | None = None,
     etabs_pid: int | None = None,
-    case: str = "Modal",
+    case: str | None = None,
     profile: str = "auto",
     scope: str = "upper",
     whole_building: bool = False,
@@ -524,6 +543,7 @@ def run_project(
         )
     )
 
+    resolved_live_case: str | None = case
     if live_mode and whole_building:
         from .phase2_capture import run_phase2_capture
         cap = run_phase2_capture(
@@ -549,6 +569,8 @@ def run_project(
         if with_supplemental and effective_equiv_static_path is None and (cap_dir / "supplemental" / "equivalent_static_tables.json").is_file():
             effective_equiv_static_path = cap_dir / "supplemental" / "equivalent_static_tables.json"
         profile_id = cap.get("model_profile") or profile_id
+        if cap.get("modal_case"):
+            resolved_live_case = str(cap["modal_case"])
 
     if effective_source is not None:
         if (effective_source.is_symlink() or not effective_source.is_file()
@@ -565,15 +587,17 @@ def run_project(
 
         audit = None
         if strict_preflight:
-            audit = _resolve_offline_preflight(
-                payload,
-                profile_id=profile_id,
-                scope=scope,
-                project_parameters=proj_params,
-                occupancy_class=occupancy_class,
-                occupancy_min_n=occupancy_min_n,
-                coupling_beam_role=coupling_beam_role,
-            )
+            preflight_kwargs: dict[str, Any] = {
+                "profile_id": profile_id,
+                "scope": scope,
+                "project_parameters": proj_params,
+                "occupancy_class": occupancy_class,
+                "occupancy_min_n": occupancy_min_n,
+                "coupling_beam_role": coupling_beam_role,
+            }
+            if effective_equiv_static_path is not None and effective_equiv_static_path.is_file():
+                preflight_kwargs["equivalent_static_path"] = effective_equiv_static_path
+            audit = _resolve_offline_preflight(payload, **preflight_kwargs)
             if audit is None or audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
                 blocked = audit if isinstance(audit, Mapping) else {
                     "gate_decision": "HOLD_MISSING_INPUT",
@@ -701,7 +725,13 @@ def run_project(
                 source=payload,
             )
         suite = "geometry_capture" in payload or "analysis_sources" in payload
-        stages = EnginePipelineRunner().run(payload, case=case, run=run, input_sha=input_sha, suite=suite)
+        effective_case = (
+            resolved_live_case
+            or payload.get("modal_case")
+            or (((payload.get("preflight_inputs") or {}).get("modal_participation") or {}).get("modal_case"))
+            or "Modal"
+        )
+        stages = EnginePipelineRunner().run(payload, case=effective_case, run=run, input_sha=input_sha, suite=suite)
         mode = "LIVE_WHOLE_BUILDING" if (live_mode and whole_building) else (
             "OFFLINE_WHOLE_BUILDING" if whole_building else "OFFLINE_SUITE"
         )
@@ -726,7 +756,8 @@ def run_project(
         return 0, manifest
 
     # Live quick-suite mode (read-only ETABS).
-    from .live_etabs import read_quick_suite_from_running_etabs
+    from .live_etabs import _with_etabs, read_quick_suite_from_running_etabs
+    resolved_suite_case = case
     if strict_preflight:
         from .preflight_capture import capture_live_preflight_snapshot
         audit_scope = "upper" if scope == "all" else scope
@@ -765,8 +796,33 @@ def run_project(
                 "formal_compliance": "NOT_PROVEN",
                 "engineering_release": "NOT_READY",
             }
+        if not resolved_suite_case:
+            resolved_suite_case = (
+                ((snap.get("snapshot") or {}).get("preflight_inputs") or {})
+                .get("modal_participation", {})
+                .get("modal_case")
+            )
+    if not resolved_suite_case:
+        from .basis_probe import capture_basis_probe
+        from .model_profile import resolve_model_profile
+        from .phase2_capture import _resolve_live_modal_case_from_probe
+
+        def _resolve_case(sap: Any) -> str:
+            bp = capture_basis_probe(sap)
+            prof_obj = (
+                None
+                if (not profile_id or profile_id == GENERIC_PROFILE_ID)
+                else resolve_model_profile(profile_id)
+            )
+            return _resolve_live_modal_case_from_probe(
+                bp,
+                prof=prof_obj,
+                scope="upper" if scope == "all" else scope,
+            )
+
+        resolved_suite_case = _with_etabs(etabs_pid, _resolve_case)
     payload = read_quick_suite_from_running_etabs(
-        case,
+        resolved_suite_case,
         with_vs04=True,
         process_id=etabs_pid,
         r08_parameters=dict(r08_parameters) if r08_parameters else None,
@@ -784,7 +840,7 @@ def run_project(
     run.archive_input(raw, expected_sha256=input_sha)
     if prepared is not None:
         prepared.archive_parent(run.root)
-    stages = EnginePipelineRunner().run(payload, case=case, run=run, input_sha=input_sha, suite=True)
+    stages = EnginePipelineRunner().run(payload, case=resolved_suite_case, run=run, input_sha=input_sha, suite=True)
     manifest = _emit_outputs(
         out_dir=out_dir,
         run_id=run.run_id,

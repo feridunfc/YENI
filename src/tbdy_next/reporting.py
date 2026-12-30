@@ -6,6 +6,7 @@ verify their archived source and receipt chain without evaluating checks.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
 from html import escape
@@ -37,47 +38,22 @@ from .reporting_html_primitives import (
     _cell_html, _number_html, _table, _val,
 )
 from .reporting_frame_sections import (
-    _column_candidate_schedule_html,
-    _column_gates_html,
-    _recorded_capacity_shear_html,
-    _recorded_joint_calculations_html,
-    _column_r10_html,
-    _beam_r10_html,
-    _transition_design_html,
-    _coupled_transition_html,
-    _column_slenderness_html,
-    _adopted_second_order_html,
-    _alpha_feedback_html,
-    _recorded_static_pmm_html,
-    _column_r14_r15_html,
-    _analysis_setup_html,
-    build_column_127_gate_html,
-    _native_demand_sources_html,
-    _mixed_components_html,
+    _adopted_second_order_html, _alpha_feedback_html, _analysis_setup_html,
+    _beam_r10_html, _column_candidate_schedule_html, _column_gates_html,
+    _column_r10_html, _column_r14_r15_html, _column_slenderness_html,
+    _coupled_transition_html, _mixed_components_html, _native_demand_sources_html,
+    _recorded_capacity_shear_html, _recorded_joint_calculations_html,
+    _recorded_static_pmm_html, _transition_design_html, build_column_127_gate_html,
 )
 from .reporting_tables import (
-    _column_candidate_schedule,
-    _modal_mass_table,
-    _equivalent_period_table,
-    _raft_punching_tables,
-    _raft_contact_table,
-    _slab_thickness_table,
-    _slab_flexure_table,
-    _slab_serviceability_table,
-    _beam_serviceability_table,
-    _diaphragm_transfer_table,
-    _floor_opening_table,
-    _floor_projection_table,
-    _vertical_support_table,
-    _equivalent_storey_tables,
-    _beam_end_table,
-    _beam_span_tables,
-    _storey_theta_table,
-    _storey_weight_table,
-    _project_seismic_axial_table,
-    _project_member_drift_table,
+    _beam_end_table, _beam_serviceability_table, _beam_span_tables,
+    _column_candidate_schedule, _diaphragm_transfer_table, _drift_reference_table,
+    _equivalent_period_table, _equivalent_storey_tables, _floor_opening_table,
+    _floor_projection_table, _modal_mass_table, _project_member_drift_table,
+    _project_seismic_axial_table, _raft_contact_table, _raft_punching_tables,
+    _slab_flexure_table, _slab_serviceability_table, _slab_thickness_table,
+    _storey_theta_table, _storey_weight_table, _vertical_support_table,
     project_storey_drift_table,
-    _drift_reference_table,
 )
 from .reporting_wall_and_joint_tables import (
     _basement_pier_tables,
@@ -135,6 +111,29 @@ def _load_verified_project_basis_for_run(directory: Path) -> dict[str, Any] | No
         return None
 
 
+def _load_run_manifest_provenance(directory: Path) -> tuple[str | None, str]:
+    """Safely read execution mode & deterministic projection timestamp from run_dir."""
+    mf = directory / "project_manifest.json"
+    if not mf.is_symlink() and mf.is_file():
+        try:
+            raw = json.loads(mf.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                mode = str(raw.get("mode") or "").strip() or None
+                ts = str(raw.get("projection_generated_at_utc") or raw.get("generated_at_utc") or "").strip()
+                if not ts:
+                    ts = datetime.fromtimestamp(mf.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                return mode, ts
+        except (OSError, ValueError, TypeError):
+            pass
+    for candidate in (directory / "engine-results.json", directory):
+        try:
+            if not candidate.is_symlink() and candidate.exists():
+                return None, datetime.fromtimestamp(candidate.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except OSError:
+            pass
+    return None, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def build_complete_report(root: Path, run_id: str) -> dict[str, Any]:
     """Load an exact run and render only the recorded results for finalized runs."""
     from .engineering.pipeline_snapshot import SEALED_SCHEMAS, read_receipts, read_snapshot
@@ -162,7 +161,8 @@ def build_complete_report(root: Path, run_id: str) -> dict[str, Any]:
             verified_pb = _load_verified_project_basis_for_run(directory)
             if verified_pb is not None:
                 out = {**out, "project_basis": verified_pb}
-        return out
+        exec_mode, proj_ts = _load_run_manifest_provenance(directory)
+        return {**out, "execution_mode": exec_mode or "ARCHIVED_REPLAY", "projection_generated_at_utc": proj_ts}
     except (OSError, TypeError, ValueError, KeyError) as exc:
         if isinstance(exc, ReportUnavailable):
             raise
@@ -1310,6 +1310,10 @@ def build_printable_html(report: Mapping[str, Any]) -> str:
     tables = [{"role": role, "key": tab.get("table_key"), "count": tab.get("record_count"),
                "status": tab.get("capture_status"), "fields": ", ".join(tab.get("fields") or [])}
               for role, tab in census["tables"].items()]
+    model_name = str(report.get("model") or "")
+    et_warn = ' <strong class="warning">MODEL_FILENAME_IS_ET_TEXT_LOCK_NOT_EDB</strong>' if model_name.strip().lower().endswith(".$et") else ""
+    exec_mode = report.get("execution_mode") or "ARCHIVED_REPLAY"
+    proj_ts = _format_timestamp_with_istanbul(report.get("projection_generated_at_utc")) if report.get("projection_generated_at_utc") else ""
     html = f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>TBDY Next Engine — {_val(report['run_id'])}</title>
 <style>
@@ -1340,9 +1344,9 @@ th {{background:#e8eff7;font-weight:650}} tr:nth-child(even) td {{background:#f7
 <div class="warning"><strong>FORMAL COMPLIANCE = NOT_PROVEN · ENGINEERING RELEASE = NOT_READY.</strong>
 The report covers the numerical checks documented below. Full TBDY and TS500 compliance requires further evidence.</div>
 <div class="grid">
-<div><strong>Model</strong><p>{_val(report.get('model'))}</p></div>
-<div><strong>Run / date</strong><p>{_val(report['run_id'])}<br>{_val(_format_timestamp_with_istanbul(report.get('captured_at_utc')))}</p></div>
-<div><strong>Source / modal case</strong><p>{_val(displayed_source)}<br>{_val(report['modal_case'])}</p></div>
+<div><strong>Model</strong><p>{_val(report.get('model'))}{et_warn}</p></div>
+<div><strong>Run / date</strong><p>{_val(report['run_id'])}<br>{_val(_format_timestamp_with_istanbul(report.get('captured_at_utc')))}</p>{f'<p class="muted">Projected: {_val(proj_ts)}</p>' if proj_ts else ''}</div>
+<div><strong>Source / modal case</strong><p>{_val(displayed_source)} · Exec: {_val(exec_mode)}<br>{_val(report['modal_case'])}</p></div>
 </div>
 <h2>Check summary</h2>
 {_table(summary_cols, summary_rows)}

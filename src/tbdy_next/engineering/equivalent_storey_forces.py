@@ -301,7 +301,7 @@ def project_storey_forces(source, evidence, weights, *, current_export=None, pac
 
 
 def evaluate_modal_base_shear_scaling(source, evidence, stages, forces, *, packet):
-    """TBDY 2018 §4.8.3.1 / Eq. 4.31 modal base-shear scaling using eq_4_31_base_scale."""
+    """TBDY 2018 §4.8.4.1 / Eq. 4.31 modal base-shear scaling using eq_4_31_base_scale."""
     if not forces or not packet:
         return None
 
@@ -348,7 +348,7 @@ def evaluate_modal_base_shear_scaling(source, evidence, stages, forces, *, packe
 
     governing_gamma_e = "0.90"
     gamma_e_basis = (
-        "TBDY 2018 §4.8.3.1 fail-closed conservative gamma_E=0.90; "
+        "TBDY 2018 §4.8.4.1 fail-closed conservative gamma_E=0.90; "
         "A1/B2/B3 irregularity inventory and basement-boundary qualification "
         "are not yet formally closed (inventory_complete=False)."
     )
@@ -423,7 +423,7 @@ def evaluate_modal_base_shear_scaling(source, evidence, stages, forces, *, packe
     any_scaling_required = any(row["scaling_required"] for row in rows)
     return {
         "schema": "tbdy.next.modal-base-shear-scaling.v1",
-        "code_ref": "TBDY 2018 §4.8.3.1 / Eq. 4.31",
+        "code_ref": "TBDY 2018 §4.8.4.1 / Eq. 4.31",
         "generation": forces["generation"],
         "capture_sha256": packet.get("payload_sha256"),
         "evaluated_directions": len(rows),
@@ -471,14 +471,21 @@ def _governing_required_scale(rows, axis):
     return str(max(values))
 
 
-def discover_equivalent_static_cases(defined_cases, spectrum_cases=()):
+def discover_equivalent_static_cases(
+    defined_cases,
+    spectrum_cases=(),
+    *,
+    profile_static_cases=(),
+    seismic_static_cases=(),
+):
     """Discover primary equivalent-static cases without project-name literals."""
     names = [str(c) for c in (defined_cases or ()) if c]
+    name_set = set(names)
     spectra = [str(c) for c in (spectrum_cases or ()) if c]
     found: list[str] = []
     for spectrum in spectra:
         candidate = "~Static" + spectrum
-        if candidate in names and candidate not in found:
+        if candidate in name_set and candidate not in found:
             found.append(candidate)
     if found:
         return tuple(found)
@@ -488,6 +495,16 @@ def discover_equivalent_static_cases(defined_cases, spectrum_cases=()):
         if "+Ecc" in name or "-Ecc" in name:
             continue
         if name not in found:
+            found.append(name)
+    if found:
+        return tuple(found)
+    for name in (str(c) for c in (profile_static_cases or ()) if c):
+        if name in name_set and name not in found:
+            found.append(name)
+    if found:
+        return tuple(found)
+    for name in (str(c) for c in (seismic_static_cases or ()) if c):
+        if name in name_set and name not in found:
             found.append(name)
     return tuple(found)
 
@@ -546,6 +563,8 @@ def project_native_storey_forces(packet, *, spectrum_cases=(), static_cases=(), 
             continue
         fx = _number(reaction_row.get("FX"))
         fy = _number(reaction_row.get("FY"))
+        if (fx is None or abs(fx) <= Decimal("1e-9")) and (fy is None or abs(fy) <= Decimal("1e-9")):
+            continue
         axis = "X" if fx is not None and (fy is None or abs(fx) >= abs(fy)) else "Y"
         reaction = fx if axis == "X" else fy
         story_rows = [
@@ -622,7 +641,7 @@ def evaluate_native_modal_base_shear_scaling(packet, forces, *, spectrum_pairs=(
             pairs.append((u1[0], u2[0]))
     governing_gamma_e = "0.90"
     gamma_e_basis = (
-        "TBDY 2018 §4.8.3.1 fail-closed conservative gamma_E=0.90; "
+        "TBDY 2018 §4.8.4.1 fail-closed conservative gamma_E=0.90; "
         "A1/B2/B3 irregularity inventory and basement-boundary qualification "
         "are not yet formally closed (inventory_complete=False)."
     )
@@ -674,7 +693,7 @@ def evaluate_native_modal_base_shear_scaling(packet, forces, *, spectrum_pairs=(
     beta_y = _governing_required_scale(rows, "Y")
     return {
         "schema": "tbdy.next.modal-base-shear-scaling.v1",
-        "code_ref": "TBDY 2018 §4.8.3.1 / Eq. 4.31",
+        "code_ref": "TBDY 2018 §4.8.4.1 / Eq. 4.31",
         "generation": forces.get("generation") or packet.get("generation"),
         "capture_sha256": packet.get("payload_sha256"),
         "evaluated_directions": len(rows),

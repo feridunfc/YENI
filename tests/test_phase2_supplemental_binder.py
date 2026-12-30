@@ -310,7 +310,6 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
         )
         self.assertIsNone(no_eq["diaphragm_transfer_inputs"])
 
-        # Happy path: seismic Section Cut Forces - Analysis binds V32 interfaces
         parent_with_diaph = copy.deepcopy(self.parent_payload)
         diaph_tables = {
             "Diaphragm Definitions": {
@@ -340,7 +339,8 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
         }
         parent_with_diaph["vs04_diaphragm_probe"] = {"diaphragm_tables": diaph_tables}
 
-        eq_cap = seal(
+        # Apple-vs-orange SC_DIAPH vs SC_STORY without compatible cuts & declared rebar -> fail-closed HOLD (never fabricated)
+        eq_cap_apple = seal(
             {
                 "capture": {
                     "table_reads": {
@@ -358,14 +358,57 @@ class Phase2SupplementalBinderTests(unittest.TestCase):
                 }
             }
         )
+        pkt_hold = bind_phase2_sls_shell_inputs(
+            parent_with_diaph,
+            self.parent_sha,
+            self.beam_capture,
+            self.shell_capture,
+            equivalent_static_capture=eq_cap_apple,
+        )
+        self.assertEqual(pkt_hold["summary"]["diaphragm_transfer_interface_count"], 0)
+        self.assertEqual(pkt_hold["summary"]["diaphragm_transfer_held_count"], 2)
+        for iface in pkt_hold["diaphragm_transfer_inputs"]["interfaces"].values():
+            self.assertEqual(iface["status"], "HOLD")
+            self.assertEqual(iface["reason"], "DIAPHRAGM_COMPATIBLE_PIER_CUTS_OR_COLLECTOR_REBAR_MISSING")
+        diaph_hold = evaluate_building_diaphragm_transfer(
+            {**parent_with_diaph, "diaphragm_transfer_inputs": pkt_hold["diaphragm_transfer_inputs"]}
+        )
+        self.assertEqual(diaph_hold["expected"], 2)
+        self.assertEqual(diaph_hold["evaluated"], 0)
+
+        # Happy path: compatible same-object lower & upper section cuts + declared collector rebar
+        eq_cap = seal(
+            {
+                "capture": {
+                    "table_reads": {
+                        "Section Cut Forces - Analysis": {
+                            "status": "CAPTURED",
+                            "row_count": 4,
+                            "rows": [
+                                {"SectionCut": "SC_DIAPH_+0.00_D1_LOWER", "OutputCase": "RSX", "F1": "1800.0", "F2": "100.0"},
+                                {"SectionCut": "SC_DIAPH_+0.00_D1_UPPER", "OutputCase": "RSX", "F1": "1200.0", "F2": "80.0"},
+                                {"SectionCut": "SC_DIAPH_+4.50_D2_LOWER", "OutputCase": "RSX", "F1": "1500.0", "F2": "100.0"},
+                                {"SectionCut": "SC_DIAPH_+4.50_D2_UPPER", "OutputCase": "RSX", "F1": "1000.0", "F2": "80.0"},
+                            ],
+                        }
+                    }
+                }
+            }
+        )
+        diaphragm_rebar = {
+            "+0.00:D1": {"asa_each_mm2": 1200.0, "asb_mm2": 2400.0},
+            "+4.50:D2": {"asa_each_mm2": 1200.0, "asb_mm2": 2400.0},
+        }
         pkt = bind_phase2_sls_shell_inputs(
             parent_with_diaph,
             self.parent_sha,
             self.beam_capture,
             self.shell_capture,
             equivalent_static_capture=eq_cap,
+            diaphragm_rebar_map=diaphragm_rebar,
         )
         self.assertEqual(pkt["summary"]["diaphragm_transfer_interface_count"], 2)
+        self.assertEqual(pkt["summary"]["diaphragm_transfer_held_count"], 0)
         diaph_out = evaluate_building_diaphragm_transfer(
             {**parent_with_diaph, "diaphragm_transfer_inputs": pkt["diaphragm_transfer_inputs"]}
         )
