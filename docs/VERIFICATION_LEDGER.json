@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-27",
+  "updated_on": "2026-12-30",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b898f4c4445a474093369e52f4b5b684d105c743",
+    "inspected_base_commit": "fe037f435a0f329bcf3b9104edccb57f4505749d",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-G1-EQUIV-STATIC-BIND-20261229",
+    "evidence_id": "EV-SLICE-H1-AUDIT-CLOSURE-20261230",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -32,7 +32,7 @@
     "b_blok_rev1_capture_run": "RUN-04175a5be98941dc8211c517caee985e",
     "b_blok_rev1_replay_run": "RUN-0c81a238497e4c9686e88d413fa5d0da",
     "b_blok_rev1_rebar_replay_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
-    "as_of": "2026-12-29"
+    "as_of": "2026-12-30"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -25862,6 +25862,103 @@
         "engineering_release=NOT_READY",
         "6 PARTIAL GAPs remain PARTIAL (GAP-006, GAP-009, GAP-011, GAP-012, GAP-015, GAP-018)"
       ]
+    },
+    {
+      "id": "EV-SLICE-H1-AUDIT-CLOSURE-20261230",
+      "date": "2026-12-30",
+      "commit": "fe037f435a0f329bcf3b9104edccb57f4505749d",
+      "branch": "baseline/local_import",
+      "kind": "slice_h1_phase1_cross_audit_closure_and_live_etabs2332_e2e",
+      "work_commits": [
+        "fe037f435a0f329bcf3b9104edccb57f4505749d"
+      ],
+      "dirty_worktree": false,
+      "tested_file_manifest_sha256": "8499eabfc387b5e9b973d332f5e3762a35b5c94d9815cec15b8f5a249ee6a470",
+      "diff_sha256": "8b39d73d84d7f59a48303508fdd1ccea687fcec49d4fb88bbb63d20dec2d2773",
+      "tested_files": [
+        "src/tbdy_next/cli.py",
+        "src/tbdy_next/engineer_summary_formal_report.py",
+        "src/tbdy_next/engineer_summary_global.py",
+        "src/tbdy_next/engineer_summary_report.py",
+        "src/tbdy_next/engineer_summary_superstructure.py",
+        "src/tbdy_next/engineering/analysis_setup.py",
+        "src/tbdy_next/engineering/beam_independent_design.py",
+        "src/tbdy_next/engineering/building_design.py",
+        "src/tbdy_next/engineering/coupling_beam_design.py",
+        "src/tbdy_next/engineering/equivalent_storey_forces.py",
+        "src/tbdy_next/engineering/model_audit_gate.py",
+        "src/tbdy_next/engineering/phase2_supplemental_binder.py",
+        "src/tbdy_next/engineering/preflight_diagnostics.py",
+        "src/tbdy_next/engineering/release_gate.py",
+        "src/tbdy_next/phase2_capture.py",
+        "src/tbdy_next/preflight_capture.py",
+        "src/tbdy_next/project_runner.py",
+        "src/tbdy_next/report_projection_labels.py",
+        "src/tbdy_next/reporting.py",
+        "src/tbdy_next/wall_modal_capture.py",
+        "tests/test_engineer_summary_report.py",
+        "tests/test_faz10a_p0_gates_and_hardening.py",
+        "tests/test_faz10c_coefficient_audit_and_wall_oracle.py",
+        "tests/test_faz11_blood_panel_capture_and_runner.py",
+        "tests/test_faz15_stage3_unrelated_office_e2e.py",
+        "tests/test_model_audit_gate.py",
+        "tests/test_phase2_supplemental_binder.py",
+        "tests/test_slice1_readers_v08.py",
+        "tests/test_slice_h1_crash_preflight_api.py",
+        "tests/test_slice_h1_report_ssot.py",
+        "tools/test_installed_wheel.py"
+      ],
+      "g2_files_touched": 0,
+      "evidence_class": "SOFTWARE_LIVE_ETABS_AND_ISOLATED_WHEEL_VERIFICATION",
+      "summary": "Closed Phase 1 Non-G2 P0/P1 defects from blind 4-auditor cross-audit: Stage 17 coupling_beam_design KeyError('engineer_selection')/vdy=None/ln_phys<=0 guards; zero-literal CSI API Quake/LinStatic V08 beta discovery (LC_EQX/LC_EQY); TBDY 4.5.9 G+nQ weight-combo reconciliation; Response Spectrum vs Linear Static 4-sign separation (including folded G+/-0.2*SDS*G branches); fail-open optional table and zero-denominator 0/0 PASS closures; diaphragm mixed-cut -> HOLD; two-stage auto-modal and multi-modal wall capture; cover DD-2 leak, C02 >=95%, C04<->3.1 A2/A3 sync, C05 drift_limit_class_verified, C07 direct vs beam-cascade + 39 fnd-cont KPI + 8-corner review, C08 deduplicated denominator & coupling_beam_role=none zero-leak, B3 proven-only + TBDY 4.8.4.1, non-seismic SCWB/Ve HOLD disclosure, and execution_mode/$.et provenance.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli inspect-golden-regression --require-complete",
+        ".\\.venv\\Scripts\\python.exe -B tools\\test_installed_wheel.py .receipts\\wheel_verify_slice_h1_final_20261230",
+        ".\\.venv\\Scripts\\tbdy-next.exe audit-model --etabs-pid 40724 --mode auto|coefficient --coupling-beam-role none (TDV_RV17_G1FIX.EDB & B-BLOK_Revised.EDB)",
+        ".\\.venv\\Scripts\\tbdy-next.exe run-project --etabs-pid 40724 --profile auto --whole-building --with-supplemental (TDV RUN-2b372d5e & B-BLOK RUN-902cc801)"
+      ],
+      "results": {
+        "offline_python": "2652/2652 PASS (390.553s, skipped=2)",
+        "offline_cjs": "NOT_RUN (node.exe not installed on Windows workstation; zero JS/HTML/CJS files modified)",
+        "golden_regression": "44 records (36 NUMERICAL_MATCH / 4 ENGINEERING_INTERPRETATION_DIFFERENCE / 4 INSUFFICIENT_SOURCE; acceptance_eligible=false)",
+        "isolated_wheel": "912/912 PASS (133.472s, skipped=6; sha256=84e53474a74450670a5d2969c592d5f5cb6f38117668fd06c7ad61092f820281)",
+        "live_tdv_e2e": {
+          "model": "TDV_RV17_G1FIX.EDB",
+          "model_sha256_unchanged": "56c5da00eb43e217aa10d6fb67304b66b8b7ef85b7433bb1f221a2b7cd66375a",
+          "etabs_version": "23.3.2",
+          "audit_mode_b": "HOLD_MISSING_INPUT (6 PASS / 1 HOLD / 0 FAIL)",
+          "audit_mode_c": "HOLD_MISSING_INPUT (6 PASS / 1 HOLD / 0 FAIL; 100/30=32/32 PASS)",
+          "run_id": "RUN-2b372d5e99ea41cab36adb56d95af558",
+          "exit_code": 0,
+          "execution_mode": "LIVE_WHOLE_BUILDING",
+          "private_dir": ".receipts/slice_h1_live_20261230/tdv_live_run2/RUN-2b372d5e99ea41cab36adb56d95af558"
+        },
+        "live_bblok_e2e": {
+          "model": "B-BLOK_Revised.EDB",
+          "model_sha256_unchanged": "1c11dd3b5b231a1417a2d7671b2e6bed1cc4cac39af336ba9f656d67dde60532",
+          "etabs_version": "23.3.2",
+          "audit_mode_a": "QUALIFIED_FOR_CALCULATION (7 PASS / 0 FAIL / 0 HOLD; beta_x=1, beta_y=1, gamma_E=0.90)",
+          "audit_mode_c": "QUALIFIED_FOR_CALCULATION (7 PASS / 0 FAIL / 0 HOLD; 100/30=24/24 PASS; beta_x=1, beta_y=1)",
+          "run_id": "RUN-902cc801e84743beb4791afce28da004",
+          "exit_code": 0,
+          "execution_mode": "LIVE_WHOLE_BUILDING",
+          "v01_v36_counts": {
+            "DELIVERED_SCOPED_RESULT": 30,
+            "LINKED_REFERENCE": 1,
+            "HOLD_MISSING_INPUT": 5
+          },
+          "hold_triage": {
+            "tier1": 0,
+            "tier2": 5,
+            "tier3": 6
+          },
+          "private_dir": ".receipts/slice_h1_live_20261230/bblok_live_run/RUN-902cc801e84743beb4791afce28da004"
+        }
+      },
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "limits": "G2 17 protected files and GAP-009 sway policy intentionally untouched; Phase 2 G2 core engineering fixes (SCWB/Ve seismic combos, column RSA rebar sizing, beam stirrup selection) remain pending explicit user approval."
     }
   ],
   "new_record_template": {
@@ -25886,7 +25983,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-29T06:35:00+00:00",
+  "updated_at_utc": "2026-12-30T20:50:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
