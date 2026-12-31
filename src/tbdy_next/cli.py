@@ -187,6 +187,13 @@ def main(argv: list[str] | None = None) -> int:
     fix_cmd.add_argument("--case", default=None, help="Optional modal load case name")
     fix_cmd.add_argument("--no-run-analysis", action="store_true", help="Write fixed copy without running analysis")
     fix_cmd.add_argument("--out", type=Path, help="Optional JSON receipt output file")
+    plan_cmd = actions.add_parser(
+        "remediation-plan",
+        help="Build read-only dry-run ETABS Save-As remediation plan from a sealed run")
+    plan_cmd.add_argument("--run-id", required=True, help="Sealed run ID (RUN-...)")
+    plan_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory containing the run")
+    plan_cmd.add_argument("--project-basis", type=Path, default=None, help="Optional verified project_basis JSON file")
+    plan_cmd.add_argument("--json-out", type=Path, default=None, help="Optional output JSON path")
     detect_cmd = actions.add_parser(
         "detect-profile",
         help="Auto-detect matching bundled TBDY-2018 model profile (offline snapshot JSON or live read-only ETABS)")
@@ -918,6 +925,37 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(payload_text, encoding="utf-8")
         print(payload_text, end="")
         return 0 if (args.no_run_analysis or result.get("status") == "REMEDIATION_VERIFIED_QUALIFIED") else 3
+    if args.action == "remediation-plan":
+        from .engineer_summary_report import build_engineer_summary
+        from .engineering.project_basis import verify_project_basis_record
+        from .remediation_planner import build_remediation_plan
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            report = build_complete_report(args.out, args.run_id)
+            summary = build_engineer_summary(report)
+            basis_doc = None
+            if args.project_basis is not None:
+                basis_doc = verify_project_basis_record(json.loads(args.project_basis.read_text(encoding="utf-8")))
+            else:
+                vb_path = args.out / args.run_id / "project_basis.verified.json"
+                if vb_path.is_file() and not vb_path.is_symlink():
+                    basis_doc = verify_project_basis_record(json.loads(vb_path.read_text(encoding="utf-8")))
+            plan = build_remediation_plan(
+                report,
+                project_basis=basis_doc,
+                summary=summary,
+                model_name=report.get("model_name") or report.get("model"),
+                run_id=args.run_id,
+            )
+        except (ReportUnavailable, OSError, ValueError, TypeError, KeyError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.json_out is not None:
+            args.json_out.parent.mkdir(parents=True, exist_ok=True)
+            args.json_out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0
     if args.action in ("apply-beta-scale", "define-section-cuts"):
         from .etabs_model_actions import apply_beta_scaling, define_standard_section_cuts
         from .live_etabs import _with_etabs

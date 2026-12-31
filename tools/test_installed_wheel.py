@@ -99,6 +99,7 @@ WHEEL_TESTS = (
     "test_slice_h1_report_ssot",
     "test_slice_h2_ssot_polish",
     "test_phase2_g2_core_fixes",
+    "test_phase_r1_remediation_mvp",
 )
 
 

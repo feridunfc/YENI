@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "45f81680d4be2f98baa49ee955b9d5c6beabbb77",
+    "inspected_base_commit": "a0825017643a3f2f4db5b5aa536278314f014644",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE2-G2-CORE-FIXES-20261231",
+    "evidence_id": "EV-PHASE-R1-REMEDIATION-MVP-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26145,6 +26145,44 @@
           }
         }
       }
+    },
+    {
+      "id": "EV-PHASE-R1-REMEDIATION-MVP-20261231",
+      "date": "2026-12-31",
+      "recorded_at_utc": "2026-12-31T15:36:28Z",
+      "kind": "OFFLINE_UNIT_AND_ISOLATED_WHEEL_VERIFICATION",
+      "status": "PASS",
+      "branch": "work/phase-r1-remediation-mvp",
+      "base_commit": "a0825017643a3f2f4db5b5aa536278314f014644",
+      "scope": "Phase R1 Safe Save-As Model Remediation MVP (remediation_planner.py, hardened etabs_model_actions.py copy executor, project_basis.py optional tl_s/load_pattern_roles, localhost Web API + workspace UI confirmation/preview/apply panel, CLI remediation-plan). 0/17 G2 files touched.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_*.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --wheel-dir .receipts/phase_r1_20261231/wheelhouse .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/phase_r1_20261231/wheelhouse",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation tests.test_bridge_g2 tests.test_phase_r1_remediation_mvp -v"
+      ],
+      "results": {
+        "offline_python": "2672/2672 PASS (254.930s, skipped=2, exit=0)",
+        "isolated_wheel": "932/932 PASS (98.572s, skipped=6, exit=0)",
+        "governance_and_g2": "PASS (exit=0, 0/17 G2 files modified)",
+        "cjs": "NOT_RUN (node.exe absent on workstation)",
+        "live_etabs_writes": "0 (offline mocks and read-only sealed archive remediation-plan checks only)",
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY"
+      },
+      "artifacts": {
+        "offline_log": ".receipts/phase_r1_20261231/offline_unittest.log",
+        "offline_log_sha256": "5c5afc840731e3c1356480ea5542d995cdb548712880d97483a0c0584bc31717",
+        "wheel_file": ".receipts/phase_r1_20261231/wheelhouse/tbdy_next_engine-0.1.0-py3-none-any.whl",
+        "wheel_sha256": "7670d8443c27973c2098fe367b3271467f91224b1d4cbd71c1901a6a3c5a6783",
+        "wheel_log": ".receipts/phase_r1_20261231/wheel_test.log",
+        "wheel_log_sha256": "21eed109a99b48ec99c8970e9b586ebfa2b89f6362ece210dcd90e265d5a8c17",
+        "gov_g2_log": ".receipts/phase_r1_20261231/gov_g2.log",
+        "gov_g2_log_sha256": "95f5b0ee63617900bcbdbe97a47b4caf53de24ffc18a95b7066d2969968efb4b",
+        "frame_implementation_sha256": "cef889e2631dc5cf7bfc44711f417dca77a3a03c1b91846098a7ff2d82339f1a",
+        "bblok_plan_json": ".receipts/phase_r1_20261231/b-blok_remediation_plan.json",
+        "tdv_plan_json": ".receipts/phase_r1_20261231/tdv_remediation_plan.json"
+      }
     }
   ],
   "new_record_template": {
@@ -26169,7 +26207,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-31T09:26:00+00:00",
+  "updated_at_utc": "2026-12-31T15:36:28Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

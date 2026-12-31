@@ -12,6 +12,7 @@ from __future__ import annotations
 from hashlib import sha256
 import logging
 import math
+import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,13 +20,16 @@ from typing import Any, Mapping, Sequence
 
 _LOGGER = logging.getLogger(__name__)
 
+from .canonical import digest as _canonical_digest
 from .etabs_source_gateway_windows import SourceError, capture, model_file, return_code
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .normative_basis import eq_4_31_base_scale
+from .remediation_planner import MVP_PHASE1_ACTION_IDS, PHASE2_ONLY_ACTION_IDS
 
 BETA_SCALING_RECEIPT_SCHEMA = "tbdy.next.etabs-beta-scaling.v1"
 SECTION_CUTS_RECEIPT_SCHEMA = "tbdy.next.etabs-section-cuts.v1"
 PREFLIGHT_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-preflight-remediation.v1"
+MVP_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-mvp-remediation.v1"
 
 
 def _rc(value: Any, label: str = "ETABS_COM") -> int:
@@ -627,27 +631,131 @@ def verify_section_cut_story_equilibrium(
     }
 
 
+def _resolve_original_edb_path(raw_path: str | Path) -> Path:
+    """Resolve an ETABS .$et lock/text file path to its sibling .EDB when present."""
+    p = Path(str(raw_path))
+    if p.suffix.casefold() == ".$et":
+        for ext in (".EDB", ".edb"):
+            sibling = p.with_suffix(ext)
+            if sibling.is_file():
+                return sibling
+        return p.with_suffix(".EDB")
+    return p
+
+
+def _same_path_ci(a: Path, b: Path) -> bool:
+    try:
+        if a.exists() and b.exists() and os.path.samefile(a, b):
+            return True
+    except OSError:
+        pass
+    try:
+        return os.path.normcase(str(a.resolve())) == os.path.normcase(str(b.resolve()))
+    except OSError:
+        return os.path.normcase(str(a)) == os.path.normcase(str(b))
+
+
+def _check_not_symlink_path(path: Path) -> None:
+    if path.is_symlink():
+        raise SourceError("SAVE_AS_SYMLINK_FORBIDDEN")
+    for parent in path.parents:
+        if parent.exists() and parent.is_symlink():
+            raise SourceError("SAVE_AS_SYMLINK_FORBIDDEN")
+
+
+def _verify_active_model_matches(sap: Any, expected: Path) -> None:
+    """Verify ETABS switched its active document to the Save-As copy when supported."""
+    getter = getattr(sap, "GetModelFilename", None)
+    if not callable(getter):
+        return
+    try:
+        raw = getter(True)
+    except TypeError:
+        try:
+            raw = getter()
+        except Exception:
+            return
+    except Exception:
+        return
+    if not isinstance(raw, str) or not raw.strip():
+        return
+    active = _resolve_original_edb_path(raw.strip())
+    if not _same_path_ci(active, expected):
+        raise SourceError(f"ETABS_ACTIVE_MODEL_NOT_COPY_AFTER_SAVE:{active}!={expected}")
+
+
+def _unlock_model(sap: Any) -> None:
+    res = sap.SetModelIsLocked(False)
+    if _rc(res, "SetModelIsLocked") != 0:
+        raise SourceError("ETABS_MODEL_UNLOCK_FAILED")
+    if sap.GetModelIsLocked() is True:
+        raise SourceError("ETABS_MODEL_STILL_LOCKED_AFTER_UNLOCK")
+
+
+def _cancel_table_editing_safe(sap: Any) -> None:
+    try:
+        db = getattr(sap, "DatabaseTables", None)
+        cancel = getattr(db, "CancelTableEditing", None)
+        if callable(cancel):
+            cancel()
+    except Exception as exc:
+        _LOGGER.warning("CancelTableEditing cleanup failed: %s", exc)
+
+
+def _restore_original_model(sap: Any, orig_path: Path) -> bool:
+    file_api = getattr(sap, "File", None)
+    opener = getattr(file_api, "OpenFile", None)
+    if not callable(opener):
+        return False
+    res = opener(str(orig_path))
+    if _rc(res, "File.OpenFile") != 0:
+        raise SourceError(f"ETABS_RESTORE_ORIGINAL_MODEL_FAILED:{orig_path}")
+    return True
+
+
+def _verify_original_sha_unchanged(files: Mapping[str, Any]) -> str:
+    before = str(files.get("original_edb_sha256_before") or "")
+    orig_raw = str(files.get("original_edb") or "")
+    if not before or not orig_raw:
+        return ""
+    orig = Path(orig_raw)
+    if not orig.is_file():
+        raise SourceError("ORIGINAL_EDB_MISSING_AFTER_MUTATION")
+    after = _file_sha256(orig)
+    if after != before:
+        raise SourceError("ORIGINAL_EDB_MODIFIED_ABORT")
+    return after
+
+
 def _ensure_safe_copy(
     sap: Any,
     *,
     save_as: Path | None,
     allow_in_place: bool,
+    overwrite_copy: bool = False,
 ) -> dict[str, str]:
     """Create a safe working copy of the active model before mutation."""
-    orig = Path(model_file(sap))
+    raw_active = Path(model_file(sap))
+    orig = _resolve_original_edb_path(raw_active)
+    orig_sha_before = _file_sha256(orig) if orig.is_file() else ""
 
     if save_as is not None:
         save_path = Path(save_as)
-        if save_path.resolve() == orig.resolve() and not allow_in_place:
+        _check_not_symlink_path(save_path)
+        if (_same_path_ci(save_path, orig) or _same_path_ci(save_path, raw_active)) and not allow_in_place:
             raise SourceError("SAVE_AS_MUST_DIFFER_FROM_ORIGINAL_EDB")
+        if save_path.exists() and not overwrite_copy:
+            raise SourceError("SAVE_AS_TARGET_ALREADY_EXISTS")
         save_path.parent.mkdir(parents=True, exist_ok=True)
         res = sap.File.Save(str(save_path))
         if _rc(res, "File.Save") != 0:
             raise SourceError("ETABS_SAVE_COPY_FAILED")
+        _verify_active_model_matches(sap, save_path)
         return {
             "original_edb": str(orig),
             "active_edb": str(save_path),
             "backup_edb": "",
+            "original_edb_sha256_before": orig_sha_before,
         }
 
     if not allow_in_place:
@@ -659,6 +767,7 @@ def _ensure_safe_copy(
         "original_edb": str(orig),
         "active_edb": str(orig),
         "backup_edb": str(backup),
+        "original_edb_sha256_before": orig_sha_before,
     }
 
 
@@ -733,7 +842,7 @@ def apply_beta_scaling(
 
     files = _ensure_safe_copy(sap, save_as=save_as, allow_in_place=allow_in_place)
 
-    sap.SetModelIsLocked(False)
+    _unlock_model(sap)
 
     for _axis, case, beta, before in (
         ("X", case_x, bx, before_x),
@@ -777,10 +886,10 @@ def apply_beta_scaling(
 
     if run_analysis:
         run_res = sap.Analyze.RunAnalysis()
-        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
+        if _rc(run_res, "Analyze.RunAnalysis") != 0:
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
 
-        in_place_res = sap.File.Save("")
+        in_place_res = sap.File.Save(files["active_edb"])
         if _rc(in_place_res, "File.Save.InPlace") != 0:
             raise SourceError("ETABS_SAVE_FAILED")
 
@@ -810,10 +919,15 @@ def apply_beta_scaling(
             else "POST_SCALING_RESIDUAL_REMAINS"
         )
 
+    orig_sha_after = "" if allow_in_place else _verify_original_sha_unchanged(files)
+
     return {
         "schema": BETA_SCALING_RECEIPT_SCHEMA,
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "files": files,
+        "original_edb_sha256_before": files.get("original_edb_sha256_before", ""),
+        "original_edb_sha256_after": orig_sha_after,
+        "analysis_results_cleared_by_unlock": True,
         "pre_scaling": {
             "base_shears": pre_base,
             "beta_ratios": pre_beta,
@@ -861,12 +975,12 @@ def _unique(values: Sequence[Any]) -> list[str]:
 
 
 def _unpack_apply_edited(result: Any) -> tuple[int, str, int]:
-    """Normalize ApplyEditedTables result into (fatal_errors, log_msg, ret_code)."""
+    """Normalize ApplyEditedTables result into (fatal_plus_errors, log_msg, ret_code)."""
     if isinstance(result, (tuple, list)):
         try:
             if len(result) >= 6:
-                num_fatal, _num_err, _num_warn, _num_info, log_msg, ret = result[:6]
-                return int(num_fatal), str(log_msg), int(ret)
+                num_fatal, num_err, _num_warn, _num_info, log_msg, ret = result[:6]
+                return int(num_fatal) + int(num_err), str(log_msg), int(ret)
             if len(result) >= 1:
                 ret = result[-1]
                 return int(ret), "", int(ret)
@@ -1046,7 +1160,7 @@ def define_standard_section_cuts(
             superstructure_base_story = base_story
 
     files = _ensure_safe_copy(sap, save_as=save_as, allow_in_place=allow_in_place)
-    sap.SetModelIsLocked(False)
+    _unlock_model(sap)
 
     def _assign_group(gname: str, area_ids: list[str]) -> None:
         res = sap.GroupDef.SetGroup(gname)
@@ -1184,20 +1298,24 @@ def define_standard_section_cuts(
         ]
         new_count, merged_data = build_section_cut_table_rows(fields_list, table_data, fallback_cuts)
 
-    set_res = sap.DatabaseTables.SetTableForEditingArray(
-        "Section Cut Definitions",
-        table_version,
-        fields_list,
-        new_count,
-        merged_data,
-    )
-    if _rc(set_res, "SetTableForEditingArray") != 0:
-        raise SourceError("SECTION_CUT_TABLE_WRITE_FAILED")
+    try:
+        set_res = sap.DatabaseTables.SetTableForEditingArray(
+            "Section Cut Definitions",
+            table_version,
+            fields_list,
+            new_count,
+            merged_data,
+        )
+        if _rc(set_res, "SetTableForEditingArray") != 0:
+            raise SourceError("SECTION_CUT_TABLE_WRITE_FAILED")
 
-    apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
-    num_fatal, log_msg, apply_ret = _unpack_apply_edited(apply_res)
-    if apply_ret != 0 or num_fatal != 0:
-        raise SourceError("SECTION_CUT_APPLY_FAILED:" + str(log_msg)[:200])
+        apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
+        num_err_total, log_msg, apply_ret = _unpack_apply_edited(apply_res)
+        if apply_ret != 0 or num_err_total != 0:
+            raise SourceError("SECTION_CUT_APPLY_FAILED:" + str(log_msg)[:200])
+    except Exception:
+        _cancel_table_editing_safe(sap)
+        raise
 
     save_res = sap.File.Save(files["active_edb"])
     if _rc(save_res, "File.Save") != 0:
@@ -1212,10 +1330,10 @@ def define_standard_section_cuts(
 
     if run_analysis:
         run_res = sap.Analyze.RunAnalysis()
-        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
+        if _rc(run_res, "Analyze.RunAnalysis") != 0:
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
 
-        in_place_res = sap.File.Save("")
+        in_place_res = sap.File.Save(files["active_edb"])
         if _rc(in_place_res, "File.Save.InPlace") != 0:
             raise SourceError("ETABS_SAVE_FAILED")
 
@@ -1289,10 +1407,15 @@ def define_standard_section_cuts(
         )
         status = "SECTION_CUTS_CAPTURED"
 
+    orig_sha_after = "" if allow_in_place else _verify_original_sha_unchanged(files)
+
     return {
         "schema": SECTION_CUTS_RECEIPT_SCHEMA,
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "files": files,
+        "original_edb_sha256_before": files.get("original_edb_sha256_before", ""),
+        "original_edb_sha256_after": orig_sha_after,
+        "analysis_results_cleared_by_unlock": True,
         "has_basement": has_basement,
         "base_story": base_story,
         "superstructure_base_story": superstructure_base_story,
@@ -1374,8 +1497,8 @@ def remediate_preflight_on_copy(
     if save_as is None:
         raise SourceError("SAVE_AS_REQUIRED_FOR_MODEL_MUTATION")
     save_path = Path(save_as)
-    orig_path = Path(model_file(sap))
-    if save_path.resolve() == orig_path.resolve():
+    orig_path = _resolve_original_edb_path(model_file(sap))
+    if _same_path_ci(save_path, orig_path):
         raise SourceError("SAVE_AS_MUST_DIFFER_FROM_ORIGINAL_EDB")
     orig_sha_before = _file_sha256(orig_path)
 
@@ -1423,7 +1546,7 @@ def remediate_preflight_on_copy(
 
     files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False)
 
-    sap.SetModelIsLocked(False)
+    _unlock_model(sap)
 
     area_changes: list[dict[str, Any]] = []
     mod_keys = ("f11", "f22", "f12", "m11", "m22", "m12")
@@ -1475,10 +1598,10 @@ def remediate_preflight_on_copy(
     status = "REMEDIATION_APPLIED_ANALYSIS_SKIPPED"
     if run_analysis:
         run_res = sap.Analyze.RunAnalysis()
-        if _rc(run_res, "Analyze.RunAnalysis") != 0 and not sap.GetModelIsLocked():
+        if _rc(run_res, "Analyze.RunAnalysis") != 0:
             raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
 
-        in_place_res = sap.File.Save("")
+        in_place_res = sap.File.Save(files["active_edb"])
         if _rc(in_place_res, "File.Save.InPlace") != 0:
             raise SourceError("ETABS_SAVE_FAILED")
 
@@ -1541,5 +1664,348 @@ def remediate_preflight_on_copy_by_pid(
             modal_case=modal_case,
             run_analysis=run_analysis,
             process_id=process_id,
+        ),
+    )
+
+
+def _unpack_frame_modifiers(raw: Any, name: str) -> list[float]:
+    if not isinstance(raw, (tuple, list)) or len(raw) != 2:
+        raise SourceError(f"PROP_FRAME_GET_MODIFIERS_ABI_UNKNOWN:{name}")
+    mods, ret = raw
+    if _rc(ret, "PropFrame.GetModifiers") != 0:
+        raise SourceError(f"PROP_FRAME_GET_MODIFIERS_FAILED:{name}")
+    if not isinstance(mods, (tuple, list)) or len(mods) < 8:
+        raise SourceError(f"PROP_FRAME_GET_MODIFIERS_INVALID:{name}")
+    return [float(x) for x in mods[:8]]
+
+
+def execute_mvp_remediation_on_copy(
+    sap: Any,
+    *,
+    save_as: Path,
+    selected_actions: Sequence[str],
+    action_targets: Mapping[str, Any] | None = None,
+    clear_override_unique_names: Sequence[str] | None = None,
+    run_analysis: bool = False,
+    restore_original_open: bool = True,
+    plan_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Execute Phase R1 deterministic MVP remediation strictly on a Save-As copy.
+
+    Invariants enforced fail-closed:
+    - No ``allow_in_place`` mode exists. Target path must be distinct, non-symlink,
+      and must not already exist.
+    - Original .EDB SHA-256 is verified identical before and after mutation.
+    - Only Phase 1 MVP actions are permitted; Phase 2 actions are rejected.
+    - Area property modification is blocked on any section with active assignment
+      overrides unless ``clear_area_assignment_overrides`` is explicitly selected.
+    - All mutations execute in a single unlock/save batch, preserving Mass/Weight
+      modifier indices.
+    - By default (``restore_original_open=True``), ETABS reopens the original .EDB
+      in a ``finally`` guard so subsequent live reads never silently read the copy.
+    """
+    if save_as is None:
+        raise SourceError("SAVE_AS_REQUIRED_FOR_MODEL_MUTATION")
+    save_path = Path(save_as)
+    if save_path.suffix.casefold() != ".edb":
+        raise SourceError("SAVE_AS_MUST_BE_EDB_FILE")
+
+    actions_list = list(dict.fromkeys(str(a).strip() for a in selected_actions if str(a).strip()))
+    if not actions_list:
+        raise SourceError("NO_MVP_ACTIONS_SELECTED")
+    for act in actions_list:
+        if act in PHASE2_ONLY_ACTION_IDS:
+            raise SourceError(f"PHASE2_ACTION_NOT_ENABLED_IN_MVP:{act}")
+        if act not in MVP_PHASE1_ACTION_IDS:
+            raise SourceError(f"UNKNOWN_REMEDIATION_ACTION:{act}")
+
+    targets_map = dict(action_targets) if isinstance(action_targets, Mapping) else {}
+    area_targets = list(targets_map.get("table_4_2_area_modifiers") or ())
+    frame_targets = list(targets_map.get("table_4_2_frame_modifiers") or ())
+    eccen_targets = list(targets_map.get("spectrum_eccentricity_005") or ())
+    override_uids = list(dict.fromkeys(
+        str(u).strip()
+        for u in (
+            clear_override_unique_names
+            if clear_override_unique_names is not None
+            else [
+                (t.get("unique_name") if isinstance(t, Mapping) else t)
+                for t in (targets_map.get("clear_area_assignment_overrides") or ())
+            ]
+        )
+        if str(u or "").strip()
+    ))
+
+    # Override guard: refuse to mutate PropArea on sections with active element overrides
+    # unless clear_area_assignment_overrides is explicitly opted in.
+    if "table_4_2_area_modifiers" in actions_list and "clear_area_assignment_overrides" not in actions_list:
+        for item in area_targets:
+            if isinstance(item, Mapping) and item.get("has_conflicting_assignment_override") is True:
+                raise SourceError(
+                    f"AREA_MODIFIER_BLOCKED_BY_ASSIGNMENT_OVERRIDE:{item.get('name', 'UNKNOWN')}"
+                )
+
+    if _rc(sap.SetPresentUnits(6), "SetPresentUnits") != 0:
+        raise SourceError("ETABS_UNITS_KN_M_C_FAILED")
+
+    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False)
+    orig_path = Path(files["original_edb"])
+    original_restored = False
+    area_changes: list[dict[str, Any]] = []
+    frame_changes: list[dict[str, Any]] = []
+    override_clears: list[dict[str, Any]] = []
+    eccen_changes: list[dict[str, Any]] = []
+    section_cuts_summary: dict[str, Any] | None = None
+    analysis_status = "SKIPPED"
+
+    try:
+        _unlock_model(sap)
+
+        # 1. Explicit opt-in AreaObj.DeleteModifiers
+        if "clear_area_assignment_overrides" in actions_list:
+            for uid in override_uids:
+                res = sap.AreaObj.DeleteModifiers(uid)
+                if _rc(res, "AreaObj.DeleteModifiers") != 0:
+                    raise SourceError(f"AREA_OBJ_DELETE_MODIFIERS_FAILED:{uid}")
+                override_clears.append({"unique_name": uid, "cleared": True})
+
+        # 2. PropArea.SetModifiers (10-element; preserves [6..9] shear/mass/weight)
+        if "table_4_2_area_modifiers" in actions_list:
+            mod_keys = ("f11", "f22", "f12", "m11", "m22", "m12")
+            for item in area_targets:
+                if not isinstance(item, Mapping):
+                    continue
+                prop_name = str(item.get("name") or "").strip()
+                expected = item.get("expected") if isinstance(item.get("expected"), Mapping) else {}
+                if not prop_name or not all(k in expected for k in mod_keys):
+                    raise SourceError(f"INVALID_AREA_MODIFIER_TARGET:{prop_name}")
+                mods_before = _unpack_area_modifiers(sap.PropArea.GetModifiers(prop_name), prop_name)
+                new_mods = [float(expected[k]) for k in mod_keys] + list(mods_before[6:])
+                res = sap.PropArea.SetModifiers(prop_name, new_mods)
+                if _rc(res, "PropArea.SetModifiers") != 0:
+                    raise SourceError(f"PROP_AREA_SET_MODIFIERS_FAILED:{prop_name}")
+                mods_after = _unpack_area_modifiers(sap.PropArea.GetModifiers(prop_name), prop_name)
+                for idx, k in enumerate(mod_keys):
+                    if abs(mods_after[idx] - float(expected[k])) > 1e-6:
+                        raise SourceError(f"PROP_AREA_MODIFIERS_VERIFY_FAILED:{prop_name}:{k}")
+                for idx in range(6, min(len(mods_before), len(mods_after))):
+                    if abs(mods_after[idx] - mods_before[idx]) > 1e-6:
+                        raise SourceError(f"PROP_AREA_MASS_WEIGHT_MODIFIED_ABORT:{prop_name}:{idx}")
+                area_changes.append({
+                    "name": prop_name,
+                    "before": mods_before,
+                    "after": mods_after,
+                    "expected": {k: float(expected[k]) for k in mod_keys},
+                })
+
+        # 3. PropFrame.SetModifiers (8-element [A, As2, As3, J, I22, I33, M, W]; preserves [0,1,2,3,6,7])
+        if "table_4_2_frame_modifiers" in actions_list:
+            for item in frame_targets:
+                if not isinstance(item, Mapping):
+                    continue
+                prop_name = str(item.get("name") or "").strip()
+                expected = item.get("expected") if isinstance(item.get("expected"), Mapping) else {}
+                if not prop_name or ("I22" not in expected and "I33" not in expected):
+                    raise SourceError(f"INVALID_FRAME_MODIFIER_TARGET:{prop_name}")
+                exp_i22 = float(expected.get("I22", expected.get("I33")))
+                exp_i33 = float(expected.get("I33", expected.get("I22")))
+                mods_before = _unpack_frame_modifiers(sap.PropFrame.GetModifiers(prop_name), prop_name)
+                new_mods = list(mods_before)
+                new_mods[4] = exp_i22
+                new_mods[5] = exp_i33
+                res = sap.PropFrame.SetModifiers(prop_name, new_mods)
+                if _rc(res, "PropFrame.SetModifiers") != 0:
+                    raise SourceError(f"PROP_FRAME_SET_MODIFIERS_FAILED:{prop_name}")
+                mods_after = _unpack_frame_modifiers(sap.PropFrame.GetModifiers(prop_name), prop_name)
+                if abs(mods_after[4] - exp_i22) > 1e-6 or abs(mods_after[5] - exp_i33) > 1e-6:
+                    raise SourceError(f"PROP_FRAME_MODIFIERS_VERIFY_FAILED:{prop_name}")
+                for idx in (0, 1, 2, 3, 6, 7):
+                    if abs(mods_after[idx] - mods_before[idx]) > 1e-6:
+                        raise SourceError(f"PROP_FRAME_MASS_WEIGHT_MODIFIED_ABORT:{prop_name}:{idx}")
+                frame_changes.append({
+                    "name": prop_name,
+                    "before": mods_before,
+                    "after": mods_after,
+                    "expected": {"I22": exp_i22, "I33": exp_i33},
+                })
+
+        # 4. ResponseSpectrum.SetEccentricity(case, 0.05)
+        if "spectrum_eccentricity_005" in actions_list:
+            target_ecc = 0.05
+            for item in eccen_targets:
+                cname = str(item.get("case") if isinstance(item, Mapping) else item).strip()
+                if not cname:
+                    continue
+                ecc_before = _unpack_rs_eccentricity(
+                    sap.LoadCases.ResponseSpectrum.GetEccentricity(cname),
+                    cname,
+                )
+                res = sap.LoadCases.ResponseSpectrum.SetEccentricity(cname, target_ecc)
+                if _rc(res, "ResponseSpectrum.SetEccentricity") != 0:
+                    raise SourceError(f"RS_SET_ECCENTRICITY_FAILED:{cname}")
+                ecc_after = _unpack_rs_eccentricity(
+                    sap.LoadCases.ResponseSpectrum.GetEccentricity(cname),
+                    cname,
+                )
+                if abs(ecc_after - target_ecc) > 1e-6:
+                    raise SourceError(f"RS_ECCENTRICITY_VERIFY_FAILED:{cname}")
+                eccen_changes.append({
+                    "case": cname,
+                    "before": ecc_before,
+                    "after": ecc_after,
+                    "target": target_ecc,
+                })
+
+        # 5. Optional Standard Section Cuts (merge preserving existing rows)
+        if "standard_section_cuts" in actions_list:
+            sc_targets = targets_map.get("standard_section_cuts")
+            quad_cuts = list(sc_targets) if isinstance(sc_targets, Sequence) and not isinstance(sc_targets, (str, bytes)) else []
+            if quad_cuts:
+                table_version, fields_keys, _num_records, table_data, ret = (
+                    sap.DatabaseTables.GetTableForEditingArray(
+                        "Section Cut Definitions",
+                        "All",
+                        0,
+                        [],
+                        0,
+                        [],
+                    )
+                )
+                if _rc(ret, "GetTableForEditingArray") != 0:
+                    raise SourceError("SECTION_CUT_TABLE_READ_FAILED")
+                fields_list = list(fields_keys)
+                existing_names = set()
+                if "Name" in fields_list and len(fields_list) > 0:
+                    n_idx = fields_list.index("Name")
+                    for pos in range(0, len(table_data), len(fields_list)):
+                        nm = str(table_data[pos + n_idx]).strip()
+                        if nm:
+                            existing_names.add(nm)
+                if "QuadX" in fields_list and "PointNum" in fields_list:
+                    new_count, merged_data = build_quad_section_cut_rows(fields_list, table_data, quad_cuts)
+                else:
+                    fallback_cuts = [
+                        {
+                            "Name": c["Name"],
+                            "DefinedBy": "Group",
+                            "Group": c.get("Group", "All"),
+                            "ResultType": "Analysis",
+                            "ResultLoc": "Default",
+                        }
+                        for c in quad_cuts
+                    ]
+                    new_count, merged_data = build_section_cut_table_rows(fields_list, table_data, fallback_cuts)
+                # Ensure every previously existing section cut name survived the merge
+                if existing_names and "Name" in fields_list:
+                    n_idx = fields_list.index("Name")
+                    merged_names = {
+                        str(merged_data[pos + n_idx]).strip()
+                        for pos in range(0, len(merged_data), len(fields_list))
+                    }
+                    dropped = sorted(existing_names - merged_names)
+                    if dropped:
+                        raise SourceError(f"SECTION_CUT_MERGE_DROPPED_EXISTING:{','.join(dropped[:5])}")
+                try:
+                    set_res = sap.DatabaseTables.SetTableForEditingArray(
+                        "Section Cut Definitions",
+                        table_version,
+                        fields_list,
+                        new_count,
+                        merged_data,
+                    )
+                    if _rc(set_res, "SetTableForEditingArray") != 0:
+                        raise SourceError("SECTION_CUT_TABLE_WRITE_FAILED")
+                    apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
+                    num_err_total, log_msg, apply_ret = _unpack_apply_edited(apply_res)
+                    if apply_ret != 0 or num_err_total != 0:
+                        raise SourceError("SECTION_CUT_APPLY_FAILED:" + str(log_msg)[:200])
+                except Exception:
+                    _cancel_table_editing_safe(sap)
+                    raise
+                section_cuts_summary = {
+                    "merged_cut_count": len(quad_cuts),
+                    "total_rows": new_count,
+                    "preserved_existing_names": sorted(existing_names),
+                }
+            else:
+                section_cuts_summary = {"merged_cut_count": 0, "note": "NO_SECTION_CUT_TARGETS_PROVIDED"}
+
+        save_res = sap.File.Save(files["active_edb"])
+        if _rc(save_res, "File.Save") != 0:
+            raise SourceError("ETABS_SAVE_FAILED")
+        _verify_active_model_matches(sap, save_path)
+
+        if run_analysis:
+            run_res = sap.Analyze.RunAnalysis()
+            if _rc(run_res, "Analyze.RunAnalysis") != 0:
+                raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+            if sap.GetModelIsLocked() is not True:
+                raise SourceError("ETABS_MODEL_NOT_LOCKED_AFTER_ANALYSIS")
+            save_post = sap.File.Save(files["active_edb"])
+            if _rc(save_post, "File.Save.PostAnalysis") != 0:
+                raise SourceError("ETABS_SAVE_FAILED")
+            analysis_status = "COMPLETED_AND_LOCKED"
+    finally:
+        if restore_original_open:
+            original_restored = _restore_original_model(sap, orig_path)
+
+    orig_sha_after = _verify_original_sha_unchanged(files)
+    copy_sha = _file_sha256(save_path) if save_path.is_file() else ""
+
+    receipt: dict[str, Any] = {
+        "schema": MVP_REMEDIATION_RECEIPT_SCHEMA,
+        "captured_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "plan_sha256": plan_sha256,
+        "selected_actions": actions_list,
+        "files": files,
+        "original_edb_sha256_before": files.get("original_edb_sha256_before", ""),
+        "original_edb_sha256_after": orig_sha_after,
+        "copy_edb_sha256": copy_sha,
+        "analysis_results_cleared_by_unlock": True,
+        "analysis_status": analysis_status,
+        "original_model_restored": original_restored,
+        "changes": {
+            "area_modifier_changes": area_changes,
+            "frame_modifier_changes": frame_changes,
+            "area_override_clears": override_clears,
+            "spectrum_eccentricity_changes": eccen_changes,
+            "section_cuts": section_cuts_summary,
+        },
+        "status": (
+            "MVP_REMEDIATION_APPLIED_AND_ANALYZED"
+            if analysis_status == "COMPLETED_AND_LOCKED"
+            else "MVP_REMEDIATION_APPLIED_ON_COPY_ANALYSIS_SKIPPED"
+        ),
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**receipt, "result_sha256": _canonical_digest(receipt)}
+
+
+def execute_mvp_remediation_on_copy_by_pid(
+    process_id: int | None,
+    *,
+    save_as: Path,
+    selected_actions: Sequence[str],
+    action_targets: Mapping[str, Any] | None = None,
+    clear_override_unique_names: Sequence[str] | None = None,
+    run_analysis: bool = False,
+    restore_original_open: bool = True,
+    plan_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Attach to a running ETABS instance on COM STA and run MVP remediation on a safe copy."""
+    from .live_etabs import _with_etabs
+
+    return _with_etabs(
+        process_id,
+        lambda sap: execute_mvp_remediation_on_copy(
+            sap,
+            save_as=save_as,
+            selected_actions=selected_actions,
+            action_targets=action_targets,
+            clear_override_unique_names=clear_override_unique_names,
+            run_analysis=run_analysis,
+            restore_original_open=restore_original_open,
+            plan_sha256=plan_sha256,
         ),
     )
