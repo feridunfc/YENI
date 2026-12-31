@@ -27,6 +27,25 @@ from typing import Any
 from .canonical import digest
 
 REMEDIATION_PLAN_SCHEMA = "tbdy.next.etabs-remediation-plan.v1"
+REMEDIATION_DIFF_SCHEMA = "tbdy.next.etabs-remediation-before-after-diff.v1"
+
+ALLOWED_MASS_ALIGNMENT_DIRECTIONS = frozenset({
+    "align_wght_to_basis",
+    "align_mass_source_to_basis",
+    "align_both_to_basis",
+})
+
+_ROLE_DEFAULT_MULTIPLIER: dict[str, float | None] = {
+    "dead": 1.0,
+    "super_dead": 1.0,
+    "wall_dead": 1.0,
+    "equipment_full_mass": 1.0,
+    "roof_live_excluded": 0.0,
+    "snow": 0.0,
+    "seismic": 0.0,
+    "other": 0.0,
+    "live": None,  # resolves to project_basis n_live (TBDY Table 4.3)
+}
 
 MVP_PHASE1_ACTION_IDS = frozenset({
     "table_4_2_area_modifiers",
@@ -478,7 +497,11 @@ def build_remediation_plan(
         },
     ]
 
-    # --- 4. Assemble Phase 2 Engineer-Decision Advisories (read-only in Phase 1) ---
+    # --- 4. Assemble Phase 2 Engineer-Decision Actions (explicit opt-in & verified basis required) ---
+    basis_confirmation = _build_basis_confirmation(src, checks, eff_basis)
+    pp = _m(_m(eff_basis).get("project_parameters"))
+    lpr = dict(_m(pp.get("load_pattern_roles")))
+    n_live_val = pp.get("n_live")
     phase2_decisions: list[dict[str, Any]] = []
 
     # 4a. WGHT <-> Mass Source alignment (e.g. B-BLOK LC_DDL=1.0, n=0.6 vs 0.3)
@@ -496,11 +519,37 @@ def build_remediation_plan(
         or "TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH" in (ms_reasons | lp_reasons)
         or "MASS_SOURCE_LIVE_FACTOR_MISMATCH" in ms_reasons
     ):
+        missing_w: list[str] = []
+        if not basis_confirmation["verified"]:
+            missing_w.append("ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED")
+        proposed_multipliers: dict[str, float] = {}
+        mismatched_pattern_names: set[str] = set()
+        for mm in weight_mismatches:
+            for pname in _m(mm.get("mismatched_patterns")).keys():
+                mismatched_pattern_names.add(str(pname))
+        for pname in sorted(mismatched_pattern_names):
+            if pname not in lpr:
+                missing_w.append(f"LOAD_PATTERN_ROLE_REQUIRED:{pname}")
+        for pname, spec in sorted(lpr.items()):
+            sp = _m(spec)
+            role = str(sp.get("role") or "")
+            if sp.get("mass_multiplier") is not None:
+                proposed_multipliers[str(pname)] = float(sp["mass_multiplier"])
+            elif role == "live" and n_live_val is not None:
+                proposed_multipliers[str(pname)] = float(n_live_val)
+            elif role in _ROLE_DEFAULT_MULTIPLIER and _ROLE_DEFAULT_MULTIPLIER[role] is not None:
+                proposed_multipliers[str(pname)] = float(_ROLE_DEFAULT_MULTIPLIER[role])
         phase2_decisions.append({
             "id": "wght_mass_source_alignment",
             "title": "WGHT <-> Mass Source Alignment (TBDY §4.5.9)",
             "phase": "PHASE_2_ENGINEER_DECISION",
             "enabled_in_mvp": False,
+            "enabled_in_phase2": True,
+            "ready_for_apply": not missing_w,
+            "missing_prerequisites": missing_w,
+            "requires_reanalysis": True,
+            "allowed_directions": sorted(ALLOWED_MASS_ALIGNMENT_DIRECTIONS),
+            "proposed_pattern_multipliers": proposed_multipliers,
             "g1_check_id": "load_patterns_and_cases",
             "mismatches": weight_mismatches,
             "why_not_auto": (
@@ -516,11 +565,22 @@ def build_remediation_plan(
         "EQUIVALENT_STATIC_REFERENCE_CASE_ABSENT" in spec_reasons
         or "BETA_SCALING_PENDING_V08" in spec_reasons
     ):
+        missing_eq: list[str] = []
+        if not basis_confirmation["verified"]:
+            missing_eq.append("ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED")
+        for req_k in ("DD", "Ss", "S1", "SDS", "SD1", "TL", "site_class", "R_X", "R_Y", "D_X", "D_Y", "I"):
+            if pp.get(req_k) in (None, ""):
+                missing_eq.append(f"MISSING_BASIS_FIELD:{req_k}")
         phase2_decisions.append({
             "id": "equivalent_static_auto_seismic_v08",
             "title": "Equivalent Static Seismic Cases (Auto Seismic TSC 2018) + V08 Beta",
             "phase": "PHASE_2_ENGINEER_DECISION",
             "enabled_in_mvp": False,
+            "enabled_in_phase2": True,
+            "ready_for_apply": not missing_eq,
+            "missing_prerequisites": missing_eq,
+            "requires_reanalysis": True,
+            "atomic_analysis_and_v08_mandatory": True,
             "g1_check_id": "spectrum_axis_and_scaling",
             "reasons": sorted(spec_reasons),
             "why_not_auto": (
@@ -532,11 +592,19 @@ def build_remediation_plan(
 
     # 4c. Beta scaling (single-application only when V08 shows beta > 1)
     if any("BETA" in r and "PENDING" not in r for r in spec_reasons):
+        missing_b: list[str] = []
+        if not basis_confirmation["verified"]:
+            missing_b.append("ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED")
         phase2_decisions.append({
             "id": "beta_scaling_single_application",
             "title": "Single-Application TBDY §4.8.4.1 Beta Scaling",
             "phase": "PHASE_2_ENGINEER_DECISION",
             "enabled_in_mvp": False,
+            "enabled_in_phase2": True,
+            "ready_for_apply": not missing_b,
+            "missing_prerequisites": missing_b,
+            "requires_reanalysis": True,
+            "single_application_stamp_required": True,
             "g1_check_id": "spectrum_axis_and_scaling",
             "reasons": sorted(spec_reasons),
             "why_not_auto": (
@@ -553,6 +621,10 @@ def build_remediation_plan(
             "title": "Increase Modal MaxModes (TBDY §4.8.1.2 >= 95%)",
             "phase": "PHASE_2_ENGINEER_DECISION",
             "enabled_in_mvp": False,
+            "enabled_in_phase2": True,
+            "ready_for_apply": basis_confirmation["verified"],
+            "missing_prerequisites": [] if basis_confirmation["verified"] else ["ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED"],
+            "requires_reanalysis": True,
             "g1_check_id": "modal_mass_participation",
             "reasons": list(_seq(modal_chk.get("reasons"))),
             "why_not_auto": "Requires full copy re-analysis and separate Eigen/Ritz handling on two-stage models.",
@@ -566,12 +638,15 @@ def build_remediation_plan(
             "title": "Missing Combination Families (1.4G+1.6Q / 100-30 / D / SLS)",
             "phase": "PHASE_2_ENGINEER_DECISION",
             "enabled_in_mvp": False,
+            "enabled_in_phase2": True,
+            "ready_for_apply": basis_confirmation["verified"],
+            "missing_prerequisites": [] if basis_confirmation["verified"] else ["ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED"],
+            "requires_reanalysis": False,
             "g1_check_id": "combination_book",
             "reasons": list(_seq(combo_chk.get("reasons"))),
             "why_not_auto": "Must be authored through the single combination-book owner to avoid corrupting active design combos.",
         })
 
-    basis_confirmation = _build_basis_confirmation(src, checks, eff_basis)
     unchanged_physical = _build_unchanged_physical_failures(eff_summary)
 
     eligible_mvp_count = sum(1 for a in mvp_actions if a["eligible"] and a["id"] != "standard_section_cuts")
@@ -619,3 +694,163 @@ def build_remediation_plan(
         "engineering_release": "NOT_READY",
     }
     return {**plan, "result_sha256": digest(plan)}
+
+
+def _extract_controls_map(summary_or_report: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    s = _m(summary_or_report)
+    controls = _m(s.get("controls"))
+    if controls:
+        return {str(k): _m(v) for k, v in controls.items()}
+    frs = _m(s.get("formal_report_sections"))
+    rows_raw = (
+        _seq(frs.get("executive_control_gates"))
+        or _seq(s.get("control_rows"))
+        or _seq(_m(s.get("formal_summary")).get("control_rows"))
+    )
+    out: dict[str, Mapping[str, Any]] = {}
+    for r in rows_raw:
+        if isinstance(r, Mapping) and (r.get("code") or r.get("id")):
+            out[str(r.get("code") or r.get("id"))] = r
+    return out
+
+
+def _extract_input_sha(summary_or_report: Mapping[str, Any]) -> str | None:
+    s = _m(summary_or_report)
+    for path in (
+        ("source_provenance", "input_sha256"),
+        ("provenance", "input_sha256"),
+    ):
+        cur: Any = s
+        for key in path:
+            cur = _m(cur).get(key)
+        if isinstance(cur, str) and cur.strip():
+            return cur.strip()
+    return None
+
+
+def _check_transition(before_status: str, after_status: str) -> str:
+    b = before_status.upper()
+    a = after_status.upper()
+    if b == a:
+        return "UNCHANGED"
+    rank = {"FAIL": 0, "HOLD": 1, "PASS": 2}
+    if b in rank and a in rank:
+        return "IMPROVED" if rank[a] > rank[b] else "REGRESSED"
+    return "CHANGED"
+
+
+def build_remediation_before_after_diff(
+    before_summary: Mapping[str, Any],
+    after_summary: Mapping[str, Any],
+    *,
+    remediation_receipt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a SHA-256-sealed Before/After comparison between two sealed runs.
+
+    Explicitly separates G1 preflight hygiene transitions from physical control
+    gates (C07-C12) and verifies whether the modified Save-As copy produced a
+    distinct source identity (old seals are never carried over).
+    """
+    b = _m(before_summary)
+    a = _m(after_summary)
+    b_audit = _extract_audit(b)
+    a_audit = _extract_audit(a)
+    b_checks = _checks_by_id(b_audit)
+    a_checks = _checks_by_id(a_audit)
+
+    all_check_ids = list(dict.fromkeys([*b_checks.keys(), *a_checks.keys()]))
+    check_diffs: list[dict[str, Any]] = []
+    for cid in all_check_ids:
+        bs = str(_m(b_checks.get(cid)).get("status") or "ABSENT")
+        as_ = str(_m(a_checks.get(cid)).get("status") or "ABSENT")
+        check_diffs.append({
+            "check_id": cid,
+            "before_status": bs,
+            "after_status": as_,
+            "transition": _check_transition(bs, as_),
+            "before_reasons": list(_seq(_m(b_checks.get(cid)).get("reasons"))),
+            "after_reasons": list(_seq(_m(a_checks.get(cid)).get("reasons"))),
+        })
+
+    b_ctrl = _extract_controls_map(b)
+    a_ctrl = _extract_controls_map(a)
+    control_ids = [f"C{i:02d}" for i in range(1, 13)]
+    control_diffs: list[dict[str, Any]] = []
+    physical_shifted: list[str] = []
+    for cid in control_ids:
+        bc = _m(b_ctrl.get(cid))
+        ac = _m(a_ctrl.get(cid))
+        if not bc and not ac:
+            continue
+        b_exc = bc.get("exceedances") if bc.get("exceedances") is not None else bc.get("failed")
+        a_exc = ac.get("exceedances") if ac.get("exceedances") is not None else ac.get("failed")
+        b_hold = bc.get("held") if bc.get("held") is not None else bc.get("holds")
+        a_hold = ac.get("held") if ac.get("held") is not None else ac.get("holds")
+        delta_exc = (
+            int(a_exc) - int(b_exc)
+            if isinstance(b_exc, (int, float)) and isinstance(a_exc, (int, float))
+            and not isinstance(b_exc, bool) and not isinstance(a_exc, bool)
+            else None
+        )
+        is_physical = cid in ("C07", "C08", "C09", "C10", "C11", "C12")
+        if is_physical and (delta_exc not in (None, 0) or str(bc.get("status") or "") != str(ac.get("status") or "")):
+            physical_shifted.append(cid)
+        control_diffs.append({
+            "control_id": cid,
+            "label": str(ac.get("control_en") or bc.get("control_en") or ac.get("label") or bc.get("label") or cid),
+            "category": "PHYSICAL_MEMBER_OR_DESIGN" if is_physical else "MODEL_OR_GLOBAL_CHECK",
+            "before_status": str(bc.get("status") or "ABSENT"),
+            "after_status": str(ac.get("status") or "ABSENT"),
+            "before_exceedances": b_exc,
+            "after_exceedances": a_exc,
+            "delta_exceedances": delta_exc,
+            "before_holds": b_hold,
+            "after_holds": a_hold,
+        })
+
+    b_sha = _extract_input_sha(b)
+    a_sha = _extract_input_sha(a)
+    rec = _m(remediation_receipt)
+
+    diff_doc: dict[str, Any] = {
+        "schema": REMEDIATION_DIFF_SCHEMA,
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "before_run": {
+            "run_id": b.get("run_id"),
+            "model": b.get("model") or b.get("model_name"),
+            "input_sha256": b_sha,
+            "g1_gate_decision": b_audit.get("gate_decision") or "UNAVAILABLE",
+            "g1_status_counts": dict(_m(b_audit.get("status_counts"))),
+        },
+        "after_run": {
+            "run_id": a.get("run_id"),
+            "model": a.get("model") or a.get("model_name"),
+            "input_sha256": a_sha,
+            "g1_gate_decision": a_audit.get("gate_decision") or "UNAVAILABLE",
+            "g1_status_counts": dict(_m(a_audit.get("status_counts"))),
+        },
+        "distinct_source_identity": bool(b_sha and a_sha and b_sha != a_sha),
+        "remediation_receipt_ref": {
+            "schema": rec.get("schema"),
+            "result_sha256": rec.get("result_sha256"),
+            "copy_edb_sha256": rec.get("copy_edb_sha256"),
+            "selected_actions": list(_seq(rec.get("selected_actions"))),
+        } if rec else None,
+        "preflight_g1_diff": {
+            "gate_before": b_audit.get("gate_decision") or "UNAVAILABLE",
+            "gate_after": a_audit.get("gate_decision") or "UNAVAILABLE",
+            "checks": check_diffs,
+            "improved_checks": [c["check_id"] for c in check_diffs if c["transition"] == "IMPROVED"],
+            "regressed_checks": [c["check_id"] for c in check_diffs if c["transition"] == "REGRESSED"],
+        },
+        "control_gates_diff": control_diffs,
+        "physical_controls_shifted": physical_shifted,
+        "engineering_note": (
+            "G1 preflight qualification is distinct from physical structural adequacy (C07-C12) "
+            "and formal release. A modified Save-As copy carries a fresh source identity and requires "
+            "independent engineer review and sign-off."
+        ),
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**diff_doc, "result_sha256": digest(diff_doc)}

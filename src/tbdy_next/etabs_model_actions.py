@@ -10,6 +10,7 @@ first). All TBDY 4.8.3.1 beta calculations delegate to the single-authority
 from __future__ import annotations
 
 from hashlib import sha256
+import json
 import logging
 import math
 import os
@@ -21,15 +22,22 @@ from typing import Any, Mapping, Sequence
 _LOGGER = logging.getLogger(__name__)
 
 from .canonical import digest as _canonical_digest
+from .engineering.project_basis import verify_project_basis_record
 from .etabs_source_gateway_windows import SourceError, capture, model_file, return_code
 from .case_roles import REFERENCE_FAMILY_CASE_ROLES
 from .normative_basis import eq_4_31_base_scale
-from .remediation_planner import MVP_PHASE1_ACTION_IDS, PHASE2_ONLY_ACTION_IDS
+from .remediation_planner import (
+    ALLOWED_MASS_ALIGNMENT_DIRECTIONS,
+    MVP_PHASE1_ACTION_IDS,
+    PHASE2_ONLY_ACTION_IDS,
+)
 
 BETA_SCALING_RECEIPT_SCHEMA = "tbdy.next.etabs-beta-scaling.v1"
 SECTION_CUTS_RECEIPT_SCHEMA = "tbdy.next.etabs-section-cuts.v1"
 PREFLIGHT_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-preflight-remediation.v1"
 MVP_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-mvp-remediation.v1"
+PHASE2_REMEDIATION_RECEIPT_SCHEMA = "tbdy.next.etabs-phase2-remediation.v1"
+BETA_STAMP_SCHEMA = "tbdy.next.etabs-beta-stamp.v1"
 
 
 def _rc(value: Any, label: str = "ETABS_COM") -> int:
@@ -2004,6 +2012,687 @@ def execute_mvp_remediation_on_copy_by_pid(
             selected_actions=selected_actions,
             action_targets=action_targets,
             clear_override_unique_names=clear_override_unique_names,
+            run_analysis=run_analysis,
+            restore_original_open=restore_original_open,
+            plan_sha256=plan_sha256,
+        ),
+    )
+
+
+def build_mass_source_table_rows(
+    fields: Sequence[str],
+    existing_data: Sequence[Any],
+    *,
+    mass_source_name: str,
+    pattern_multipliers: Mapping[str, float],
+) -> tuple[int, list[str]]:
+    """Read-merge-upsert 'Mass Source Definition' rows for one mass source, preserving all others."""
+    f_list = [str(f) for f in fields]
+    if not f_list or "Name" not in f_list or "LoadPattern" not in f_list or "Multiplier" not in f_list:
+        raise SourceError("MASS_SOURCE_TABLE_SCHEMA_MISSING_REQUIRED_COLUMNS")
+    if not mass_source_name or not str(mass_source_name).strip():
+        raise SourceError("MASS_SOURCE_NAME_REQUIRED")
+    clean_pats = {
+        str(k).strip(): float(v)
+        for k, v in pattern_multipliers.items()
+        if str(k).strip() and float(v) > 0.0
+    }
+    if not clean_pats:
+        raise SourceError("MASS_SOURCE_PATTERNS_EMPTY")
+
+    ncols = len(f_list)
+    if len(existing_data) % ncols != 0:
+        raise SourceError("MASS_SOURCE_TABLE_DATA_UNALIGNED")
+
+    name_idx = f_list.index("Name")
+    lp_idx = f_list.index("LoadPattern")
+    mult_idx = f_list.index("Multiplier")
+    target = str(mass_source_name).strip()
+
+    # ETABS Mass Source Definition uses Name on the first row of each mass source and blank/None on continuation rows.
+    grouped_rows: list[tuple[str, list[str]]] = []
+    current_ms = ""
+    for pos in range(0, len(existing_data), ncols):
+        row = ["" if x is None else str(x) for x in existing_data[pos:pos + ncols]]
+        raw_name = row[name_idx].strip()
+        if raw_name:
+            current_ms = raw_name
+        grouped_rows.append((current_ms, row))
+
+    existing_other_names = {ms for ms, _ in grouped_rows if ms and ms != target}
+    target_template = next((row for ms, row in grouped_rows if ms == target and row[name_idx].strip()), None)
+    if target_template is None:
+        raise SourceError(f"MASS_SOURCE_NAME_NOT_FOUND:{target}")
+
+    kept_rows = [row for ms, row in grouped_rows if ms != target]
+    new_target_rows: list[list[str]] = []
+    for idx, (pname, mult) in enumerate(sorted(clean_pats.items())):
+        if idx == 0:
+            r = list(target_template)
+            r[name_idx] = target
+        else:
+            r = ["" for _ in f_list]
+        r[lp_idx] = pname
+        r[mult_idx] = f"{mult:.6g}"
+        new_target_rows.append(r)
+
+    final_rows = kept_rows + new_target_rows
+    # Verify no non-target mass source was dropped
+    surviving_others = {r[name_idx].strip() for r in final_rows if r[name_idx].strip() and r[name_idx].strip() != target}
+    dropped = sorted(existing_other_names - surviving_others)
+    if dropped:
+        raise SourceError(f"MASS_SOURCE_MERGE_DROPPED_EXISTING:{','.join(dropped[:5])}")
+
+    flat: list[str] = []
+    for row in final_rows:
+        flat.extend(row)
+    return len(final_rows), flat
+
+
+def build_auto_seismic_tsc2018_rows(
+    fields: Sequence[str],
+    existing_data: Sequence[Any],
+    *,
+    specs: Sequence[Mapping[str, Any]],
+) -> tuple[int, list[str]]:
+    """Read-merge-upsert 'Load Pattern Definitions - Auto Seismic - TSC 2018' rows."""
+    f_list = [str(f) for f in fields]
+    if not f_list or "Name" not in f_list:
+        raise SourceError("AUTO_SEISMIC_TSC2018_SCHEMA_MISSING_NAME")
+    if not specs:
+        raise SourceError("AUTO_SEISMIC_SPECS_EMPTY")
+    ncols = len(f_list)
+    if len(existing_data) % ncols != 0:
+        raise SourceError("AUTO_SEISMIC_TABLE_DATA_UNALIGNED")
+
+    name_idx = f_list.index("Name")
+    existing_rows: list[list[str]] = []
+    existing_names: set[str] = set()
+    for pos in range(0, len(existing_data), ncols):
+        row = ["" if x is None else str(x) for x in existing_data[pos:pos + ncols]]
+        nm = row[name_idx].strip()
+        if nm:
+            existing_names.add(nm)
+        existing_rows.append(row)
+
+    target_names = {str(sp.get("Name") or sp.get("name") or "").strip() for sp in specs}
+    if "" in target_names:
+        raise SourceError("AUTO_SEISMIC_SPEC_NAME_REQUIRED")
+
+    kept_rows = [r for r in existing_rows if r[name_idx].strip() not in target_names]
+    upserted: list[list[str]] = []
+    for sp in specs:
+        nm = str(sp.get("Name") or sp.get("name")).strip()
+        axis = str(sp.get("axis") or ("X" if str(sp.get("XDir", "")).lower() == "yes" else "Y")).strip().upper()
+        if axis not in ("X", "Y"):
+            raise SourceError(f"AUTO_SEISMIC_INVALID_AXIS:{nm}:{axis}")
+        vals: dict[str, str] = {
+            "Name": nm,
+            "XDir": "Yes" if axis == "X" else "No",
+            "XDirPlusE": "No",
+            "XDirMinusE": "No",
+            "YDir": "Yes" if axis == "Y" else "No",
+            "YDirPlusE": "No",
+            "YDirMinusE": "No",
+            "EccRatio": f"{float(sp.get('ecc_ratio', 0.05)):.4f}",
+            "TopStory": str(sp["top_story"]).strip(),
+            "BotStory": str(sp["bot_story"]).strip(),
+            "PeriodType": str(sp.get("period_type") or "Program Calc"),
+            "UserT": f"{float(sp['user_t']):.4f}" if sp.get("user_t") is not None else "",
+            "Ss": f"{float(sp['ss']):.4f}",
+            "S1": f"{float(sp['s1']):.4f}",
+            "TL": f"{float(sp['tl_s']):.4f}",
+            "SiteClass": str(sp["site_class"]).strip().upper(),
+            "R": f"{float(sp['r']):.4f}",
+            "D": f"{float(sp['d']):.4f}",
+            "I": f"{float(sp['i_factor']):.4f}",
+        }
+        upserted.append([vals.get(col, "") for col in f_list])
+
+    final_rows = kept_rows + upserted
+    surviving_non_targets = {
+        r[name_idx].strip() for r in final_rows if r[name_idx].strip() and r[name_idx].strip() not in target_names
+    }
+    dropped = sorted((existing_names - target_names) - surviving_non_targets)
+    if dropped:
+        raise SourceError(f"AUTO_SEISMIC_MERGE_DROPPED_EXISTING:{','.join(dropped[:5])}")
+
+    flat: list[str] = []
+    for row in final_rows:
+        flat.extend(row)
+    return len(final_rows), flat
+
+
+def beta_stamp_path(model_path: Path) -> Path:
+    """Return sidecar single-application beta stamp path for a Save-As copy."""
+    return Path(model_path).with_suffix(".tbdy-beta-stamp.json")
+
+
+def verify_beta_not_already_applied(
+    model_paths: Sequence[Path],
+    case_pairs: Sequence[tuple[str, str]],
+) -> None:
+    """Fail closed if any target spectrum/static pair is already stamped as beta-scaled."""
+    requested = {(str(sc).strip(), str(eq).strip()) for sc, eq in case_pairs}
+    for mp in model_paths:
+        sp = beta_stamp_path(mp)
+        if not sp.is_file():
+            continue
+        try:
+            doc = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise SourceError(f"BETA_STAMP_CORRUPT_ABORT:{sp}") from exc
+        if doc.get("schema") != BETA_STAMP_SCHEMA:
+            raise SourceError(f"BETA_STAMP_SCHEMA_INVALID:{sp}")
+        stamped = {
+            (str(item.get("spectrum_case") or "").strip(), str(item.get("static_case") or "").strip())
+            for item in (doc.get("applied_pairs") or ())
+            if isinstance(item, Mapping)
+        }
+        overlap = sorted(requested & stamped)
+        if overlap:
+            raise SourceError(
+                "BETA_ALREADY_APPLIED_ON_COPY_ABORT:"
+                + ",".join(f"{a}/{b}" for a, b in overlap)
+            )
+
+
+def _verify_finished_case_statuses(sap: Any) -> dict[str, Any]:
+    """Inspect Analyze.GetCaseStatus when available and fail closed if any runnable case failed."""
+    analyze = getattr(sap, "Analyze", None)
+    getter = getattr(analyze, "GetCaseStatus", None)
+    if not callable(getter):
+        return {"checked": False}
+    try:
+        raw = getter(0, [], [])
+    except Exception:
+        return {"checked": False}
+    if not isinstance(raw, (tuple, list)) or len(raw) < 4:
+        return {"checked": False}
+    num, names, statuses, ret = raw[:4]
+    if not isinstance(names, (tuple, list)) or not isinstance(statuses, (tuple, list)):
+        return {"checked": False}
+    if _rc(ret, "Analyze.GetCaseStatus") != 0:
+        raise SourceError("ETABS_GET_CASE_STATUS_FAILED")
+    finished = [str(n) for n, s in zip(names, statuses) if int(s) == 4]
+    not_finished = [str(n) for n, s in zip(names, statuses) if int(s) not in (4,)]
+    return {
+        "checked": True,
+        "count": int(num),
+        "finished_count": len(finished),
+        "not_finished_cases": not_finished,
+    }
+
+
+def execute_phase2_remediation_on_copy(
+    sap: Any,
+    *,
+    save_as: Path,
+    selected_actions: Sequence[str],
+    project_basis: Mapping[str, Any],
+    action_configs: Mapping[str, Any] | None = None,
+    preflight_gate_statuses: Mapping[str, str] | None = None,
+    run_analysis: bool = True,
+    restore_original_open: bool = True,
+    plan_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Execute Phase R2 engineer-confirmed remediation actions strictly on a Save-As copy.
+
+    Invariants enforced fail-closed:
+    - Requires a SHA-256-verified engineer ``project_basis`` record.
+    - No ``allow_in_place`` mode exists; exclusive new .EDB copy only.
+    - ``equivalent_static_auto_seismic_v08`` strictly requires ``run_analysis=True``
+      so static EQ cases are never half-added without atomic solve + V08 binding.
+    - ``beta_scaling_single_application`` enforces sidecar stamp idempotency
+      (prevents double-beta scaling even before/without re-analysis).
+    - ``modal_max_modes_increase`` and ``missing_combination_families`` fail closed
+      if the corresponding preflight gate is already ``PASS``.
+    - Original .EDB SHA-256 is verified unchanged and reopened in ``finally`` by default.
+    """
+    if save_as is None:
+        raise SourceError("SAVE_AS_REQUIRED_FOR_MODEL_MUTATION")
+    save_path = Path(save_as)
+    if save_path.suffix.casefold() != ".edb":
+        raise SourceError("SAVE_AS_MUST_BE_EDB_FILE")
+
+    try:
+        verified_basis = verify_project_basis_record(project_basis)
+    except (ValueError, TypeError) as exc:
+        raise SourceError(f"PHASE2_REQUIRES_ENGINEER_VERIFIED_PROJECT_BASIS:{exc}") from exc
+    pp = verified_basis["project_parameters"]
+
+    actions_list = list(dict.fromkeys(str(a).strip() for a in selected_actions if str(a).strip()))
+    if not actions_list:
+        raise SourceError("NO_PHASE2_ACTIONS_SELECTED")
+    for act in actions_list:
+        if act not in PHASE2_ONLY_ACTION_IDS:
+            raise SourceError(f"INVALID_PHASE2_REMEDIATION_ACTION:{act}")
+
+    cfg = dict(action_configs) if isinstance(action_configs, Mapping) else {}
+    gate_statuses = {
+        str(k): str(v).strip().upper()
+        for k, v in (preflight_gate_statuses or {}).items()
+    }
+
+    # Pre-flight fail-closed checks BEFORE unlocking or creating any copy
+    if "equivalent_static_auto_seismic_v08" in actions_list:
+        if not run_analysis:
+            raise SourceError("AUTO_SEISMIC_REQUIRES_ATOMIC_ANALYSIS_AND_V08")
+        for req_k in ("DD", "Ss", "S1", "SDS", "SD1", "TL", "site_class", "R_X", "R_Y", "D_X", "D_Y", "I"):
+            if pp.get(req_k) in (None, ""):
+                raise SourceError(f"AUTO_SEISMIC_MISSING_BASIS_FIELD:{req_k}")
+        eq_cfg = cfg.get("equivalent_static_auto_seismic_v08") or {}
+        if not isinstance(eq_cfg, Mapping) or not eq_cfg.get("specs"):
+            raise SourceError("AUTO_SEISMIC_SPECS_REQUIRED")
+
+    if "wght_mass_source_alignment" in actions_list:
+        w_cfg = cfg.get("wght_mass_source_alignment") or {}
+        if not isinstance(w_cfg, Mapping):
+            raise SourceError("WGHT_MASS_CONFIG_REQUIRED")
+        direction = str(w_cfg.get("direction") or "").strip()
+        if direction not in ALLOWED_MASS_ALIGNMENT_DIRECTIONS:
+            raise SourceError(f"INVALID_MASS_ALIGNMENT_DIRECTION:{direction}")
+        if not isinstance(w_cfg.get("pattern_multipliers"), Mapping) or not w_cfg["pattern_multipliers"]:
+            raise SourceError("WGHT_MASS_PATTERN_MULTIPLIERS_REQUIRED")
+
+    if "modal_max_modes_increase" in actions_list:
+        if gate_statuses.get("modal_mass_participation") == "PASS":
+            raise SourceError("MODAL_ALREADY_PASS_DO_NOT_MUTATE")
+        m_cfg = cfg.get("modal_max_modes_increase") or {}
+        if not isinstance(m_cfg, Mapping) or not m_cfg.get("cases"):
+            raise SourceError("MODAL_CASES_CONFIG_REQUIRED")
+
+    if "missing_combination_families" in actions_list:
+        if gate_statuses.get("combination_book") == "PASS":
+            raise SourceError("COMBO_BOOK_ALREADY_PASS_DO_NOT_MUTATE")
+        c_cfg = cfg.get("missing_combination_families") or {}
+        if not isinstance(c_cfg, Mapping) or not c_cfg.get("combinations"):
+            raise SourceError("MISSING_COMBOS_CONFIG_REQUIRED")
+
+    if _rc(sap.SetPresentUnits(6), "SetPresentUnits") != 0:
+        raise SourceError("ETABS_UNITS_KN_M_C_FAILED")
+
+    raw_orig = _resolve_original_edb_path(model_file(sap))
+    beta_pairs_cfg: list[dict[str, Any]] = []
+    if "beta_scaling_single_application" in actions_list:
+        b_cfg = cfg.get("beta_scaling_single_application") or {}
+        if not isinstance(b_cfg, Mapping) or not b_cfg.get("pairs"):
+            raise SourceError("BETA_SCALING_PAIRS_REQUIRED")
+        beta_pairs_cfg = [dict(p) for p in b_cfg["pairs"] if isinstance(p, Mapping)]
+        if not beta_pairs_cfg:
+            raise SourceError("BETA_SCALING_PAIRS_REQUIRED")
+        pair_keys = [
+            (str(p.get("spectrum_case") or "").strip(), str(p.get("static_case") or "").strip())
+            for p in beta_pairs_cfg
+        ]
+        verify_beta_not_already_applied((raw_orig, save_path), pair_keys)
+
+    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False)
+    orig_path = Path(files["original_edb"])
+    original_restored = False
+    changes: dict[str, Any] = {}
+    analysis_status = "SKIPPED"
+    case_status_summary: dict[str, Any] | None = None
+    v08_post_results: list[dict[str, Any]] = []
+    beta_stamp_written: str | None = None
+
+    try:
+        # Read pre-scaling spectrum loads BEFORE unlock if beta scaling selected
+        pre_rs_loads: dict[str, dict[str, Any]] = {}
+        if "beta_scaling_single_application" in actions_list:
+            for p in beta_pairs_cfg:
+                sc = str(p["spectrum_case"]).strip()
+                pre_rs_loads[sc] = read_response_spectrum_loads(sap, sc)
+
+        _unlock_model(sap)
+
+        # 1. WGHT <-> Mass Source Alignment
+        if "wght_mass_source_alignment" in actions_list:
+            w_cfg = cfg["wght_mass_source_alignment"]
+            direction = str(w_cfg["direction"]).strip()
+            pat_mults = {str(k).strip(): float(v) for k, v in w_cfg["pattern_multipliers"].items() if str(k).strip()}
+            combo_name = str(w_cfg.get("weight_combo_name") or "WGHT").strip()
+            ms_name = str(w_cfg.get("mass_source_name") or "MsSrc1").strip()
+            w_result: dict[str, Any] = {
+                "direction": direction,
+                "weight_combo_name": combo_name,
+                "mass_source_name": ms_name,
+                "pattern_multipliers": pat_mults,
+            }
+            if direction in ("align_mass_source_to_basis", "align_both_to_basis"):
+                t_ver, f_keys, _nrec, t_data, ret = sap.DatabaseTables.GetTableForEditingArray(
+                    "Mass Source Definition", "All", 0, [], 0, []
+                )
+                if _rc(ret, "GetTableForEditingArray:MassSource") != 0:
+                    raise SourceError("MASS_SOURCE_TABLE_READ_FAILED")
+                new_cnt, merged_ms = build_mass_source_table_rows(
+                    list(f_keys),
+                    list(t_data),
+                    mass_source_name=ms_name,
+                    pattern_multipliers=pat_mults,
+                )
+                try:
+                    if _rc(
+                        sap.DatabaseTables.SetTableForEditingArray(
+                            "Mass Source Definition", t_ver, list(f_keys), new_cnt, merged_ms
+                        ),
+                        "SetTableForEditingArray:MassSource",
+                    ) != 0:
+                        raise SourceError("MASS_SOURCE_TABLE_WRITE_FAILED")
+                    apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
+                    num_err, log_msg, apply_ret = _unpack_apply_edited(apply_res)
+                    if apply_ret != 0 or num_err != 0:
+                        raise SourceError("MASS_SOURCE_APPLY_FAILED:" + str(log_msg)[:200])
+                except Exception:
+                    _cancel_table_editing_safe(sap)
+                    raise
+                w_result["mass_source_updated_rows"] = new_cnt
+
+            if direction in ("align_wght_to_basis", "align_both_to_basis"):
+                for pat, sf in sorted(pat_mults.items()):
+                    if sf > 0.0:
+                        if _rc(sap.RespCombo.SetCaseList(combo_name, 0, pat, sf), "RespCombo.SetCaseList") != 0:
+                            raise SourceError(f"WGHT_COMBO_SET_CASE_FAILED:{combo_name}:{pat}")
+                    else:
+                        del_fn = getattr(sap.RespCombo, "DeleteCaseList", None)
+                        if callable(del_fn):
+                            del_fn(combo_name, 0, pat)
+                # Read-back verification when GetCaseList returns tuple
+                getter = getattr(sap.RespCombo, "GetCaseList", None)
+                if callable(getter):
+                    raw_cl = getter(combo_name, 0, [], [], [])
+                    if isinstance(raw_cl, (tuple, list)) and len(raw_cl) >= 5:
+                        _cnt, _types, cnames, sfs, ret = raw_cl[:5]
+                        if _rc(ret, "RespCombo.GetCaseList") != 0:
+                            raise SourceError(f"WGHT_COMBO_VERIFY_READ_FAILED:{combo_name}")
+                        observed_map = {str(n): float(s) for n, s in zip(cnames, sfs)}
+                        for pat, sf in pat_mults.items():
+                            if sf > 0.0 and abs(observed_map.get(pat, -1.0) - sf) > 1e-6:
+                                raise SourceError(f"WGHT_COMBO_VERIFY_MISMATCH:{combo_name}:{pat}")
+                        w_result["wght_verified_cases"] = observed_map
+            changes["wght_mass_source_alignment"] = w_result
+
+        # 2. Equivalent Static Auto Seismic - TSC 2018 (with atomic analysis + V08)
+        eq_v08_pairs: list[tuple[str, str, str]] = []
+        if "equivalent_static_auto_seismic_v08" in actions_list:
+            eq_cfg = cfg["equivalent_static_auto_seismic_v08"]
+            raw_specs = [dict(sp) for sp in eq_cfg["specs"] if isinstance(sp, Mapping)]
+            enriched_specs: list[dict[str, Any]] = []
+            for sp in raw_specs:
+                nm = str(sp.get("name") or sp.get("Name") or "").strip()
+                axis = str(sp.get("axis") or "").strip().upper()
+                if not nm or axis not in ("X", "Y"):
+                    raise SourceError(f"AUTO_SEISMIC_SPEC_INVALID:{nm}:{axis}")
+                if not str(sp.get("top_story") or "").strip() or not str(sp.get("bot_story") or "").strip():
+                    raise SourceError(f"AUTO_SEISMIC_STORY_SPLIT_REQUIRED:{nm}")
+                # Add Quake load pattern (eLoadPatternType.Quake = 5)
+                add_res = sap.LoadPatterns.Add(nm, 5, 0.0, True)
+                if _rc(add_res, "LoadPatterns.Add") != 0 and not eq_cfg.get("allow_existing_pattern", False):
+                    raise SourceError(f"AUTO_SEISMIC_LOAD_PATTERN_ADD_FAILED:{nm}")
+                enriched_specs.append({
+                    "Name": nm,
+                    "axis": axis,
+                    "top_story": str(sp["top_story"]).strip(),
+                    "bot_story": str(sp["bot_story"]).strip(),
+                    "ecc_ratio": float(sp.get("ecc_ratio", 0.05)),
+                    "period_type": str(sp.get("period_type") or "Program Calc"),
+                    "user_t": sp.get("user_t"),
+                    "ss": float(pp["Ss"]),
+                    "s1": float(pp["S1"]),
+                    "tl_s": float(pp["TL"]),
+                    "site_class": str(pp["site_class"]),
+                    "r": float(pp["R_X"] if axis == "X" else pp["R_Y"]),
+                    "d": float(pp["D_X"] if axis == "X" else pp["D_Y"]),
+                    "i_factor": float(pp["I"]),
+                })
+                spec_case = str(sp.get("spectrum_case") or "").strip()
+                if spec_case:
+                    eq_v08_pairs.append((axis, spec_case, nm))
+
+            t_ver, f_keys, _nrec, t_data, ret = sap.DatabaseTables.GetTableForEditingArray(
+                "Load Pattern Definitions - Auto Seismic - TSC 2018", "All", 0, [], 0, []
+            )
+            if _rc(ret, "GetTableForEditingArray:AutoSeismicTSC2018") != 0:
+                raise SourceError("AUTO_SEISMIC_TABLE_READ_FAILED")
+            new_cnt, merged_eq = build_auto_seismic_tsc2018_rows(
+                list(f_keys),
+                list(t_data),
+                specs=enriched_specs,
+            )
+            try:
+                if _rc(
+                    sap.DatabaseTables.SetTableForEditingArray(
+                        "Load Pattern Definitions - Auto Seismic - TSC 2018",
+                        t_ver,
+                        list(f_keys),
+                        new_cnt,
+                        merged_eq,
+                    ),
+                    "SetTableForEditingArray:AutoSeismicTSC2018",
+                ) != 0:
+                    raise SourceError("AUTO_SEISMIC_TABLE_WRITE_FAILED")
+                apply_res = sap.DatabaseTables.ApplyEditedTables(True, 0, 0, 0, 0, "")
+                num_err, log_msg, apply_ret = _unpack_apply_edited(apply_res)
+                if apply_ret != 0 or num_err != 0:
+                    raise SourceError("AUTO_SEISMIC_APPLY_FAILED:" + str(log_msg)[:200])
+            except Exception:
+                _cancel_table_editing_safe(sap)
+                raise
+            changes["equivalent_static_auto_seismic_v08"] = {
+                "specs_applied": [s["Name"] for s in enriched_specs],
+                "table_rows_after": new_cnt,
+                "v08_pairs": [{"axis": a, "spectrum_case": sc, "static_case": eq} for a, sc, eq in eq_v08_pairs],
+            }
+
+        # 3. Single-Application Beta Scaling (with sidecar anti-double-beta stamp)
+        applied_beta_records: list[dict[str, Any]] = []
+        if "beta_scaling_single_application" in actions_list:
+            b_cfg = cfg["beta_scaling_single_application"]
+            max_beta = float(b_cfg.get("max_beta", 5.0))
+            for p in beta_pairs_cfg:
+                sc = str(p["spectrum_case"]).strip()
+                eq = str(p["static_case"]).strip()
+                axis = str(p.get("axis") or "X").strip().upper()
+                beta = float(p["beta"])
+                if not math.isfinite(beta) or not (1.0 <= beta <= max_beta):
+                    raise SourceError(f"BETA_OUT_OF_SAFE_BOUNDS:{sc}:{beta}")
+                before = pre_rs_loads[sc]
+                if beta > 1.0 + 1e-9:
+                    new_sfs = [
+                        (math.ceil(sf * beta * 1000.0) / 1000.0) if ln in ("U1", "U2") else sf
+                        for ln, sf in zip(before["load_names"], before["scale_factors"])
+                    ]
+                    res = sap.LoadCases.ResponseSpectrum.SetLoads(
+                        sc,
+                        before["count"],
+                        list(before["load_names"]),
+                        list(before["funcs"]),
+                        new_sfs,
+                        list(before["csys"]),
+                        list(before["angles"]),
+                    )
+                    if _rc(res, "ResponseSpectrum.SetLoads") != 0:
+                        raise SourceError(f"ETABS_RESPONSE_SPECTRUM_SET_LOADS_FAILED:{sc}")
+                    actual = read_response_spectrum_loads(sap, sc)
+                    if len(actual["scale_factors"]) != len(new_sfs) or any(
+                        abs(act - exp) > 1e-6 * max(1.0, abs(exp))
+                        for act, exp in zip(actual["scale_factors"], new_sfs)
+                    ):
+                        raise SourceError(f"RESPONSE_SPECTRUM_SCALE_VERIFY_FAILED:{sc}")
+                else:
+                    actual = before
+                applied_beta_records.append({
+                    "axis": axis,
+                    "spectrum_case": sc,
+                    "static_case": eq,
+                    "beta": beta,
+                    "scale_factors_before": before["scale_factors"],
+                    "scale_factors_after": actual["scale_factors"],
+                })
+            changes["beta_scaling_single_application"] = {"applied_pairs": applied_beta_records}
+
+        # 4. Conditional Modal MaxModes Increase (blocked if already PASS)
+        if "modal_max_modes_increase" in actions_list:
+            m_cfg = cfg["modal_max_modes_increase"]
+            modal_updates: list[dict[str, Any]] = []
+            for item in m_cfg["cases"]:
+                cname = str(item["case"]).strip()
+                mtype = str(item.get("modal_type") or "eigen").strip().lower()
+                max_modes = int(item["max_modes"])
+                min_modes = int(item.get("min_modes", 1))
+                if not (1 <= min_modes <= max_modes <= 500):
+                    raise SourceError(f"INVALID_MODAL_MODE_BOUNDS:{cname}:{min_modes}:{max_modes}")
+                api = sap.LoadCases.ModalRitz if mtype == "ritz" else sap.LoadCases.ModalEigen
+                if _rc(api.SetNumberModes(cname, max_modes, min_modes), "Modal.SetNumberModes") != 0:
+                    raise SourceError(f"MODAL_SET_NUMBER_MODES_FAILED:{cname}")
+                modal_updates.append({"case": cname, "modal_type": mtype, "max_modes": max_modes, "min_modes": min_modes})
+            changes["modal_max_modes_increase"] = {"updated_cases": modal_updates}
+
+        # 5. Conditional Missing Combination Families (blocked if combo book already PASS)
+        if "missing_combination_families" in actions_list:
+            c_cfg = cfg["missing_combination_families"]
+            added_combos: list[dict[str, Any]] = []
+            for item in c_cfg["combinations"]:
+                cname = str(item["name"]).strip()
+                citems = list(item.get("items") or ())
+                if not cname or not citems:
+                    raise SourceError(f"INVALID_COMBO_SPEC:{cname}")
+                if _rc(sap.RespCombo.Add(cname, 0), "RespCombo.Add") != 0:
+                    raise SourceError(f"RESP_COMBO_ADD_FAILED:{cname}")
+                for entry in citems:
+                    ctype = int(entry.get("type", 0))
+                    ref = str(entry["case_or_combo"]).strip()
+                    sf = float(entry["sf"])
+                    if _rc(sap.RespCombo.SetCaseList(cname, ctype, ref, sf), "RespCombo.SetCaseList") != 0:
+                        raise SourceError(f"RESP_COMBO_SET_CASE_FAILED:{cname}:{ref}")
+                added_combos.append({"name": cname, "item_count": len(citems)})
+            changes["missing_combination_families"] = {"added_combinations": added_combos}
+
+        save_res = sap.File.Save(files["active_edb"])
+        if _rc(save_res, "File.Save") != 0:
+            raise SourceError("ETABS_SAVE_FAILED")
+        _verify_active_model_matches(sap, save_path)
+
+        if run_analysis:
+            run_res = sap.Analyze.RunAnalysis()
+            if _rc(run_res, "Analyze.RunAnalysis") != 0:
+                raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+            if sap.GetModelIsLocked() is not True:
+                raise SourceError("ETABS_MODEL_NOT_LOCKED_AFTER_ANALYSIS")
+            case_status_summary = _verify_finished_case_statuses(sap)
+            if case_status_summary.get("checked") and case_status_summary.get("not_finished_cases"):
+                raise SourceError(
+                    "ETABS_ANALYSIS_INCOMPLETE_CASES:"
+                    + ",".join(case_status_summary["not_finished_cases"][:8])
+                )
+            save_post = sap.File.Save(files["active_edb"])
+            if _rc(save_post, "File.Save.PostAnalysis") != 0:
+                raise SourceError("ETABS_SAVE_FAILED")
+            analysis_status = "COMPLETED_AND_LOCKED"
+
+            # Atomic V08 extraction for newly added Auto Seismic cases
+            if eq_v08_pairs:
+                all_cases = tuple(dict.fromkeys(c for _ax, sc, eq in eq_v08_pairs for c in (sc, eq)))
+                post_tables = _capture_tables(sap, all_cases, ("Base Reactions",))
+                br_rows = (post_tables.get("Base Reactions") or {}).get("rows") or []
+                gamma_irreg = bool((cfg.get("equivalent_static_auto_seismic_v08") or {}).get("gamma_e_irregular", True))
+                for axis, sc, eq in eq_v08_pairs:
+                    field = "FX" if axis == "X" else "FY"
+                    modal_row = _select_case_row(br_rows, sc)
+                    static_row = _select_case_row(br_rows, eq)
+                    modal_kn = _parse_positive_finite(modal_row[field] if modal_row else None, sc)
+                    eq_kn = _parse_positive_finite(static_row[field] if static_row else None, eq)
+                    calc = _compute_beta_direction(
+                        {
+                            "modal_case": sc,
+                            "static_case": eq,
+                            "modal_kn": modal_kn,
+                            "equivalent_kn": eq_kn,
+                        },
+                        gamma_e_irregular=gamma_irreg,
+                    )
+                    v08_post_results.append({
+                        "axis": axis,
+                        "spectrum_case": sc,
+                        "static_case": eq,
+                        "modal_kn": modal_kn,
+                        "equivalent_kn": eq_kn,
+                        "beta": float(calc["beta"]),
+                        "scaling_required": bool(calc["scaling_required"]),
+                    })
+    finally:
+        if restore_original_open:
+            original_restored = _restore_original_model(sap, orig_path)
+
+    orig_sha_after = _verify_original_sha_unchanged(files)
+    copy_sha = _file_sha256(save_path) if save_path.is_file() else ""
+
+    if applied_beta_records:
+        stamp_doc = {
+            "schema": BETA_STAMP_SCHEMA,
+            "stamped_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "copy_edb": str(save_path),
+            "copy_edb_sha256": copy_sha,
+            "applied_pairs": applied_beta_records,
+        }
+        stamp_doc["result_sha256"] = _canonical_digest(stamp_doc)
+        sp = beta_stamp_path(save_path)
+        sp.write_text(json.dumps(stamp_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        beta_stamp_written = str(sp)
+
+    receipt: dict[str, Any] = {
+        "schema": PHASE2_REMEDIATION_RECEIPT_SCHEMA,
+        "captured_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "plan_sha256": plan_sha256,
+        "project_basis_sha256": verified_basis["result_sha256"],
+        "verified_by": verified_basis["verified_by"],
+        "selected_actions": actions_list,
+        "files": files,
+        "original_edb_sha256_before": files.get("original_edb_sha256_before", ""),
+        "original_edb_sha256_after": orig_sha_after,
+        "copy_edb_sha256": copy_sha,
+        "analysis_results_cleared_by_unlock": True,
+        "analysis_status": analysis_status,
+        "case_status_summary": case_status_summary,
+        "original_model_restored": original_restored,
+        "changes": changes,
+        "v08_post_analysis": v08_post_results,
+        "beta_stamp_file": beta_stamp_written,
+        "status": (
+            "PHASE2_REMEDIATION_APPLIED_AND_ANALYZED"
+            if analysis_status == "COMPLETED_AND_LOCKED"
+            else "PHASE2_REMEDIATION_APPLIED_ANALYSIS_REQUIRED"
+        ),
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**receipt, "result_sha256": _canonical_digest(receipt)}
+
+
+def execute_phase2_remediation_on_copy_by_pid(
+    process_id: int | None,
+    *,
+    save_as: Path,
+    selected_actions: Sequence[str],
+    project_basis: Mapping[str, Any],
+    action_configs: Mapping[str, Any] | None = None,
+    preflight_gate_statuses: Mapping[str, str] | None = None,
+    run_analysis: bool = True,
+    restore_original_open: bool = True,
+    plan_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Attach to ETABS on COM STA and run Phase R2 engineer-confirmed remediation on a copy."""
+    from .live_etabs import _with_etabs
+
+    return _with_etabs(
+        process_id,
+        lambda sap: execute_phase2_remediation_on_copy(
+            sap,
+            save_as=save_as,
+            selected_actions=selected_actions,
+            project_basis=project_basis,
+            action_configs=action_configs,
+            preflight_gate_statuses=preflight_gate_statuses,
             run_analysis=run_analysis,
             restore_original_open=restore_original_open,
             plan_sha256=plan_sha256,

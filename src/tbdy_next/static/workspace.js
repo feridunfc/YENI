@@ -2256,11 +2256,33 @@
     mvpHost.appendChild(table);
 
     const p2 = Array.isArray(plan && plan.phase2_engineer_decisions) ? plan.phase2_engineer_decisions : [];
+    p2Host.innerHTML = '';
     if (p2.length) {
-      drawTable(p2Host, {
-        headers: ['Decision ID', 'Item', 'G1 Check', 'Why Engineer Decision Is Required'],
-        rows: p2.map((d) => [String(d.id || ''), String(d.title || ''), String(d.g1_check_id || '—'), String(d.why_not_auto || '')]),
+      const p2Table = document.createElement('table');
+      p2Table.className = 'desk-table';
+      p2Table.innerHTML = '<thead><tr><th>Select</th><th>Decision ID</th><th>Ready</th><th>Missing Prerequisites</th><th>Why Engineer Decision Is Required</th></tr></thead>';
+      const p2Body = document.createElement('tbody');
+      p2.forEach((d) => {
+        const tr = document.createElement('tr');
+        const tdChk = document.createElement('td');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'desk-rem-p2-cb';
+        cb.dataset.actionId = String(d.id || '');
+        cb.checked = false;
+        cb.disabled = !d.ready_for_apply;
+        tdChk.appendChild(cb);
+        tr.appendChild(tdChk);
+        const miss = Array.isArray(d.missing_prerequisites) && d.missing_prerequisites.length ? d.missing_prerequisites.join(', ') : '—';
+        [String(d.id || ''), d.ready_for_apply ? 'READY' : 'BLOCKED', miss, String(d.why_not_auto || '')].forEach((txt) => {
+          const td = document.createElement('td');
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
+        p2Body.appendChild(tr);
       });
+      p2Table.appendChild(p2Body);
+      p2Host.appendChild(p2Table);
     } else {
       p2Host.textContent = 'No Phase 2 engineer decisions flagged for this run.';
     }
@@ -2372,6 +2394,124 @@
     if (state.bundle?.runId) loadRemediationPlanForRun(state.bundle.runId);
   });
   byId('deskApplyRemediation')?.addEventListener('click', applyRemediationCopy);
+
+  async function applyPhase2RemediationCopy() {
+    const jobEl = byId('deskRemJobStatus');
+    const plan = state.remediationPlan;
+    const saveAs = (byId('deskRemSaveAs')?.value || '').trim();
+    const restoreOrig = Boolean(byId('deskRemRestoreOrig')?.checked ?? true);
+    const runAnalysis = Boolean(byId('deskRemRunAnalysis')?.checked ?? true);
+    const massDir = byId('deskRemMassDir')?.value || 'align_both_to_basis';
+    const checked = Array.from(document.querySelectorAll('.desk-rem-p2-cb'))
+      .filter((el) => el.checked && !el.disabled)
+      .map((el) => el.dataset.actionId)
+      .filter(Boolean);
+    if (!saveAs) {
+      if (jobEl) jobEl.textContent = 'Phase 2 rejected: enter a new Save-As .EDB copy path first.';
+      return;
+    }
+    if (!checked.length) {
+      if (jobEl) jobEl.textContent = 'Phase 2 rejected: select at least one READY Phase 2 action (seal Project Basis first).';
+      return;
+    }
+    const actionConfigs = {};
+    const p2List = Array.isArray(plan && plan.phase2_engineer_decisions) ? plan.phase2_engineer_decisions : [];
+    const byP2 = Object.fromEntries(p2List.map((d) => [d.id, d]));
+    if (checked.includes('wght_mass_source_alignment')) {
+      actionConfigs.wght_mass_source_alignment = {
+        direction: massDir,
+        pattern_multipliers: (byP2.wght_mass_source_alignment && byP2.wght_mass_source_alignment.proposed_pattern_multipliers) || {},
+      };
+    }
+    try {
+      const res = await fetch('/api/remediation-apply-phase2', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          run_id: (state.bundle && state.bundle.runId) || '',
+          save_as: saveAs,
+          selected_actions: checked,
+          action_configs: actionConfigs,
+          run_analysis: runAnalysis,
+          restore_original_open: restoreOrig,
+          plan_sha256: plan && plan.result_sha256 ? plan.result_sha256 : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (jobEl) jobEl.textContent = 'Phase 2 rejected (HTTP ' + res.status + '): ' + String(data.reason || data.error || '');
+        return;
+      }
+      if (jobEl) jobEl.textContent = 'Phase 2 job ' + String(data.job_id || '') + ' RUNNING on Save-As copy…';
+      const pollJob = async (jobId) => {
+        const jr = await fetch('/api/remediation-job?job_id=' + encodeURIComponent(jobId), {cache: 'no-store'});
+        if (!jr.ok) return;
+        const jdata = await jr.json();
+        if (jdata.status === 'RUNNING') {
+          setTimeout(() => { pollJob(jobId); }, 1000);
+          return;
+        }
+        if (jdata.status === 'COMPLETED' && jdata.receipt) {
+          const r = jdata.receipt;
+          if (jobEl) {
+            jobEl.textContent = 'PHASE 2 COMPLETED (' + String(jdata.job_id) + '): ' + String(r.status || '') +
+              ' · Copy SHA=' + String(r.copy_edb_sha256 || '').slice(0, 12) + '…' +
+              ' · Original restored=' + String(Boolean(r.original_model_restored)) +
+              ' · NOT_PROVEN / NOT_READY';
+          }
+        } else if (jobEl) {
+          jobEl.textContent = 'PHASE 2 FAILED (' + String(jdata.job_id || '') + '): ' + String(jdata.error || 'UNKNOWN_ERROR');
+        }
+      };
+      if (data.job_id) setTimeout(() => { pollJob(data.job_id); }, 400);
+    } catch (err) {
+      if (jobEl) jobEl.textContent = 'Phase 2 apply error: ' + err.message;
+    }
+  }
+
+  async function compareSealedRuns() {
+    const statusEl = byId('deskRemDiffStatus');
+    const host = byId('deskRemDiffTable');
+    const beforeId = (state.bundle && state.bundle.runId) || '';
+    const afterId = (byId('deskDiffAfterRunId')?.value || '').trim();
+    if (!beforeId || !afterId) {
+      if (statusEl) statusEl.textContent = 'Select a current run and enter an after RUN-... ID to compare.';
+      return;
+    }
+    try {
+      const res = await fetch(
+        '/api/remediation-diff?before_run_id=' + encodeURIComponent(beforeId) + '&after_run_id=' + encodeURIComponent(afterId),
+        {cache: 'no-store'}
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = 'Diff unavailable (HTTP ' + res.status + '): ' + String(data.error || '');
+        return;
+      }
+      const g1 = data.preflight_g1_diff || {};
+      if (statusEl) {
+        statusEl.textContent = 'G1: ' + String(g1.gate_before || '—') + ' → ' + String(g1.gate_after || '—') +
+          ' · Distinct source SHA: ' + String(Boolean(data.distinct_source_identity)) +
+          ' · Physical shifted: ' + ((data.physical_controls_shifted || []).join(', ') || 'none') +
+          ' · NOT_PROVEN / NOT_READY';
+      }
+      if (host) {
+        const rows = (data.control_gates_diff || []).map((c) => [
+          String(c.control_id || ''),
+          String(c.category || ''),
+          String(c.before_status || '') + ' (' + String(c.before_exceedances ?? '—') + ')',
+          String(c.after_status || '') + ' (' + String(c.after_exceedances ?? '—') + ')',
+          c.delta_exceedances === null || c.delta_exceedances === undefined ? '—' : String(c.delta_exceedances),
+        ]);
+        drawTable(host, {headers: ['Control', 'Category', 'Before (exc)', 'After (exc)', 'Delta'], rows});
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Diff fetch error: ' + err.message;
+    }
+  }
+
+  byId('deskApplyPhase2Remediation')?.addEventListener('click', applyPhase2RemediationCopy);
+  byId('deskCompareRunsBtn')?.addEventListener('click', compareSealedRuns);
 
   byId('deskSaveProjectBasis')?.addEventListener('click', saveProjectBasis);
   byId('deskEditProjectBasisBtn')?.addEventListener('click', () => {
