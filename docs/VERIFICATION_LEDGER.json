@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "898633f238add6782d15ed3a3d7f3e33d9bf7457",
+    "inspected_base_commit": "45f81680d4be2f98baa49ee955b9d5c6beabbb77",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-H2B-HYGIENE-CLOSURE-20261231",
+    "evidence_id": "EV-PHASE2-G2-CORE-FIXES-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26073,6 +26073,78 @@
         },
         "bridge_g2": "9/10 PASS (1 skipped)"
       }
+    },
+    {
+      "id": "EV-PHASE2-G2-CORE-FIXES-20261231",
+      "date": "2026-12-31",
+      "branch": "work/phase2-g2-core-fixes",
+      "commit_sha": "45f81680d4be2f98baa49ee955b9d5c6beabbb77",
+      "diff_sha256": "9c1428ed460626a408c44b832f85397903f63c36f5cb63affe74706381b4c13f",
+      "tested_file_manifest_sha256": "fe366ff09880a3dd747a3b439fd835434cdc93f2023977547a88be8f074cf03e",
+      "g2_files_touched": 3,
+      "g2_modified_files": [
+        "src/tbdy_next/engineering/rebar_selection.py",
+        "src/tbdy_next/engineering/column_r10_live.py",
+        "src/tbdy_next/engineering/column_r14_closure.py"
+      ],
+      "g2_reseal": {
+        "command": ".\\.venv\\Scripts\\python.exe -B tools\\verify_g2_frame.py --output .receipts\\phase2_g2_20261231\\g2_frame_replay.json",
+        "exit_code": 0,
+        "duration_s": 41,
+        "positive_exact_match": true,
+        "negative_exact_match": true,
+        "implementation_sha256": "cef889e2631dc5cf7bfc44711f417dca77a3a03c1b91846098a7ff2d82339f1a",
+        "frame_replay_sha256": "330062f2b4ca77543d76c854604fe613c6bf4f609a3f8e59c3036e60f3634918",
+        "retired_frame_replay_sha256": "92c1f7023b85b35d64934c72e8e3d26c5354ea7cb7e24827d1b532056bd11988",
+        "replay_packet_digest": "2c3af8a925e66e98846285065bd6a5c3251d2495a4298170abaccab72ea34850",
+        "private_packet": ".receipts/phase2_g2_20261231/g2_frame_replay.json"
+      },
+      "reporting_py_lines": 1375,
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "scope": "Phase 2 G2 core engineering fixes with controlled AUD-02 G2 re-seal: (1) dynamic legal TBDY 7.4.4 beam stirrup auto-upgrade (Phi8/10/12, 2/4 legs for b>=400 mm) in rebar_selection.py preserving 8*d_min spacing checks and fail-closed web crushing; (2) TBDY 7.3.5.3(b) top single-column joint exemption and non-seismic static-combo isolation in column_r10_live.py / column_r14_closure.py / engineer_summary_superstructure.py; (3) TBDY 7.3.7.1 column shear separation of gravity Vd/Vr (TS 500 8.1) vs seismic assigned_spectral Ve with D-ceiling (SAME_SOURCE_MODEL_CONTROL) and fixed assigned_spectral lookup in engineer_summary_superstructure.py; (4) inclusion of seismic SCALAR_COMPONENT_ENVELOPE convex-box pruned first-quadrant corners in column rebar selection (column_r10_live.py, C29 calibration archive untouched).",
+      "verification": {
+        "offline_python": {
+          "command": ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests",
+          "result": "2666/2666 PASS (355.139s, skipped=2, EXIT=0)",
+          "private_log": ".receipts/phase2_g2_20261231/offline_unittest.log",
+          "log_sha256": "1f13f2e93b008fa315a6f6c77ce5fa944ec8712f72ba8fb2cd8272a63f88f20f"
+        },
+        "offline_cjs": "NOT_RUN (node.exe absent on workstation; zero JS/CJS/HTML-UI files changed)",
+        "golden_regression": {
+          "command": ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli inspect-golden-regression --require-complete --json .receipts/phase2_g2_20261231/golden.json",
+          "result": "44 records (36 match / 4 interp / 4 insf, exit=3)",
+          "private_artifact": ".receipts/phase2_g2_20261231/golden.json"
+        },
+        "isolated_wheel": {
+          "wheel_path": ".receipts/wheel_verify_phase2_g2_20261231/tbdy_next_engine-0.1.0-py3-none-any.whl",
+          "wheel_sha256": "393146aefa5886247cb8e45dff6baacffda48212e71fe478c1554eeafd96ab19",
+          "command": ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/wheel_verify_phase2_g2_20261231",
+          "result": "926/926 PASS (153.922s, skipped=6, EXIT=0)",
+          "private_log": ".receipts/phase2_g2_20261231/wheel_test.log",
+          "log_sha256": "af56c86a9a164ab1a5453fab8f95893b2feb1c995bf0be25ebfa5cce5238cf3b"
+        },
+        "bridge_g2": "9/10 PASS (1 skipped; standalone verify_g2_frame.py executed directly and passed bit-for-bit)",
+        "sealed_offline_replays": {
+          "tdv_replay": {
+            "run_id": "RUN-1c57d119fb34446780b180cb2e415b15",
+            "execution_mode": "OFFLINE_WHOLE_BUILDING",
+            "c07_before_after": "47 -> 23 (shear 12 -> 0, beam-cascade 39 -> 14, 8-corner 6 -> 2)",
+            "c08_before_after": "131 -> 116 (114 ULS, 5 SLS, GAP-018 44 -> 30)",
+            "c09": "64/64 (physical walls=473)",
+            "c11": "HOLD_NON_SEISMIC_SCWB_BASIS (202/202, exc=0, EXEMPT 0 -> 3)"
+          },
+          "bblok_replay": {
+            "run_id": "RUN-637237c0b03c45e6a1dda283f65e35e3",
+            "execution_mode": "OFFLINE_WHOLE_BUILDING",
+            "preflight_gate": "REJECTED_MODEL_DEFECT (6 PASS / 1 FAIL: LC_DDL=1.0 mass mismatch)",
+            "c07_before_after": "254 -> 107 (beam-cascade 254 -> 63, real seismic shear 0 -> 7 surfaced, 5 PMM & 39 fnd-cont preserved)",
+            "c08_before_after": "279 -> 161 (145 ULS, 18 SLS)",
+            "c09": "320/320 (physical walls=81)",
+            "c11_before_after": "EXCEEDANCE_NON_SEISMIC_BASIS(1) -> HOLD_NON_SEISMIC_SCWB_BASIS(0) (EXEMPT 210 -> 378)"
+          }
+        }
+      }
     }
   ],
   "new_record_template": {
@@ -26097,7 +26169,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-31T07:35:00+00:00",
+  "updated_at_utc": "2026-12-31T09:26:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

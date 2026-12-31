@@ -1080,37 +1080,74 @@ def build_column_engineering(report: Mapping[str, Any]) -> dict[str, Any]:
             axes = _m(eng_cap.get("axes"))
             if axes:
                 shear_basis_template += 1
-        spec_sh = _m(eng_cap.get("spectral_shear") or cts.get("spectral_shear") or cts.get("engineer_spectral_shear"))
+        spec_sh = _m(
+            eng_cap.get("assigned_spectral")
+            or eng_cap.get("spectral_shear")
+            or cts.get("spectral_shear")
+            or cts.get("engineer_spectral_shear")
+        )
         spec_d_limited = False
+        spec_best_u: float | None = None
+        spec_best_vd: float | None = None
+        spec_best_ve: float | None = None
+        spec_best_vr: float | None = None
+        spec_best_combo = ""
         if spec_sh:
             spectral_shear_eval += 1
-            if spec_sh.get("d_reduction_applied") is True:
+            for ax in _m(spec_sh.get("axes")).values():
+                for c_row in _seq(_m(ax).get("cases")):
+                    c_row = _m(c_row)
+                    cap_ctrl = _m(c_row.get("cap_control"))
+                    vr_used = _num(c_row.get("vr_used_kn")) or _num(c_row.get("vr_ts500_min_kn"))
+                    if cap_ctrl.get("status") == "SAME_SOURCE_MODEL_CONTROL" and _num(cap_ctrl.get("bounded_ve_kn")) is not None:
+                        ve_eff = _num(cap_ctrl.get("bounded_ve_kn"))
+                        spec_d_limited = True
+                    else:
+                        ve_eff = _num(c_row.get("ve_upper_kn"))
+                    u_sp = (ve_eff / vr_used) if (ve_eff is not None and vr_used is not None and vr_used > 0) else _num(c_row.get("utilization_ts500"))
+                    if u_sp is not None and (spec_best_u is None or u_sp > spec_best_u):
+                        spec_best_u = u_sp
+                        spec_best_vd = _num(c_row.get("vd_floor_kn"))
+                        spec_best_ve = ve_eff
+                        spec_best_vr = vr_used
+                        spec_best_combo = _text(c_row.get("combination"))
+            if spec_d_limited or spec_sh.get("d_reduction_applied") is True:
                 d_limited_cnt += 1
                 spec_d_limited = True
-            if any(
-                (_num(_m(c_row).get("utilization_ts500")) or 0.0) > 1.0
-                for ax in _m(spec_sh.get("axes")).values()
-                for c_row in _seq(_m(ax).get("cases"))
-            ):
+            if spec_best_u is not None and spec_best_u > 1.0:
                 spectral_shear_exc += 1
         best_u: float | None = None
         best_vd: float | None = None
         best_ve: float | None = None
         best_vr: float | None = None
         best_combo = ""
+        gravity_only_static = eng_cap.get("gravity_only_static_combos") is True
+        if gravity_only_static and spec_best_u is not None:
+            best_u = spec_best_u
+            best_vd = spec_best_vd
+            best_ve = spec_best_ve
+            best_vr = spec_best_vr
+            best_combo = spec_best_combo
         for ad in axes.values():
             if not isinstance(ad, Mapping):
                 continue
             case_list = _seq(ad.get("cases")) or [ad]
             for c_row in case_list:
                 c_row = _m(c_row)
-                u = _num(c_row.get("utilization_ts500"))
+                if gravity_only_static:
+                    vd_val = _num(c_row.get("vd_floor_kn"))
+                    vr_val = _num(c_row.get("vr_ts500_min_kn"))
+                    u = (vd_val / vr_val) if (vd_val is not None and vr_val is not None and vr_val > 0) else None
+                    ve_disp = vd_val
+                else:
+                    u = _num(c_row.get("utilization_ts500"))
+                    ve_disp = _num(c_row.get("ve_scwb_scenario_kn")) or _num(c_row.get("ve_unreduced_kn"))
                 if u is None:
                     continue
                 if best_u is None or u > best_u:
                     best_u = u
                     best_vd = _num(c_row.get("vd_floor_kn"))
-                    best_ve = _num(c_row.get("ve_scwb_scenario_kn")) or _num(c_row.get("ve_unreduced_kn"))
+                    best_ve = ve_disp
                     best_vr = _num(c_row.get("vr_ts500_min_kn"))
                     best_combo = _text(c_row.get("combination"))
         combo_role = _combo_seismic_role(best_combo, seismic_set, non_seismic_set)
@@ -1779,9 +1816,10 @@ def build_joints_and_scwb(report: Mapping[str, Any]) -> dict[str, Any]:
             sum_mrb = _num(src.get("sampled_minimum_beam_sum_knm"))
 
         ex_raw = j.get("low_axial_exception")
-        exempt = bool(ex_raw.get("exempt")) if isinstance(ex_raw, Mapping) else bool(ex_raw)
+        top_single_exempt = j.get("tbdy_7_3_5_3_b_exempt") is True
+        exempt = top_single_exempt or (bool(ex_raw.get("exempt")) if isinstance(ex_raw, Mapping) else bool(ex_raw))
         ex_status = _text(ex_raw.get("status")).strip() if isinstance(ex_raw, Mapping) else ""
-        if ex_status == "NOT_A_TWO_COLUMN_JOINT" or len(col_tuple) < 2:
+        if top_single_exempt or ex_status == "NOT_A_TWO_COLUMN_JOINT" or len(col_tuple) < 2:
             single_col_joint_cnt += 1
 
         sai = _m(j.get("seismic_axial_interval_check"))

@@ -98,6 +98,7 @@ WHEEL_TESTS = (
     "test_slice_h1_crash_preflight_api",
     "test_slice_h1_report_ssot",
     "test_slice_h2_ssot_polish",
+    "test_phase2_g2_core_fixes",
 )
 
 

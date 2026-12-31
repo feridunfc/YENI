@@ -387,10 +387,41 @@ def _evaluate_single_r14_column(
     max_ve_ts500_util = None
     max_ve_zero_util = None
     if ve_block and ve_block.get("axes"):
-        ts_utils = [n for a in ve_block["axes"].values()
-                    if (n := _finite_number(a.get("max_utilization_ts500"))) is not None and n >= 0]
-        z_utils = [n for a in ve_block["axes"].values()
-                   if (n := _finite_number(a.get("max_utilization_zero_concrete"))) is not None and n >= 0]
+        gravity_only_static = ve_block.get("gravity_only_static_combos") is True
+        if gravity_only_static:
+            # TBDY 2018 §7.3.7.1: plastic-hinge capacity shear Ve applies to seismic combinations,
+            # bounded above by D-amplified seismic shear (V_D). Pure gravity combinations are
+            # checked for TS 500 §8.1 factored shear Vd / Vr rather than plastic-hinge Ve.
+            ts_utils = []
+            z_utils = []
+            for a in ve_block["axes"].values():
+                for c_row in (a.get("cases") or ()):
+                    vd_f = _finite_number(c_row.get("vd_floor_kn"))
+                    vr_ts = _finite_number(c_row.get("vr_ts500_min_kn"))
+                    vr_z = _finite_number(c_row.get("vr_zero_concrete_min_kn"))
+                    if vd_f is not None and vr_ts is not None and vr_ts > 0:
+                        ts_utils.append(vd_f / vr_ts)
+                    if vd_f is not None and vr_z is not None and vr_z > 0:
+                        z_utils.append(vd_f / vr_z)
+            # Also incorporate seismic assigned_spectral capacity shear (D-bounded per §7.3.7.1 when proven)
+            for sp_ax in (spectral_shear.get("axes") or {}).values():
+                for sp_case in (sp_ax.get("cases") or ()):
+                    cap_ctrl = sp_case.get("cap_control") or {}
+                    vr_used = _finite_number(sp_case.get("vr_used_kn")) or _finite_number(sp_case.get("vr_ts500_min_kn"))
+                    vr_z = _finite_number(sp_case.get("vr_zero_concrete_kn"))
+                    if cap_ctrl.get("status") == "SAME_SOURCE_MODEL_CONTROL" and _finite_number(cap_ctrl.get("bounded_ve_kn")) is not None:
+                        ve_eff = _finite_number(cap_ctrl.get("bounded_ve_kn"))
+                    else:
+                        ve_eff = _finite_number(sp_case.get("ve_upper_kn"))
+                    if ve_eff is not None and vr_used is not None and vr_used > 0:
+                        ts_utils.append(ve_eff / vr_used)
+                    if ve_eff is not None and vr_z is not None and vr_z > 0:
+                        z_utils.append(ve_eff / vr_z)
+        else:
+            ts_utils = [n for a in ve_block["axes"].values()
+                        if (n := _finite_number(a.get("max_utilization_ts500"))) is not None and n >= 0]
+            z_utils = [n for a in ve_block["axes"].values()
+                       if (n := _finite_number(a.get("max_utilization_zero_concrete"))) is not None and n >= 0]
         max_ve_ts500_util = max(ts_utils) if ts_utils else None
         max_ve_zero_util = max(z_utils) if z_utils else None
         if max_ve_ts500_util is not None and max_ve_ts500_util > 1.0 + 1e-6:
@@ -433,6 +464,10 @@ def _evaluate_single_r14_column(
     unresolved_seismic_nd = False
     uncredited = set((dependency_row or {}).get("signed_alpha_uncredited_directions",())) if alpha_consumed else set()
     for j in scwb_joints:
+        if j.get("tbdy_7_3_5_3_b_exempt") is True:
+            # TBDY 2018 §7.3.5.3(b): roof / top-end single-column joint exempt from Eq. (7.3)
+            low_axial_joints.add(j["joint_id"])
+            continue
         exception = j.get("low_axial_exception") or {}
         if exception.get("exempt") is True:
             low_axial_joints.add(j["joint_id"])
@@ -445,6 +480,10 @@ def _evaluate_single_r14_column(
         elif (j.get("direction") not in uncredited and
               exception.get("status") in ("LOW_AXIAL_LIMIT_EXCEEDED", "UNRESOLVED")):
             unresolved_seismic_nd = True
+        if j.get("static_combos_include_seismic") is False:
+            # Non-seismic static combos (e.g. Grav_TempPos / DSG5) must not raise a seismic SCWB failure.
+            unresolved_seismic_nd = True
+            continue
         blk = j.get("engineer_selected_scwb") or j
         sat = blk.get("reference_satisfied" if "engineer_selected_scwb" in j else "scenario_reference_satisfied")
         rat = blk.get("sampled_minimum_normalized_ratio")
