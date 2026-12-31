@@ -1,3 +1,6 @@
+> [!NOTE]
+> **SUPERSEDED DOCUMENT:** This 2026-12-29 handoff note is superseded by [`docs/CURRENT_STATE.md`](../CURRENT_STATE.md) and [`docs/supervisor/WORKER_PLAN.json`](../supervisor/WORKER_PLAN.json) (which is the single active-task authority). Retain for historical context only.
+
 # Worker Handoff — 29 December 2026 (Bilingual Formal Report + HOLD Closure)
 
 **Resume here in a new chat.** Single active-task authority:

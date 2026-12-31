@@ -1,7 +1,7 @@
 {
   "schema": "yeni.project-memory.verification-ledger.v2",
   "repository": "feridunfc/YENI",
-  "updated_on": "2026-12-30",
+  "updated_on": "2026-12-31",
   "purpose": "Durable evidence index. It is not a source receipt or formal engineering acceptance.",
   "workflow": {
     "primary_workspace": "LOCAL_CODEX",
@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "fe037f435a0f329bcf3b9104edccb57f4505749d",
+    "inspected_base_commit": "b5db78ffc8ab0d7718dbbe29eb8ffbd180046ba7",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-H1-AUDIT-CLOSURE-20261230",
+    "evidence_id": "EV-SLICE-H2-SSOT-POLISH-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -32,7 +32,7 @@
     "b_blok_rev1_capture_run": "RUN-04175a5be98941dc8211c517caee985e",
     "b_blok_rev1_replay_run": "RUN-0c81a238497e4c9686e88d413fa5d0da",
     "b_blok_rev1_rebar_replay_run": "RUN-8a7cb91b93534cba8e5ff2eba24f7069",
-    "as_of": "2026-12-30"
+    "as_of": "2026-12-31"
   },
   "last_observed_remote_implementation": {
     "branch": "baseline/local_import",
@@ -25959,6 +25959,50 @@
       "formal_compliance": "NOT_PROVEN",
       "engineering_release": "NOT_READY",
       "limits": "G2 17 protected files and GAP-009 sway policy intentionally untouched; Phase 2 G2 core engineering fixes (SCWB/Ve seismic combos, column RSA rebar sizing, beam stirrup selection) remain pending explicit user approval."
+    },
+    {
+      "id": "EV-SLICE-H2-SSOT-POLISH-20261231",
+      "date": "2026-12-31",
+      "branch": "work/slice-h2-ssot-polish",
+      "commit_sha": "b5db78ffc8ab0d7718dbbe29eb8ffbd180046ba7",
+      "diff_sha256": "5bac37d5e4d5feefb93e7cc1a36d7a91cda4001062cd81c70ea21ad63be22763",
+      "tested_file_manifest_sha256": "54dbffbf64fca6897989c19054ce5706a7105d840b8c9b7cf5e5729f33efafe5",
+      "g2_files_touched": 0,
+      "reporting_py_lines": 1375,
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "scope": "Slice H2 Grok H1 recheck closures: V26/coupling_beam_design/C08 SSOT alignment when coupling_beam_role=none or has_coupling_beams=False without altering parent_input_sha256; incremental solver log acceptance in analysis_archive.reconcile_archived_order after zero-stiffness run and physical_walls propagation to C09; clean TBDY 7.11.5 diaphragm HOLD message without float(None) TypeError leak (preserving DIAPHRAGM_D_OVERSTRENGTH_REQUIRED_GT_1); Mass Source non-zero pattern (incl. Live=1.0) vs seismic weight combination check; C11 EXCEEDANCE_NON_SEISMIC_BASIS distinction; refreshed disk TDV live report.html provenance (LIVE_WHOLE_BUILDING); superseded banner on WORKER_HANDOFF_20261229.md.",
+      "verification": {
+        "offline_python": "2660/2660 PASS (375.389s, skipped=2)",
+        "offline_cjs": "NOT_RUN (node.exe absent on workstation; zero JS/CJS/HTML-UI files changed)",
+        "golden_regression": "44 records (36 match / 4 interp / 4 insf, exit=3)",
+        "isolated_wheel": {
+          "wheel_sha256": "c031967917d283e9d7b52155381068c99bb9f772dd3d5bed554f127ca52cda0f",
+          "result": "920/920 PASS (165.620s, skipped=6)"
+        },
+        "bridge_g2": "9/10 PASS (1 skipped)",
+        "sealed_offline_replays": {
+          "tdv_replay": {
+            "run_id": "RUN-8dba6315f4cc402e9624b42dcf7e5167",
+            "execution_mode": "OFFLINE_WHOLE_BUILDING",
+            "c09": "64/64 (COMPONENT_ONLY_NOT_FULL_APPROVAL, physical walls=473)",
+            "c08": "298/307 (exc=131, coupling beams: N/A (role=none))",
+            "v26": "NOT_APPLICABLE (0/0, 61 wall-to-wall candidates)",
+            "c11": "HOLD_NON_SEISMIC_SCWB_BASIS (198/198, exc=0)",
+            "diaphragm_nonetype_leaks": 0
+          },
+          "bblok_replay": {
+            "run_id": "RUN-2cfb200ef8084c87bcdead34f73c1872",
+            "execution_mode": "OFFLINE_WHOLE_BUILDING",
+            "c09": "320/320 (COMPONENT_ONLY_NOT_FULL_APPROVAL, physical walls=81)",
+            "c08": "657/666 (exc=279, coupling beams: N/A (role=none))",
+            "v26": "NOT_APPLICABLE (0/0, 16 wall-to-wall candidates)",
+            "c11": "EXCEEDANCE_NON_SEISMIC_BASIS (1268/1268, exc=1)",
+            "diaphragm_nonetype_leaks": 0
+          },
+          "tdv_live_report_html_refresh": "RUN-2b372d5e99ea41cab36adb56d95af558/report.html re-projected with LIVE_WHOLE_BUILDING (ARCHIVED_REPLAY=0)"
+        }
+      }
     }
   ],
   "new_record_template": {

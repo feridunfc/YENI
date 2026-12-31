@@ -131,14 +131,22 @@ def reconcile_archived_order(source, analysis_setup):
     runs = log.split("B E G I N   A N A L Y S I S")[1:]
     if len(runs) != len(log_paths):
         raise ValueError("SOLVER_ARCHIVE_RUN_BOUNDARY_MISMATCH")
+    seen_zero_forming = False
     for run in runs:
+        zero_forming_count = run.count("FORMING STIFFNESS AT ZERO (UNSTRESSED) INITIAL CONDITIONS")
         if (run.count(COMPLETE) != 1
                 or re.findall(r"NUMBER OF FRAME/TENDON ELEMENTS\s*=\s*(\d+)", run) != [str(expected_frames)]
-                or run.count("FORMING STIFFNESS AT ZERO (UNSTRESSED) INITIAL CONDITIONS") != 1):
+                or zero_forming_count not in (0, 1)):
+            raise ValueError("SOLVER_ARCHIVE_RUN_NOT_COMPLETE_AT_ZERO_STIFFNESS")
+        if zero_forming_count == 1:
+            seen_zero_forming = True
+        elif not seen_zero_forming:
             raise ValueError("SOLVER_ARCHIVE_RUN_NOT_COMPLETE_AT_ZERO_STIFFNESS")
         sections = re.split(f"({STATIC}|{MODAL}|{SPECTRAL}|{NONLINEAR_STATIC})", run.split(COMPLETE, 1)[0])
         for offset in range(1, len(sections), 2):
             header, section = sections[offset:offset + 2]
+            if zero_forming_count == 0 and ZERO in section:
+                raise ValueError("SOLVER_ARCHIVE_RUN_NOT_COMPLETE_AT_ZERO_STIFFNESS")
             raw_cases = re.findall(_CASE, section)
             listed = [names[_case_key(case)] for case in raw_cases if not case.startswith("~")]
             if header == NONLINEAR_STATIC:

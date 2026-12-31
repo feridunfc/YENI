@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-30",
-  "inspected_base": "fe037f435a0f329bcf3b9104edccb57f4505749d",
+  "as_of": "2026-12-31",
+  "inspected_base": "b5db78ffc8ab0d7718dbbe29eb8ffbd180046ba7",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SLICE-H1-AUDIT-CLOSURE-20261230",
+  "evidence_id": "EV-SLICE-H2-SSOT-POLISH-20261231",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",

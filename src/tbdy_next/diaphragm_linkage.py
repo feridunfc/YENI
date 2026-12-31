@@ -484,26 +484,29 @@ def evaluate_building_diaphragm_transfer(
         }
 
         if isinstance(packet, Mapping):
-            try:
-                calc = evaluate_diaphragm_transfer_cut(
-                    v_lower_kn=packet.get("v_lower_kn"),
-                    v_upper_kn=packet.get("v_upper_kn"),
-                    d_overstrength=packet.get("d_overstrength"),
-                    already_d_amplified=packet.get("already_d_amplified", False),
-                    asa_each_mm2=packet.get("asa_each_mm2"),
-                    asb_mm2=packet.get("asb_mm2"),
-                    fyd_mpa=packet.get("fyd_mpa"),
-                    mu=packet.get("mu", 1.0),
-                    asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
-                )
-            except (TypeError, ValueError) as exc:
+            required_numeric = ("v_lower_kn", "v_upper_kn", "asa_each_mm2", "asb_mm2", "fyd_mpa")
+            if (
+                packet.get("status") == "HOLD"
+                or any(packet.get(k) is None for k in required_numeric)
+            ):
+                raw_reason = str(packet.get("reason") or "").strip()
+                if raw_reason == "DIAPHRAGM_COMPATIBLE_PIER_CUTS_OR_COLLECTOR_REBAR_MISSING" or not raw_reason:
+                    clean_reason = (
+                        "Compatible same-pier upper/lower section cuts and declared "
+                        "collector/chord reinforcement are required (TBDY §7.11.5)."
+                    )
+                else:
+                    clean_reason = (
+                        f"Compatible same-pier upper/lower section cuts and declared "
+                        f"collector/chord reinforcement are required (TBDY §7.11.5 · {raw_reason})."
+                    )
                 row.update(
                     {
                         "interface_id": packet.get("interface_id"),
                         "direction": packet.get("direction"),
                         "load_state_id": packet.get("load_state_id"),
                         "status": "Missing input",
-                        "reason": str(exc),
+                        "reason": clean_reason,
                         "transfer_demand_kn": None,
                         "two_asa_resistance_kn": None,
                         "friction_asb_resistance_kn": None,
@@ -512,20 +515,48 @@ def evaluate_building_diaphragm_transfer(
                     }
                 )
             else:
-                row.update(
-                    {
-                        "interface_id": packet.get("interface_id"),
-                        "direction": packet.get("direction"),
-                        "load_state_id": packet.get("load_state_id"),
-                        "status": "Within capacity" if calc["satisfied"] else "Exceeds capacity",
-                        "reason": None,
-                        "transfer_demand_kn": calc["transfer_demand_kn"],
-                        "two_asa_resistance_kn": calc["two_asa_resistance_kn"],
-                        "friction_asb_resistance_kn": calc["friction_asb_resistance_kn"],
-                        "transfer_capacity_kn": calc["transfer_capacity_kn"],
-                        "utilization": calc["utilization"],
-                    }
-                )
+                try:
+                    calc = evaluate_diaphragm_transfer_cut(
+                        v_lower_kn=packet.get("v_lower_kn"),
+                        v_upper_kn=packet.get("v_upper_kn"),
+                        d_overstrength=packet.get("d_overstrength"),
+                        already_d_amplified=packet.get("already_d_amplified", False),
+                        asa_each_mm2=packet.get("asa_each_mm2"),
+                        asb_mm2=packet.get("asb_mm2"),
+                        fyd_mpa=packet.get("fyd_mpa"),
+                        mu=packet.get("mu", 1.0),
+                        asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
+                    )
+                except (TypeError, ValueError) as exc:
+                    row.update(
+                        {
+                            "interface_id": packet.get("interface_id"),
+                            "direction": packet.get("direction"),
+                            "load_state_id": packet.get("load_state_id"),
+                            "status": "Missing input",
+                            "reason": str(exc),
+                            "transfer_demand_kn": None,
+                            "two_asa_resistance_kn": None,
+                            "friction_asb_resistance_kn": None,
+                            "transfer_capacity_kn": None,
+                            "utilization": None,
+                        }
+                    )
+                else:
+                    row.update(
+                        {
+                            "interface_id": packet.get("interface_id"),
+                            "direction": packet.get("direction"),
+                            "load_state_id": packet.get("load_state_id"),
+                            "status": "Within capacity" if calc["satisfied"] else "Exceeds capacity",
+                            "reason": None,
+                            "transfer_demand_kn": calc["transfer_demand_kn"],
+                            "two_asa_resistance_kn": calc["two_asa_resistance_kn"],
+                            "friction_asb_resistance_kn": calc["friction_asb_resistance_kn"],
+                            "transfer_capacity_kn": calc["transfer_capacity_kn"],
+                            "utilization": calc["utilization"],
+                        }
+                    )
         else:
             row.update(
                 {

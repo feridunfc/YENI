@@ -235,6 +235,10 @@ def _check_load_patterns_and_cases(snapshot: Mapping[str, Any], prof: Mapping[st
         if doubled:
             reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
             details["self_mass_double_count_patterns"] = doubled
+        weight_mismatches = ms.get("weight_combo_mass_source_mismatches")
+        if isinstance(weight_mismatches, Sequence) and not isinstance(weight_mismatches, (str, bytes)) and weight_mismatches:
+            reasons.append("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH")
+            details["weight_combo_mass_source_mismatches"] = list(weight_mismatches)
     cap_errs = _table_capture_errors(snapshot)
     holds: list[str] = []
     if "Load Case Definitions - Summary" in cap_errs:

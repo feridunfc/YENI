@@ -184,6 +184,54 @@ def evaluate_coupling_beams(
     points = {r["UniqueName"]: (float(r["X"]), float(r["Y"]), float(r["Z"])) for r in pt_rows}
 
     roles = _coupling_roles(b_conn, w_conn, points)
+    pre = source.get("preflight_inputs") if isinstance(source.get("preflight_inputs"), Mapping) else {}
+    bd = source.get("building_design") if isinstance(source.get("building_design"), Mapping) else {}
+    pb = source.get("project_basis") if isinstance(source.get("project_basis"), Mapping) else {}
+    pb_pp = pb.get("project_parameters") if isinstance(pb.get("project_parameters"), Mapping) else {}
+    cb_role_raw = bd.get("coupling_beam_role") or pre.get("coupling_beam_role")
+    cb_role = str(cb_role_raw).strip().lower() if isinstance(cb_role_raw, str) else ""
+    has_cb = pb_pp.get("has_coupling_beams") if "has_coupling_beams" in pb_pp else pb.get("has_coupling_beams")
+    if cb_role == "none" or has_cb is False:
+        b_conn_by_uid = {str(r.get("UniqueName")): r for r in b_conn if isinstance(r, Mapping) and r.get("UniqueName")}
+        wall_to_wall_candidates = sorted(
+            uid for uid, r in roles.items() if r.get("status") == "WALL_TO_WALL_ROLE_REVIEW"
+        )
+        na_records: list[dict[str, Any]] = []
+        for uid in sorted(roles):
+            role = roles[uid]
+            if role.get("status") == "WALL_TO_WALL_ROLE_REVIEW":
+                b_row = b_conn_by_uid.get(uid) or {}
+                na_records.append({
+                    "member_id": uid,
+                    "label": str(b_row.get("BeamBay") or b_row.get("Label") or "").strip(),
+                    "story": str(b_row.get("Story") or "").strip(),
+                    "applicability": role["status"],
+                    "structural_role": "WALL_TO_WALL_CANDIDATE_ROLE_NONE",
+                    "status": "NOT_APPLICABLE",
+                    "reason": "COUPLING_BEAM_ROLE_DECLARED_NONE",
+                })
+            else:
+                na_records.append({
+                    "member_id": uid,
+                    "applicability": role["status"],
+                    "status": "NOT_APPLICABLE",
+                    "reason": "NO_TWO_DIRECT_WALL_SUPPORTS",
+                })
+        return {
+            "schema": SCHEMA,
+            "expected_beam_population": len(na_records),
+            "not_applicable_count": len(na_records),
+            "wall_to_wall_candidate_count": len(wall_to_wall_candidates),
+            "role_review_count": 0,
+            "coupling_beam_member_ids": [],
+            "evaluated_count": 0,
+            "satisfied_count": 0,
+            "failed_count": 0,
+            "blocked_count": 0,
+            "coupling_beam_role": "NONE",
+            "outcome": "NOT_APPLICABLE_NO_COUPLING_BEAMS",
+            "beams": na_records,
+        }
     walls = _wall_geometries(source, points)
     beam_r10 = (stages.get("beam_r10") or {}).get("beams") or []
     beam_map = {b["member_id"]: b for b in beam_r10}

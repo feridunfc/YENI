@@ -779,6 +779,10 @@ def _build_beams(report: Mapping[str, Any]) -> dict[str, Any]:
             "satisfied_count": _int(coupling_source.get("satisfied_count")),
             "failed_count": _int(coupling_source.get("failed_count")),
             "blocked_count": _int(coupling_source.get("blocked_count")),
+            "role_review_count": _int(coupling_source.get("role_review_count")),
+            "wall_to_wall_candidate_count": _int(coupling_source.get("wall_to_wall_candidate_count")),
+            "not_applicable_count": _int(coupling_source.get("not_applicable_count")),
+            "coupling_beam_role": _text(coupling_source.get("coupling_beam_role")),
             "coupling_beam_member_ids": sorted(cb_id_set),
             "outcome": _text(coupling_source.get("outcome")),
             "beams": coupling_beams,
@@ -832,6 +836,7 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
         "evaluated_axial": _int(ws.get("evaluated_axial")),
         "axial_limit_exceedances": _int(ws.get("axial_limit_exceedances")),
         "evaluated_capacity_shear": _int(ws.get("evaluated_capacity_shear")),
+        "expected_capacity_shear": _int(ws.get("expected_capacity_shear")),
         "satisfied_capacity_shear": _int(ws.get("satisfied_capacity_shear")),
         "coverage_pct": _coverage_pct(_int(ws.get("evaluated_capacity_shear")), _int(ws.get("expected_capacity_shear"))),
         "evaluated_joints": _int(ws.get("evaluated_joints")),
@@ -842,7 +847,8 @@ def _build_walls_and_joints(report: Mapping[str, Any]) -> dict[str, Any]:
         "satisfied_detail_panels": _int(ws.get("satisfied_detail_panels")),
         "conditional_seismic_sections": _int(ws.get("conditional_seismic_sections")),
         "conditional_piers": _int(ws.get("conditional_piers")),
-        "physical_walls": _int(wall_batch.get("physical_walls")),
+        "physical_walls": _int(wall_batch.get("physical_walls")) or _int(_m(wall_batch.get("counts")).get("physical_walls")),
+        "unassigned_walls": _int(_m(wall_batch.get("counts")).get("unassigned_walls")),
         "multi_panel_walls": _int(basement_piers.get("physical_panels")),
         "multi_panel_scheduled": _int(basement_piers.get("scheduled_panels")),
         "piers": pier_rows,
@@ -1747,7 +1753,11 @@ def _render_kpi(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         ),
         {},
     )
-    cb_na = t42_cb_row.get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+    cb_na = (
+        t42_cb_row.get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+        or _text(coupling.get("outcome")).strip() == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+        or _text(coupling.get("coupling_beam_role")).strip().lower() == "none"
+    )
     cb_tile_val: Any = (
         _lbl(lang, "N/A (role=none)", "Uygulanmaz (role=none)")
         if cb_na
@@ -2338,9 +2348,13 @@ def _render_beams(summary: Mapping[str, Any], *, lang: str = "en") -> str:
         f'<h3>{_esc(_lbl(lang, "Coupling beams (V26 — TBDY 7.6.8)", "Bağ Kirişleri (V26 — TBDY 7.6.8)"))}</h3>',
         *(
             [f'<p class="muted"><strong>{_esc(_lbl(lang, "Coupling beams: N/A (role=none) — wall-to-wall beams are evaluated as regular frame beams.", "Bağ kirişleri: Uygulanmaz (role=none) — perde arası kirişler normal çerçeve kirişi olarak değerlendirilir."))}</strong></p>']
-            if any(
-                _m(r).get("key") == "coupling_beam" and _m(r).get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
-                for r in _seq(_m(summary.get("formal_report_sections")).get("table42_full_matrix"))
+            if (
+                _text(coupling.get("outcome")).strip() == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+                or _text(coupling.get("coupling_beam_role")).strip().lower() == "none"
+                or any(
+                    _m(r).get("key") == "coupling_beam" and _m(r).get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+                    for r in _seq(_m(summary.get("formal_report_sections")).get("table42_full_matrix"))
+                )
             )
             else []
         ),

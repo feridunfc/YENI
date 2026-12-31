@@ -485,6 +485,7 @@ def run_project(
     meta = dict(report_metadata or {})
     basis_sha: str | None = None
     basis_record: dict[str, Any] | None = None
+    basis_bundle: dict[str, Any] | None = None
     if project_basis_path is not None:
         from .engineering.project_basis import (
             extract_runner_inputs_from_project_basis,
@@ -527,6 +528,9 @@ def run_project(
             if recorded_overrides:
                 meta["project_basis_overrides"] = recorded_overrides
             basis_sha = basis_bundle["drift_basis"]["result_sha256"]
+    effective_cb_role = coupling_beam_role
+    if not effective_cb_role and basis_bundle is not None and basis_bundle["drift_basis"].get("has_coupling_beams") is False:
+        effective_cb_role = "none"
     effective_source = source_path
     effective_pier_path = pier_forces_path
     effective_archive_path = analysis_archive_path
@@ -593,7 +597,7 @@ def run_project(
                 "project_parameters": proj_params,
                 "occupancy_class": occupancy_class,
                 "occupancy_min_n": occupancy_min_n,
-                "coupling_beam_role": coupling_beam_role,
+                "coupling_beam_role": effective_cb_role,
             }
             if effective_equiv_static_path is not None and effective_equiv_static_path.is_file():
                 preflight_kwargs["equivalent_static_path"] = effective_equiv_static_path
@@ -681,6 +685,7 @@ def run_project(
             whole_building=whole_building,
             pier_forces=pier_forces,
             analysis_archive=analysis_archive,
+            coupling_beam_role=effective_cb_role if whole_building else None,
         )
         raw, payload = prepared.raw, prepared.payload
         input_sha = sha256(raw).hexdigest()
@@ -782,7 +787,7 @@ def run_project(
             declared_d=_optional_float(proj_params.get("Dx") if "Dx" in proj_params else proj_params.get("D")),
             occupancy_class=occupancy_class,
             occupancy_min_n=occupancy_min_n,
-            coupling_beam_role=coupling_beam_role,
+            coupling_beam_role=effective_cb_role,
         )
         audit = snap.get("preflight_audit") or {}
         if audit.get("gate_decision") != "QUALIFIED_FOR_CALCULATION":
