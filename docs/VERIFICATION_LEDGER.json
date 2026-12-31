@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "a0825017643a3f2f4db5b5aa536278314f014644",
+    "inspected_base_commit": "78ef767306ace1785da44aaecdd9e1845aefec71",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE-R1-REMEDIATION-MVP-20261231",
+    "evidence_id": "EV-PHASE-R2-ENGINEER-REMEDIATION-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26183,6 +26183,45 @@
         "bblok_plan_json": ".receipts/phase_r1_20261231/b-blok_remediation_plan.json",
         "tdv_plan_json": ".receipts/phase_r1_20261231/tdv_remediation_plan.json"
       }
+    },
+    {
+      "id": "EV-PHASE-R2-ENGINEER-REMEDIATION-20261231",
+      "date": "2026-12-31",
+      "recorded_at_utc": "2026-12-31T16:28:35Z",
+      "kind": "OFFLINE_UNIT_AND_ISOLATED_WHEEL_VERIFICATION",
+      "status": "PASS",
+      "branch": "work/phase-r2-engineer-remediation",
+      "base_commit": "78ef767306ace1785da44aaecdd9e1845aefec71",
+      "scope": "Phase R2 Engineer-Confirmed Save-As Model Remediation (WGHT<->Mass Source table merge, atomic Auto Seismic TSC 2018 + V08 single-authority beta, single-application beta stamp sidecar, FAIL-only modal/combo guards, Before/After sealed run diff, localhost Web API + workspace UI + CLI remediation-diff). 0/17 G2 files touched.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_*.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --wheel-dir .receipts/phase_r2_20261231/wheelhouse .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/phase_r2_20261231/wheelhouse",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation tests.test_bridge_g2 tests.test_phase_r1_remediation_mvp tests.test_phase_r2_engineer_remediation -v"
+      ],
+      "results": {
+        "offline_python": "2677/2677 PASS (345.099s, skipped=2, exit=0)",
+        "isolated_wheel": "937/937 PASS (184.077s, skipped=6, exit=0)",
+        "governance_and_g2": "PASS (exit=0, 0/17 G2 files modified)",
+        "cjs": "NOT_RUN (node.exe absent on workstation)",
+        "live_etabs_writes": "0 (offline mocks and read-only sealed archive readiness/diff checks only)",
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY"
+      },
+      "artifacts": {
+        "offline_log": ".receipts/phase_r2_20261231/offline_unittest.log",
+        "offline_log_sha256": "d877f852f8a0f790f177f160561675148046693c8b2bd698650a26b7bcaf261d",
+        "wheel_file": ".receipts/phase_r2_20261231/wheelhouse/tbdy_next_engine-0.1.0-py3-none-any.whl",
+        "wheel_sha256": "1d6a372c11bfecae39f8f90a45ec927af6232126be4a3485498f4e5bc48fed1c",
+        "wheel_log": ".receipts/phase_r2_20261231/wheel_test.log",
+        "wheel_log_sha256": "5489758411b3bbf0bbef3fa03d4826f57a89214bc42070cc071c72e369d3ee94",
+        "gov_g2_log": ".receipts/phase_r2_20261231/gov_g2.log",
+        "gov_g2_log_sha256": "c6c568889e5914a76ceafe718b7ae1de7fa62fb72f677cc551d188a26000e254",
+        "frame_implementation_sha256": "cef889e2631dc5cf7bfc44711f417dca77a3a03c1b91846098a7ff2d82339f1a",
+        "bblok_phase2_plan": ".receipts/phase_r2_20261231/b-blok_phase2_plan.json",
+        "tdv_phase2_plan": ".receipts/phase_r2_20261231/tdv_phase2_plan.json",
+        "bblok_h2_to_g2_diff": ".receipts/phase_r2_20261231/bblok_h2_to_g2_diff.json"
+      }
     }
   ],
   "new_record_template": {
@@ -26207,7 +26246,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-31T15:36:28Z",
+  "updated_at_utc": "2026-12-31T16:28:35Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
