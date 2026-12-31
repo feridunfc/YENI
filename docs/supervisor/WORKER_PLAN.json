@@ -1,12 +1,12 @@
 {
   "as_of": "2026-12-31",
-  "inspected_base": "898633f238add6782d15ed3a3d7f3e33d9bf7457",
+  "inspected_base": "45f81680d4be2f98baa49ee955b9d5c6beabbb77",
   "worker_count": 1,
   "model": "GPT-6.2 Astra",
   "reasoning_effort": "max",
   "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
   "formal_release": "NOT_READY",
-  "evidence_id": "EV-SLICE-H2B-HYGIENE-CLOSURE-20261231",
+  "evidence_id": "EV-PHASE2-G2-CORE-FIXES-20261231",
   "tasks": [
     {
       "id": "REPRODUCE-WHOLE-BUILDING-REPLAY",
