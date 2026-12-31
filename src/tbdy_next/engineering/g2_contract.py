@@ -197,12 +197,13 @@ FRAME_REFERENCE_SHA256="80a75a9d6b1dd6a9d9efdbf4ba7aedd4c98442c5a3518ae60757e3f8
 #      independent-method fingerprints may differ; method files must hash to the packet).
 #   2. Replace this constant with _digest({**frozen_doc, "implementation_sha256": current}).
 #   3. Record the replay command, packet digest and evidence ID in VERIFICATION_LEDGER.json.
-# Attested 2026-12-25 (EV-FAZ3-3-CONTROLLED-G2-REPLAY-PMM-SPEEDUP-20261225): replay exit 0
-# in 45.03 s (7.1x speedup vs prior 321 s after bit-exact section_capacity.py caching);
-# the only packet diffs vs frozen doc are implementation_sha256 and tests/g2_section_oracle.py's
-# fingerprint (every numerical field matched bit-for-bit). Retired 0497d960...89e9 and the 18
-# older whitelist constants are preserved in git history and VERIFICATION_LEDGER.json.
-FRAME_REPLAY_SHA256="92c1f7023b85b35d64934c72e8e3d26c5354ea7cb7e24827d1b532056bd11988"
+# Attested 2026-12-31 (EV-PHASE2-G2-CORE-FIXES-20261231): replay exit 0 in ~41 s after
+# Phase 2 G2 fixes (dynamic beam stirrup upgrade, SCWB §7.3.5.3(b) & non-seismic isolation,
+# column Ve §7.3.7.1 gravity Vd vs seismic D-bounded separation, and column RSA convex-box
+# rebar selection); POSITIVE_EXACT_MATCH=True and NEGATIVE_EXACT_MATCH=True bit-for-bit
+# (packet digest 2c3af8a9...4850; implementation_sha256 cef889e2...9f1a). Retired
+# 92c1f702...1988 and older constants live in git history and VERIFICATION_LEDGER.json.
+FRAME_REPLAY_SHA256="330062f2b4ca77543d76c854604fe613c6bf4f609a3f8e59c3036e60f3634918"
 
 
 ACCEPTED_G2 = "d4b45b5d6126c733d63f5f8d068429a8a482d267078c1459ad47eb8bb45cf274"

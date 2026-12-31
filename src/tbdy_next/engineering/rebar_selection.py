@@ -391,7 +391,7 @@ def evaluate_beam_stirrups(
     vr_max_kn = max_shear_web_kn(fcd_mpa=fcd_mpa, bw_mm=b_mm, d_mm=d_eff_mm)
     fywd_mpa = positive(fywk_mpa, "fywk_mpa") / positive(gamma_s, "gamma_s") if fywk_mpa else None
 
-    def _eval_zone(zone_key: str, zone_cfg: Mapping[str, Any], is_confinement: bool) -> dict[str, Any]:
+    def _eval_zone_once(zone_key: str, zone_cfg: Mapping[str, Any], is_confinement: bool) -> dict[str, Any]:
         dw = int(zone_cfg["diameter_mm"])
         s = float(zone_cfg["spacing_mm"])
         legs = int(zone_cfg["legs"])
@@ -424,9 +424,11 @@ def evaluate_beam_stirrups(
             alerts.append("TS500_MIN_STIRRUP_RATIO_NOT_MET")
         if util_conservative is not None and util_conservative > 1.0:
             alerts.append("SHEAR_DEMAND_EXCEEDS_CONSERVATIVE_VR")
+        s_txt = f"{int(round(s))}" if abs(s - round(s)) < 1e-6 else f"{s:.1f}"
+        label = f"{legs}K-Φ{dw}/{s_txt}" if legs > 2 else f"Φ{dw}/{s_txt}"
         return {
             "zone": zone_key,
-            "label": f"Φ{dw}/{int(round(s))}" if abs(s - round(s)) < 1e-6 else f"Φ{dw}/{s:.1f}",
+            "label": label,
             "diameter_mm": dw,
             "spacing_mm": s,
             "legs": legs,
@@ -446,6 +448,44 @@ def evaluate_beam_stirrups(
             "utilization_conservative": util_conservative,
             "alerts": alerts,
         }
+
+    def _eval_zone(zone_key: str, zone_cfg: Mapping[str, Any], is_confinement: bool) -> dict[str, Any]:
+        initial = _eval_zone_once(zone_key, zone_cfg, is_confinement)
+        if (
+            not policy.get("auto_upgrade_stirrups", True)
+            or fywd_mpa is None
+            or initial["utilization_conservative"] is None
+            or initial["utilization_conservative"] <= 1.0
+        ):
+            return initial
+        # Legal TBDY 2018 §7.4.4 / TS 500 stirrup search (diameters 8/10/12, 2 or 4 legs for b >= 400 mm)
+        s_limit = float(initial["tbdy_spacing_limit_mm"])
+        base_dw = int(zone_cfg["diameter_mm"])
+        base_legs = int(zone_cfg["legs"])
+        diameters = tuple(d for d in (8, 10, 12) if d >= base_dw)
+        leg_options = (2, 4) if b_mm >= 400.0 else (max(2, base_legs),)
+        if base_legs not in leg_options:
+            leg_options = tuple(sorted({*leg_options, base_legs}))
+        raw_spacings = (100.0, 90.0, 80.0, 75.0, 70.0, 60.0) if is_confinement else (150.0, 125.0, 100.0, 90.0, 80.0, 75.0)
+        spacings = tuple(sp for sp in raw_spacings if 50.0 <= sp <= s_limit + 1e-6)
+        if not spacings:
+            # Respect minimum constructible 50 mm even if s_limit is very tight
+            spacings = (max(50.0, math.floor(s_limit / 5.0) * 5.0),) if s_limit >= 50.0 else (float(zone_cfg["spacing_mm"]),)
+        candidates: list[tuple[float, int, int, float, dict[str, Any]]] = []
+        for dw_c in diameters:
+            for legs_c in leg_options:
+                for sp_c in spacings:
+                    ev = _eval_zone_once(zone_key, {"diameter_mm": dw_c, "spacing_mm": sp_c, "legs": legs_c}, is_confinement)
+                    asw_per_s = float(ev["asw_mm2"]) / float(sp_c)
+                    candidates.append((asw_per_s, legs_c, dw_c, -sp_c, ev))
+        candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+        for _, _, _, _, ev in candidates:
+            u = ev["utilization_conservative"]
+            if ev["spacing_ok"] and ev["min_ratio_ok"] is not False and u is not None and u <= 1.0:
+                return {**ev, "auto_upgraded": True, "initial_label": initial["label"]}
+        # Fail-closed: no legal stirrup satisfies Ve; return strongest legal candidate (still failing with alerts)
+        best = max(candidates, key=lambda item: (item[0], item[4]["vr_conservative_kn"] or 0.0))[4]
+        return {**best, "auto_upgraded": True, "initial_label": initial["label"]}
 
     conf = _eval_zone("CONFINEMENT_2H", policy["stirrup_confinement"], True)
     span = _eval_zone("MIDSPAN", policy["stirrup_span"], False)

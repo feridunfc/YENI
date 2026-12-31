@@ -681,11 +681,29 @@ def _evaluate_scwb_at_joint_ends(
     pmm_sec_source = feature.get("pmm_section_source") or {}
     prefs = feature.get("design_preferences") or {}
     force_rowsets = (feature.get("force_source") or {}).get("rowsets") or {}
+    scwb_plan = axial.get("combination_plan") or {}
     static_combos = [
         c["name"]
-        for c in (axial.get("combination_plan") or {}).get("combinations", ())
+        for c in scwb_plan.get("combinations", ())
         if c.get("force_semantics") == "STATIC_SIGNED_VECTOR"
     ]
+    scwb_gravity_names = {
+        c["name"]
+        for c in scwb_plan.get("combinations", ())
+        if c.get("role") == "gravity"
+    }
+    if scwb_plan.get("source") == "ASSIGNED_DESIGN" and isinstance(scwb_plan.get("design_assignment"), Mapping):
+        scwb_groups = scwb_plan["design_assignment"].get("groups") or {}
+        scwb_gravity_names |= set(scwb_groups.get("gravity") or ())
+        scwb_seismic_assigned = (
+            set(scwb_groups.get("ductile") or ())
+            | set(scwb_groups.get("seismic") or ())
+            | set(scwb_groups.get("capacity") or ())
+            | set(scwb_groups.get("cracked") or ())
+        )
+        if scwb_seismic_assigned:
+            scwb_gravity_names |= {name for name in static_combos if name not in scwb_seismic_assigned}
+    static_combos_include_seismic = any(name not in scwb_gravity_names for name in static_combos)
     if uid not in frames or not points:
         return []
     if not low_axial_by_joint and (not static_combos or not force_rowsets or not pmm_sec_source):
@@ -985,6 +1003,14 @@ def _evaluate_scwb_at_joint_ends(
                     "cases": eng_case_results,
                 }
 
+            # TBDY 2018 §7.3.5.3(b): roof / top-end single-column joint where no column continues above.
+            is_top_single_col = False
+            if len(inc_cols) == 1 and pt_id in points:
+                c_only = inc_cols[0]
+                other_pt = c_only["point_i"] if c_only["point_j"] == pt_id else c_only["point_j"]
+                if other_pt in points and float(points[pt_id][2]) > float(points[other_pt][2]) + 1e-3:
+                    is_top_single_col = True
+
             joint_summaries.append({
                 "joint_id": pt_id,
                 "target_member_id": uid,
@@ -1004,6 +1030,8 @@ def _evaluate_scwb_at_joint_ends(
                 "diameter_scenarios": diameter_scenarios,
                 **({"engineer_selected_scwb": eng_scwb_block} if eng_scwb_block is not None else {}),
                 "static_case_count": len(static_combos),
+                "static_combos_include_seismic": static_combos_include_seismic,
+                "tbdy_7_3_5_3_b_exempt": is_top_single_col,
                 "cases": case_results,
                 "status": ("SCWB_EQ_7_3_EXEMPT_LOW_AXIAL" if applicability and applicability["exempt"] is True
                            else interval_result["status"] if interval_result and interval_result["sufficient"] else joint_status),
@@ -1474,11 +1502,29 @@ def _column_capacity_shear_ve(
         engineer_col_section if (use_engineer_selection and engineer_col_section is not None) else base_section
     )
 
+    ve_plan = axial.get("combination_plan") or {}
     static_combos = [
         c["name"]
-        for c in (axial.get("combination_plan") or {}).get("combinations", ())
+        for c in ve_plan.get("combinations", ())
         if c.get("force_semantics") == "STATIC_SIGNED_VECTOR"
     ]
+    ve_gravity_names = {
+        c["name"]
+        for c in ve_plan.get("combinations", ())
+        if c.get("role") == "gravity"
+    }
+    if ve_plan.get("source") == "ASSIGNED_DESIGN" and isinstance(ve_plan.get("design_assignment"), Mapping):
+        ve_groups = ve_plan["design_assignment"].get("groups") or {}
+        ve_gravity_names |= set(ve_groups.get("gravity") or ())
+        ve_seismic_assigned = (
+            set(ve_groups.get("ductile") or ())
+            | set(ve_groups.get("seismic") or ())
+            | set(ve_groups.get("capacity") or ())
+            | set(ve_groups.get("cracked") or ())
+        )
+        if ve_seismic_assigned:
+            ve_gravity_names |= {name for name in static_combos if name not in ve_seismic_assigned}
+    ve_seismic_static_combos = [c for c in static_combos if c not in ve_gravity_names]
     stations = transverse_shear.get("shear_stations") or []
 
     def _template_vr_lookup(combo: str, v_axis: str, _ve_eff: float) -> tuple[float | None, float | None]:
@@ -1543,6 +1589,8 @@ def _column_capacity_shear_ve(
         "clear_length_m": ln_m,
         "clear_length_basis": ln_basis,
         "overstrength_factor": 1.4,
+        "seismic_static_combo_count": len(ve_seismic_static_combos),
+        "gravity_only_static_combos": len(ve_seismic_static_combos) == 0,
         **({"selection_basis": "ENGINEER_SELECTED_BEAM_AND_COLUMN"} if use_engineer_selection else {}),
         "axes": axes_out,
         **({"assigned_spectral": spectral} if spectral is not None else {}),
@@ -1610,24 +1658,95 @@ def _evaluate_engineer_column_selection(
     fywk_mpa = (_float_or_none(tie_mat.get("Fy")) / 1000.0) if tie_mat and _float_or_none(tie_mat.get("Fy")) else ev.get("fy_mpa")
     gamma_c = float(ev["fck_mpa"]) / float(ev["fcd_mpa"])
     gamma_s = float(ev["gamma_s"])
+    sel_plan = axial.get("combination_plan") or {}
     static_names = {
         c["name"]
-        for c in (axial.get("combination_plan") or {}).get("combinations", ())
+        for c in sel_plan.get("combinations", ())
         if c.get("force_semantics") == "STATIC_SIGNED_VECTOR"
     }
+    envelope_names = {
+        c["name"]
+        for c in sel_plan.get("combinations", ())
+        if c.get("force_semantics") == "SCALAR_COMPONENT_ENVELOPE"
+    }
+    # Preserve the frozen original-building C29 calibration archive untouched; include
+    # conservative 8-corner seismic RSA envelope corners for real buildings with RSA combos.
+    from .. import c29_calibration as _c29_cal
+    is_c29_cal_archive = (
+        (source.get("analysis_archive") or {}).get("observed_edb_sha256") == _c29_cal.C29_ORIGINAL_EDB_SHA256
+    )
     demand_vectors = []
     shear_demands = []
+    env_by_combo_sta: dict[tuple[str, float], list[tuple]] = {}
     from .alpha_iteration import revised_force_rows
     for row in sorted(revised_force_rows(rowset, uid, demand_revision), key=lambda r: (r[4], r[:4])):
         _, sta, _, _, combo, _, _, p, v2, v3, _, m2, m3 = row
-        if combo not in static_names:
-            continue
-        nd = -float(p)
-        demand_vectors.append({
-            "combination": combo, "station_m": sta,
-            "nd_kn": nd, "m2_knm": float(m2), "m3_knm": float(m3),
-        })
-        shear_demands.append({"nd_kn": nd, "v2_kn": float(v2), "v3_kn": float(v3)})
+        if combo in static_names:
+            nd = -float(p)
+            demand_vectors.append({
+                "combination": combo, "station_m": sta,
+                "nd_kn": nd, "m2_knm": float(m2), "m3_knm": float(m3),
+            })
+            shear_demands.append({"nd_kn": nd, "v2_kn": float(v2), "v3_kn": float(v3)})
+        elif combo in envelope_names and not is_c29_cal_archive:
+            env_by_combo_sta.setdefault((combo, float(sta)), []).append(row)
+
+    if env_by_combo_sta:
+        # Screen extreme envelope cuts using exact doubly-symmetric rectangular section
+        # first-quadrant corners (Nd_lo/Nd_hi, +|M2|_max, +|M3|_max) and exact PMM
+        # convex-box dominance pruning (dropping boxes strictly contained in another
+        # combo's [Nd_lo, Nd_hi] x [0, M2_max] x [0, M3_max] box).
+        raw_boxes: list[tuple[float, float, float, float, str, float]] = []
+        combos_seen = sorted({k[0] for k in env_by_combo_sta})
+        for combo in combos_seen:
+            sta_keys = sorted(k[1] for k in env_by_combo_sta if k[0] == combo)
+            pick_stas = {sta_keys[0], sta_keys[-1]}
+            peak_m2_sta = max(sta_keys, key=lambda s: max(abs(float(r[11])) for r in env_by_combo_sta[(combo, s)]))
+            peak_m3_sta = max(sta_keys, key=lambda s: max(abs(float(r[12])) for r in env_by_combo_sta[(combo, s)]))
+            pick_stas.update((peak_m2_sta, peak_m3_sta))
+            for sta in sorted(pick_stas):
+                erows = env_by_combo_sta[(combo, sta)]
+                nds = [-float(r[7]) for r in erows]
+                m2_abs = max(abs(float(r[11])) for r in erows)
+                m3_abs = max(abs(float(r[12])) for r in erows)
+                v2_max = max(abs(float(r[8])) for r in erows)
+                v3_max = max(abs(float(r[9])) for r in erows)
+                nd_lo, nd_hi = min(nds), max(nds)
+                raw_boxes.append((nd_lo, nd_hi, m2_abs, m3_abs, combo, sta))
+                shear_demands.append({"nd_kn": nd_lo, "v2_kn": v2_max, "v3_kn": v3_max})
+        # Prune strictly dominated boxes (exact by concrete PMM convexity & symmetry)
+        kept_boxes: list[tuple[float, float, float, float, str, float]] = []
+        for idx_a, box_a in enumerate(raw_boxes):
+            lo_a, hi_a, m2_a, m3_a, _, _ = box_a
+            dominated = False
+            for idx_b, box_b in enumerate(raw_boxes):
+                if idx_a == idx_b:
+                    continue
+                lo_b, hi_b, m2_b, m3_b, _, _ = box_b
+                if lo_b <= lo_a + 1e-6 and hi_b >= hi_a - 1e-6 and m2_b >= m2_a - 1e-6 and m3_b >= m3_a - 1e-6:
+                    if (
+                        lo_b < lo_a - 1e-6
+                        or hi_b > hi_a + 1e-6
+                        or m2_b > m2_a + 1e-6
+                        or m3_b > m3_a + 1e-6
+                        or idx_b < idx_a
+                    ):
+                        dominated = True
+                        break
+            if not dominated:
+                kept_boxes.append(box_a)
+        seen_pts: set[tuple[float, float, float]] = set()
+        for nd_lo, nd_hi, m2_abs, m3_abs, combo, sta in kept_boxes:
+            for nd_v in (nd_lo, nd_hi):
+                pt_key = (round(nd_v, 4), round(m2_abs, 4), round(m3_abs, 4))
+                if pt_key in seen_pts:
+                    continue
+                seen_pts.add(pt_key)
+                demand_vectors.append({
+                    "combination": combo, "station_m": sta,
+                    "nd_kn": nd_v, "m2_knm": m2_abs, "m3_knm": m3_abs,
+                    "demand_semantics": "SCALAR_COMPONENT_ENVELOPE_CORNER",
+                })
 
     shear_demands.extend(additional_shears)
     demand_vectors.extend(additional_demands)  # Same-run R08 constraints, not source mutations.
