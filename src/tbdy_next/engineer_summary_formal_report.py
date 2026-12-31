@@ -1291,7 +1291,8 @@ def _build_executive_control_gates(
         j_st = "HOLD_MISSING_INPUT"
     c11_note = f"SCWB below 1.0={scwb_below}; slab steel excluded (conditional)"
     if scwb_non_seis_only:
-        c11_note += f"; HOLD_NON_SEISMIC_SCWB_BASIS (combos: {', '.join(_seq(scwb.get('governing_combos')))})"
+        c11_tag = "EXCEEDANCE_NON_SEISMIC_BASIS" if scwb_below > 0 else "HOLD_NON_SEISMIC_SCWB_BASIS"
+        c11_note += f"; {c11_tag} (combos: {', '.join(_seq(scwb.get('governing_combos')))})"
     if scwb_single_col > 0:
         c11_note += f"; single-col/top joints={scwb_single_col}"
     if scwb_sai_eval > 0:
