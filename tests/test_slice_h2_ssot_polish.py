@@ -463,6 +463,8 @@ class SliceH2SsotPolishTests(unittest.TestCase):
         }
         c11_exc = {r["code"]: r for r in build_engineer_summary(rep)["formal_report_sections"]["executive_control_gates"]}["C11"]
         self.assertEqual(c11_exc["status"], "EXCEEDANCE_NON_SEISMIC_BASIS")
+        self.assertIn("EXCEEDANCE_NON_SEISMIC_BASIS", c11_exc["note"])
+        self.assertNotIn("HOLD_NON_SEISMIC_SCWB_BASIS", c11_exc["note"])
 
         # When scwb_below == 0 and non_seismic_governing_only == True -> HOLD_NON_SEISMIC_SCWB_BASIS
         rep["r10_live"]["scwb_joints"][0]["engineer_selected_scwb"]["cases"][0].update({
@@ -473,6 +475,59 @@ class SliceH2SsotPolishTests(unittest.TestCase):
         })
         c11_hold = {r["code"]: r for r in build_engineer_summary(rep)["formal_report_sections"]["executive_control_gates"]}["C11"]
         self.assertEqual(c11_hold["status"], "HOLD_NON_SEISMIC_SCWB_BASIS")
+        self.assertIn("HOLD_NON_SEISMIC_SCWB_BASIS", c11_hold["note"])
+
+    def test_h2b_stale_snapshot_mass_source_mismatch_reconciled_from_multipliers(self) -> None:
+        from tbdy_next.engineering.model_audit_gate import _check_generic_mass_source
+
+        # Simulates a pre-H2 captured snapshot where weight_combo_mass_source_mismatches was stored empty
+        # even though multipliers contains a unit live pattern omitted from WGHT.
+        stale_snap = {
+            "preflight_inputs": {
+                "dead_patterns": ["G_SELF", "G_SUPER"],
+                "live_patterns": ["Q_LIVE", "Q_UNIT"],
+                "load_pattern_definitions_present": True,
+                "combination_rows": [
+                    {"Name": "WGHT", "Type": "Linear Add", "LoadName": "G_SELF", "SF": "1.0"},
+                    {"Name": "WGHT", "Type": "Linear Add", "LoadName": "G_SUPER", "SF": "1.0"},
+                    {"Name": "WGHT", "Type": "Linear Add", "LoadName": "Q_LIVE", "SF": "0.3"},
+                ],
+                "mass_source": {
+                    "dead_factor": 1.0,
+                    "live_factor": 0.3,
+                    "multipliers": {"G_SELF": 1.0, "G_SUPER": 1.0, "Q_LIVE": 0.3, "Q_UNIT": 1.0},
+                    "weight_combo_mass_source_mismatches": [],
+                },
+            }
+        }
+        chk = _check_generic_mass_source(stale_snap, occupancy_min_n=0.30, occupancy_class="office")
+        self.assertEqual(chk["status"], "FAIL")
+        self.assertIn("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH", chk["reasons"])
+
+    def test_h2b_diaphragm_typeerror_sanitized_while_d_overstrength_preserved(self) -> None:
+        src = diaphragm_building_source(with_packet=False)
+        src["diaphragm_transfer_inputs"] = {
+            "interfaces": {
+                "Level:D1": {
+                    "interface_id": "INT-1",
+                    "direction": "X",
+                    "load_state_id": "EQX",
+                    "v_lower_kn": 100.0,
+                    "v_upper_kn": 40.0,
+                    "d_overstrength": 2.5,
+                    "asa_each_mm2": 500.0,
+                    "asb_mm2": 800.0,
+                    "fyd_mpa": 435.0,
+                    "mu": None,
+                }
+            }
+        }
+        inv_type_err = evaluate_building_diaphragm_transfer(src)
+        r0 = inv_type_err["rows"][0]
+        self.assertEqual(r0["status"], "Missing input")
+        self.assertNotIn("NoneType", r0["reason"])
+        self.assertNotIn("float()", r0["reason"])
+        self.assertIn("TBDY", r0["reason"])
 
     def test_fix5_docs_header_deprecation_and_hard_guardrails(self) -> None:
         current_state = (ROOT / "docs" / "CURRENT_STATE.md").read_text(encoding="utf-8")

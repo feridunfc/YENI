@@ -235,8 +235,13 @@ def _check_load_patterns_and_cases(snapshot: Mapping[str, Any], prof: Mapping[st
         if doubled:
             reasons.append("MASS_SOURCE_SELF_MASS_DOUBLE_COUNT")
             details["self_mass_double_count_patterns"] = doubled
-        weight_mismatches = ms.get("weight_combo_mass_source_mismatches")
-        if isinstance(weight_mismatches, Sequence) and not isinstance(weight_mismatches, (str, bytes)) and weight_mismatches:
+        weight_mismatches = _reconcile_weight_combo_mass_source_mismatches(
+            snapshot,
+            ms,
+            dead_patterns=prof.get("dead_load_patterns"),
+            live_patterns=(roles.get("live_load_pattern"),) if roles.get("live_load_pattern") else None,
+        )
+        if weight_mismatches:
             reasons.append("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH")
             details["weight_combo_mass_source_mismatches"] = list(weight_mismatches)
     cap_errs = _table_capture_errors(snapshot)
@@ -1503,6 +1508,78 @@ def resolve_table_4_3_occupancy(
     return class_text, class_n, None
 
 
+def _reconcile_weight_combo_mass_source_mismatches(
+    snapshot: Mapping[str, Any],
+    ms: Mapping[str, Any],
+    *,
+    dead_patterns: Sequence[str] | None = None,
+    live_patterns: Sequence[str] | None = None,
+) -> list[dict[str, Any]]:
+    stored = ms.get("weight_combo_mass_source_mismatches")
+    if isinstance(stored, Sequence) and not isinstance(stored, (str, bytes)) and stored:
+        return [dict(x) if isinstance(x, Mapping) else {"detail": x} for x in stored]
+    multipliers_raw = ms.get("multipliers")
+    if not isinstance(multipliers_raw, Mapping) or not multipliers_raw:
+        return []
+    pre = snapshot.get("preflight_inputs") if isinstance(snapshot.get("preflight_inputs"), Mapping) else {}
+    setup = snapshot.get("analysis_setup") if isinstance(snapshot.get("analysis_setup"), Mapping) else {}
+    combo_rows = pre.get("combination_rows")
+    if combo_rows is None:
+        combo_rows = setup.get("combination_rows")
+    if not isinstance(combo_rows, Sequence) or isinstance(combo_rows, (str, bytes)) or not combo_rows:
+        return []
+    dead_set = {str(x) for x in (pre.get("dead_patterns") or dead_patterns or ()) if x}
+    if not dead_set:
+        return []
+    live_set = {str(x) for x in (pre.get("live_patterns") or live_patterns or ()) if x}
+    ms_nonzero = {
+        str(k): float(v)
+        for k, v in multipliers_raw.items()
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and float(v) > 1e-9
+    }
+    if not ms_nonzero:
+        return []
+    all_live_keys = live_set | {k for k in ms_nonzero if k not in dead_set}
+    allowed_leaves = dead_set | all_live_keys | set(ms_nonzero)
+    combo_op, combo_terms = index_combination_rows(combo_rows)
+    mismatches: list[dict[str, Any]] = []
+    for nm in sorted(combo_terms):
+        if combo_op.get(nm) != "Linear Add":
+            continue
+        leaves = flatten_combination_leaves(nm, combo_op, combo_terms)
+        if not leaves or not set(leaves).issubset(allowed_leaves):
+            continue
+        if not all(abs(float(leaves.get(d, 0)) - 1.0) <= 1e-4 for d in dead_set):
+            continue
+        live_leaves = {k: float(v) for k, v in leaves.items() if k in all_live_keys}
+        if (
+            not live_leaves
+            or not any(0.0 < v < 1.0 - 1e-9 for v in live_leaves.values())
+            or not all(v > 0.0 for v in live_leaves.values())
+        ):
+            continue
+        mismatched_pat: dict[str, dict[str, float]] = {}
+        for k, ms_val in ms_nonzero.items():
+            combo_sf = float(leaves.get(k, 0.0))
+            if abs(combo_sf - ms_val) > 1e-4:
+                mismatched_pat[k] = {"combo_sf": combo_sf, "mass_source_multiplier": ms_val}
+        for k, v in live_leaves.items():
+            if k not in ms_nonzero:
+                raw_m = multipliers_raw.get(k, 0.0)
+                mismatched_pat[k] = {
+                    "combo_sf": v,
+                    "mass_source_multiplier": float(raw_m) if isinstance(raw_m, (int, float)) else 0.0,
+                }
+        if mismatched_pat:
+            mismatches.append({
+                "name": nm,
+                "leaves": {k: float(v) for k, v in sorted(leaves.items())},
+                "matches_mass_source": False,
+                "mismatched_patterns": mismatched_pat,
+            })
+    return mismatches
+
+
 def _check_generic_mass_source(
     snapshot: Mapping[str, Any],
     *,
@@ -1560,8 +1637,8 @@ def _check_generic_mass_source(
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<{occupancy_min_n:g}")
     elif live_f is not None and occupancy_min_n is None and live_f <= 0.0:
         reasons.append(f"TBDY_4_5_9_MASS_LIVE_FACTOR_BELOW_MIN:{live_f:g}<0.3")
-    weight_mismatches = ms.get("weight_combo_mass_source_mismatches")
-    if isinstance(weight_mismatches, Sequence) and not isinstance(weight_mismatches, (str, bytes)) and weight_mismatches:
+    weight_mismatches = _reconcile_weight_combo_mass_source_mismatches(snapshot, ms)
+    if weight_mismatches:
         reasons.append("TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH")
     doubled = _detect_self_mass_double_count(ms)
     if doubled:

@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "b5db78ffc8ab0d7718dbbe29eb8ffbd180046ba7",
+    "inspected_base_commit": "898633f238add6782d15ed3a3d7f3e33d9bf7457",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-SLICE-H2-SSOT-POLISH-20261231",
+    "evidence_id": "EV-SLICE-H2B-HYGIENE-CLOSURE-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26003,6 +26003,76 @@
           "tdv_live_report_html_refresh": "RUN-2b372d5e99ea41cab36adb56d95af558/report.html re-projected with LIVE_WHOLE_BUILDING (ARCHIVED_REPLAY=0)"
         }
       }
+    },
+    {
+      "id": "EV-SLICE-H2B-HYGIENE-CLOSURE-20261231",
+      "date": "2026-12-31",
+      "branch": "work/slice-h2b-hygiene-closure",
+      "commit_sha": "898633f238add6782d15ed3a3d7f3e33d9bf7457",
+      "diff_sha256": "cc0b13b92bec1696c358f426510e0a9781392c1cf14ed7f208d72e5c75bd5e07",
+      "tested_file_manifest_sha256": "31cf5036b894884f4704f77b976e8d25390bfe8edf12e6f6e75e2562f3c889bb",
+      "g2_files_touched": 0,
+      "reporting_py_lines": 1375,
+      "formal_compliance": "NOT_PROVEN",
+      "engineering_release": "NOT_READY",
+      "scope": "Slice H2b hygiene & live audit closure: re-reconcile Mass Source non-zero multipliers against Linear Add weight combos inside model_audit_gate.py even on pre-H2 snapshots with empty stored mismatch lists; align C11 note tag to EXCEEDANCE_NON_SEISMIC_BASIS when scwb_below>0; sanitize unexpected TypeError in diaphragm_linkage.py while preserving domain ValueError codes (DIAPHRAGM_D_OVERSTRENGTH_REQUIRED_GT_1); live read-only ETABS 23.3.2 Mode C & Mode A audit on B-BLOK_Revised proving LC_DDL=1.0 rejection; replace stale failed H2 logs with verified combined PASS logs + SHA-256 + commands; refresh CURRENT_STATE.md sections 1-3 and sync VERIFICATION_LEDGER.json updated_at_utc. Clarifies immutable H1 live receipts vs H2 replays.",
+      "verification": {
+        "offline_python": {
+          "command": ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests",
+          "result": "2662/2662 PASS (256.398s, skipped=2, EXIT=0)",
+          "private_log": ".receipts/slice_h2b_20261231/offline_unittest.log",
+          "log_sha256": "9cd7931d17443112e97a7089ca493ce4ab350693dc83f9254dcf4cf689d32732"
+        },
+        "offline_cjs": "NOT_RUN (node.exe absent on workstation; zero JS/CJS/HTML-UI files changed)",
+        "golden_regression": {
+          "command": ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli inspect-golden-regression --require-complete --json .receipts/slice_h2b_20261231/golden.json",
+          "result": "44 records (36 match / 4 interp / 4 insf, exit=3)",
+          "private_artifact": ".receipts/slice_h2b_20261231/golden.json"
+        },
+        "isolated_wheel": {
+          "wheel_path": ".receipts/wheel_verify_slice_h2b_20261231/tbdy_next_engine-0.1.0-py3-none-any.whl",
+          "wheel_sha256": "bea028fd9a8ca04f37caad6706420f9a91169e9a68a32e9550ad054a87e52559",
+          "command": ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/wheel_verify_slice_h2b_20261231",
+          "result": "922/922 PASS (90.288s, skipped=6, EXIT=0)",
+          "private_log": ".receipts/slice_h2b_20261231/wheel_test.log",
+          "log_sha256": "2899f2cca8dce3d2819f75fae096909ee33e0e11b090c0075cd10fbef58f61cd"
+        },
+        "live_etabs_read_only_audit": {
+          "etabs_version": "23.3.2",
+          "etabs_pid": 40724,
+          "model_edb_sha256_before": "1c11dd3b5b231a1417a2d7671b2e6bed1cc4cac39af336ba9f656d67dde60532",
+          "model_edb_sha256_after": "1c11dd3b5b231a1417a2d7671b2e6bed1cc4cac39af336ba9f656d67dde60532",
+          "mode_c": {
+            "command": ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli audit-model --etabs-pid 40724 --mode coefficient --occupancy-class office --coupling-beam-role none --out .receipts/slice_h2b_20261231/bblok_live_mode_c.json",
+            "exit_code": 3,
+            "gate_decision": "REJECTED_MODEL_DEFECT",
+            "status_counts": {
+              "PASS": 6,
+              "FAIL": 1
+            },
+            "fail_reason": "TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH",
+            "result_sha256": "2898a770dfc8962238efb74560f826d3d4484b73086a59b5e764b0d231621910"
+          },
+          "mode_a": {
+            "command": ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli audit-model --etabs-pid 40724 --profile YENI_TEMPLATE_V1 --occupancy-class office --coupling-beam-role none --out .receipts/slice_h2b_20261231/bblok_live_mode_a.json",
+            "exit_code": 3,
+            "gate_decision": "REJECTED_MODEL_DEFECT",
+            "status_counts": {
+              "PASS": 6,
+              "FAIL": 1
+            },
+            "fail_reason": "TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH",
+            "result_sha256": "d9117b5b537b74ee67c920e45a0b7da1a822836b882d9a4c2fdefc8710895ba3"
+          },
+          "stale_h1_capture_strict_offline_check": {
+            "exit_code": 3,
+            "gate_decision": "REJECTED_MODEL_DEFECT",
+            "fail_reason": "TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH",
+            "result_sha256": "8ebca9d01b7829ed4b249af57236fc4b27f165c6d7d9e76faadd2c7556177798"
+          }
+        },
+        "bridge_g2": "9/10 PASS (1 skipped)"
+      }
     }
   ],
   "new_record_template": {
@@ -26027,7 +26097,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-30T20:50:00+00:00",
+  "updated_at_utc": "2026-12-31T07:35:00+00:00",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",

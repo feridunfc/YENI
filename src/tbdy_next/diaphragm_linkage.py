@@ -528,13 +528,21 @@ def evaluate_building_diaphragm_transfer(
                         asb_consumed_by_flexure=packet.get("asb_consumed_by_flexure", False),
                     )
                 except (TypeError, ValueError) as exc:
+                    exc_text = str(exc)
+                    if isinstance(exc, TypeError) or "NoneType" in exc_text:
+                        safe_reason = (
+                            "Compatible same-pier upper/lower section cuts and declared "
+                            "collector/chord reinforcement are required (TBDY §7.11.5)."
+                        )
+                    else:
+                        safe_reason = exc_text
                     row.update(
                         {
                             "interface_id": packet.get("interface_id"),
                             "direction": packet.get("direction"),
                             "load_state_id": packet.get("load_state_id"),
                             "status": "Missing input",
-                            "reason": str(exc),
+                            "reason": safe_reason,
                             "transfer_demand_kn": None,
                             "two_asa_resistance_kn": None,
                             "friction_asb_resistance_kn": None,
