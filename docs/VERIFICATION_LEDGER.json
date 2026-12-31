@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "78ef767306ace1785da44aaecdd9e1845aefec71",
+    "inspected_base_commit": "9cf9e9020f5bfad35eab2bc511dc834638400882",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE-R2-ENGINEER-REMEDIATION-20261231",
+    "evidence_id": "EV-PHASE-R2B-P0-HARDENING-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26222,6 +26222,44 @@
         "tdv_phase2_plan": ".receipts/phase_r2_20261231/tdv_phase2_plan.json",
         "bblok_h2_to_g2_diff": ".receipts/phase_r2_20261231/bblok_h2_to_g2_diff.json"
       }
+    },
+    {
+      "id": "EV-PHASE-R2B-P0-HARDENING-20261231",
+      "date": "2026-12-31",
+      "recorded_at_utc": "2026-12-31T16:53:17Z",
+      "kind": "OFFLINE_UNIT_AND_ISOLATED_WHEEL_VERIFICATION",
+      "status": "PASS",
+      "branch": "work/phase-r2b-p0-hardening",
+      "base_commit": "9cf9e9020f5bfad35eab2bc511dc834638400882",
+      "scope": "Phase R2b blind cross-audit P0/P1 remediation hardening (Mass Source read-merge preserving existing dead/super-dead patterns & live v23.3.2 Name/GUID layout, placeholder verified_by rejection & REPORT_SEED_UNVERIFIED helper, strict 14-column Auto Seismic TSC 2018 schema + explicit specs requirement, fail-closed GetModelFilename/OpenFile/GetCaseStatus scoped to required_cases, server-authoritative Web PASS gate lock, CLI apply-remediation-copy). 0/17 G2 files touched.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_*.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --wheel-dir .receipts/phase_r2b_20261231/wheelhouse .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/phase_r2b_20261231/wheelhouse",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest tests.test_governance_reconciliation tests.test_bridge_g2 tests.test_phase_r1_remediation_mvp tests.test_phase_r2_engineer_remediation -v"
+      ],
+      "results": {
+        "offline_python": "2679/2679 PASS (491.137s, skipped=2, exit=0)",
+        "isolated_wheel": "939/939 PASS (137.900s, skipped=6, exit=0)",
+        "governance_and_g2": "PASS (exit=0, 0/17 G2 files modified)",
+        "cjs": "NOT_RUN (node.exe absent on workstation)",
+        "live_etabs_writes": "0 (read-only ETABS v23.3.2 schema probe on B-BLOK_Revised.EDB only)",
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY"
+      },
+      "artifacts": {
+        "offline_log": ".receipts/phase_r2b_20261231/offline_unittest.log",
+        "offline_log_sha256": "e11f233daf5330cc3dadae31a20248604967a677c7b624157aa755be13887c6a",
+        "wheel_file": ".receipts/phase_r2b_20261231/wheelhouse/tbdy_next_engine-0.1.0-py3-none-any.whl",
+        "wheel_sha256": "f2177b80485e1025bb9f30630ca57b388bd1408d3a8ca459fefcc528f3a8d46d",
+        "wheel_log": ".receipts/phase_r2b_20261231/wheel_test.log",
+        "wheel_log_sha256": "6f3515ef20a2a2e6a90f95543fff0b6adfa1e3847bdd87659a6233063b50697b",
+        "gov_g2_log": ".receipts/phase_r2b_20261231/gov_g2.log",
+        "gov_g2_log_sha256": "6e9b5a5c7500416f7ab67411e530b997eea51e6e60cb8b475786323e9d4c5d98",
+        "frame_implementation_sha256": "cef889e2631dc5cf7bfc44711f417dca77a3a03c1b91846098a7ff2d82339f1a",
+        "bblok_unverified_seed": ".receipts/phase_r2b_20261231/bblok_report_seed_unverified.json",
+        "tdv_unverified_seed": ".receipts/phase_r2b_20261231/tdv_report_seed_unverified.json"
+      }
     }
   ],
   "new_record_template": {
@@ -26246,7 +26284,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-31T16:28:35Z",
+  "updated_at_utc": "2026-12-31T16:53:17Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
