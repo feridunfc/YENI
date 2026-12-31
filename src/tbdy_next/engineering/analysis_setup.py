@@ -758,6 +758,11 @@ def project_analysis_setup_reconciliation(
             from ..model_profile import ModelProfileError
 
             preflight_snap = {**snapshot, "analysis_setup": analysis_setup}
+            bd_cb_role = (snapshot.get("building_design") or {}).get("coupling_beam_role") if isinstance(snapshot.get("building_design"), Mapping) else None
+            if bd_cb_role and not (preflight_snap.get("preflight_inputs") or {}).get("coupling_beam_role"):
+                pre_copy = dict(preflight_snap.get("preflight_inputs") or {})
+                pre_copy["coupling_beam_role"] = bd_cb_role
+                preflight_snap["preflight_inputs"] = pre_copy
             if snapshot.get("model_profile") == GENERIC_PROFILE_ID:
                 pp = snapshot.get("project_parameters") if isinstance(snapshot.get("project_parameters"), Mapping) else {}
                 opts = snapshot.get("preflight_audit_options") if isinstance(snapshot.get("preflight_audit_options"), Mapping) else {}

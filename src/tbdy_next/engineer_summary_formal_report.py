@@ -502,7 +502,11 @@ def _build_table42_full_matrix(summary: Mapping[str, Any]) -> list[dict[str, Any
     elif cb_ok is False:
         cb_obs = "Coupling beam I2/I3 != 0.15 in sealed audit"
         cb_st = "NON_COMPLIANT"
-    elif has_coupling_decl is False or _text(stiff.get("coupling_beam_role")).strip().lower() == "none":
+    elif (
+        has_coupling_decl is False
+        or _text(stiff.get("coupling_beam_role")).strip().lower() == "none"
+        or _text(_m(_m(summary.get("beams")).get("coupling_beams")).get("outcome")).strip() == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+    ):
         cb_obs = f"Not applicable (engineer confirmed no coupling beams: {pb_by or 'coupling_beam_role=none'})"
         cb_st = "NOT_APPLICABLE_NO_COUPLING_BEAMS"
     else:
@@ -1192,6 +1196,7 @@ def _build_executive_control_gates(
         pb_pp.get("has_coupling_beams") is False
         or cb_role == "none"
         or t42_cb_row.get("status") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+        or _text(coupling.get("outcome")).strip() == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
     )
     cb_effective_fail = 0 if cb_not_applicable else _int(coupling.get("failed_count"))
     cb_effective_blocked = 0 if cb_not_applicable else _int(coupling.get("blocked_count"))
@@ -1241,11 +1246,21 @@ def _build_executive_control_gates(
     )
 
     w_eval = _int(ws.get("evaluated_capacity_shear"))
-    w_exp = _int(ws.get("physical_walls")) or w_eval
+    w_exp_cuts = _int(ws.get("expected_capacity_shear"))
+    w_phys = _int(ws.get("physical_walls"))
+    w_exp = w_exp_cuts or w_phys or w_eval
     w_sat = _int(ws.get("satisfied_capacity_shear"))
     w_exc = max(0, w_eval - w_sat)
     w_hold = max(0, w_exp - w_eval)
-    w_st = "EXCEEDANCE" if w_exc > 0 else ("HOLD_PARTIAL_PIER_SCOPE" if w_hold > 0 or w_exp == 0 else "COMPONENT_ONLY_NOT_FULL_APPROVAL")
+    w_st = (
+        "EXCEEDANCE"
+        if w_exc > 0
+        else (
+            "HOLD_PARTIAL_PIER_SCOPE"
+            if (w_hold > 0 or w_exp == 0 or (w_phys > 0 and w_eval == 0))
+            else "COMPONENT_ONLY_NOT_FULL_APPROVAL"
+        )
+    )
 
     sf_eval = _int(sf.get("evaluated"))
     sf_exp = _int(sf.get("expected"))
@@ -1267,7 +1282,7 @@ def _build_executive_control_gates(
     jsh_cats = _m(jsh.get("category_counts"))
     jsh_hold = _int(jsh_cats.get("wall_coupled_hold")) + _int(jsh_cats.get("unverified_face_offsets"))
     if scwb_below > 0:
-        j_st = "EXCEEDANCE"
+        j_st = "EXCEEDANCE_NON_SEISMIC_BASIS" if scwb_non_seis_only else "EXCEEDANCE"
     elif scwb_non_seis_only:
         j_st = "HOLD_NON_SEISMIC_SCWB_BASIS"
     elif (scwb_tot + jsh_tot) > 0:
@@ -1306,7 +1321,7 @@ def _build_executive_control_gates(
         _row("C06", "Second-Order Effects (θII)", "İkinci Mertebe Etkileri (θII)", "TBDY §4.9.2", len(theta_rows), len(theta_rows), 0, 0 if theta_rows else 1, theta_st, f"max θII={_fmt(max_theta, 5)}; separate from TS 500 Q sway"),
         _row("C07", "Columns (Axial / PMM / Shear)", "Kolonlar (Eksenel / PMM / Kesme)", "TBDY §7.3 / TS 500", col_eval, col_exp, col_fail if col_fail > 0 else col_shear_cnt, col_hold, col_st, c07_note),
         _row("C08", "Beams & Coupling Beams", "Kirişler ve Bağ Kirişleri", "TBDY §7.4 / §7.6.8", bm_eval, bm_exp, c08_exc, c08_held, bm_st, c08_note),
-        _row("C09", "Shear Walls (Component Checks)", "Perdeler (Bileşen Kontrolleri)", "TBDY §7.6", w_eval, w_exp, w_exc, w_hold, w_st, f"Full qualified 0/{w_exp}; component shear {w_sat}/{w_eval}"),
+        _row("C09", "Shear Walls (Component Checks)", "Perdeler (Bileşen Kontrolleri)", "TBDY §7.6", w_eval, w_exp, w_exc, w_hold, w_st, f"Full qualified 0/{w_exp}; component shear {w_sat}/{w_eval}" + (f" (physical walls={w_phys})" if w_phys else "")),
         _row("C10", "Slabs (Flexure V27 + SLS V28/V31)", "Döşemeler (Eğilme + Sehim/Çatlak)", "TS 500 §11 / §13", sf_eval, sf_exp, sf_exc + ssls_exc, ssls_fe_hold, slab_st, f"Flexure exc={sf_exc}, SLS exc={ssls_exc}, FE-HOLD={ssls_fe_hold}"),
         _row("C11", "Joints & SCWB (V22 / V21)", "Birleşim Bölgeleri ve Güçlü Kolon", "TBDY §7.3.5 / §7.5.2", scwb_tot + jsh_tot, scwb_tot + jsh_tot, scwb_below, jsh_hold, j_st, c11_note),
         _row("C12", "Foundation & Supports (V33–V36)", "Temel, Radye ve Mesnetler", "TBDY §16 / TS 500 §8.3", mat_eval, mat_tot, sup_fail, sup_hold if sup_hold else (1 if mat_eval == 0 else 0), fnd_st, f"mat panels {mat_eval}/{mat_tot}, failed supports={sup_fail}{bearing_note}"),

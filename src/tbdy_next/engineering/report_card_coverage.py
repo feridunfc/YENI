@@ -173,8 +173,22 @@ def report_card_coverage(stages, evidence, supplemental):
         walls.get("evaluated_capacity_shear"),
         exp_v25 if (exp_v25 or (areas.get("wall") == 0 and not has_walls)) else None)
     coupling = building.get("coupling_beams") or {}
-    add("V26", "building_design.coupling_beams.beams", "Beams evaluated for coupling action",
-        coupling.get("evaluated_count"), coupling.get("role_review_count"))
+    if (
+        coupling.get("outcome") == "NOT_APPLICABLE_NO_COUPLING_BEAMS"
+        or str(coupling.get("coupling_beam_role") or "").strip().upper() == "NONE"
+    ):
+        cand_n = coupling.get("wall_to_wall_candidate_count")
+        cand_note = f"; {cand_n} wall-to-wall candidates evaluated as regular frame beams" if cand_n is not None else ""
+        add(
+            "V26",
+            "building_design.coupling_beams.beams",
+            f"Not applicable (coupling_beam_role=none{cand_note})",
+            0,
+            0,
+        )
+    else:
+        add("V26", "building_design.coupling_beams.beams", "Beams evaluated for coupling action",
+            coupling.get("evaluated_count"), coupling.get("role_review_count"))
     slab_flex = building.get("slab_flexure") or {}
     slab_svc = building.get("slab_serviceability") or {}
     beam_svc = building.get("beam_serviceability") or {}

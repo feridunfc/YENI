@@ -261,6 +261,7 @@ def prepare_pipeline_source(
     basement_ground_storey: str | None = None,
     wall_hinge_aggregate_storeys: list[str] | None = None,
     maximum_aggregate_mm: float | None = None,
+    coupling_beam_role: str | None = None,
 ) -> PreparedPipelineSource:
     """Prepare replay or selection identically for Web and CLI.
 
@@ -350,6 +351,12 @@ def prepare_pipeline_source(
         if maximum_aggregate_mm is not None or "maximum_aggregate_mm" not in policy:
             from .basement_wall_pressure import DEFAULT_AGGREGATE_MM
             policy = {**policy, "maximum_aggregate_mm": DEFAULT_AGGREGATE_MM if maximum_aggregate_mm is None else maximum_aggregate_mm}
+        if coupling_beam_role is not None:
+            from .analysis_setup import normalize_coupling_beam_role
+            norm_cb_role = normalize_coupling_beam_role(coupling_beam_role)
+            if norm_cb_role not in ("NONE", "PRESENT"):
+                raise ValueError("BUILDING_DESIGN_COUPLING_BEAM_ROLE_INVALID")
+            policy = {**policy, "coupling_beam_role": norm_cb_role}
         request["building_design"] = policy
     if project_parameters is not None or confirm_project_profile is not None:
         from .seismic_profile import INPUT_SCHEMA, normalize_values

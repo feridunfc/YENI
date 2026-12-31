@@ -603,18 +603,20 @@ def _parse_mass_source(
     else:
         remainder = {
             name: mult for name, mult in multipliers.items()
-            if name not in dead_set and 0.0 < mult < 1.0
+            if name not in dead_set and mult > 0.0
         }
         live_pattern_factors = dict(remainder)
         live_factor = min(remainder.values()) if remainder else None
 
     from .engineering.analysis_setup import flatten_combination_leaves, index_combination_rows
 
+    ms_nonzero = {k: float(v) for k, v in multipliers.items() if float(v) > 1e-9}
     weight_combinations: list[dict[str, Any]] = []
     weight_mismatches: list[dict[str, Any]] = []
-    if combo_rows and dead_set and live_pattern_factors:
+    if combo_rows and dead_set and (live_pattern_factors or ms_nonzero):
         combo_op, combo_terms = index_combination_rows(combo_rows)
-        allowed_leaves = dead_set | set(live_pattern_factors)
+        all_live_keys = live_set | set(live_pattern_factors)
+        allowed_leaves = dead_set | all_live_keys | set(ms_nonzero)
         for nm in sorted(combo_terms):
             if combo_op.get(nm) != "Linear Add":
                 continue
@@ -623,14 +625,24 @@ def _parse_mass_source(
                 continue
             if not all(abs(float(leaves.get(d, 0)) - 1.0) <= 1e-4 for d in dead_set):
                 continue
-            live_leaves = {k: float(v) for k, v in leaves.items() if k in live_pattern_factors}
-            if not live_leaves or not all(0.0 < v < 1.0 - 1e-9 for v in live_leaves.values()):
+            live_leaves = {k: float(v) for k, v in leaves.items() if k in all_live_keys}
+            if (
+                not live_leaves
+                or not any(0.0 < v < 1.0 - 1e-9 for v in live_leaves.values())
+                or not all(v > 0.0 for v in live_leaves.values())
+            ):
                 continue
-            mismatched_pat = {
-                k: {"combo_sf": v, "mass_source_multiplier": live_pattern_factors[k]}
-                for k, v in live_leaves.items()
-                if abs(v - live_pattern_factors[k]) > 1e-4
-            }
+            mismatched_pat: dict[str, dict[str, float]] = {}
+            for k, ms_val in ms_nonzero.items():
+                combo_sf = float(leaves.get(k, 0.0))
+                if abs(combo_sf - ms_val) > 1e-4:
+                    mismatched_pat[k] = {"combo_sf": combo_sf, "mass_source_multiplier": ms_val}
+            for k, v in live_leaves.items():
+                if k not in ms_nonzero:
+                    mismatched_pat[k] = {
+                        "combo_sf": v,
+                        "mass_source_multiplier": float(multipliers.get(k, 0.0)),
+                    }
             matches_ms = not mismatched_pat
             weight_combinations.append({
                 "name": nm,
