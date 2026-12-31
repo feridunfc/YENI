@@ -728,6 +728,7 @@ def _restore_original_model(sap: Any, orig_path: Path) -> bool:
     res = opener(str(orig_path))
     if _rc(res, "File.OpenFile") != 0:
         raise SourceError(f"ETABS_RESTORE_ORIGINAL_MODEL_FAILED:{orig_path}")
+    _verify_active_model_matches(sap, orig_path, strict=True)
     return True
 
 
@@ -1956,14 +1957,25 @@ def execute_mvp_remediation_on_copy(
 
         if run_analysis:
             run_res = sap.Analyze.RunAnalysis()
-            if _rc(run_res, "Analyze.RunAnalysis") != 0:
-                raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+            run_rc = _rc(run_res, "Analyze.RunAnalysis")
             if sap.GetModelIsLocked() is not True:
-                raise SourceError("ETABS_MODEL_NOT_LOCKED_AFTER_ANALYSIS")
-            save_post = sap.File.Save(files["active_edb"])
+                raise SourceError(f"ETABS_RUN_ANALYSIS_FAILED:rc={run_rc}:model_unlocked")
+            if run_rc != 0:
+                cs_chk = _verify_finished_case_statuses(sap)
+                if cs_chk.get("not_finished_cases") or cs_chk.get("finished_count", 0) <= 0:
+                    raise SourceError(f"ETABS_RUN_ANALYSIS_FAILED:rc={run_rc}")
+            # Verify active document is the Save-As copy before in-place Save("") which preserves locked analysis state.
+            _verify_active_model_matches(sap, save_path, strict=True)
+            save_post = sap.File.Save("")
             if _rc(save_post, "File.Save.PostAnalysis") != 0:
                 raise SourceError("ETABS_SAVE_FAILED")
-            analysis_status = "COMPLETED_AND_LOCKED"
+            if sap.GetModelIsLocked() is not True:
+                raise SourceError("ETABS_MODEL_UNLOCKED_BY_POST_ANALYSIS_SAVE")
+            analysis_status = (
+                "COMPLETED_AND_LOCKED"
+                if run_rc == 0
+                else f"COMPLETED_AND_LOCKED_WITH_COM_RC_{run_rc}"
+            )
     finally:
         if restore_original_open:
             original_restored = _restore_original_model(sap, orig_path)
@@ -2418,6 +2430,17 @@ def execute_phase2_remediation_on_copy(
             raise SourceError(f"INVALID_MASS_ALIGNMENT_DIRECTION:{direction}")
         if not isinstance(w_cfg.get("pattern_multipliers"), Mapping) or not w_cfg["pattern_multipliers"]:
             raise SourceError("WGHT_MASS_PATTERN_MULTIPLIERS_REQUIRED")
+        # Enforce live-pattern multiplier consistency with engineer-verified project_basis n_live
+        lpr_map = pp.get("load_pattern_roles") if isinstance(pp.get("load_pattern_roles"), Mapping) else {}
+        basis_n_live = float(pp["n_live"])
+        for pname, pspec in lpr_map.items():
+            if isinstance(pspec, Mapping) and str(pspec.get("role") or "").strip().lower() == "live":
+                if pname in w_cfg["pattern_multipliers"]:
+                    given_m = float(w_cfg["pattern_multipliers"][pname])
+                    if not math.isclose(given_m, basis_n_live, abs_tol=1e-6):
+                        raise SourceError(
+                            f"WGHT_MASS_LIVE_MULTIPLIER_BASIS_MISMATCH:{pname}:{given_m}!={basis_n_live}"
+                        )
 
     if "modal_max_modes_increase" in actions_list:
         if gate_statuses.get("modal_mass_participation") == "PASS":
@@ -2713,23 +2736,34 @@ def execute_phase2_remediation_on_copy(
 
         if run_analysis:
             run_res = sap.Analyze.RunAnalysis()
-            if _rc(run_res, "Analyze.RunAnalysis") != 0:
-                raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
+            run_rc = _rc(run_res, "Analyze.RunAnalysis")
             if sap.GetModelIsLocked() is not True:
-                raise SourceError("ETABS_MODEL_NOT_LOCKED_AFTER_ANALYSIS")
+                raise SourceError(f"ETABS_RUN_ANALYSIS_FAILED:rc={run_rc}:model_unlocked")
             case_status_summary = _verify_finished_case_statuses(
                 sap,
                 required_cases=required_analysis_cases or None,
             )
+            case_status_summary["run_analysis_rc"] = run_rc
             if case_status_summary.get("not_finished_cases"):
                 raise SourceError(
                     "ETABS_ANALYSIS_INCOMPLETE_CASES:"
                     + ",".join(case_status_summary["not_finished_cases"][:8])
                 )
-            save_post = sap.File.Save(files["active_edb"])
+            if run_rc != 0 and case_status_summary.get("finished_count", 0) <= 0:
+                raise SourceError(f"ETABS_RUN_ANALYSIS_FAILED:rc={run_rc}")
+            # Verify active document is the Save-As copy before in-place Save("") which preserves locked analysis state
+            # (ETABS File.Save(non_empty_path) treats it as Save-As and strips the locked/analyzed flag!).
+            _verify_active_model_matches(sap, save_path, strict=True)
+            save_post = sap.File.Save("")
             if _rc(save_post, "File.Save.PostAnalysis") != 0:
                 raise SourceError("ETABS_SAVE_FAILED")
-            analysis_status = "COMPLETED_AND_LOCKED"
+            if sap.GetModelIsLocked() is not True:
+                raise SourceError("ETABS_MODEL_UNLOCKED_BY_POST_ANALYSIS_SAVE")
+            analysis_status = (
+                "COMPLETED_AND_LOCKED"
+                if run_rc == 0
+                else f"COMPLETED_AND_LOCKED_WITH_COM_RC_{run_rc}"
+            )
 
             # Atomic V08 extraction for newly added Auto Seismic cases
             if eq_v08_pairs:
@@ -2801,7 +2835,7 @@ def execute_phase2_remediation_on_copy(
         "beta_stamp_file": beta_stamp_written,
         "status": (
             "PHASE2_REMEDIATION_APPLIED_AND_ANALYZED"
-            if analysis_status == "COMPLETED_AND_LOCKED"
+            if analysis_status.startswith("COMPLETED_AND_LOCKED")
             else "PHASE2_REMEDIATION_APPLIED_ANALYSIS_REQUIRED"
         ),
         "formal_compliance": "NOT_PROVEN",

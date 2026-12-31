@@ -145,7 +145,7 @@ class _Phase2FakeSap:
         return 0
 
     def _save(self, path: str) -> int:
-        p = Path(path)
+        p = Path(path) if path else Path(self.active_path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b"phase2-copy-" + str(len(self.saved_paths)).encode("ascii"))
         self.saved_paths.append(str(p))
@@ -375,6 +375,14 @@ class PhaseR2TableAndDiffTests(unittest.TestCase):
                 ema._restore_original_model(sap, orig)
             self.assertIn("ETABS_RESTORE_ORIGINAL_MODEL_API_MISSING", str(ctx_rst.exception))
 
+            # OpenFile returning 0 without actually switching active filename fails closed
+            sap_bad = _Phase2FakeSap(orig)
+            sap_bad.File.OpenFile = MagicMock(return_value=0)
+            sap_bad.active_path = str(copy_p)
+            with self.assertRaises(SourceError) as ctx_bad:
+                ema._restore_original_model(sap_bad, orig)
+            self.assertIn("ETABS_ACTIVE_MODEL_NOT_COPY_AFTER_SAVE", str(ctx_bad.exception))
+
     def test_phase2_plan_readiness_and_before_after_diff(self) -> None:
         before = {
             "run_id": "RUN-" + "1" * 32,
@@ -496,6 +504,22 @@ class PhaseR2ExecutorTests(unittest.TestCase):
                     preflight_gate_statuses={"modal_mass_participation": "PASS"},
                 )
             self.assertIn("MODAL_ALREADY_PASS_DO_NOT_MUTATE", str(ctx_mod.exception))
+
+            # Live pattern multiplier mismatching verified project_basis n_live (0.6 vs 0.3) fails closed
+            with self.assertRaises(SourceError) as ctx_nlive:
+                ema.execute_phase2_remediation_on_copy(
+                    sap,
+                    save_as=copy_edb,
+                    selected_actions=["wght_mass_source_alignment"],
+                    project_basis=basis,
+                    action_configs={
+                        "wght_mass_source_alignment": {
+                            "direction": "align_wght_to_basis",
+                            "pattern_multipliers": {"LC_DDL": 1.0, "LC_LL": 0.3},
+                        }
+                    },
+                )
+            self.assertIn("WGHT_MASS_LIVE_MULTIPLIER_BASIS_MISMATCH", str(ctx_nlive.exception))
 
             # Valid B-BLOK align_both_to_basis
             receipt = ema.execute_phase2_remediation_on_copy(
