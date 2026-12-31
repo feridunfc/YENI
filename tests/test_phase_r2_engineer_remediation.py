@@ -11,7 +11,11 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from tbdy_next import etabs_model_actions as ema
-from tbdy_next.engineering.project_basis import validate_and_seal_project_basis
+from tbdy_next.engineering.project_basis import (
+    build_report_seed_project_basis,
+    validate_and_seal_project_basis,
+    verify_project_basis_record,
+)
 from tbdy_next.etabs_source_gateway_windows import SourceError
 from tbdy_next.remediation_planner import (
     REMEDIATION_DIFF_SCHEMA,
@@ -241,8 +245,8 @@ class PhaseR2TableAndDiffTests(unittest.TestCase):
                 fields_ms, existing_ms, mass_source_name="UNKNOWN_MS", pattern_multipliers={"SDL": 1.0}
             )
 
-        fields_eq = ["Name", "XDir", "YDir", "EccRatio", "TopStory", "BotStory", "Ss", "S1", "TL", "SiteClass", "R", "D", "I"]
-        existing_eq = ["OLD_EQ", "Yes", "No", "0.05", "S10", "Base", "0.3", "0.1", "6.0", "ZC", "7", "2.5", "1"]
+        fields_eq = ["Name", "IsAuto", "XDir", "XDirPlusE", "XDirMinusE", "YDir", "YDirPlusE", "YDirMinusE", "EccRatio", "TopStory", "BotStory", "OverStory", "OverDiaph", "OverEcc", "PeriodType", "CtAndX", "UserT", "Ss", "S1", "TL", "SiteClass", "R", "D", "I"]
+        existing_eq = ["OLD_EQ", "No", "Yes", "No", "No", "No", "No", "No", "0.05", "S10", "Base", "", "", "", "Program Calc", "", "", "0.3", "0.1", "6.0", "ZC", "7", "2.5", "1"]
         cnt_eq, flat_eq = ema.build_auto_seismic_tsc2018_rows(
             fields_eq,
             existing_eq,
@@ -255,6 +259,121 @@ class PhaseR2TableAndDiffTests(unittest.TestCase):
         self.assertIn("OLD_EQ", flat_eq)
         self.assertIn("EQX_UST", flat_eq)
         self.assertIn("EQY_UST", flat_eq)
+
+        # P0-1 regression: partial pattern update on 14-column live v23.3.2 Mass Source MUST preserve LC_SDL & LC_WDL
+        live_ms_fields = ["Name", "IsDefault", "IncLateral", "IncVertical", "LumpMass", "SourceSelf", "SourceAdded", "SourceLoads", "MoveMass", "RatioX", "RatioY", "LoadPattern", "Multiplier", "GUID"]
+        live_ms_data = [
+            "MsSrc1", "Yes", "Yes", "Yes", "Yes", "Yes", "No", "Yes", "No", "", "", "LC_SDL", "1", "guid-ms-1",
+            "MsSrc1", "", "", "", "", "", "", "", "", "", "", "LC_WDL", "1", "",
+            "MsSrc1", "", "", "", "", "", "", "", "", "", "", "LC_LL", "0.3", "",
+            "MsSrc1", "", "", "", "", "", "", "", "", "", "", "LC_DDL", "1", "",
+        ]
+        cnt_live, flat_live = ema.build_mass_source_table_rows(
+            live_ms_fields,
+            live_ms_data,
+            mass_source_name="MsSrc1",
+            pattern_multipliers={"LC_DDL": 1.0, "LC_LL": 0.6},
+        )
+        self.assertEqual(cnt_live, 4)
+        self.assertIn("LC_SDL", flat_live)
+        self.assertIn("LC_WDL", flat_live)
+        self.assertIn("0.6", flat_live)
+        # Continuation rows retain Name='MsSrc1' and clear GUID
+        ncols_live = len(live_ms_fields)
+        self.assertEqual(flat_live[0], "MsSrc1")
+        self.assertEqual(flat_live[ncols_live - 1], "guid-ms-1")
+        self.assertEqual(flat_live[ncols_live], "MsSrc1")
+        self.assertEqual(flat_live[2 * ncols_live - 1], "")
+
+        # P0-3 regression: missing canonical TSC 2018 column fails closed
+        with self.assertRaises(SourceError) as ctx_col:
+            ema.build_auto_seismic_tsc2018_rows(
+                ["Name", "XDir", "YDir"],
+                [],
+                specs=[{"name": "EQX", "axis": "X", "top_story": "R", "bot_story": "B", "ss": 0.3, "s1": 0.1, "tl_s": 6.0, "site_class": "ZD", "r": 6.0, "d": 2.5, "i_factor": 1.0}],
+            )
+        self.assertIn("AUTO_SEISMIC_TSC2018_SCHEMA_MISSING_COLUMNS", str(ctx_col.exception))
+
+    def test_p0_placeholder_verified_by_and_auto_seismic_specs_required(self) -> None:
+        # P0-2: placeholder verified_by rejected fail-closed
+        with self.assertRaises(ValueError) as ctx_ph:
+            validate_and_seal_project_basis({
+                "verified_by": "REPORT_SEED_PENDING_UI_CONFIRMATION",
+                "sds": 0.526, "soil_class": "ZD", "bks": 1, "occupancy_class": "school_public",
+                "hn_m": 19.65, "rx": 7.0, "ry": 7.0, "dx": 2.5, "dy": 2.5, "lambda_drift": 0.45,
+            })
+        self.assertIn("PROJECT_BASIS_PLACEHOLDER_VERIFIED_BY_FORBIDDEN", str(ctx_ph.exception))
+
+        seed = build_report_seed_project_basis(
+            {
+                "ss": 0.347, "s1": 0.120, "sds": 0.528, "sd1": 0.283, "tl_s": 8.0,
+                "soil_class": "ZD", "dd_level": "DD-2", "bks": 3, "occupancy_class": "residential_office",
+                "hn_m": 27.3, "rx": 6.0, "ry": 6.0, "dx": 2.5, "dy": 2.5, "lambda_drift": 0.45,
+            },
+            source_report="TDV_HESAP_RAPORU_R3.docx",
+        )
+        self.assertEqual(seed["basis_status"], "REPORT_SEED_UNVERIFIED")
+        self.assertFalse(seed["verified"])
+        with self.assertRaises(ValueError):
+            verify_project_basis_record(seed)
+
+        # P0-3: Auto Seismic stays ready_for_apply=False without explicit story-split specs even when basis is verified
+        tdv_audit = {
+            "gate_decision": "HOLD_MISSING_INPUT",
+            "checks": [
+                {"id": "spectrum_axis_and_scaling", "status": "HOLD", "reasons": ["EQUIVALENT_STATIC_REFERENCE_CASE_ABSENT"], "details": {}}
+            ],
+        }
+        plan_seed = build_remediation_plan(tdv_audit, project_basis=seed)
+        self.assertFalse(plan_seed["basis_confirmation"]["verified"])
+        self.assertFalse(plan_seed["phase2_engineer_decisions"][0]["ready_for_apply"])
+
+        plan_no_specs = build_remediation_plan(tdv_audit, project_basis=_verified_tdv_basis())
+        d_no = plan_no_specs["phase2_engineer_decisions"][0]
+        self.assertFalse(d_no["ready_for_apply"])
+        self.assertIn("AUTO_SEISMIC_STORY_SPLIT_AND_SPECS_REQUIRED", d_no["missing_prerequisites"])
+
+        plan_with_specs = build_remediation_plan(
+            tdv_audit,
+            project_basis=_verified_tdv_basis(),
+            auto_seismic_specs=[{"name": "EQX_UST", "axis": "X", "top_story": "900", "bot_story": "100", "spectrum_case": "SPECUSTX"}],
+        )
+        self.assertTrue(plan_with_specs["phase2_engineer_decisions"][0]["ready_for_apply"])
+
+    def test_p0_active_model_strict_verify_and_required_cases_status(self) -> None:
+        with TemporaryDirectory() as tmp:
+            orig = Path(tmp) / "Orig.EDB"
+            orig.write_bytes(b"orig")
+            copy_p = Path(tmp) / "Copy.EDB"
+            sap = _Phase2FakeSap(orig)
+
+            # Tuple return from GetModelFilename works
+            sap.GetModelFilename = lambda *_a: (str(copy_p), 0)
+            ema._verify_active_model_matches(sap, copy_p, strict=True)
+
+            # Missing/empty GetModelFilename fails closed under strict=True
+            sap.GetModelFilename = lambda *_a: ""
+            with self.assertRaises(SourceError) as ctx_empty:
+                ema._verify_active_model_matches(sap, copy_p, strict=True)
+            self.assertIn("ETABS_ACTIVE_MODEL_UNVERIFIABLE_AFTER_SAVE", str(ctx_empty.exception))
+
+            # Dormant unrun cases (status=1) do NOT fail when scoped to required_cases
+            sap.case_statuses = (4, ["EQX_UST", "SPECUSTX", "LC_S", "~Chinese"], [4, 4, 1, 1], 0)
+            cs = ema._verify_finished_case_statuses(sap, required_cases=["EQX_UST", "SPECUSTX"])
+            self.assertEqual(cs["not_finished_cases"], [])
+            self.assertEqual(cs["finished_count"], 2)
+
+            # Unrecognizable ABI fails closed
+            sap.Analyze.GetCaseStatus.side_effect = lambda *_a: "bad-abi"
+            with self.assertRaises(SourceError) as ctx_abi:
+                ema._verify_finished_case_statuses(sap, required_cases=["EQX_UST"])
+            self.assertIn("ETABS_GET_CASE_STATUS_ABI_UNKNOWN", str(ctx_abi.exception))
+
+            # Missing File.OpenFile fails closed on restore
+            sap.File.OpenFile = None
+            with self.assertRaises(SourceError) as ctx_rst:
+                ema._restore_original_model(sap, orig)
+            self.assertIn("ETABS_RESTORE_ORIGINAL_MODEL_API_MISSING", str(ctx_rst.exception))
 
     def test_phase2_plan_readiness_and_before_after_diff(self) -> None:
         before = {
@@ -631,7 +750,32 @@ class PhaseR2WebEndpointsTests(unittest.TestCase):
                 self.assertEqual(jbody["formal_compliance"], "NOT_PROVEN")
                 self.assertEqual(jbody["engineering_release"], "NOT_READY")
 
-                # 5. Diff endpoint rejects invalid run IDs
+                # 5. P1 guards: client cannot fabricate FAIL to unlock combo book, and restore_original_open=False rejected
+                st_cb, b_cb = _post(
+                    "/api/remediation-apply-phase2",
+                    {
+                        "save_as": str(Path(tmp) / "ComboBypass.EDB"),
+                        "selected_actions": ["missing_combination_families"],
+                        "project_basis": basis,
+                        "preflight_gate_statuses": {"combination_book": "FAIL"},
+                    },
+                )
+                self.assertEqual(st_cb, 422)
+                self.assertEqual(b_cb["reason"], "COMBO_BOOK_REQUIRES_SERVER_VERIFIED_FAIL_GATE")
+
+                st_nr, b_nr = _post(
+                    "/api/remediation-apply-phase2",
+                    {
+                        "save_as": str(Path(tmp) / "NoRestore.EDB"),
+                        "selected_actions": ["wght_mass_source_alignment"],
+                        "project_basis": basis,
+                        "restore_original_open": False,
+                    },
+                )
+                self.assertEqual(st_nr, 422)
+                self.assertEqual(b_nr["reason"], "RESTORE_ORIGINAL_MODEL_REQUIRED_IN_WEB")
+
+                # 6. Diff endpoint rejects invalid run IDs
                 dst, draw = _get("/api/remediation-diff?before_run_id=BAD&after_run_id=BAD")
                 self.assertEqual(dst, 400)
 

@@ -671,23 +671,33 @@ def _check_not_symlink_path(path: Path) -> None:
             raise SourceError("SAVE_AS_SYMLINK_FORBIDDEN")
 
 
-def _verify_active_model_matches(sap: Any, expected: Path) -> None:
-    """Verify ETABS switched its active document to the Save-As copy when supported."""
+def _extract_model_filename_from_sap(sap: Any) -> str:
+    """Read active model filename from SapModel, unpacking COM (name, ret) tuples."""
     getter = getattr(sap, "GetModelFilename", None)
     if not callable(getter):
-        return
-    try:
-        raw = getter(True)
-    except TypeError:
+        return ""
+    for args in ((True,), ()):
         try:
-            raw = getter()
+            raw = getter(*args)
+        except TypeError:
+            continue
         except Exception:
-            return
-    except Exception:
+            return ""
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip()
+        if isinstance(raw, (tuple, list)) and len(raw) >= 1 and isinstance(raw[0], str) and raw[0].strip():
+            return raw[0].strip()
+    return ""
+
+
+def _verify_active_model_matches(sap: Any, expected: Path, *, strict: bool = False) -> None:
+    """Verify ETABS switched its active document to the Save-As copy."""
+    raw = _extract_model_filename_from_sap(sap)
+    if not raw:
+        if strict:
+            raise SourceError(f"ETABS_ACTIVE_MODEL_UNVERIFIABLE_AFTER_SAVE:{expected}")
         return
-    if not isinstance(raw, str) or not raw.strip():
-        return
-    active = _resolve_original_edb_path(raw.strip())
+    active = _resolve_original_edb_path(raw)
     if not _same_path_ci(active, expected):
         raise SourceError(f"ETABS_ACTIVE_MODEL_NOT_COPY_AFTER_SAVE:{active}!={expected}")
 
@@ -714,7 +724,7 @@ def _restore_original_model(sap: Any, orig_path: Path) -> bool:
     file_api = getattr(sap, "File", None)
     opener = getattr(file_api, "OpenFile", None)
     if not callable(opener):
-        return False
+        raise SourceError(f"ETABS_RESTORE_ORIGINAL_MODEL_API_MISSING:{orig_path}")
     res = opener(str(orig_path))
     if _rc(res, "File.OpenFile") != 0:
         raise SourceError(f"ETABS_RESTORE_ORIGINAL_MODEL_FAILED:{orig_path}")
@@ -741,6 +751,7 @@ def _ensure_safe_copy(
     save_as: Path | None,
     allow_in_place: bool,
     overwrite_copy: bool = False,
+    strict_active_verify: bool = False,
 ) -> dict[str, str]:
     """Create a safe working copy of the active model before mutation."""
     raw_active = Path(model_file(sap))
@@ -758,7 +769,7 @@ def _ensure_safe_copy(
         res = sap.File.Save(str(save_path))
         if _rc(res, "File.Save") != 0:
             raise SourceError("ETABS_SAVE_COPY_FAILED")
-        _verify_active_model_matches(sap, save_path)
+        _verify_active_model_matches(sap, save_path, strict=strict_active_verify)
         return {
             "original_edb": str(orig),
             "active_edb": str(save_path),
@@ -1756,7 +1767,7 @@ def execute_mvp_remediation_on_copy(
     if _rc(sap.SetPresentUnits(6), "SetPresentUnits") != 0:
         raise SourceError("ETABS_UNITS_KN_M_C_FAILED")
 
-    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False)
+    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False, strict_active_verify=True)
     orig_path = Path(files["original_edb"])
     original_restored = False
     area_changes: list[dict[str, Any]] = []
@@ -1941,7 +1952,7 @@ def execute_mvp_remediation_on_copy(
         save_res = sap.File.Save(files["active_edb"])
         if _rc(save_res, "File.Save") != 0:
             raise SourceError("ETABS_SAVE_FAILED")
-        _verify_active_model_matches(sap, save_path)
+        _verify_active_model_matches(sap, save_path, strict=True)
 
         if run_analysis:
             run_res = sap.Analyze.RunAnalysis()
@@ -2025,19 +2036,22 @@ def build_mass_source_table_rows(
     *,
     mass_source_name: str,
     pattern_multipliers: Mapping[str, float],
+    remove_patterns: Sequence[str] = (),
 ) -> tuple[int, list[str]]:
-    """Read-merge-upsert 'Mass Source Definition' rows for one mass source, preserving all others."""
+    """Read-merge-upsert 'Mass Source Definition' rows for one mass source.
+
+    Invariants (verified on live ETABS v23.3.2 14-column schema):
+    - Preserves all other mass sources (e.g. MASS_ALT on two-stage models) untouched.
+    - Preserves all existing non-updated patterns inside ``mass_source_name``
+      (e.g. LC_SDL=1, LC_WDL=1) unless explicitly set to <=0 or listed in ``remove_patterns``.
+    - Keeps ``Name = target`` on continuation rows and preserves ``GUID`` / header flags on row 0.
+    """
     f_list = [str(f) for f in fields]
     if not f_list or "Name" not in f_list or "LoadPattern" not in f_list or "Multiplier" not in f_list:
         raise SourceError("MASS_SOURCE_TABLE_SCHEMA_MISSING_REQUIRED_COLUMNS")
     if not mass_source_name or not str(mass_source_name).strip():
         raise SourceError("MASS_SOURCE_NAME_REQUIRED")
-    clean_pats = {
-        str(k).strip(): float(v)
-        for k, v in pattern_multipliers.items()
-        if str(k).strip() and float(v) > 0.0
-    }
-    if not clean_pats:
+    if not pattern_multipliers:
         raise SourceError("MASS_SOURCE_PATTERNS_EMPTY")
 
     ncols = len(f_list)
@@ -2047,9 +2061,9 @@ def build_mass_source_table_rows(
     name_idx = f_list.index("Name")
     lp_idx = f_list.index("LoadPattern")
     mult_idx = f_list.index("Multiplier")
+    guid_idx = f_list.index("GUID") if "GUID" in f_list else None
     target = str(mass_source_name).strip()
 
-    # ETABS Mass Source Definition uses Name on the first row of each mass source and blank/None on continuation rows.
     grouped_rows: list[tuple[str, list[str]]] = []
     current_ms = ""
     for pos in range(0, len(existing_data), ncols):
@@ -2060,24 +2074,63 @@ def build_mass_source_table_rows(
         grouped_rows.append((current_ms, row))
 
     existing_other_names = {ms for ms, _ in grouped_rows if ms and ms != target}
-    target_template = next((row for ms, row in grouped_rows if ms == target and row[name_idx].strip()), None)
-    if target_template is None:
+    target_rows = [row for ms, row in grouped_rows if ms == target]
+    if not target_rows:
         raise SourceError(f"MASS_SOURCE_NAME_NOT_FOUND:{target}")
+    target_template = target_rows[0]
+
+    # Start from ALL existing patterns of target mass source so unmentioned dead/super-dead patterns are never wiped!
+    merged_pats: dict[str, float] = {}
+    existing_target_pats: set[str] = set()
+    for r in target_rows:
+        lp = r[lp_idx].strip()
+        if lp:
+            existing_target_pats.add(lp)
+            try:
+                mv = float(r[mult_idx]) if r[mult_idx].strip() else 0.0
+            except ValueError:
+                mv = 0.0
+            if mv > 0.0:
+                merged_pats[lp] = mv
+
+    explicit_remove = {str(p).strip() for p in remove_patterns if str(p).strip()}
+    for k, v in pattern_multipliers.items():
+        pk = str(k).strip()
+        if not pk:
+            continue
+        fv = float(v)
+        if fv <= 0.0:
+            merged_pats.pop(pk, None)
+            explicit_remove.add(pk)
+        else:
+            merged_pats[pk] = fv
+    for pk in explicit_remove:
+        merged_pats.pop(pk, None)
+
+    if not merged_pats:
+        raise SourceError("MASS_SOURCE_PATTERNS_EMPTY")
+
+    # Verify no previously existing target pattern was silently dropped without explicit removal
+    dropped_target_pats = sorted((existing_target_pats - explicit_remove) - set(merged_pats.keys()))
+    if dropped_target_pats:
+        raise SourceError(f"MASS_SOURCE_MERGE_DROPPED_PATTERNS:{','.join(dropped_target_pats[:5])}")
 
     kept_rows = [row for ms, row in grouped_rows if ms != target]
     new_target_rows: list[list[str]] = []
-    for idx, (pname, mult) in enumerate(sorted(clean_pats.items())):
+    for idx, (pname, mult) in enumerate(sorted(merged_pats.items())):
         if idx == 0:
             r = list(target_template)
             r[name_idx] = target
         else:
             r = ["" for _ in f_list]
+            r[name_idx] = target
+            if guid_idx is not None:
+                r[guid_idx] = ""
         r[lp_idx] = pname
         r[mult_idx] = f"{mult:.6g}"
         new_target_rows.append(r)
 
     final_rows = kept_rows + new_target_rows
-    # Verify no non-target mass source was dropped
     surviving_others = {r[name_idx].strip() for r in final_rows if r[name_idx].strip() and r[name_idx].strip() != target}
     dropped = sorted(existing_other_names - surviving_others)
     if dropped:
@@ -2089,16 +2142,41 @@ def build_mass_source_table_rows(
     return len(final_rows), flat
 
 
+_AUTO_SEISMIC_TSC2018_REQUIRED_COLS = frozenset({
+    "Name",
+    "XDir",
+    "YDir",
+    "EccRatio",
+    "TopStory",
+    "BotStory",
+    "PeriodType",
+    "Ss",
+    "S1",
+    "TL",
+    "SiteClass",
+    "R",
+    "D",
+    "I",
+})
+
+
 def build_auto_seismic_tsc2018_rows(
     fields: Sequence[str],
     existing_data: Sequence[Any],
     *,
     specs: Sequence[Mapping[str, Any]],
 ) -> tuple[int, list[str]]:
-    """Read-merge-upsert 'Load Pattern Definitions - Auto Seismic - TSC 2018' rows."""
+    """Read-merge-upsert 'Load Pattern Definitions - Auto Seismic - TSC 2018' rows.
+
+    Fail-closed on missing canonical ETABS v23.3.2 columns so unknown CSI schema
+    changes never silently write blank cells.
+    """
     f_list = [str(f) for f in fields]
     if not f_list or "Name" not in f_list:
         raise SourceError("AUTO_SEISMIC_TSC2018_SCHEMA_MISSING_NAME")
+    missing_cols = sorted(_AUTO_SEISMIC_TSC2018_REQUIRED_COLS - set(f_list))
+    if missing_cols:
+        raise SourceError(f"AUTO_SEISMIC_TSC2018_SCHEMA_MISSING_COLUMNS:{','.join(missing_cols)}")
     if not specs:
         raise SourceError("AUTO_SEISMIC_SPECS_EMPTY")
     ncols = len(f_list)
@@ -2128,24 +2206,29 @@ def build_auto_seismic_tsc2018_rows(
             raise SourceError(f"AUTO_SEISMIC_INVALID_AXIS:{nm}:{axis}")
         vals: dict[str, str] = {
             "Name": nm,
+            "IsAuto": "No",
             "XDir": "Yes" if axis == "X" else "No",
             "XDirPlusE": "No",
             "XDirMinusE": "No",
             "YDir": "Yes" if axis == "Y" else "No",
             "YDirPlusE": "No",
             "YDirMinusE": "No",
-            "EccRatio": f"{float(sp.get('ecc_ratio', 0.05)):.4f}",
+            "EccRatio": f"{float(sp.get('ecc_ratio', 0.05)):.4g}",
             "TopStory": str(sp["top_story"]).strip(),
             "BotStory": str(sp["bot_story"]).strip(),
+            "OverStory": "",
+            "OverDiaph": "",
+            "OverEcc": "",
             "PeriodType": str(sp.get("period_type") or "Program Calc"),
-            "UserT": f"{float(sp['user_t']):.4f}" if sp.get("user_t") is not None else "",
-            "Ss": f"{float(sp['ss']):.4f}",
-            "S1": f"{float(sp['s1']):.4f}",
-            "TL": f"{float(sp['tl_s']):.4f}",
+            "CtAndX": "",
+            "UserT": f"{float(sp['user_t']):.4g}" if sp.get("user_t") is not None else "",
+            "Ss": f"{float(sp['ss']):.4g}",
+            "S1": f"{float(sp['s1']):.4g}",
+            "TL": f"{float(sp['tl_s']):.4g}",
             "SiteClass": str(sp["site_class"]).strip().upper(),
-            "R": f"{float(sp['r']):.4f}",
-            "D": f"{float(sp['d']):.4f}",
-            "I": f"{float(sp['i_factor']):.4f}",
+            "R": f"{float(sp['r']):.4g}",
+            "D": f"{float(sp['d']):.4g}",
+            "I": f"{float(sp['i_factor']):.4g}",
         }
         upserted.append([vals.get(col, "") for col in f_list])
 
@@ -2197,27 +2280,68 @@ def verify_beta_not_already_applied(
             )
 
 
-def _verify_finished_case_statuses(sap: Any) -> dict[str, Any]:
-    """Inspect Analyze.GetCaseStatus when available and fail closed if any runnable case failed."""
+def _verify_finished_case_statuses(
+    sap: Any,
+    *,
+    required_cases: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Fail-closed inspection of Analyze.GetCaseStatus scoped to required/runnable cases."""
     analyze = getattr(sap, "Analyze", None)
     getter = getattr(analyze, "GetCaseStatus", None)
     if not callable(getter):
-        return {"checked": False}
-    try:
-        raw = getter(0, [], [])
-    except Exception:
-        return {"checked": False}
-    if not isinstance(raw, (tuple, list)) or len(raw) < 4:
-        return {"checked": False}
+        raise SourceError("ETABS_GET_CASE_STATUS_API_MISSING")
+    raw = None
+    for args in ((0, [], []), ()):
+        try:
+            cand = getter(*args)
+            if isinstance(cand, (tuple, list)) and len(cand) >= 4:
+                raw = cand
+                break
+        except TypeError:
+            continue
+    if raw is None:
+        raise SourceError("ETABS_GET_CASE_STATUS_ABI_UNKNOWN")
     num, names, statuses, ret = raw[:4]
     if not isinstance(names, (tuple, list)) or not isinstance(statuses, (tuple, list)):
-        return {"checked": False}
+        raise SourceError("ETABS_GET_CASE_STATUS_ABI_UNKNOWN")
     if _rc(ret, "Analyze.GetCaseStatus") != 0:
         raise SourceError("ETABS_GET_CASE_STATUS_FAILED")
-    finished = [str(n) for n, s in zip(names, statuses) if int(s) == 4]
-    not_finished = [str(n) for n, s in zip(names, statuses) if int(s) not in (4,)]
+    status_by_case = {str(n): int(s) for n, s in zip(names, statuses)}
+
+    req_list = [str(c).strip() for c in (required_cases or ()) if str(c).strip()]
+    if req_list:
+        missing_req = [c for c in req_list if c not in status_by_case]
+        not_finished = [c for c in req_list if c in status_by_case and status_by_case[c] != 4]
+        return {
+            "checked": True,
+            "scope": "REQUIRED_CASES",
+            "count": int(num),
+            "required_count": len(req_list),
+            "finished_count": sum(1 for c in req_list if status_by_case.get(c) == 4),
+            "missing_required_cases": missing_req,
+            "not_finished_cases": not_finished + missing_req,
+        }
+
+    # Without explicit required_cases, check runnable cases via GetRunCaseFlag if available;
+    # otherwise check all returned cases so dormant unselected cases don't falsely block when GetRunCaseFlag exists.
+    runnable: list[str] | None = None
+    run_flag_getter = getattr(analyze, "GetRunCaseFlag", None)
+    if callable(run_flag_getter):
+        for args in ((0, [], []), ()):
+            try:
+                rf = run_flag_getter(*args)
+                if isinstance(rf, (tuple, list)) and len(rf) >= 4 and isinstance(rf[1], (tuple, list)) and isinstance(rf[2], (tuple, list)):
+                    if _rc(rf[3], "Analyze.GetRunCaseFlag") == 0:
+                        runnable = [str(n) for n, flg in zip(rf[1], rf[2]) if bool(flg)]
+                        break
+            except Exception:
+                continue
+    target_cases = runnable if runnable is not None else list(status_by_case.keys())
+    finished = [c for c in target_cases if status_by_case.get(c) == 4]
+    not_finished = [c for c in target_cases if status_by_case.get(c) != 4]
     return {
         "checked": True,
+        "scope": "RUNNABLE_CASES" if runnable is not None else "ALL_CASES",
         "count": int(num),
         "finished_count": len(finished),
         "not_finished_cases": not_finished,
@@ -2327,7 +2451,7 @@ def execute_phase2_remediation_on_copy(
         ]
         verify_beta_not_already_applied((raw_orig, save_path), pair_keys)
 
-    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False)
+    files = _ensure_safe_copy(sap, save_as=save_path, allow_in_place=False, overwrite_copy=False, strict_active_verify=True)
     orig_path = Path(files["original_edb"])
     original_restored = False
     changes: dict[str, Any] = {}
@@ -2335,6 +2459,9 @@ def execute_phase2_remediation_on_copy(
     case_status_summary: dict[str, Any] | None = None
     v08_post_results: list[dict[str, Any]] = []
     beta_stamp_written: str | None = None
+    required_analysis_cases: list[str] = list(
+        dict.fromkeys(str(c).strip() for c in (cfg.get("required_cases") or ()) if str(c).strip())
+    )
 
     try:
         # Read pre-scaling spectrum loads BEFORE unlock if beta scaling selected
@@ -2370,6 +2497,7 @@ def execute_phase2_remediation_on_copy(
                     list(t_data),
                     mass_source_name=ms_name,
                     pattern_multipliers=pat_mults,
+                    remove_patterns=list(w_cfg.get("remove_patterns") or ()),
                 )
                 try:
                     if _rc(
@@ -2409,6 +2537,13 @@ def execute_phase2_remediation_on_copy(
                         for pat, sf in pat_mults.items():
                             if sf > 0.0 and abs(observed_map.get(pat, -1.0) - sf) > 1e-6:
                                 raise SourceError(f"WGHT_COMBO_VERIFY_MISMATCH:{combo_name}:{pat}")
+                            if sf <= 0.0 and pat in observed_map:
+                                raise SourceError(f"WGHT_COMBO_ZERO_PATTERN_STILL_PRESENT:{combo_name}:{pat}")
+                        if w_cfg.get("strict_exact_patterns") is True:
+                            expected_nonzero = {p for p, sf in pat_mults.items() if sf > 0.0}
+                            extra = sorted(set(observed_map.keys()) - expected_nonzero)
+                            if extra:
+                                raise SourceError(f"WGHT_COMBO_EXTRA_UNEXPECTED_PATTERNS:{combo_name}:{','.join(extra[:5])}")
                         w_result["wght_verified_cases"] = observed_map
             changes["wght_mass_source_alignment"] = w_result
 
@@ -2448,6 +2583,9 @@ def execute_phase2_remediation_on_copy(
                 spec_case = str(sp.get("spectrum_case") or "").strip()
                 if spec_case:
                     eq_v08_pairs.append((axis, spec_case, nm))
+                    for rc_name in (nm, spec_case):
+                        if rc_name not in required_analysis_cases:
+                            required_analysis_cases.append(rc_name)
 
             t_ver, f_keys, _nrec, t_data, ret = sap.DatabaseTables.GetTableForEditingArray(
                 "Load Pattern Definitions - Auto Seismic - TSC 2018", "All", 0, [], 0, []
@@ -2571,7 +2709,7 @@ def execute_phase2_remediation_on_copy(
         save_res = sap.File.Save(files["active_edb"])
         if _rc(save_res, "File.Save") != 0:
             raise SourceError("ETABS_SAVE_FAILED")
-        _verify_active_model_matches(sap, save_path)
+        _verify_active_model_matches(sap, save_path, strict=True)
 
         if run_analysis:
             run_res = sap.Analyze.RunAnalysis()
@@ -2579,8 +2717,11 @@ def execute_phase2_remediation_on_copy(
                 raise SourceError("ETABS_RUN_ANALYSIS_FAILED")
             if sap.GetModelIsLocked() is not True:
                 raise SourceError("ETABS_MODEL_NOT_LOCKED_AFTER_ANALYSIS")
-            case_status_summary = _verify_finished_case_statuses(sap)
-            if case_status_summary.get("checked") and case_status_summary.get("not_finished_cases"):
+            case_status_summary = _verify_finished_case_statuses(
+                sap,
+                required_cases=required_analysis_cases or None,
+            )
+            if case_status_summary.get("not_finished_cases"):
                 raise SourceError(
                     "ETABS_ANALYSIS_INCOMPLETE_CASES:"
                     + ",".join(case_status_summary["not_finished_cases"][:8])

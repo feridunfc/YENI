@@ -399,6 +399,16 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
     """Injectable capture/remediation callbacks make endpoints testable without Windows COM."""
     remediation_jobs: dict[str, dict[str, Any]] = {}
     remediation_jobs_lock = Lock()
+
+    def _prune_remediation_jobs_locked(max_entries: int = 64) -> None:
+        if len(remediation_jobs) <= max_entries:
+            return
+        finished_keys = [
+            k for k, v in remediation_jobs.items()
+            if isinstance(v, Mapping) and v.get("status") in ("COMPLETED", "FAILED")
+        ]
+        for k in finished_keys[: max(0, len(remediation_jobs) - max_entries)]:
+            remediation_jobs.pop(k, None)
     # Each serving process uses the UI assets it started with and its own engine.
     static = resources.files("tbdy_next").joinpath("static")
     scripts = {name: static.joinpath(name).read_bytes() for name in (
@@ -1241,7 +1251,18 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                     self.reply(422, {"status": "REJECTED", "reason": "CLEAR_OVERRIDE_UNIQUE_NAMES_MUST_BE_LIST"})
                     return
                 run_analysis_flag = body.get("run_analysis") is True
-                restore_orig_flag = body.get("restore_original_open", True) is not False
+                if body.get("restore_original_open") is False:
+                    self.reply(422, {"status": "REJECTED", "reason": "RESTORE_ORIGINAL_MODEL_REQUIRED_IN_WEB"})
+                    return
+                restore_orig_flag = True
+                if remediation_executor is None and etabs_pid is None:
+                    self.reply(422, {
+                        "status": "REJECTED",
+                        "reason": "ETABS_PID_REQUIRED_FOR_WEB_REMEDIATION",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
 
                 if not _LIVE_CAPTURE_LOCK.acquire(blocking=False):
                     self.reply(409, {
@@ -1255,6 +1276,7 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 job_id = "REM-" + uuid4().hex[:16]
                 started_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 with remediation_jobs_lock:
+                    _prune_remediation_jobs_locked()
                     remediation_jobs[job_id] = {
                         "job_id": job_id,
                         "status": "RUNNING",
@@ -1426,21 +1448,39 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                     })
                     return
 
-                if isinstance(body.get("preflight_gate_statuses"), dict):
-                    for k, v in body["preflight_gate_statuses"].items():
-                        gate_statuses[str(k)] = str(v).upper()
-                if "modal_max_modes_increase" in selected_actions and gate_statuses.get("modal_mass_participation") == "PASS":
-                    self.reply(422, {"status": "REJECTED", "reason": "MODAL_ALREADY_PASS_DO_NOT_MUTATE"})
-                    return
-                if "missing_combination_families" in selected_actions and gate_statuses.get("combination_book") == "PASS":
-                    self.reply(422, {"status": "REJECTED", "reason": "COMBO_BOOK_ALREADY_PASS_DO_NOT_MUTATE"})
-                    return
+                # Server-authoritative gate statuses only: client input can NEVER downgrade a server PASS
+                # or fabricate a FAIL to unlock conditional modal/combo mutations.
+                if "modal_max_modes_increase" in selected_actions:
+                    if gate_statuses.get("modal_mass_participation") == "PASS":
+                        self.reply(422, {"status": "REJECTED", "reason": "MODAL_ALREADY_PASS_DO_NOT_MUTATE"})
+                        return
+                    if gate_statuses.get("modal_mass_participation") != "FAIL":
+                        self.reply(422, {"status": "REJECTED", "reason": "MODAL_REQUIRES_SERVER_VERIFIED_FAIL_GATE"})
+                        return
+                if "missing_combination_families" in selected_actions:
+                    if gate_statuses.get("combination_book") == "PASS":
+                        self.reply(422, {"status": "REJECTED", "reason": "COMBO_BOOK_ALREADY_PASS_DO_NOT_MUTATE"})
+                        return
+                    if gate_statuses.get("combination_book") != "FAIL":
+                        self.reply(422, {"status": "REJECTED", "reason": "COMBO_BOOK_REQUIRES_SERVER_VERIFIED_FAIL_GATE"})
+                        return
 
                 action_configs = body.get("action_configs") or {}
                 if not isinstance(action_configs, dict):
                     self.reply(422, {"status": "REJECTED", "reason": "ACTION_CONFIGS_MUST_BE_OBJECT"})
                     return
-                restore_orig_flag = body.get("restore_original_open", True) is not False
+                if body.get("restore_original_open") is False:
+                    self.reply(422, {"status": "REJECTED", "reason": "RESTORE_ORIGINAL_MODEL_REQUIRED_IN_WEB"})
+                    return
+                restore_orig_flag = True
+                if remediation_phase2_executor is None and etabs_pid is None:
+                    self.reply(422, {
+                        "status": "REJECTED",
+                        "reason": "ETABS_PID_REQUIRED_FOR_WEB_REMEDIATION",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
                 plan_sha = str(body.get("plan_sha256") or "") or None
 
                 if not _LIVE_CAPTURE_LOCK.acquire(blocking=False):
@@ -1455,6 +1495,7 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 job_id = "REM2-" + uuid4().hex[:16]
                 started_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 with remediation_jobs_lock:
+                    _prune_remediation_jobs_locked()
                     remediation_jobs[job_id] = {
                         "job_id": job_id,
                         "phase": "PHASE_2",

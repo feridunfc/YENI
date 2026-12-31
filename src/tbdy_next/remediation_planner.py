@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .canonical import digest
+from .engineering.project_basis import verify_project_basis_record
 
 REMEDIATION_PLAN_SCHEMA = "tbdy.next.etabs-remediation-plan.v1"
 REMEDIATION_DIFF_SCHEMA = "tbdy.next.etabs-remediation-before-after-diff.v1"
@@ -150,7 +151,15 @@ def _build_basis_confirmation(
 ) -> dict[str, Any]:
     pb = _m(project_basis)
     pp = _m(pb.get("project_parameters"))
-    verified = pb.get("basis_status") == "ENGINEER_VERIFIED_INPUT" and bool(pb.get("verified_by"))
+    verified = False
+    verify_error: str | None = None
+    if pb:
+        try:
+            verify_project_basis_record(pb)
+            verified = True
+        except (ValueError, TypeError) as exc:
+            verified = False
+            verify_error = str(exc)
     dd_val = str(pp.get("DD") or "").strip().upper() or None
     lpr = dict(_m(pp.get("load_pattern_roles")))
     pending: list[dict[str, Any]] = []
@@ -159,6 +168,7 @@ def _build_basis_confirmation(
         pending.append({
             "code": "PROJECT_BASIS_UNCONFIRMED",
             "severity": "HOLD",
+            "reason": verify_error or "NOT_SEALED",
             "message": "Project seismic basis has not been explicitly confirmed and sealed by the engineer in the UI.",
         })
     if not dd_val:
@@ -313,6 +323,7 @@ def build_remediation_plan(
     summary: Mapping[str, Any] | None = None,
     model_name: str | None = None,
     run_id: str | None = None,
+    auto_seismic_specs: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic, read-only Phase R1 remediation plan + dry-run diff."""
     src = _m(report_or_audit)
@@ -512,8 +523,27 @@ def build_remediation_plan(
         for mm in _seq(det.get("weight_combo_mass_source_mismatches")):
             if isinstance(mm, Mapping):
                 weight_mismatches.append(dict(mm))
-    ms_reasons = set(_seq(_m(checks.get("mass_source_and_weight")).get("reasons")))
+    ms_chk = _m(checks.get("mass_source_and_weight"))
+    ms_det = _m(ms_chk.get("details"))
+    lp_det = _m(_m(checks.get("load_patterns_and_cases")).get("details"))
+    ms_reasons = set(_seq(ms_chk.get("reasons")))
     lp_reasons = set(_seq(_m(checks.get("load_patterns_and_cases")).get("reasons")))
+
+    # Collect existing Mass Source multipliers from audit/snapshot so we NEVER drop existing dead/super-dead patterns!
+    existing_ms_multipliers: dict[str, float] = {}
+    for cand in (
+        ms_det.get("multipliers"),
+        lp_det.get("mass_source_multipliers"),
+        _m(_m(src.get("preflight_inputs")).get("mass_source")).get("multipliers"),
+        _m(_m(_m(src.get("source_snapshot")).get("preflight_inputs")).get("mass_source")).get("multipliers"),
+    ):
+        if isinstance(cand, Mapping) and cand:
+            for k, v in cand.items():
+                if not isinstance(v, bool) and isinstance(v, (int, float)):
+                    existing_ms_multipliers[str(k).strip()] = float(v)
+            if existing_ms_multipliers:
+                break
+
     if (
         weight_mismatches
         or "TBDY_4_5_9_WEIGHT_COMBO_MASS_SOURCE_MISMATCH" in (ms_reasons | lp_reasons)
@@ -522,7 +552,7 @@ def build_remediation_plan(
         missing_w: list[str] = []
         if not basis_confirmation["verified"]:
             missing_w.append("ENGINEER_VERIFIED_PROJECT_BASIS_REQUIRED")
-        proposed_multipliers: dict[str, float] = {}
+        proposed_multipliers: dict[str, float] = dict(existing_ms_multipliers)
         mismatched_pattern_names: set[str] = set()
         for mm in weight_mismatches:
             for pname in _m(mm.get("mismatched_patterns")).keys():
@@ -539,6 +569,10 @@ def build_remediation_plan(
                 proposed_multipliers[str(pname)] = float(n_live_val)
             elif role in _ROLE_DEFAULT_MULTIPLIER and _ROLE_DEFAULT_MULTIPLIER[role] is not None:
                 proposed_multipliers[str(pname)] = float(_ROLE_DEFAULT_MULTIPLIER[role])
+        # Safe default direction: if only WGHT is missing patterns present in Mass Source, default to align_wght_to_basis
+        # so Mass Source is never overwritten unless explicitly requested with full pattern inventory.
+        only_wght_missing = bool(weight_mismatches) and "MASS_SOURCE_LIVE_FACTOR_MISMATCH" not in ms_reasons
+        recommended_dir = "align_wght_to_basis" if only_wght_missing else "align_both_to_basis"
         phase2_decisions.append({
             "id": "wght_mass_source_alignment",
             "title": "WGHT <-> Mass Source Alignment (TBDY §4.5.9)",
@@ -548,7 +582,9 @@ def build_remediation_plan(
             "ready_for_apply": not missing_w,
             "missing_prerequisites": missing_w,
             "requires_reanalysis": True,
+            "recommended_direction": recommended_dir,
             "allowed_directions": sorted(ALLOWED_MASS_ALIGNMENT_DIRECTIONS),
+            "existing_mass_source_multipliers": existing_ms_multipliers,
             "proposed_pattern_multipliers": proposed_multipliers,
             "g1_check_id": "load_patterns_and_cases",
             "mismatches": weight_mismatches,
@@ -571,6 +607,26 @@ def build_remediation_plan(
         for req_k in ("DD", "Ss", "S1", "SDS", "SD1", "TL", "site_class", "R_X", "R_Y", "D_X", "D_Y", "I"):
             if pp.get(req_k) in (None, ""):
                 missing_eq.append(f"MISSING_BASIS_FIELD:{req_k}")
+        valid_specs: list[dict[str, Any]] = []
+        for sp in _seq(auto_seismic_specs):
+            if not isinstance(sp, Mapping):
+                continue
+            nm = str(sp.get("name") or sp.get("Name") or "").strip()
+            ax = str(sp.get("axis") or "").strip().upper()
+            ts = str(sp.get("top_story") or "").strip()
+            bs = str(sp.get("bot_story") or "").strip()
+            sc = str(sp.get("spectrum_case") or "").strip()
+            if nm and ax in ("X", "Y") and ts and bs and sc:
+                valid_specs.append({
+                    "name": nm,
+                    "axis": ax,
+                    "top_story": ts,
+                    "bot_story": bs,
+                    "spectrum_case": sc,
+                    "ecc_ratio": float(sp.get("ecc_ratio", 0.05)),
+                })
+        if not valid_specs:
+            missing_eq.append("AUTO_SEISMIC_STORY_SPLIT_AND_SPECS_REQUIRED")
         phase2_decisions.append({
             "id": "equivalent_static_auto_seismic_v08",
             "title": "Equivalent Static Seismic Cases (Auto Seismic TSC 2018) + V08 Beta",
@@ -581,11 +637,12 @@ def build_remediation_plan(
             "missing_prerequisites": missing_eq,
             "requires_reanalysis": True,
             "atomic_analysis_and_v08_mandatory": True,
+            "configured_specs": valid_specs,
             "g1_check_id": "spectrum_axis_and_scaling",
             "reasons": sorted(spec_reasons),
             "why_not_auto": (
                 "Requires complete confirmed seismic basis (Ss, S1, SDS, SD1, TL, R, D, I, DD-2), "
-                "single- vs two-stage basement story split, and atomic re-analysis + V08 binding. "
+                "explicit story-split / two-stage SPECALT*/SPECUST* specs, and atomic re-analysis + V08 binding. "
                 "Adding static EQ cases without solving and binding V08 turns HOLD_MISSING_INPUT into FAIL."
             ),
         })

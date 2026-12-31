@@ -435,8 +435,8 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
               <button class="desk-button" type="button" id="deskApplyRemediation">Apply Selected to Copy</button>
             </div>
             <label style="display:flex;align-items:center;gap:6px;margin-top:6px">
-              <input id="deskRemRestoreOrig" type="checkbox" checked>
-              Restore original .EDB open in ETABS after saving copy (recommended)
+              <input id="deskRemRestoreOrig" type="checkbox" checked disabled>
+              Restore original .EDB open in ETABS after saving copy (enforced in Web UI)
             </label>
             <p id="deskRemJobStatus" class="desk-inline-status" role="status" style="margin-top:6px">No remediation copy job running. Formal compliance: NOT_PROVEN · Engineering release: NOT_READY.</p>
             <h3 style="margin-top:12px">Phase 2 Engineer-Confirmed Actions (Requires Verified Project Basis)</h3>
@@ -444,9 +444,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;align-items:end;margin-top:8px">
               <label>WGHT ↔ Mass Source Direction
                 <select id="deskRemMassDir" style="width:100%">
-                  <option value="align_both_to_basis">Align BOTH WGHT &amp; Mass Source to Basis</option>
-                  <option value="align_wght_to_basis">Align WGHT Combo Only to Basis</option>
-                  <option value="align_mass_source_to_basis">Align Mass Source Only to Basis</option>
+                  <option value="align_wght_to_basis" selected>Align WGHT Combo Only to Basis (Safest — preserves Mass Source)</option>
+                  <option value="align_both_to_basis">Align BOTH WGHT &amp; Mass Source to Basis (Read-Merge)</option>
+                  <option value="align_mass_source_to_basis">Align Mass Source Only to Basis (Read-Merge)</option>
                 </select>
               </label>
               <label style="display:flex;align-items:center;gap:6px;padding-top:16px">
