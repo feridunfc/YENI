@@ -126,7 +126,7 @@ class _MvpFakeSap:
         return 0
 
     def _save(self, path: str) -> int:
-        p = Path(path)
+        p = Path(path) if path else Path(self.active_path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b"fake-copy-edb-bytes-" + str(len(self.saved_paths)).encode("ascii"))
         self.saved_paths.append(str(p))
@@ -453,6 +453,8 @@ class PhaseR1ExecutorHardeningTests(unittest.TestCase):
             sap = _MvpFakeSap(orig)
             sap.run_analysis_rc = 1
             sap.lock_after_analysis = True
+            # Non-zero RunAnalysis rc with unfinished case status must still fail closed even when locked
+            sap.Analyze.GetCaseStatus.return_value = (1, ["RSX"], [2], 0)
 
             with self.assertRaises(SourceError) as ctx:
                 ema.execute_mvp_remediation_on_copy(
