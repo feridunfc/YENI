@@ -2283,6 +2283,11 @@
       });
       p2Table.appendChild(p2Body);
       p2Host.appendChild(p2Table);
+      const wDecision = p2.find((d) => d && d.id === 'wght_mass_source_alignment');
+      const dirEl = byId('deskRemMassDir');
+      if (wDecision && wDecision.recommended_direction && dirEl) {
+        dirEl.value = String(wDecision.recommended_direction);
+      }
     } else {
       p2Host.textContent = 'No Phase 2 engineer decisions flagged for this run.';
     }
@@ -2401,7 +2406,7 @@
     const saveAs = (byId('deskRemSaveAs')?.value || '').trim();
     const restoreOrig = Boolean(byId('deskRemRestoreOrig')?.checked ?? true);
     const runAnalysis = Boolean(byId('deskRemRunAnalysis')?.checked ?? true);
-    const massDir = byId('deskRemMassDir')?.value || 'align_both_to_basis';
+    const massDir = byId('deskRemMassDir')?.value || 'align_wght_to_basis';
     const checked = Array.from(document.querySelectorAll('.desk-rem-p2-cb'))
       .filter((el) => el.checked && !el.disabled)
       .map((el) => el.dataset.actionId)

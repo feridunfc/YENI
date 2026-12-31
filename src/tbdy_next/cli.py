@@ -202,6 +202,17 @@ def main(argv: list[str] | None = None) -> int:
     diff_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory containing before run")
     diff_cmd.add_argument("--after-out", type=Path, default=None, help="Optional separate receipt root for after run")
     diff_cmd.add_argument("--json-out", type=Path, default=None, help="Optional output JSON path")
+    apply_cmd = actions.add_parser(
+        "apply-remediation-copy",
+        help="Execute Phase R1 (mvp) or Phase R2 (phase2) remediation strictly on a new Save-As .EDB copy")
+    apply_cmd.add_argument("--etabs-pid", type=int, required=True, help="Running ETABS process ID (required)")
+    apply_cmd.add_argument("--save-as", type=Path, required=True, help="New .EDB copy path (never overwrites original)")
+    apply_cmd.add_argument("--phase", choices=("mvp", "phase2"), required=True, help="Remediation phase to execute")
+    apply_cmd.add_argument("--actions", required=True, help="Comma-separated action IDs")
+    apply_cmd.add_argument("--config-json", type=Path, required=True, help="JSON file of action_targets (mvp) or action_configs (phase2)")
+    apply_cmd.add_argument("--project-basis", type=Path, default=None, help="Verified project_basis JSON (required for phase2)")
+    apply_cmd.add_argument("--no-run-analysis", action="store_true", help="Skip analysis on copy (forbidden for Auto Seismic)")
+    apply_cmd.add_argument("--out", type=Path, default=None, help="Optional JSON receipt output path")
     detect_cmd = actions.add_parser(
         "detect-profile",
         help="Auto-detect matching bundled TBDY-2018 model profile (offline snapshot JSON or live read-only ETABS)")
@@ -964,6 +975,48 @@ def main(argv: list[str] | None = None) -> int:
             args.json_out.write_text(payload_text, encoding="utf-8")
         print(payload_text, end="")
         return 0
+    if args.action == "apply-remediation-copy":
+        from .etabs_model_actions import (
+            execute_mvp_remediation_on_copy_by_pid,
+            execute_phase2_remediation_on_copy_by_pid,
+        )
+        try:
+            action_ids = [a.strip() for a in str(args.actions).split(",") if a.strip()]
+            cfg_obj = json.loads(args.config_json.read_text(encoding="utf-8"))
+            if not isinstance(cfg_obj, dict):
+                raise ValueError("CONFIG_JSON_MUST_BE_OBJECT")
+            if args.phase == "mvp":
+                result = execute_mvp_remediation_on_copy_by_pid(
+                    args.etabs_pid,
+                    save_as=args.save_as,
+                    selected_actions=action_ids,
+                    action_targets=cfg_obj,
+                    run_analysis=not args.no_run_analysis,
+                    restore_original_open=True,
+                )
+            else:
+                if args.project_basis is None:
+                    raise ValueError("PHASE2_PROJECT_BASIS_JSON_REQUIRED")
+                basis_obj = json.loads(args.project_basis.read_text(encoding="utf-8"))
+                result = execute_phase2_remediation_on_copy_by_pid(
+                    args.etabs_pid,
+                    save_as=args.save_as,
+                    selected_actions=action_ids,
+                    project_basis=basis_obj,
+                    action_configs=cfg_obj,
+                    run_analysis=not args.no_run_analysis,
+                    restore_original_open=True,
+                )
+        except (SourceError, OSError, ValueError, TypeError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "formal_compliance": "NOT_PROVEN", "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0
     if args.action == "remediation-diff":
         from .engineer_summary_report import build_engineer_summary
         from .remediation_planner import build_remediation_before_after_diff
@@ -980,6 +1033,48 @@ def main(argv: list[str] | None = None) -> int:
         if args.json_out is not None:
             args.json_out.parent.mkdir(parents=True, exist_ok=True)
             args.json_out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0
+    if args.action == "apply-remediation-copy":
+        from .etabs_model_actions import (
+            execute_mvp_remediation_on_copy_by_pid,
+            execute_phase2_remediation_on_copy_by_pid,
+        )
+        try:
+            action_ids = [a.strip() for a in str(args.actions).split(",") if a.strip()]
+            cfg_obj = json.loads(args.config_json.read_text(encoding="utf-8"))
+            if not isinstance(cfg_obj, dict):
+                raise ValueError("CONFIG_JSON_MUST_BE_OBJECT")
+            if args.phase == "mvp":
+                result = execute_mvp_remediation_on_copy_by_pid(
+                    args.etabs_pid,
+                    save_as=args.save_as,
+                    selected_actions=action_ids,
+                    action_targets=cfg_obj,
+                    run_analysis=not args.no_run_analysis,
+                    restore_original_open=True,
+                )
+            else:
+                if args.project_basis is None:
+                    raise ValueError("PHASE2_PROJECT_BASIS_JSON_REQUIRED")
+                basis_obj = json.loads(args.project_basis.read_text(encoding="utf-8"))
+                result = execute_phase2_remediation_on_copy_by_pid(
+                    args.etabs_pid,
+                    save_as=args.save_as,
+                    selected_actions=action_ids,
+                    project_basis=basis_obj,
+                    action_configs=cfg_obj,
+                    run_analysis=not args.no_run_analysis,
+                    restore_original_open=True,
+                )
+        except (SourceError, OSError, ValueError, TypeError, RuntimeError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc),
+                              "formal_compliance": "NOT_PROVEN", "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload_text, encoding="utf-8")
         print(payload_text, end="")
         return 0
     if args.action in ("apply-beta-scale", "define-section-cuts"):

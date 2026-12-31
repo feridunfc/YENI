@@ -37,6 +37,22 @@ VALID_LOAD_PATTERN_ROLES = frozenset({
     "other",
 })
 
+_FORBIDDEN_VERIFIED_BY_TOKENS = (
+    "PENDING",
+    "UNVERIFIED",
+    "REPORT_SEED",
+    "DRAFT",
+    "PLACEHOLDER",
+    "TODO",
+)
+
+
+def _check_verified_by_not_placeholder(verified_by: str) -> None:
+    upper = verified_by.upper()
+    for tok in _FORBIDDEN_VERIFIED_BY_TOKENS:
+        if tok in upper:
+            raise ValueError(f"PROJECT_BASIS_PLACEHOLDER_VERIFIED_BY_FORBIDDEN:{tok}")
+
 _MASS_LIVE_TO_HINT: tuple[tuple[float, str, int, float], ...] = (
     (0.30, "residential_office", 3, 1.0),
     (0.60, "school_public", 2, 1.2),
@@ -260,6 +276,7 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
     verified_by = str(raw_inputs.get("verified_by") or "").strip()
     if not verified_by:
         raise ValueError("VERIFIED_BY_ENGINEER_REQUIRED")
+    _check_verified_by_not_placeholder(verified_by)
 
     sds = _pos_float(raw_inputs.get("sds"), "sds")
     ss = _opt_pos_float(raw_inputs.get("ss"), "ss")
@@ -455,6 +472,7 @@ def verify_project_basis_record(doc: Mapping[str, Any]) -> dict[str, Any]:
     verified_by = str(doc.get("verified_by") or "").strip()
     if not verified_by:
         raise ValueError("PROJECT_BASIS_VERIFIED_BY_MISSING")
+    _check_verified_by_not_placeholder(verified_by)
     given_sha = doc.get("result_sha256")
     if not (
         isinstance(given_sha, str)
@@ -603,3 +621,39 @@ def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str
         "bearing_limit_kpa": pp.get("bearing_limit_kpa"),
         "drift_basis": drift_basis,
     }
+
+
+def build_report_seed_project_basis(
+    raw_inputs: Mapping[str, Any],
+    *,
+    source_report: str,
+    run_id: str = "",
+) -> dict[str, Any]:
+    """Create an explicitly UNVERIFIED report-derived seed basis for UI prefill.
+
+    Never passes ``verify_project_basis_record`` and never unlocks Phase 2
+    remediation until a responsible engineer confirms and seals it.
+    """
+    src_note = str(source_report or "").strip()
+    if not src_note:
+        raise ValueError("SOURCE_REPORT_LABEL_REQUIRED")
+    # Reuse engineering range/table validation via a temporary internal token,
+    # then downgrade status to REPORT_SEED_UNVERIFIED so verify_project_basis_record rejects it.
+    validated = validate_and_seal_project_basis(
+        {**dict(raw_inputs), "verified_by": "INTERNAL_SEED_VALIDATION"},
+        run_id=run_id,
+    )
+    seed: dict[str, Any] = {
+        "schema": SCHEMA,
+        "run_id": validated["run_id"],
+        "basis_status": "REPORT_SEED_UNVERIFIED",
+        "source_report": src_note,
+        "verified": False,
+        "verified_by": None,
+        "seeded_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "derived": validated["derived"],
+        "project_parameters": validated["project_parameters"],
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY",
+    }
+    return {**seed, "result_sha256": digest(seed)}
