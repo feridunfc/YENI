@@ -194,6 +194,14 @@ def main(argv: list[str] | None = None) -> int:
     plan_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory containing the run")
     plan_cmd.add_argument("--project-basis", type=Path, default=None, help="Optional verified project_basis JSON file")
     plan_cmd.add_argument("--json-out", type=Path, default=None, help="Optional output JSON path")
+    diff_cmd = actions.add_parser(
+        "remediation-diff",
+        help="Compare two sealed runs (Before vs After remediation copy) without ETABS COM")
+    diff_cmd.add_argument("--before-run-id", required=True, help="Baseline run ID (RUN-...)")
+    diff_cmd.add_argument("--after-run-id", required=True, help="Post-remediation run ID (RUN-...)")
+    diff_cmd.add_argument("--out", type=Path, required=True, help="Receipt root directory containing before run")
+    diff_cmd.add_argument("--after-out", type=Path, default=None, help="Optional separate receipt root for after run")
+    diff_cmd.add_argument("--json-out", type=Path, default=None, help="Optional output JSON path")
     detect_cmd = actions.add_parser(
         "detect-profile",
         help="Auto-detect matching bundled TBDY-2018 model profile (offline snapshot JSON or live read-only ETABS)")
@@ -951,6 +959,24 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
             return 2
         payload_text = json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if args.json_out is not None:
+            args.json_out.parent.mkdir(parents=True, exist_ok=True)
+            args.json_out.write_text(payload_text, encoding="utf-8")
+        print(payload_text, end="")
+        return 0
+    if args.action == "remediation-diff":
+        from .engineer_summary_report import build_engineer_summary
+        from .remediation_planner import build_remediation_before_after_diff
+        from .reporting import ReportUnavailable, build_complete_report
+        try:
+            after_root = args.after_out if args.after_out is not None else args.out
+            b_sum = build_engineer_summary(build_complete_report(args.out, args.before_run_id))
+            a_sum = build_engineer_summary(build_complete_report(after_root, args.after_run_id))
+            diff_doc = build_remediation_before_after_diff(b_sum, a_sum)
+        except (ReportUnavailable, OSError, ValueError, TypeError, KeyError) as exc:
+            print(json.dumps({"status": "REJECTED", "reason": str(exc), "engineering_release": "NOT_READY"}, ensure_ascii=False))
+            return 2
+        payload_text = json.dumps(diff_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         if args.json_out is not None:
             args.json_out.parent.mkdir(parents=True, exist_ok=True)
             args.json_out.write_text(payload_text, encoding="utf-8")

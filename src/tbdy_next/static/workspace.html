@@ -439,8 +439,31 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
               Restore original .EDB open in ETABS after saving copy (recommended)
             </label>
             <p id="deskRemJobStatus" class="desk-inline-status" role="status" style="margin-top:6px">No remediation copy job running. Formal compliance: NOT_PROVEN · Engineering release: NOT_READY.</p>
-            <h3 style="margin-top:12px">Phase 2 Engineer Decisions Required (Advisory Only — Not Executed in MVP)</h3>
+            <h3 style="margin-top:12px">Phase 2 Engineer-Confirmed Actions (Requires Verified Project Basis)</h3>
             <div id="deskRemPhase2Table" class="desk-table-wrap" style="margin-top:6px"></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;align-items:end;margin-top:8px">
+              <label>WGHT ↔ Mass Source Direction
+                <select id="deskRemMassDir" style="width:100%">
+                  <option value="align_both_to_basis">Align BOTH WGHT &amp; Mass Source to Basis</option>
+                  <option value="align_wght_to_basis">Align WGHT Combo Only to Basis</option>
+                  <option value="align_mass_source_to_basis">Align Mass Source Only to Basis</option>
+                </select>
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;padding-top:16px">
+                <input id="deskRemRunAnalysis" type="checkbox" checked>
+                Run Analysis on Save-As Copy (Mandatory for Auto Seismic)
+              </label>
+              <button class="desk-button" type="button" id="deskApplyPhase2Remediation">Apply Phase 2 to Copy</button>
+            </div>
+            <h3 style="margin-top:12px">Before / After Sealed Run Diff</h3>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:6px">
+              <label>Compare Current Run (Before) vs After Run ID
+                <input id="deskDiffAfterRunId" type="text" placeholder="RUN-..." style="width:100%">
+              </label>
+              <button class="desk-button" type="button" id="deskCompareRunsBtn">Compare Runs</button>
+            </div>
+            <p id="deskRemDiffStatus" class="desk-inline-status" role="status" style="margin-top:6px">Enter an after run ID to inspect G1 and C01–C12 transitions.</p>
+            <div id="deskRemDiffTable" class="desk-table-wrap" style="margin-top:6px"></div>
             <h3 style="margin-top:12px">Physical / Code Failures NOT Closed by Model Remediation (C07–C12)</h3>
             <div id="deskRemUnchangedBox" class="desk-table-wrap" style="margin-top:6px"></div>
           </section>

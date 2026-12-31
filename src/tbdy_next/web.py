@@ -44,7 +44,7 @@ from .source import SourceError, parse_modal_capture, review_preflight
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 _RUN_ID_PATTERN = re.compile(r"RUN-[a-f0-9]{32}\Z")
-_JOB_ID_PATTERN = re.compile(r"REM-[a-f0-9]{16}\Z")
+_JOB_ID_PATTERN = re.compile(r"REM2?-[a-f0-9]{16}\Z")
 
 
 def _is_allowed_local_origin(headers: Mapping[str, Any], bound_port: int) -> bool:
@@ -394,7 +394,8 @@ def _checkout_head():
 
 
 def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None = None,
-                 allow_private_wall_analysis=False, remediation_executor=None):
+                 allow_private_wall_analysis=False, remediation_executor=None,
+                 remediation_phase2_executor=None):
     """Injectable capture/remediation callbacks make endpoints testable without Windows COM."""
     remediation_jobs: dict[str, dict[str, Any]] = {}
     remediation_jobs_lock = Lock()
@@ -771,6 +772,26 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                     self.reply(404, {"error": "REMEDIATION_JOB_NOT_FOUND"})
                     return
                 self.reply(200, snapshot)
+            elif url.path == "/api/remediation-diff":
+                qs = parse_qs(url.query)
+                b_ids = qs.get("before_run_id", [])
+                a_ids = qs.get("after_run_id", [])
+                if (
+                    len(b_ids) != 1 or len(a_ids) != 1
+                    or _RUN_ID_PATTERN.fullmatch(b_ids[0]) is None
+                    or _RUN_ID_PATTERN.fullmatch(a_ids[0]) is None
+                ):
+                    self.reply(400, {"error": "EXACT_BEFORE_AND_AFTER_RUN_IDS_REQUIRED"})
+                    return
+                try:
+                    from .engineer_summary_report import build_engineer_summary
+                    from .remediation_planner import build_remediation_before_after_diff
+                    b_sum = build_engineer_summary(build_complete_report(output_root, b_ids[0]))
+                    a_sum = build_engineer_summary(build_complete_report(output_root, a_ids[0]))
+                except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                    self.reply(404, {"error": "VERIFIED_FIVE_CHECK_REPORT_NOT_FOUND"})
+                    return
+                self.reply(200, build_remediation_before_after_diff(b_sum, a_sum))
             elif url.path == "/api/modal-table":
                 ids = parse_qs(url.query).get("run_id", [])
                 if len(ids) != 1 or _RUN_ID_PATTERN.fullmatch(ids[0]) is None:
@@ -1296,6 +1317,211 @@ def make_handler(output_root: Path, *, live_capture=None, etabs_pid: int | None 
                 worker.start()
                 self.reply(202, {
                     "job_id": job_id,
+                    "status": "RUNNING",
+                    "save_as": str(save_path),
+                    "selected_actions": selected_actions,
+                    "formal_compliance": "NOT_PROVEN",
+                    "engineering_release": "NOT_READY",
+                })
+                return
+            if url.path == "/api/remediation-apply-phase2":
+                if not _is_allowed_local_origin(self.headers, self.server.server_port):
+                    self._drain_rejected_body()
+                    self.reply(403, {"status": "REJECTED", "reason": "CROSS_ORIGIN_DENIED"})
+                    return
+                if self.headers.get("Transfer-Encoding"):
+                    self.reply(400, {"status": "REJECTED", "reason": "JSON_OBJECT_REQUIRED"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "-1"))
+                except ValueError:
+                    length = -1
+                if not (0 < length <= 262_144):
+                    self.reply(400, {"status": "REJECTED", "reason": "JSON_OBJECT_REQUIRED"})
+                    return
+                try:
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                except (UnicodeError, ValueError):
+                    self.reply(400, {"status": "REJECTED", "reason": "JSON_OBJECT_REQUIRED"})
+                    return
+                if not isinstance(body, dict):
+                    self.reply(400, {"status": "REJECTED", "reason": "JSON_OBJECT_REQUIRED"})
+                    return
+                if body.get("allow_in_place") is not None:
+                    self.reply(422, {
+                        "status": "REJECTED",
+                        "reason": "IN_PLACE_MUTATION_FORBIDDEN_IN_WEB",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
+                from .engineering.project_basis import verify_project_basis_record
+                from .remediation_planner import PHASE2_ONLY_ACTION_IDS
+
+                save_as_raw = str(body.get("save_as") or "").strip()
+                if not save_as_raw:
+                    self.reply(422, {"status": "REJECTED", "reason": "SAVE_AS_REQUIRED_FOR_MODEL_MUTATION"})
+                    return
+                save_path = Path(save_as_raw)
+                if not save_path.is_absolute() or save_path.suffix.casefold() != ".edb":
+                    self.reply(422, {"status": "REJECTED", "reason": "SAVE_AS_MUST_BE_ABSOLUTE_EDB_PATH"})
+                    return
+                if save_path.is_symlink() or any(p.exists() and p.is_symlink() for p in save_path.parents):
+                    self.reply(422, {"status": "REJECTED", "reason": "SAVE_AS_SYMLINK_FORBIDDEN"})
+                    return
+                if save_path.exists():
+                    self.reply(422, {"status": "REJECTED", "reason": "SAVE_AS_TARGET_ALREADY_EXISTS"})
+                    return
+                raw_actions = body.get("selected_actions")
+                if not isinstance(raw_actions, list) or not raw_actions:
+                    self.reply(422, {"status": "REJECTED", "reason": "NO_PHASE2_ACTIONS_SELECTED"})
+                    return
+                selected_actions = list(dict.fromkeys(str(a).strip() for a in raw_actions if str(a).strip()))
+                for act in selected_actions:
+                    if act not in PHASE2_ONLY_ACTION_IDS:
+                        self.reply(422, {"status": "REJECTED", "reason": f"INVALID_PHASE2_REMEDIATION_ACTION:{act}"})
+                        return
+
+                run_analysis_flag = body.get("run_analysis", True) is not False
+                if "equivalent_static_auto_seismic_v08" in selected_actions and not run_analysis_flag:
+                    self.reply(422, {
+                        "status": "REJECTED",
+                        "reason": "AUTO_SEISMIC_REQUIRES_ATOMIC_ANALYSIS_AND_V08",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
+
+                rid = str(body.get("run_id") or "").strip()
+                gate_statuses: dict[str, str] = {}
+                basis_candidate = body.get("project_basis")
+                if rid:
+                    if _RUN_ID_PATTERN.fullmatch(rid) is None:
+                        self.reply(400, {"status": "REJECTED", "reason": "EXACT_RUN_ID_REQUIRED"})
+                        return
+                    if basis_candidate is None:
+                        vb_path = output_root / rid / "project_basis.verified.json"
+                        if vb_path.is_file() and not vb_path.is_symlink():
+                            try:
+                                basis_candidate = json.loads(vb_path.read_text(encoding="utf-8"))
+                            except (OSError, ValueError):
+                                basis_candidate = None
+                    try:
+                        rep = build_complete_report(output_root, rid)
+                        aud = _resolve_run_preflight_audit(rep)
+                        for chk in aud.get("checks") or ():
+                            if isinstance(chk, Mapping) and chk.get("id"):
+                                gate_statuses[str(chk["id"])] = str(chk.get("status") or "").upper()
+                    except (ReportUnavailable, OSError, UnicodeError, TypeError, ValueError, KeyError):
+                        pass
+
+                try:
+                    verified_basis = verify_project_basis_record(basis_candidate)
+                except (ValueError, TypeError) as exc:
+                    self.reply(422, {
+                        "status": "REJECTED",
+                        "reason": f"PHASE2_REQUIRES_ENGINEER_VERIFIED_PROJECT_BASIS:{exc}",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
+
+                if isinstance(body.get("preflight_gate_statuses"), dict):
+                    for k, v in body["preflight_gate_statuses"].items():
+                        gate_statuses[str(k)] = str(v).upper()
+                if "modal_max_modes_increase" in selected_actions and gate_statuses.get("modal_mass_participation") == "PASS":
+                    self.reply(422, {"status": "REJECTED", "reason": "MODAL_ALREADY_PASS_DO_NOT_MUTATE"})
+                    return
+                if "missing_combination_families" in selected_actions and gate_statuses.get("combination_book") == "PASS":
+                    self.reply(422, {"status": "REJECTED", "reason": "COMBO_BOOK_ALREADY_PASS_DO_NOT_MUTATE"})
+                    return
+
+                action_configs = body.get("action_configs") or {}
+                if not isinstance(action_configs, dict):
+                    self.reply(422, {"status": "REJECTED", "reason": "ACTION_CONFIGS_MUST_BE_OBJECT"})
+                    return
+                restore_orig_flag = body.get("restore_original_open", True) is not False
+                plan_sha = str(body.get("plan_sha256") or "") or None
+
+                if not _LIVE_CAPTURE_LOCK.acquire(blocking=False):
+                    self.reply(409, {
+                        "status": "BUSY",
+                        "reason": "ETABS_SESSION_BUSY",
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    })
+                    return
+
+                job_id = "REM2-" + uuid4().hex[:16]
+                started_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                with remediation_jobs_lock:
+                    remediation_jobs[job_id] = {
+                        "job_id": job_id,
+                        "phase": "PHASE_2",
+                        "status": "RUNNING",
+                        "started_at_utc": started_utc,
+                        "finished_at_utc": None,
+                        "save_as": str(save_path),
+                        "selected_actions": selected_actions,
+                        "run_analysis": run_analysis_flag,
+                        "restore_original_open": restore_orig_flag,
+                        "receipt": None,
+                        "error": None,
+                        "formal_compliance": "NOT_PROVEN",
+                        "engineering_release": "NOT_READY",
+                    }
+
+                def _run_phase2_worker() -> None:
+                    try:
+                        if remediation_phase2_executor is not None:
+                            receipt = remediation_phase2_executor(
+                                save_as=save_path,
+                                selected_actions=selected_actions,
+                                project_basis=verified_basis,
+                                action_configs=action_configs,
+                                preflight_gate_statuses=gate_statuses,
+                                run_analysis=run_analysis_flag,
+                                restore_original_open=restore_orig_flag,
+                                plan_sha256=plan_sha,
+                            )
+                        else:
+                            from .etabs_model_actions import execute_phase2_remediation_on_copy_by_pid
+                            receipt = execute_phase2_remediation_on_copy_by_pid(
+                                etabs_pid,
+                                save_as=save_path,
+                                selected_actions=selected_actions,
+                                project_basis=verified_basis,
+                                action_configs=action_configs,
+                                preflight_gate_statuses=gate_statuses,
+                                run_analysis=run_analysis_flag,
+                                restore_original_open=restore_orig_flag,
+                                plan_sha256=plan_sha,
+                            )
+                        finished_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        with remediation_jobs_lock:
+                            remediation_jobs[job_id].update({
+                                "status": "COMPLETED",
+                                "finished_at_utc": finished_utc,
+                                "receipt": receipt,
+                                "error": None,
+                            })
+                    except Exception as exc:
+                        finished_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        with remediation_jobs_lock:
+                            remediation_jobs[job_id].update({
+                                "status": "FAILED",
+                                "finished_at_utc": finished_utc,
+                                "receipt": None,
+                                "error": f"{type(exc).__name__}: {exc}",
+                            })
+                    finally:
+                        _LIVE_CAPTURE_LOCK.release()
+
+                worker = Thread(target=_run_phase2_worker, name=f"yeni-{job_id}", daemon=True)
+                worker.start()
+                self.reply(202, {
+                    "job_id": job_id,
+                    "phase": "PHASE_2",
                     "status": "RUNNING",
                     "save_as": str(save_path),
                     "selected_actions": selected_actions,
