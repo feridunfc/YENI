@@ -22,9 +22,9 @@
     "status": "S6_NEXT_PREFLIGHT_PIPELINE_REPORT_INTEGRATED",
     "active_task": "PHASE2-FULL-BUILDING-ACQUISITION",
     "integration_base_branch": "baseline/local_import",
-    "inspected_base_commit": "9cf9e9020f5bfad35eab2bc511dc834638400882",
+    "inspected_base_commit": "b2047628a23f1a473ed6159637b413688cab2f84",
     "reconciliation_manifest": "docs/supervisor/dec17_state_reconciliation_20261217.json",
-    "evidence_id": "EV-PHASE-R2B-P0-HARDENING-20261231",
+    "evidence_id": "EV-PHASE-R2C-LIVE-COPY-TRIALS-20261231",
     "kompakt_b_reference_run": "RUN-0ff0b29dd4da4e50ba74630f8450a8b1",
     "b_blok_revised_partial_run": "RUN-c7300bd1612c47ce943621088971f440",
     "engineering_release": "NOT_READY",
@@ -26260,6 +26260,53 @@
         "bblok_unverified_seed": ".receipts/phase_r2b_20261231/bblok_report_seed_unverified.json",
         "tdv_unverified_seed": ".receipts/phase_r2b_20261231/tdv_report_seed_unverified.json"
       }
+    },
+    {
+      "id": "EV-PHASE-R2C-LIVE-COPY-TRIALS-20261231",
+      "date": "2026-12-31",
+      "recorded_at_utc": "2026-12-31T18:03:47Z",
+      "kind": "LIVE_SAVE_AS_COPY_AND_ISOLATED_WHEEL_VERIFICATION",
+      "status": "PASS",
+      "branch": "work/phase-r2c-live-copy-proof",
+      "base_commit": "b2047628a23f1a473ed6159637b413688cab2f84",
+      "scope": "Phase R2c live ETABS v23.3.2 user-authorized Save-As copy trials A (n=0.3 WGHT-only) & B (n=0.6 WGHT+MassSource read-merge) plus lock-preserving post-analysis File.Save('') fix, post-OpenFile filename check, n_live basis consistency guard, and duplicate CLI handler cleanup. 0/17 G2 files touched.",
+      "commands": [
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli apply-remediation-copy --etabs-pid 40724 --save-as C:\\tmp\\B-BLOK_Revised_TrialA_v2_n03.EDB --phase phase2 --actions wght_mass_source_alignment --project-basis .receipts\\phase_r2c_live_20261231\\trial_a_basis_n03.json --config-json .receipts\\phase_r2c_live_20261231\\trial_a_config.json --out .receipts\\phase_r2c_live_20261231\\trial_a_v2_receipt.json",
+        ".\\.venv\\Scripts\\python.exe -B -m tbdy_next.cli apply-remediation-copy --etabs-pid 40724 --save-as C:\\tmp\\B-BLOK_Revised_TrialB_n06.EDB --phase phase2 --actions wght_mass_source_alignment --project-basis .receipts\\phase_r2c_live_20261231\\trial_b_basis_n06.json --config-json .receipts\\phase_r2c_live_20261231\\trial_b_config.json --out .receipts\\phase_r2c_live_20261231\\trial_b_receipt.json",
+        ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -p test_*.py",
+        ".\\.venv\\Scripts\\python.exe -m pip wheel --no-deps --wheel-dir .receipts/phase_r2c_live_20261231/wheelhouse .",
+        ".\\.venv\\Scripts\\python.exe -B tools/test_installed_wheel.py .receipts/phase_r2c_live_20261231/wheelhouse"
+      ],
+      "results": {
+        "live_trial_a_n03": "EXIT=0 COMPLETED_AND_LOCKED (18/18 Finished=4); reopened LOCKED=True; Mode A 7/7 PASS QUALIFIED_FOR_CALCULATION; Mode C (office/0.3) 7/7 PASS; beta_x=1, beta_y=1; original SHA unchanged",
+        "live_trial_b_n06": "EXIT=0 COMPLETED_AND_LOCKED (18/18 Finished=4); MsSrc1 4 rows preserved LC_SDL/LC_WDL/SourceSelf/GUID and updated LC_LL=0.6; reopened LOCKED=True; Mode A 7/7 PASS; Mode C (school/0.6) 7/7 PASS; beta_x=1.0205, beta_y=1.0213; original SHA unchanged",
+        "offline_python": "2679/2679 PASS (255.566s, skipped=2, exit=0)",
+        "isolated_wheel": "939/939 PASS (97.429s, skipped=6, exit=0)",
+        "governance_and_g2": "PASS (exit=0, 0/17 G2 files modified)",
+        "cjs": "NOT_RUN (node.exe absent on workstation)",
+        "original_edb_sha256_before_and_after": "1c11dd3b5b231a1417a2d7671b2e6bed1cc4cac39af336ba9f656d67dde60532",
+        "formal_compliance": "NOT_PROVEN",
+        "engineering_release": "NOT_READY"
+      },
+      "artifacts": {
+        "trial_a_receipt": ".receipts/phase_r2c_live_20261231/trial_a_v2_receipt.json",
+        "trial_a_copy_sha256": "d503876dab2b376c4c799d014c4064b0912e934a1c8418be943709530ce34da8",
+        "trial_a_audit_mode_a": ".receipts/phase_r2c_live_20261231/trial_a_v2_audit_mode_a.json",
+        "trial_a_audit_mode_c": ".receipts/phase_r2c_live_20261231/trial_a_v2_audit_mode_c.json",
+        "trial_b_receipt": ".receipts/phase_r2c_live_20261231/trial_b_receipt.json",
+        "trial_b_copy_sha256": "ac473d21eb8281c5e1666902486ce3db6a8bc770e1016a0c4190f6dd4d50bb6e",
+        "trial_b_audit_mode_a": ".receipts/phase_r2c_live_20261231/trial_b_audit_mode_a.json",
+        "trial_b_audit_mode_c": ".receipts/phase_r2c_live_20261231/trial_b_audit_mode_c.json",
+        "offline_log": ".receipts/phase_r2c_live_20261231/offline_unittest.log",
+        "offline_log_sha256": "a01962cc4ee712ce6118ed578def70e786998978597044f893959d5b77cfca76",
+        "wheel_file": ".receipts/phase_r2c_live_20261231/wheelhouse/tbdy_next_engine-0.1.0-py3-none-any.whl",
+        "wheel_sha256": "9e4bf1f56db6c28821a57d95e69c065559d44522005642e8b02901603193abeb",
+        "wheel_log": ".receipts/phase_r2c_live_20261231/wheel_test.log",
+        "wheel_log_sha256": "cfde960a464349ad0b850be2ce6ddb44371fe8e3b04c5b0683abc43e46bc2904",
+        "gov_g2_log": ".receipts/phase_r2c_live_20261231/gov_g2.log",
+        "gov_g2_log_sha256": "e780c77e3f53e0135ce35399c7d056d5c0efdb8ce1290cf76a21524225955585",
+        "frame_implementation_sha256": "cef889e2631dc5cf7bfc44711f417dca77a3a03c1b91846098a7ff2d82339f1a"
+      }
     }
   ],
   "new_record_template": {
@@ -26284,7 +26331,7 @@
     "engineering_release_granted": false,
     "supersedes": null
   },
-  "updated_at_utc": "2026-12-31T16:53:17Z",
+  "updated_at_utc": "2026-12-31T18:03:47Z",
   "imported_context": {
     "zip_name": "YENI_LOCAL_CODEX_CONTEXT_20261117.zip",
     "zip_sha256": "e9ba4d9e22bfb8a63c01ebf71b2d363558dba52bd08f632b631d0d4b4eec3d87",
