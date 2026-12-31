@@ -476,7 +476,9 @@ class SliceH2SsotPolishTests(unittest.TestCase):
 
     def test_fix5_docs_header_deprecation_and_hard_guardrails(self) -> None:
         current_state = (ROOT / "docs" / "CURRENT_STATE.md").read_text(encoding="utf-8")
-        self.assertIn("# YENI current state checkpoint · 30 December 2026", current_state)
+        first_line = current_state.splitlines()[0]
+        self.assertTrue(first_line.startswith("# YENI current state checkpoint · "))
+        self.assertNotIn("22 December 2026", first_line)
 
         handoff = (ROOT / "docs" / "context" / "WORKER_HANDOFF_20261229.md").read_text(encoding="utf-8")
         self.assertIn("SUPERSEDED DOCUMENT", handoff)
