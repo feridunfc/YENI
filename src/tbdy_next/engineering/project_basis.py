@@ -25,6 +25,17 @@ OCCUPANCY_TO_N: dict[str, float] = {
 VALID_SOIL_CLASSES = frozenset({"ZA", "ZB", "ZC", "ZD", "ZE", "ZF"})
 VALID_DRIFT_LIMIT_CLASSES = frozenset({"0.008", "0.016"})
 VALID_DD_LEVELS = frozenset({"DD-1", "DD-2", "DD-3", "DD-4"})
+VALID_LOAD_PATTERN_ROLES = frozenset({
+    "dead",
+    "super_dead",
+    "wall_dead",
+    "live",
+    "equipment_full_mass",
+    "roof_live_excluded",
+    "snow",
+    "seismic",
+    "other",
+})
 
 _MASS_LIVE_TO_HINT: tuple[tuple[float, str, int, float], ...] = (
     (0.30, "residential_office", 3, 1.0),
@@ -174,6 +185,14 @@ def infer_project_basis_hints(source_or_summary: Mapping[str, Any]) -> dict[str,
     ss_hint = _field_entry(proj.get("Ss"), "MODEL_EXTRACTED" if proj.get("Ss") is not None else "REQUIRED_ENGINEER_INPUT", note="Optional if SDS entered directly; required for AFAD traceability." if has_custom_curve else "", required=False)
     s1_hint = _field_entry(proj.get("S1"), "MODEL_EXTRACTED" if proj.get("S1") is not None else "REQUIRED_ENGINEER_INPUT", required=False)
     sd1_hint = _field_entry(proj.get("SD1"), "MODEL_EXTRACTED" if proj.get("SD1") is not None else "REQUIRED_ENGINEER_INPUT", required=False)
+    tl_hint = _field_entry(proj.get("TL") or proj.get("tl_s"), "MODEL_EXTRACTED" if (proj.get("TL") or proj.get("tl_s")) is not None else "REQUIRED_ENGINEER_INPUT", note="TBDY horizontal spectrum transition period TL (s), typically 6.0 s or AFAD value.", required=False)
+    dd_val = proj.get("DD") or proj.get("dd_level")
+    dd_hint = _field_entry(
+        str(dd_val).strip().upper() if dd_val else "DD-2",
+        "MODEL_EXTRACTED" if dd_val else "DEFAULT_DGT_SCOPE_UNVERIFIED",
+        note="New RC buildings under TBDY 2018 Strength-Based Design (DGT) target DD-2; confirm explicitly.",
+        required=False,
+    )
     soil_hint = _field_entry(proj.get("site_class") or proj.get("soil_class"), "MODEL_EXTRACTED" if (proj.get("site_class") or proj.get("soil_class")) else "REQUIRED_ENGINEER_INPUT", note="ZA..ZF per TBDY Table 2.1.")
 
     # HN
@@ -200,6 +219,8 @@ def infer_project_basis_hints(source_or_summary: Mapping[str, Any]) -> dict[str,
         "s1": s1_hint,
         "sds": sds_hint,
         "sd1": sd1_hint,
+        "tl_s": tl_hint,
+        "dd_level": dd_hint,
         "soil_class": soil_hint,
         "bks": bks_hint,
         "i_factor": i_hint,
@@ -244,6 +265,9 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
     ss = _opt_pos_float(raw_inputs.get("ss"), "ss")
     s1 = _opt_pos_float(raw_inputs.get("s1"), "s1")
     sd1 = _opt_pos_float(raw_inputs.get("sd1"), "sd1")
+    tl_s = _opt_pos_float(raw_inputs.get("tl_s") if raw_inputs.get("tl_s") not in (None, "") else raw_inputs.get("TL"), "tl_s")
+    if tl_s is not None and not (1.0 <= tl_s <= 30.0):
+        raise ValueError("INVALID_PROJECT_BASIS_TL_S")
 
     soil_class = str(raw_inputs.get("soil_class") or "").strip().upper()
     if soil_class not in VALID_SOIL_CLASSES:
@@ -311,12 +335,58 @@ def validate_and_seal_project_basis(raw_inputs: Mapping[str, Any], *, run_id: st
         if dd_level not in VALID_DD_LEVELS:
             raise ValueError(f"INVALID_DD_LEVEL:{dd_level}")
 
+    raw_lpr = raw_inputs.get("load_pattern_roles")
+    load_pattern_roles: dict[str, dict[str, Any]] | None = None
+    if raw_lpr not in (None, "", {}):
+        if not isinstance(raw_lpr, Mapping):
+            raise ValueError("INVALID_PROJECT_BASIS_LOAD_PATTERN_ROLES")
+        normalized_roles: dict[str, dict[str, Any]] = {}
+        for pname, spec in raw_lpr.items():
+            pn = str(pname or "").strip()
+            if not pn:
+                raise ValueError("INVALID_PROJECT_BASIS_LOAD_PATTERN_NAME")
+            if isinstance(spec, str):
+                role_s = spec.strip().lower()
+                mult_val = None
+                note_s = ""
+            elif isinstance(spec, Mapping):
+                role_s = str(spec.get("role") or "").strip().lower()
+                raw_m = spec.get("mass_multiplier")
+                if raw_m in (None, ""):
+                    mult_val = None
+                elif isinstance(raw_m, bool):
+                    raise ValueError(f"INVALID_LOAD_PATTERN_MASS_MULTIPLIER:{pn}")
+                else:
+                    try:
+                        mult_val = float(str(raw_m).strip().replace(",", "."))
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"INVALID_LOAD_PATTERN_MASS_MULTIPLIER:{pn}") from exc
+                    if not math.isfinite(mult_val) or not (0.0 <= mult_val <= 2.0):
+                        raise ValueError(f"INVALID_LOAD_PATTERN_MASS_MULTIPLIER:{pn}")
+                note_s = str(spec.get("note") or "").strip()[:200]
+            else:
+                raise ValueError(f"INVALID_LOAD_PATTERN_ROLE_SPEC:{pn}")
+            if role_s not in VALID_LOAD_PATTERN_ROLES:
+                raise ValueError(f"INVALID_LOAD_PATTERN_ROLE:{pn}:{role_s}")
+            entry: dict[str, Any] = {"role": role_s}
+            if mult_val is not None:
+                entry["mass_multiplier"] = mult_val
+            if note_s:
+                entry["note"] = note_s
+            normalized_roles[pn] = entry
+        if normalized_roles:
+            load_pattern_roles = dict(sorted(normalized_roles.items()))
+
     dts = compute_dts(sds, bks)
     bys = compute_bys(dts, hn_m)
 
     optional_pp: dict[str, Any] = {}
     if dd_level is not None:
         optional_pp["DD"] = dd_level
+    if tl_s is not None:
+        optional_pp["TL"] = tl_s
+    if load_pattern_roles is not None:
+        optional_pp["load_pattern_roles"] = load_pattern_roles
     if sae_dd2 is not None:
         optional_pp["sae_dd2"] = sae_dd2
     if sae_dd3 is not None:
@@ -470,6 +540,21 @@ def _recheck_sealed_engineering_fields(doc: Mapping[str, Any]) -> None:
         dd_chk = str(pp.get("DD")).strip().upper()
         if dd_chk not in VALID_DD_LEVELS:
             raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:DD:{dd_chk}")
+    if pp.get("TL") not in (None, ""):
+        tl_chk = _pos_float(pp.get("TL"), "tl_s")
+        if not (1.0 <= tl_chk <= 30.0):
+            raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:TL")
+    if pp.get("load_pattern_roles") is not None:
+        lpr_chk = pp.get("load_pattern_roles")
+        if not isinstance(lpr_chk, Mapping):
+            raise ValueError("PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:load_pattern_roles")
+        for pname, spec in lpr_chk.items():
+            if not isinstance(spec, Mapping) or str(spec.get("role") or "") not in VALID_LOAD_PATTERN_ROLES:
+                raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:load_pattern_roles:{pname}")
+            if "mass_multiplier" in spec:
+                mv = spec["mass_multiplier"]
+                if isinstance(mv, bool) or not isinstance(mv, (int, float)) or not math.isfinite(float(mv)) or not (0.0 <= float(mv) <= 2.0):
+                    raise ValueError(f"PROJECT_BASIS_ENGINEERING_FIELD_MISMATCH:load_pattern_roles:{pname}")
 
 
 def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -507,7 +592,7 @@ def extract_runner_inputs_from_project_basis(doc: Mapping[str, Any]) -> dict[str
         "verified_at_utc": verified.get("verified_at_utc"),
         "result_sha256": verified.get("result_sha256"),
     }
-    for opt_k in ("sae_dd2", "sae_dd3", "bearing_limit_kpa", "has_rigid_basement", "has_coupling_beams", "a2_a3_reviewed", "a2_present", "a3_present", "a2_a3_note"):
+    for opt_k in ("TL", "load_pattern_roles", "sae_dd2", "sae_dd3", "bearing_limit_kpa", "has_rigid_basement", "has_coupling_beams", "a2_a3_reviewed", "a2_present", "a3_present", "a2_a3_note"):
         if opt_k in pp:
             drift_basis[opt_k] = pp[opt_k]
     return {

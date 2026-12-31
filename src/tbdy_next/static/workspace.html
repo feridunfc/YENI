@@ -393,6 +393,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
               <label>S1 <input id="pbS1" type="number" step="0.01" min="0" style="width:100%"></label>
               <label>SDS * <input id="pbSds" type="number" step="0.01" min="0" style="width:100%"></label>
               <label>SD1 <input id="pbSd1" type="number" step="0.01" min="0" style="width:100%"></label>
+              <label>TL (s) <input id="pbTlS" type="number" step="0.5" min="1" max="30" placeholder="6.0 / 8.0" style="width:100%"></label>
               <label>Zemin * <select id="pbSoil" style="width:100%"><option value="">—</option><option>ZA</option><option>ZB</option><option>ZC</option><option>ZD</option><option>ZE</option><option>ZF</option></select></label>
               <label>Deprem Düzeyi (DD) <select id="pbDdLevel" style="width:100%"><option value="">— (HOLD)</option><option value="DD-2">DD-2</option><option value="DD-1">DD-1</option><option value="DD-3">DD-3</option><option value="DD-4">DD-4</option></select></label>
               <label>BKS * <select id="pbBks" style="width:100%"><option value="">—</option><option value="1">1 (I=1.5)</option><option value="2">2 (I=1.2)</option><option value="3">3 (I=1.0)</option></select></label>
@@ -412,8 +413,36 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
               <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbA2Present" type="checkbox"> A2 Boşluk Var (&gt;1/3)</label>
               <label style="display:flex;align-items:center;gap:6px;padding-top:18px"><input id="pbA3Present" type="checkbox"> A3 Çıkıntı Var (&gt;%20)</label>
               <label>Doğrulayan Mühendis * <input id="pbVerifiedBy" type="text" placeholder="Ad Soyad / Sicil" style="width:100%"></label>
+              <label style="grid-column:1 / -1">Yük Pattern Kütle Rolleri (JSON — ör. <code>{"LC_DDL":{"role":"equipment_full_mass","mass_multiplier":1.0}}</code>)
+                <input id="pbLoadRoles" type="text" placeholder='{"LC_DDL":{"role":"equipment_full_mass","mass_multiplier":1.0}}' style="width:100%">
+              </label>
             </div>
             <div id="deskProjectBasisHints" class="desk-table-wrap" style="margin-top:8px"></div>
+          </section>
+          <section class="desk-card" id="deskRemediationCard" style="margin-top:12px">
+            <header class="desk-card-heading">
+              <h2>ETABS Safe Model Remediation (Save-As Copy Preview &amp; MVP Apply)</h2>
+              <button class="desk-button" type="button" id="deskRefreshRemediation">Refresh Plan</button>
+            </header>
+            <p id="deskRemediationStatus" class="desk-inline-status" role="status">Select a run to inspect dry-run model remediation actions. Original .EDB is never modified.</p>
+            <div id="deskRemBasisSummary" class="desk-result-note" style="margin-top:6px"></div>
+            <h3 style="margin-top:10px">Phase 1 MVP Copy Actions (Deterministic, Save-As Only)</h3>
+            <div id="deskRemMvpList" class="desk-table-wrap" style="margin-top:6px"></div>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px">
+              <label>Save-As Copy Path (.EDB — must be new, never original)
+                <input id="deskRemSaveAs" type="text" placeholder="C:\tmp\Model_Remediated_Copy.EDB" style="width:100%">
+              </label>
+              <button class="desk-button" type="button" id="deskApplyRemediation">Apply Selected to Copy</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px">
+              <input id="deskRemRestoreOrig" type="checkbox" checked>
+              Restore original .EDB open in ETABS after saving copy (recommended)
+            </label>
+            <p id="deskRemJobStatus" class="desk-inline-status" role="status" style="margin-top:6px">No remediation copy job running. Formal compliance: NOT_PROVEN · Engineering release: NOT_READY.</p>
+            <h3 style="margin-top:12px">Phase 2 Engineer Decisions Required (Advisory Only — Not Executed in MVP)</h3>
+            <div id="deskRemPhase2Table" class="desk-table-wrap" style="margin-top:6px"></div>
+            <h3 style="margin-top:12px">Physical / Code Failures NOT Closed by Model Remediation (C07–C12)</h3>
+            <div id="deskRemUnchangedBox" class="desk-table-wrap" style="margin-top:6px"></div>
           </section>
           <section class="desk-card" id="deskClosureCard" style="margin-top:12px">
             <header class="desk-card-heading">

@@ -2037,6 +2037,7 @@
     setVal('pbS1', pick('s1', 'S1'));
     setVal('pbSds', pick('sds', 'SDS'));
     setVal('pbSd1', pick('sd1', 'SD1'));
+    setVal('pbTlS', pick('tl_s', 'TL'));
     setVal('pbSoil', pick('soil_class', 'site_class'));
     const ddEl = byId('pbDdLevel');
     if (ddEl) {
@@ -2062,6 +2063,8 @@
     setVal('pbA2Present', pick('a2_present', 'a2_present'));
     setVal('pbA3Present', pick('a3_present', 'a3_present'));
     if (vb && vb.verified_by) setVal('pbVerifiedBy', vb.verified_by);
+    const lprVal = vb && vb.project_parameters && vb.project_parameters.load_pattern_roles;
+    if (lprVal && typeof lprVal === 'object') setVal('pbLoadRoles', JSON.stringify(lprVal));
     if (vb && vb.derived) {
       statusEl.textContent = 'Doğrulandı & Mühürlendi: ' + String(vb.verified_by || '') +
         ' · I=' + String(vb.derived.i_factor ?? '—') +
@@ -2091,6 +2094,7 @@
       s1: byId('pbS1')?.value || null,
       sds: byId('pbSds')?.value || null,
       sd1: byId('pbSd1')?.value || null,
+      tl_s: byId('pbTlS')?.value || null,
       soil_class: byId('pbSoil')?.value || '',
       dd_level: byId('pbDdLevel')?.value || null,
       bks: byId('pbBks')?.value || null,
@@ -2111,6 +2115,15 @@
       a3_present: Boolean(byId('pbA3Present')?.checked) ? true : null,
       verified_by: byId('pbVerifiedBy')?.value || '',
     };
+    const rawRoles = (byId('pbLoadRoles')?.value || '').trim();
+    if (rawRoles) {
+      try {
+        body.load_pattern_roles = JSON.parse(rawRoles);
+      } catch (_err) {
+        if (statusEl) statusEl.textContent = 'Doğrulama reddedildi: Yük pattern rolleri geçerli JSON nesnesi olmalıdır.';
+        return;
+      }
+    }
     try {
       const res = await fetch('/api/project-basis', {
         method: 'POST',
@@ -2124,6 +2137,7 @@
       }
       state.projectBasisRunId = (state.bundle && state.bundle.runId) || state.projectBasisRunId;
       renderProjectBasisPanel({hints: {fields: {}}, verified_basis: data});
+      if (state.bundle?.runId) loadRemediationPlanForRun(state.bundle.runId);
     } catch (err) {
       if (statusEl) statusEl.textContent = 'Kaydetme hatası: ' + err.message;
     }
@@ -2185,7 +2199,179 @@
     } catch (_err) {
       // Keep existing form state on transient fetch errors.
     }
+    await loadRemediationPlanForRun(runId);
   }
+
+  function renderRemediationPlan(plan) {
+    const statusEl = byId('deskRemediationStatus');
+    const basisEl = byId('deskRemBasisSummary');
+    const mvpHost = byId('deskRemMvpList');
+    const p2Host = byId('deskRemPhase2Table');
+    const unchHost = byId('deskRemUnchangedBox');
+    if (!statusEl || !mvpHost || !p2Host || !unchHost) return;
+    state.remediationPlan = plan;
+    const gate = (plan && plan.preflight_gate_before) || {};
+    statusEl.textContent = 'G1 before: ' + String(gate.gate_decision || 'UNAVAILABLE') +
+      ' · ' + String(plan.g1_expectation_note || '') +
+      ' · Policy: ' + String(plan.original_edb_policy || 'READ_ONLY_SAVE_AS_COPY_ONLY');
+    if (basisEl) {
+      const bc = (plan && plan.basis_confirmation) || {};
+      const pend = Array.isArray(bc.pending_confirmations) ? bc.pending_confirmations.length : 0;
+      basisEl.textContent = 'Basis: ' + String(bc.basis_status || 'UNVERIFIED') +
+        ' · DD=' + String(bc.dd_level || 'HOLD_DD_UNDECLARED') +
+        ' · n=' + String(bc.n_live ?? '—') +
+        ' · TL=' + String(bc.tl_s ?? '—') +
+        ' · Pending confirmations: ' + String(pend);
+    }
+    mvpHost.innerHTML = '';
+    const actions = Array.isArray(plan && plan.mvp_actions) ? plan.mvp_actions : [];
+    const table = document.createElement('table');
+    table.className = 'desk-table';
+    table.innerHTML = '<thead><tr><th>Select</th><th>Action</th><th>Targets</th><th>API / Effect</th><th>Safety</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    actions.forEach((act) => {
+      const tr = document.createElement('tr');
+      const tdChk = document.createElement('td');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'desk-rem-action-cb';
+      cb.dataset.actionId = String(act.id || '');
+      cb.checked = Boolean(act.default_selected);
+      cb.disabled = !act.eligible;
+      tdChk.appendChild(cb);
+      tr.appendChild(tdChk);
+      [
+        String(act.title || act.id || ''),
+        String(act.target_count ?? 0),
+        String(act.expected_effect || '') + ' [' + String(act.target_api || '') + ']',
+        String(act.safety_note || ''),
+      ].forEach((txt) => {
+        const td = document.createElement('td');
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    mvpHost.appendChild(table);
+
+    const p2 = Array.isArray(plan && plan.phase2_engineer_decisions) ? plan.phase2_engineer_decisions : [];
+    if (p2.length) {
+      drawTable(p2Host, {
+        headers: ['Decision ID', 'Item', 'G1 Check', 'Why Engineer Decision Is Required'],
+        rows: p2.map((d) => [String(d.id || ''), String(d.title || ''), String(d.g1_check_id || '—'), String(d.why_not_auto || '')]),
+      });
+    } else {
+      p2Host.textContent = 'No Phase 2 engineer decisions flagged for this run.';
+    }
+
+    const unch = (plan && plan.unchanged_physical_failures) || {};
+    const uItems = Array.isArray(unch.items) ? unch.items : [];
+    if (uItems.length) {
+      drawTable(unchHost, {
+        headers: ['Control', 'Status', 'Exceedances', 'Holds', 'Note'],
+        rows: uItems.map((u) => [
+          String(u.control_id || ''),
+          String(u.status || ''),
+          String(u.exceedances ?? '—'),
+          String(u.holds ?? '—'),
+          String(u.note || ''),
+        ]),
+      });
+    } else {
+      unchHost.textContent = String(unch.disclaimer || 'Physical failures are never closed by model remediation.');
+    }
+  }
+
+  async function loadRemediationPlanForRun(runId) {
+    if (!runId || typeof fetch !== 'function') return;
+    const statusEl = byId('deskRemediationStatus');
+    try {
+      const res = await fetch('/api/remediation-plan?run_id=' + encodeURIComponent(runId), {cache: 'no-store'});
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = 'Remediation plan unavailable (HTTP ' + res.status + ').';
+        return;
+      }
+      const plan = await res.json();
+      if (state.bundle?.runId === runId) renderRemediationPlan(plan);
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Could not load remediation plan: ' + err.message;
+    }
+  }
+
+  async function applyRemediationCopy() {
+    const jobEl = byId('deskRemJobStatus');
+    const plan = state.remediationPlan;
+    const saveAs = (byId('deskRemSaveAs')?.value || '').trim();
+    const restoreOrig = Boolean(byId('deskRemRestoreOrig')?.checked ?? true);
+    const checked = Array.from(document.querySelectorAll('.desk-rem-action-cb'))
+      .filter((el) => el.checked && !el.disabled)
+      .map((el) => el.dataset.actionId)
+      .filter(Boolean);
+    if (!saveAs) {
+      if (jobEl) jobEl.textContent = 'Rejected: enter a new Save-As .EDB copy path first (original .EDB is never modified).';
+      return;
+    }
+    if (!checked.length) {
+      if (jobEl) jobEl.textContent = 'Rejected: select at least one eligible Phase 1 MVP action.';
+      return;
+    }
+    const actionTargets = {};
+    if (plan && Array.isArray(plan.mvp_actions)) {
+      plan.mvp_actions.forEach((a) => {
+        if (a && a.id) actionTargets[a.id] = a.targets || [];
+      });
+    }
+    try {
+      const res = await fetch('/api/remediation-apply', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          run_id: (state.bundle && state.bundle.runId) || '',
+          save_as: saveAs,
+          selected_actions: checked,
+          action_targets: actionTargets,
+          run_analysis: false,
+          restore_original_open: restoreOrig,
+          plan_sha256: plan && plan.result_sha256 ? plan.result_sha256 : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (jobEl) jobEl.textContent = 'Apply rejected (HTTP ' + res.status + '): ' + String(data.reason || data.error || '');
+        return;
+      }
+      if (jobEl) jobEl.textContent = 'Job ' + String(data.job_id || '') + ' RUNNING on Save-As copy…';
+      const pollJob = async (jobId) => {
+        const jr = await fetch('/api/remediation-job?job_id=' + encodeURIComponent(jobId), {cache: 'no-store'});
+        if (!jr.ok) return;
+        const jdata = await jr.json();
+        if (jdata.status === 'RUNNING') {
+          setTimeout(() => { pollJob(jobId); }, 1000);
+          return;
+        }
+        if (jdata.status === 'COMPLETED' && jdata.receipt) {
+          const r = jdata.receipt;
+          if (jobEl) {
+            jobEl.textContent = 'COMPLETED (' + String(jdata.job_id) + '): ' + String(r.status || '') +
+              ' · Copy SHA=' + String(r.copy_edb_sha256 || '').slice(0, 12) + '…' +
+              ' · Original restored=' + String(Boolean(r.original_model_restored)) +
+              ' · NOT_PROVEN / NOT_READY';
+          }
+        } else if (jobEl) {
+          jobEl.textContent = 'FAILED (' + String(jdata.job_id || '') + '): ' + String(jdata.error || 'UNKNOWN_ERROR');
+        }
+      };
+      if (data.job_id) setTimeout(() => { pollJob(data.job_id); }, 400);
+    } catch (err) {
+      if (jobEl) jobEl.textContent = 'Apply request error: ' + err.message;
+    }
+  }
+
+  byId('deskRefreshRemediation')?.addEventListener('click', () => {
+    if (state.bundle?.runId) loadRemediationPlanForRun(state.bundle.runId);
+  });
+  byId('deskApplyRemediation')?.addEventListener('click', applyRemediationCopy);
 
   byId('deskSaveProjectBasis')?.addEventListener('click', saveProjectBasis);
   byId('deskEditProjectBasisBtn')?.addEventListener('click', () => {
